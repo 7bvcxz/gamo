@@ -47,7 +47,7 @@ await g.page.waitForTimeout(1500); await g.page.screenshot({ path: `${out}/05_up
 const tap = async (x, y) => { const f = id++; await put(f, x, y); await g.page.waitForTimeout(70); await lift(f); };
 await tap(W - 14 - 46, 72 + 46); await g.page.waitForTimeout(900); s = await flush(g.page);
 ok(s.guide === 5, 'the upgrade page is open: that alone is not the sixth');
-await tap(W / 2, 106 + (H - 122) / 2); await g.page.waitForTimeout(1200); s = await flush(g.page);      // the hand alone is in the middle of the page (upgrades.gd _fit)
+await tap(W / 2, 106 + (H - 122) / 2 + 130 * Math.min(1.25, (H - 122) / 480)); await g.page.waitForTimeout(1200); s = await flush(g.page);      // the hand, under the bag (upgrades.gd _fit)
 note('hand bought'); ok(s.owned.hand === 1 && num(s.cents) === 500 && s.guide === 6, `a thumb buys the hand for $5: all six (${JSON.stringify(s.owned)}, step ${s.guide})`);
 await g.page.screenshot({ path: `${out}/06_all_six.png` });
 await tap(W - 58, 58); await g.page.waitForTimeout(2500); await g.page.screenshot({ path: `${out}/07_gone.png` });

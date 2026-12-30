@@ -32,7 +32,7 @@ func step(r: RefCounted, more := {}, times := 1) -> void:
 
 func money_rules() -> void:
 	var r := fresh()
-	ok(shown(r) == ["hand"] and r.price("hand") == 500, "a new game has one upgrade: the hand, for $5")
+	ok(shown(r) == ["hand", "bag"] and r.price("hand") == 500 and r.price("bag") == 500, "a new game has two upgrades, $5 each: the hand and the bag (#266)")
 	r.cents = 499
 	step(r, {"buy": "hand"})
 	ok(r.cents == 499 and r.level("hand") == 0, "$4.99 do not buy it")
@@ -48,9 +48,9 @@ func money_rules() -> void:
 		step(r, {"buy": id})
 	ok(r.cents == 1000000 and r.owned.is_empty(), "what is not shown is not for sale, not even for one who knows its name")
 	step(r, {"buy": "hand"})
-	ok(shown(r) == ["hand", "quick", "wide", "kettle", "purse"], "the hand opens four: %s" % [shown(r)])
+	ok(shown(r) == ["hand", "bag", "quick", "wide", "kettle", "purse"], "the hand opens four: %s" % [shown(r)])
 	step(r, {"buy": "quick"})
-	ok(shown(r).size() == 6 and r.shown("feet") and not r.shown("grip"), "the next one opens one more, and not what wants two of it")
+	ok(shown(r).size() == 7 and r.shown("feet") and not r.shown("grip"), "the next one opens one more, and not what wants two of it")
 	step(r, {"buy": "quick"})
 	ok(r.shown("grip"), "and the second of it opens that as well")
 	var again := fresh()
@@ -190,8 +190,8 @@ func page() -> void:
 	key(KEY_TAB, true)
 	key(KEY_TAB, false)
 	await ticks(2)
-	ok(main.page == "upgrades" and on_page() == ["hand"] and not main.hud.visible, "the page opens with the hand alone")
-	ok(node_at("hand").distance_to(root.get_visible_rect().size * 0.5) < 60.0, "in the middle of the screen")
+	ok(main.page == "upgrades" and on_page() == ["hand", "bag"] and not main.hud.visible, "the page opens with the hand and the bag, and nothing else")
+	ok(((node_at("hand") + node_at("bag")) * 0.5).distance_to(root.get_visible_rect().size * 0.5) < 60.0, "the two of them in the middle of the screen")
 	var place: Vector3 = r.pos
 	var before := blows()
 	key(KEY_W, true)
@@ -212,7 +212,7 @@ func page() -> void:
 	await ticks(2)
 	ok(r.level("hand") == 1 and r.cents == costs[1] + costs[2] + 300, "one click buys once: %s are left" % main.hud.money(r.cents))
 	await ticks(50)
-	ok(on_page() == ["hand", "quick", "wide", "kettle", "purse"], "four branches have grown: %s" % [on_page()])
+	ok(on_page() == ["hand", "bag", "quick", "wide", "kettle", "purse"], "four branches have grown: %s" % [on_page()])
 	finger(0, node_at("kettle"), true)
 	await ticks(2)
 	finger(0, node_at("kettle"), false)
@@ -239,7 +239,7 @@ func page() -> void:
 	ok(r.pos.distance_to(place) < 0.01 and blows() == before, "and nothing that was pressed on the page happens there")
 	main._press("upgrades")
 	await ticks(1)
-	ok(on_page() == there and there.size() == 8 and there.all(func(id: String) -> bool: return main.tree._out(id) == 1.0), "opened again it is as it was, grown: %d" % there.size())
+	ok(on_page() == there and there.size() == 9 and there.all(func(id: String) -> bool: return main.tree._out(id) == 1.0), "opened again it is as it was, grown: %d" % there.size())
 	main._go_on()
 
 ## Everything on the screen at once, on every kind of screen, large enough for a thumb, no node on another's words.

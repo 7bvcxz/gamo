@@ -124,3 +124,12 @@
 - 처음부터 끝까지, 두 엄지: `tests/web.sh pen`(폰 **모양의** 페이지). 실시간이라 8분쯤 걸린다. 실제 폰은 `PEN=1 RELEASE=1 tests/web.sh handset`.
 - 화면마다 한 장: `tests/play.sh pen_frames`(고정 상황. 벽 네 면, 문, 구멍, 열쇠, 무너지는 열한 순간, 뒤).
 - Studio: 시나리오 `first-enclosure`(키만으로 100그루와 문까지). 규칙이나 자리가 바뀌면 다시 짠다: `PLAN=enclosure godot --headless --path . --script res://tests/play/plan_keys.gd`. 체크포인트는 열쇠를 든 때와 울타리가 무너지는 도중에 하나씩.
+
+## 가방 (#266)
+
+새 농장의 가방에는 옥수수가 10개만 들어간다. 다른 것을 보는 시험은 큰 가방을 쓴다.
+
+- 규칙 시험: `tests/kit.gd`의 `fresh()`가 한도 없는 가방을 준다. 장면 연기: `h.big_bag()`(새 게임이 데이터를 다시 읽어도 남는다).
+- 규칙: `tests/run.sh carry`(56가지). 손으로 하나씩, 마지막 자리에서의 여러 그루, 쓰러지지 않는 그루, 가까운 것부터와 번호, 로켓이 떨어진 때의 자리, 가득 찼을 때 아무것도 다치지 않음, 한 번만 알림, 첫 $10, 단계와 값, 열두 바퀴 동안 옥수수가 하나도 사라지거나 늘지 않음, 한도를 넘긴 옛 농장. 순서·자리·알림·마지막 지킴이를 하나씩 뺀 규칙에서 3–4가지가 실패하는 것을 봤다.
+- 그림: `tests/play.sh bag_frames`(고정 상황. 아홉, 찬 순간, 헛손질, 자리 셋에 떨어진 로켓). 처음부터 채우는 것은 `tests/play.sh pen`과 `tests/web.sh pen`.
+- 견주기: `BAG=off`는 한도가 없던 때, `SKIP=bag`은 가방을 끝까지 사지 않는 사람(`tests/play.sh session`).

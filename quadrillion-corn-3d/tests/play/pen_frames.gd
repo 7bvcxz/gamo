@@ -32,6 +32,7 @@ func run() -> void:
 	root.add_child(main)
 	await process_frame
 	h = Hands.new(self, main, OS.get_environment("PLAY_OUT"))
+	h.big_bag()
 	r = main.rules
 	await h.ticks(20)
 	await h.shot("00_title")

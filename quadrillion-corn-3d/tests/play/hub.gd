@@ -39,6 +39,7 @@ func run() -> void:
 	root.add_child(main)
 	await process_frame
 	h = Hands.new(self, main, OS.get_environment("PLAY_OUT"))
+	h.big_bag()
 	var r: RefCounted = main.rules
 	var m := Vector2(r.data["machine"]["x"], r.data["machine"]["z"])
 	var s := Vector2(r.data["stall"]["x"], r.data["stall"]["z"])

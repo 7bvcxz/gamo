@@ -144,9 +144,17 @@ func turn_to(at: Vector2, height := 1.2) -> bool:
 			_round = signf(off.x) if off.x != 0.0 else 1.0
 		if signf(off.x) != _round:
 			off.x = _round * (TAU - absf(off.x))
-	var step := off.limit_length(turn_speed / 60.0)
+	var step := (off * 0.6).limit_length(turn_speed / 60.0)      # not all of what is left: what is seen is a frame old, and a head that turns by all of it swings left and right for ever (Step 33)
 	mouse(-step / main.TURN_PER_PIXEL)
 	return off.length() < 0.04
+
+## Turn until it is before the eyes; false when that takes longer than ten seconds.
+func face(at: Vector2, height := 1.2, most := 600) -> bool:
+	for i in most:
+		if turn_to(at, height):
+			return true
+		await tree.physics_frame
+	return false
 
 ## Walk to a place with the forward key, looking where one goes. False when it takes longer than `most` ticks.
 func walk_to(at: Vector2, near := 0.5, most := 1200) -> bool:
@@ -253,9 +261,24 @@ func nearest_plant(from: Vector2) -> int:
 
 ## Cut corn until the bag holds `count`, with the button held down: look at the nearest plant, walk up to it, let the hand work.
 func cut_until(count: int, most := 6000) -> bool:
+	return await _cut(func() -> bool: return rules().corn >= count, most)
+
+## Look at a plant, and walk only when it is before the eyes: who walks while a slow head still turns goes round a plant for ever (Step 32; in session.gd's own
+## loop still in Step 33: three plants took a minute).
+func step_up_to(id: int) -> void:
+	turn_to(rules().field.centre(id), 1.2)
+	var to: Vector2 = rules().field.centre(id) - rules().place()
+	key(KEY_W, to.length() > 1.3 and absf(wrapf(atan2(-to.x, -to.y) - rules().yaw, -PI, PI)) < 0.6)
+
+## Cut `more` plants, whatever happens to the bag meanwhile: near the machine it empties by itself.
+func cut_more(more: int, most := 900) -> bool:
+	var to: int = rules().harvested + more
+	return await _cut(func() -> bool: return rules().harvested >= to, most)
+
+func _cut(enough: Callable, most: int) -> bool:
 	button(true)
 	for i in most:
-		if rules().corn >= count:
+		if enough.call():
 			button(false)
 			key(KEY_W, false)
 			return true
@@ -263,15 +286,22 @@ func cut_until(count: int, most := 6000) -> bool:
 			var id := nearest_plant(rules().place())
 			if id < 0:
 				break
-			turn_to(rules().field.centre(id), 1.2)
-			var to: Vector2 = rules().field.centre(id) - rules().place()      # forward only when it is before the eyes: who walks while a slow head still turns goes round a plant for ever (Step 32)
-			key(KEY_W, to.length() > 1.3 and absf(wrapf(atan2(-to.x, -to.y) - rules().yaw, -PI, PI)) < 0.6)
+			step_up_to(id)
 		else:
 			key(KEY_W, false)
 		await tree.physics_frame
 	button(false)
 	key(KEY_W, false)
 	return false
+
+## FIXTURE: a bag without a bound, for a play that is about something else. What it holds (#266) is played by pen.gd, first_sale.gd and session.gd.
+## Every new game reads the data again (a QA run is one), so it is set in every frame.
+func big_bag() -> void:
+	var fill := func() -> void:
+		if is_instance_valid(main) and not rules().data.is_empty():
+			rules().data["player"]["carry"] = 1000000
+	fill.call()
+	tree.physics_frame.connect(fill)
 
 func write(file: String, more := {}) -> void:
 	var f := FileAccess.open(file, FileAccess.WRITE)

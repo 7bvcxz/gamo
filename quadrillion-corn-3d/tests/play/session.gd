@@ -4,6 +4,8 @@ extends SceneTree
 ## knows where the corn is and does not get tired, so it says what the numbers allow and nothing about whether a person has fun.
 ##   MINUTES=15 BUYS=all|upgrades|tools|none HANDS=quick|slow GUN=1  PLAY_ARGS="--fixed-fps 60" tests/play.sh session
 ##   DRAW=1 MINUTES=15 PLAY_TIMEOUT=1200 tests/play.sh session      in real time, with a picture of every first and every minute
+## SKIP=bag never buys that one.
+## Step 33: BAG=off is a bag without a bound, as until 0.1.11, to compare with.
 ## Step 22: ONLY=hand|rake|vacuum|rocket is a player of the demo who takes that one tool and no other. POLICY=paid is the game as it would be sold (the tools
 ## cost what their tags say): a PROFILE, not the demo that is published. FIRST=tools saves for the next tool before any upgrade but the first of the hand.
 ## What there is at 90 seconds and at 5, 15 and 30 minutes is written down in passing (marks), so that one long sitting answers for the short ones.
@@ -41,11 +43,13 @@ var FIRST: String = OS.get_environment("FIRST")
 var marks: Array = []
 var key_log: Array = []                # {what: point|key|gate, n, at_s}
 var _keys_were := [0, 0, 0]
+var trips := 0                         # walks to the machine
+var full_ticks := 0                    # ticks with a bag in which there was no room (#266)
 var visits := 0                        # walks to the stall that sold something
 var longest_wait := 0                  # ticks, of one stay at the machine
 var _door := Vector2.ZERO              # where a new game begins: the first field this player works on is the one before it. Until Step 22 a place north of the hub stood here, from before
                                        # there was a first field of a hundred, and the hands walked through that field to the 3,000 behind it and never finished it
-const MARKS: Array[int] = [90, 300, 900, 1800]      # seconds
+const MARKS: Array[int] = [90, 180, 300, 900, 1800]      # seconds
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -70,6 +74,7 @@ func account(name: String, from: int) -> void:
 func _physics_process(_dt: float) -> bool:
 	if r != null and r.tick > 0:
 		held_down += 1 if r.holding else 0
+		full_ticks += 1 if r.room() == 0 else 0
 		if r.struck_at == r.tick and r.aimed() >= 0:
 			first("hit")                             # the first blow that lands on a plant
 		var keys_are := [r.points(), r.keys_made(), r.keys_spent()]
@@ -80,7 +85,7 @@ func _physics_process(_dt: float) -> bool:
 		_keys_were = keys_are
 		if r.tick % 60 == 0 and marks.size() < MARKS.size() and r.tick / 60 >= MARKS[marks.size()]:
 			var levels: int = r.owned.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
-			marks.append({"at_s": MARKS[marks.size()], "corn_cut": r.harvested, "popcorn_made": r.made, "popcorn_sold": r.sold, "sale_visits": visits, "dollars_now": r.cents / 100.0, "dollars_earned": earned() / 100.0, "upgrade_levels": levels,
+			marks.append({"at_s": MARKS[marks.size()], "corn_cut": r.harvested, "popcorn_made": r.made, "popcorn_sold": r.sold, "machine_visits": trips, "sale_visits": visits, "bag_holds": r.carry(), "bag_full_s": full_ticks / 60, "dollars_now": r.cents / 100.0, "dollars_earned": earned() / 100.0, "upgrade_levels": levels,
 				"tools": r.tools.keys(), "held": r.held, "fields_cleared": cleared.size(), "queued_corn": r.corn + r.hopper + r.popping * r.value("machine.corn"), "finished_unsold_popcorn": r.tray + r.popcorn,
 				"share": {"cut": snappedf(float(spent["cut"]) / r.tick, 0.01), "walk": snappedf(float(spent["walk"]) / r.tick, 0.01), "wait": snappedf(float(spent["wait"]) / r.tick, 0.01), "page": snappedf(float(spent["page"]) / r.tick, 0.01), "shop": snappedf(float(spent["shop"]) / r.tick, 0.01)},
 				"walked_m": snappedf(r.walked, 1.0), "longest_without_a_purchase_s": maxi(longest_gap, r.tick - idle_since) / 60, "longest_wait_s": longest_wait / 60, "guide": r.guide,
@@ -105,7 +110,7 @@ func wanted() -> Dictionary:
 	var saving: bool = FIRST == "tools" and r.level("hand") >= 1 and ["rake", "vacuum", "rocket"].any(func(id: String) -> bool: return not r.owns(id))
 	if buys in ["all", "upgrades"] and not saving:
 		for u in r.data["upgrades"]:
-			if r.shown(u["id"]) and r.price(u["id"]) >= 0 and (FIRST != "tools" or r.level("hand") >= 1 or u["id"] == "hand"):
+			if u["id"] != OS.get_environment("SKIP") and r.shown(u["id"]) and r.price(u["id"]) >= 0 and (FIRST != "tools" or r.level("hand") >= 1 or u["id"] == "hand"):
 				all.append({"kind": "upgrade", "id": u["id"], "cents": r.price(u["id"])})
 	if buys in ["all", "tools"] and not r.shut_in():      # the house is outside the first enclosure (Step 32)
 		for t in r.data["tools"]:
@@ -117,7 +122,9 @@ func wanted() -> Dictionary:
 						all.append({"kind": "tool", "id": t["id"], "cents": -int(t["cents"]) if TAKES == "best" else int(t["cents"]) - 100000000})
 				else:
 					all.append({"kind": "tool", "id": t["id"], "cents": int(t["cents"])})
-	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["cents"] < b["cents"])
+	for i in all.size():
+		all[i]["nth"] = i
+	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["cents"] < b["cents"] or (a["cents"] == b["cents"] and a["nth"] < b["nth"]))      # of two at one price the one the data has first: the hand, then the bag
 	return {} if all.is_empty() else all[0]
 
 func got(what: Dictionary) -> void:
@@ -334,6 +341,7 @@ func cut() -> void:
 	need = maxi(need, 10)
 	if w.is_empty():
 		need = 1000000000                      # there is nothing left to buy: it cuts on, and a sale is only a walk
+	need = mini(need, maxi(10, r.carry()))     # what the bag holds (#266)
 	var near := plant()
 	if r.harvested > 0 and near >= 0 and r.place().distance_to(r.field.centre(near)) > 3.0:      # out of the house, or over cut ground: by the open way
 		var out: int = r.tick
@@ -347,7 +355,7 @@ func cut() -> void:
 	h.button(true)
 	pressed += 1
 	var until: int = last if w.is_empty() else mini(last, r.tick + 60 * 60)
-	while r.corn < need and r.tick < until:
+	while r.corn < need and r.room() > 0 and r.tick < until:
 		if r.pen_key() or (r.keyed() and r.keys_held() > 0 and r.next_gate() >= 0):
 			break                                    # a key: the gate first
 		var at: int = r.aimed()
@@ -355,8 +363,7 @@ func cut() -> void:
 			var id := plant()
 			if id < 0:
 				break
-			h.turn_to(r.field.centre(id), 1.2)
-			h.key(KEY_W, r.place().distance_to(r.field.centre(id)) > 1.3)
+			h.step_up_to(id)
 		else:
 			h.key(KEY_W, false)
 		if r.harvested > 0:
@@ -365,6 +372,17 @@ func cut() -> void:
 	h.button(false)
 	h.key(KEY_W, false)
 	account("cut", from)
+
+## At the machine: whether to stand there. For the very first popcorn, and when what is in the machine pays for the next thing: up to twelve seconds.
+## Else back to the corn, and what is done by then is taken the next time (#266: with a small bag one comes by often).
+func worth_waiting(from: int) -> bool:
+	if r.tick >= from + 720 or (r.popping_until == 0 and r.tray == 0 and r.hopper < r.value("machine.corn")):
+		return false
+	if r.sold == 0:
+		return true
+	var want := wanted()
+	var has: int = r.cents + r.popcorn * r.value("stall.cents")
+	return not want.is_empty() and has < want["cents"] and has + (r.hopper / r.value("machine.corn") + r.popping + r.tray) * r.value("stall.cents") >= want["cents"]
 
 func walk(at: Vector2, near: float) -> bool:
 	var from: int = r.tick
@@ -393,6 +411,8 @@ func run() -> void:
 	_door = Vector2(float(r.data["spawn"]["x"]), float(r.data["spawn"]["z"]))
 	if OS.get_environment("POLICY") == "paid":
 		r.data["policy"]["tools"] = "paid"             # PROFILE: the game as it would be sold. The demo that is published gives the tools away
+	if OS.get_environment("BAG") == "off":
+		h.big_bag()                                    # to compare with: the game until 0.1.11, whose bag had no bound (#266)
 	var minutes := float(OS.get_environment("MINUTES")) if OS.get_environment("MINUTES") != "" else 5.0
 	buys = OS.get_environment("BUYS") if OS.get_environment("BUYS") != "" else "all"
 	last = int(minutes * 3600)
@@ -411,13 +431,15 @@ func run() -> void:
 		if over() or not await walk(m, 2.3):
 			break
 		await h.ticks(2)
+		trips += 1
 		var from: int = r.tick
-		while (r.popping_until != 0 or r.tray > 0 or r.hopper >= r.value("machine.corn")) and r.tick < from + 720 and not over():
-			await physics_frame                          # up to twelve seconds: longer, and it takes what there is and comes back for the rest
+		while worth_waiting(from) and not over():
+			await physics_frame
 		account("wait", from)
 		longest_wait = maxi(longest_wait, r.tick - from)
-		if r.popcorn == 0:
-			continue
+		var want := wanted()
+		if r.popcorn == 0 or (r.sold > 0 and r.popcorn < 25 and (want.is_empty() or r.cents + r.popcorn * r.value("stall.cents") < want["cents"])):
+			continue                                     # not worth the way to the stall yet
 		first("popcorn")
 		if over() or not await walk(s, 2.5):
 			break
@@ -461,7 +483,7 @@ func run() -> void:
 		if not on or has != had:
 			print("FAIL the farm that was gone on with is not the farm that was left")
 			failures += 1
-	var all := {"kind": "scripted hands, a normal start, nothing given", "minutes": minutes, "buys": buys, "hands": "slow" if slow else "quick", "only": ONLY, "first": FIRST, "tools_cost": "as tagged (PROFILE of a paid release)" if not r.free_tools() else "nothing (the demo)", "marks": marks, "sale_visits": visits, "longest_wait_s": longest_wait / 60, "popcorn_made": r.made, "popcorn_sold": r.sold, "firsts_s": firsts, "bought": bought, "by_minute": minutes_log, "cleared": cleared,
+	var all := {"kind": "scripted hands, a normal start, nothing given", "minutes": minutes, "buys": buys, "hands": "slow" if slow else "quick", "only": ONLY, "first": FIRST, "tools_cost": "as tagged (PROFILE of a paid release)" if not r.free_tools() else "nothing (the demo)", "marks": marks, "machine_visits": trips, "sale_visits": visits, "bag_full_s": full_ticks / 60, "bag_holds": r.carry(), "longest_wait_s": longest_wait / 60, "popcorn_made": r.made, "popcorn_sold": r.sold, "firsts_s": firsts, "bought": bought, "by_minute": minutes_log, "cleared": cleared,
 		"share": spent, "walked_m": snappedf(r.walked, 1.0), "presses": pressed, "button_down_share": snappedf(float(held_down) / r.tick, 0.01), "longest_without_a_purchase_s": longest_gap / 60, "corn": r.harvested, "earned_dollars": earned() / 100,
 		"world": "regions (published since 0.1.11; the hands press before a gate and walk through it)" if r.keyed() else "rings (the world until 0.1.10)", "keys": key_log, "ledger": r.ledger,
 		"left": {"bag": r.corn, "hopper": r.hopper, "in_the_pots": r.popping * r.value("machine.corn"), "tray": r.tray, "popcorn": r.popcorn, "cents": r.cents}}

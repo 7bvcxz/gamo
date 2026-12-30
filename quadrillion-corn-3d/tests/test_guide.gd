@@ -92,7 +92,7 @@ func out_of_order() -> void:
 	r.held = "rocket"
 	r.pos = Vector3(0.4, 0, -8.8)
 	step(r, {"harvest": true}, 200)
-	ok(r.harvested >= 20 and r.guide == 3 and guided(r) == ["hit", "one", "ten"], "a rocket as the first blow fells %d at once: the first three are done together, in order" % r.harvested)
+	ok(r.harvested == 10 and r.guide == 3 and guided(r) == ["hit", "one", "ten"], "a rocket as the first blow fells %d at once: the first three are done together, in order" % r.harvested)
 	var gear := fresh()
 	var s: Vector2 = gear.stand(gear.tool("vacuum"))
 	gear.pos = Vector3(s.x, 0, s.y - 1.6)
@@ -215,6 +215,7 @@ func by_hand() -> void:
 	ok(g.visible and g.words == "Cut the whole field %d/100" % r.harvested and main.view.wanted() == "", "then the rest of the first field, counted (%s), and no arrow over the house that nobody gets to" % g.words)
 	for id: int in r.field.cells_of(r.pen_field()):         # FIXTURE: the rule itself cuts it. tests/play/pen.gd plays it
 		while r.field.standing(id):
+			r.corn = 0                                         # as if it had been carried away each time: the bag holds ten (#266)
 			r._blow(id, {"plant": id, "first": id, "of": 1, "by": "hand", "yaw": 0.0})
 	await ticks(g.SAYS + 5)
 	ok(r.guide == 7 and g.words == "Open the gate" and main.view.gate_spot() == null and not main.hud.map_button.visible, "all of it cut: Open the gate, while the key is still where the last plant stood")

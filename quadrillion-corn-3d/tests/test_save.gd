@@ -285,6 +285,7 @@ func great() -> void:
 	var again := fresh()
 	again.from_save(Save.read(FILE))
 	ok([again.corn, again.popcorn, again.cents, again.harvested, again.sold, again.made] == [Q + 1, Q, Q * 100 + 1, Q, Q, Q], "a quadrillion and one comes back as a quadrillion and one")
+	again.data["player"]["carry"] = Q * 3              # a bag for it: with the published one nothing more would go in (tests/test_carry.gd)
 	stand_before(again, front(again))
 	steps(again, 130, {"harvest": true})
 	ok(again.corn == Q + 2 and again.harvested == Q + 1, "and one more corn is one more")

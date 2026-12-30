@@ -235,7 +235,7 @@ func _say(key: String, n: int) -> String:
 			return preload("res://src/view/hud.gd").money(n)
 		"player.walk_pct", "player.harvest_pct":
 			return "%d%%" % n
-	return str(n)
+	return preload("res://src/view/hud.gd").number(n)
 
 func _input(event: InputEvent) -> void:
 	if visible:

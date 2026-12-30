@@ -38,6 +38,7 @@ func run() -> void:
 	root.add_child(main)
 	await process_frame
 	h = Hands.new(self, main, OS.get_environment("PLAY_OUT"))
+	h.big_bag()
 	if OS.get_environment("FAST") == "":
 		await earned()
 	await qa()
@@ -58,7 +59,7 @@ func earned() -> void:
 	ok(await h.buy("hand"), "the hand for $5")
 	await h.close_page()
 	await h.ticks(4)
-	ok(main.view.wanted() == "house" and r.guide == 6, "the first run is done, and the arrow is over the house")
+	ok(main.view.wanted() == "house" and r.guide == r.asks.size(), "the first run is done, and the arrow is over the house")
 	await look_at(Vector2(0, 1.6), 3.0)
 	await still("01_something_in_the_house")
 	h.note("off to the house")

@@ -284,6 +284,12 @@
    "risk": "high",
    "text": "A new farm begins in an enclosure with the hundred of the first field, the machine and the stall in it: nothing of the body gets over, through or round it; the hundredth plant gives one key of its own, which is none of the regions' keys; one press before the gate opens it, the fence falls and lets the body through in step with what is seen, and is gone for good; a save older than it, or of who has been outside, has none",
    "source": "#265; tests/test_pen.gd; tests/play/pen.gd"
+  },
+  {
+   "id": "REQ-CARRY",
+   "risk": "high",
+   "text": "The bag holds corn up to its number and never more by any tool: a plant whose corn has no place is not struck and keeps the health it had, the plants nearest to where a tool lands come first and of two as near the one with the smaller number, a full bag says so once and again only for a new press, the machine takes whole batches of ten and leaves the rest, the first ten dollars buy the hand and the bag, and an older farm with more than its bag is for keeps all of it",
+   "source": "#266; tests/test_carry.gd; tests/play/pen.gd"
   }
  ]
 }

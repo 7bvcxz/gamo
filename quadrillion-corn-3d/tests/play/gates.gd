@@ -57,6 +57,7 @@ func run() -> void:
 	main.view.visible = draw
 	root.disable_3d = not draw
 	h = Hands.new(self, main, OS.get_environment("PLAY_OUT") if draw else "")
+	h.big_bag()
 	r = main.rules
 	ok(await h.play(), "into the game by the title's own buttons")
 	r = main.rules

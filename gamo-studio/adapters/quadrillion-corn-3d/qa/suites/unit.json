@@ -471,6 +471,28 @@
       "with": {
         "script": "res://tests/test_pen.gd"
       }
+    },
+    {
+      "id": "carry",
+      "type": "godot-script",
+      "title": "What the bag holds: the hand, the tools at its last places, wounded plants, the order of what is struck, the first two upgrades, an older farm over it, the machine (tests/test_carry.gd)",
+      "requirements": [
+        "REQ-CARRY"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_carry.gd"
+      }
     }
   ]
 }

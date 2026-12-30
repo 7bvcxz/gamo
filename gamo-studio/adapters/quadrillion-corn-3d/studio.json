@@ -569,6 +569,18 @@
     },
     {
       "file": "src/rules.gd",
+      "symbol": "carry",
+      "purpose": "how many corn the bag holds",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "room",
+      "purpose": "how many more go in",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
       "symbol": "penned",
       "purpose": "whether the first enclosure stands",
       "query": true
@@ -1238,6 +1250,31 @@
       "where": "src/rules.gd:strike",
       "class": "rule",
       "note": "One use of the held tool, if it is ready and something is in reach"
+    },
+    {
+      "where": "src/rules.gd:carry",
+      "class": "rule",
+      "note": "carry"
+    },
+    {
+      "where": "src/rules.gd:_older_bag",
+      "class": "rule",
+      "note": "A farm of 0.1.11 and before had a bag without a bound"
+    },
+    {
+      "where": "src/rules.gd:room",
+      "class": "rule",
+      "note": "How many more go in"
+    },
+    {
+      "where": "src/rules.gd:_no_room",
+      "class": "rule",
+      "note": "With a full bag no tool strikes"
+    },
+    {
+      "where": "src/rules.gd:fitting",
+      "class": "rule",
+      "note": "Which of the plants in reach one use of a tool may strike, nearest to where it lands first (whole cells, and of two as near the one with the smaller number"
     },
     {
       "where": "src/rules.gd:_blow",
@@ -2183,6 +2220,11 @@
       "where": "src/view/hud.gd:show_tick",
       "class": "presentation",
       "note": "show tick"
+    },
+    {
+      "where": "src/view/hud.gd:_show_full",
+      "class": "presentation",
+      "note": "The bag is full"
     },
     {
       "where": "src/view/hud.gd:_since",
@@ -3583,6 +3625,16 @@
       {
         "path": "keys.*",
         "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "bag",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "bag.*",
+        "type": "integer",
         "class": "canonical"
       },
       {

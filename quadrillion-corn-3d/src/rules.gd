@@ -45,6 +45,7 @@ var hopper := 0                      # corn that waits in the machine for its tu
 var popping_until := 0               # the tick what pops in the machine is done; 0: nothing pops
 var popping := 0                     # batches that pop together
 var tray := 0                        # popcorn that waits in the machine
+var full_told := false              # whether the player was told that the bag is full, since there last was room in it
 var harvested := 0                   # plants cut in this run
 var sold := 0                        # popcorn sold in this run
 
@@ -738,24 +739,82 @@ func strike(pressed := true) -> bool:
 		"shoot":
 			return _shoot(pressed)
 		"blast":
-			return _launch()
+			return _launch(pressed)
 	var all := targets()
-	if all.is_empty():
+	if all.is_empty() or _no_room(pressed):
 		return false
+	all = fitting(all, all[0], value(held + ".damage"))
 	_wait(value(held + ".cooldown_ticks"))
 	struck_at = tick
 	for id: int in all:
 		_blow(id, {"plant": id, "first": all[0], "of": all.size(), "by": held, "yaw": yaw})
 	return true
 
+# ---- the bag (#266): corn only, and never more of it than carry() ---------------------------------------------------------------
+
+func carry() -> int:
+	return value("player.carry")
+
+## A farm of 0.1.11 and before had a bag without a bound. It has every size that costs no more than the dearest thing it ever paid for: who bought at that
+## price would have had the bag as well. What is in the bag above that stays in it (room() is 0 until it is brought to the machine).
+func _older_bag() -> void:
+	var most := 0
+	for u: Dictionary in data["upgrades"]:
+		if level(u["id"]) > 0:
+			most = maxi(most, int(u["cents"][level(u["id"]) - 1]))
+	for t: Dictionary in data["tools"]:
+		if tools.has(t["id"]) and not gifts.has(t["id"]):
+			most = maxi(most, int(t["cents"]))
+	for u: Dictionary in data["upgrades"]:
+		if u["id"] == "bag":
+			owned["bag"] = maxi(level("bag"), u["cents"].filter(func(c: float) -> bool: return int(c) <= most).size())
+	_add_up()
+
+## How many more go in. None while an older farm holds more than the bag is for: nothing is taken from it, and nothing is added.
+func room() -> int:
+	return maxi(0, carry() - corn)
+
+## With a full bag no tool strikes: no plant loses anything, nothing is wasted, and the tool stays ready. The player is told once, and again only for a new press.
+func _no_room(pressed: bool) -> bool:
+	if room() > 0:
+		full_told = false
+		return false
+	if pressed or not full_told:
+		full_told = true
+		_tell("no_room", {})
+	return true
+
+## Which of the plants in reach one use of a tool may strike, nearest to where it lands first (whole cells, and of two as near the one with the
+## smaller number: the same everywhere). A plant that would fall needs a place in the bag. One for which there is none is not struck at all: it stands
+## with the health it had, and what is seen is what happened.
+func fitting(all: Array, middle: int, damage: int) -> Array:
+	var cx := middle % field.grid
+	var cz := middle / field.grid
+	var order := all.map(func(id: int) -> Array: return [(id % field.grid - cx) * (id % field.grid - cx) + (id / field.grid - cz) * (id / field.grid - cz), id])
+	order.sort()
+	var left := room()
+	var out: Array = []
+	for o: Array in order:
+		if field.hp[o[1]] <= damage:
+			if left == 0:
+				continue
+			left -= 1
+		out.append(o[1])
+	return out
+
 ## The one way in which a plant is struck, whatever strikes it. `what` is for the screen: the plant, the first and the number of those struck together.
 func _blow(id: int, what: Dictionary) -> void:
 	if not open_land(id):                          # whatever found it: no plant of a locked region loses anything
 		return
-	if field.hit(id, value(String(what["by"]) + ".damage")):
+	var damage := value(String(what["by"]) + ".damage")
+	if room() == 0 and field.hp[id] <= damage:     # nor one that would fall with no place for its corn (fitting() has left it out already)
+		return
+	if field.hit(id, damage):
 		corn += 1
 		harvested += 1
 		_tell("harvested", what)
+		if corn == carry():
+			_tell("full", {"carry": corn})
 		var k := field.cluster_of[id] - 1
 		if cleared(k):                             # that was its last plant: no other can be, so this is once
 			_find(k, "done")                           # cut from afar and never stood in: what it gave is known now, and not before
@@ -1130,9 +1189,9 @@ func _shoot(pressed: bool) -> bool:
 	return true
 
 ## The rocket: it flies to the plant that is aimed at now, and what it strikes there is decided when it lands.
-func _launch() -> bool:
+func _launch(pressed: bool) -> bool:
 	var to := aimed()
-	if to < 0 or not flying.is_empty():
+	if to < 0 or not flying.is_empty() or _no_room(pressed):
 		return false
 	var from := eye() + Basis.from_euler(Vector3(pitch, yaw, 0.0)) * Vector3(0.16, -0.12, -0.8)
 	var ticks := maxi(6, roundi(place().distance_to(field.centre(to)) / float(data["rocket"]["speed_mps"]) * TICKS_PER_SECOND))
@@ -1148,7 +1207,8 @@ func _fly() -> void:
 		var to := int(flying["to"])
 		var way := float(flying["yaw"])
 		flying = {}                                # it is gone before it strikes: nothing can strike with it twice
-		var all := footprint(to, data["rocket"]["rows"], Vector2(-sin(way), -cos(way))).filter(strikeable)      # what it may strike is asked when it lands, of the land as it is then
+		var all := footprint(to, data["rocket"]["rows"], Vector2(-sin(way), -cos(way))).filter(strikeable)      # what it may strike is asked when it lands, of the land and the bag as they are then
+		all = fitting(all, to, value("rocket.damage"))
 		_tell("blast", {"plant": to, "yaw": way, "of": all.size()})
 		for id: int in all:
 			_blow(id, {"plant": id, "first": to, "of": all.size(), "by": "rocket", "yaw": way})
@@ -1320,6 +1380,8 @@ func from_save(s: Dictionary) -> void:
 	for id: String in tools:
 		if given.get(id) is bool and given[id]:
 			gifts[id] = true
+	if not s.has("pen_at"):
+		_older_bag()
 	if not usable(held):
 		held = "hand"
 	ammo = clampi(ammo, 0, value("gun.shots"))

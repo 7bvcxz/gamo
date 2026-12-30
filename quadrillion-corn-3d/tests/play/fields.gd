@@ -23,6 +23,7 @@ func run() -> void:
 	root.add_child(main)
 	await process_frame
 	h = Hands.new(self, main, out)
+	h.big_bag()
 	var r: RefCounted = main.rules
 	var f: RefCounted = r.field
 	h.note("begin", {"plants": f.hp.size() - f.hp.count(0), "fields": f.clusters.size(), "nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT)})

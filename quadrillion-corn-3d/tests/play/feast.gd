@@ -50,6 +50,7 @@ func run() -> void:
 	root.add_child(main)
 	await process_frame
 	h = Hands.new(self, main, OS.get_environment("PLAY_OUT"))
+	h.big_bag()
 	main.set_qa(true)
 	await h.ticks(5)
 	h.button(true)

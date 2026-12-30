@@ -1,0 +1,380 @@
+{
+ "kind": "scripted hands, a new farm from the title, nothing given, fifteen minutes; seconds of the game's own clock. No person played.",
+ "sittings": {
+  "the demo: quick hands that buy everything and take every tool": {
+   "first_sale_s": 39.9,
+   "hand_s": 40.7,
+   "bag_s": [
+    62.0,
+    254.5,
+    350.8,
+    492.2,
+    729.8
+   ],
+   "out_of_the_enclosure_s": 181.7,
+   "longest_without_a_purchase_s": 80,
+   "marks": [
+    {
+     "at_s": 90,
+     "corn_cut": 36,
+     "dollars_earned": 30.0,
+     "machine_visits": 3,
+     "sale_visits": 3,
+     "bag_holds": 25,
+     "bag_full_s": 6,
+     "upgrade_levels": 5
+    },
+    {
+     "at_s": 180,
+     "corn_cut": 100,
+     "dollars_earned": 84.0,
+     "machine_visits": 7,
+     "sale_visits": 7,
+     "bag_holds": 25,
+     "bag_full_s": 6,
+     "upgrade_levels": 9
+    },
+    {
+     "at_s": 300,
+     "corn_cut": 195,
+     "dollars_earned": 150.0,
+     "machine_visits": 10,
+     "sale_visits": 10,
+     "bag_holds": 50,
+     "bag_full_s": 6,
+     "upgrade_levels": 12
+    },
+    {
+     "at_s": 900,
+     "corn_cut": 2960,
+     "dollars_earned": 3056.0,
+     "machine_visits": 29,
+     "sale_visits": 26,
+     "bag_holds": 500,
+     "bag_full_s": 38,
+     "upgrade_levels": 28
+    }
+   ]
+  },
+  "the same with a bag without a bound, as until 0.1.11": {
+   "first_sale_s": 40.5,
+   "hand_s": 41.3,
+   "bag_s": [
+    62.5,
+    256.1,
+    352.6,
+    483.2,
+    711.7
+   ],
+   "out_of_the_enclosure_s": 183.3,
+   "longest_without_a_purchase_s": 81,
+   "marks": [
+    {
+     "at_s": 90,
+     "corn_cut": 36,
+     "dollars_earned": 30.0,
+     "machine_visits": 3,
+     "sale_visits": 3,
+     "bag_holds": 1000015,
+     "bag_full_s": 0,
+     "upgrade_levels": 5
+    },
+    {
+     "at_s": 180,
+     "corn_cut": 100,
+     "dollars_earned": 84.0,
+     "machine_visits": 7,
+     "sale_visits": 7,
+     "bag_holds": 1000015,
+     "bag_full_s": 0,
+     "upgrade_levels": 9
+    },
+    {
+     "at_s": 300,
+     "corn_cut": 195,
+     "dollars_earned": 150.0,
+     "machine_visits": 10,
+     "sale_visits": 10,
+     "bag_holds": 1000040,
+     "bag_full_s": 0,
+     "upgrade_levels": 12
+    },
+    {
+     "at_s": 900,
+     "corn_cut": 3065,
+     "dollars_earned": 3068.0,
+     "machine_visits": 27,
+     "sale_visits": 26,
+     "bag_holds": 1000490,
+     "bag_full_s": 0,
+     "upgrade_levels": 28
+    }
+   ]
+  },
+  "the same, and the bag is never bought": {
+   "first_sale_s": 40.5,
+   "hand_s": 41.3,
+   "bag_s": [],
+   "out_of_the_enclosure_s": 192.2,
+   "longest_without_a_purchase_s": 151,
+   "marks": [
+    {
+     "at_s": 90,
+     "corn_cut": 36,
+     "dollars_earned": 30.0,
+     "machine_visits": 3,
+     "sale_visits": 3,
+     "bag_holds": 10,
+     "bag_full_s": 10,
+     "upgrade_levels": 4
+    },
+    {
+     "at_s": 180,
+     "corn_cut": 90,
+     "dollars_earned": 95.0,
+     "machine_visits": 9,
+     "sale_visits": 8,
+     "bag_holds": 10,
+     "bag_full_s": 24,
+     "upgrade_levels": 8
+    },
+    {
+     "at_s": 300,
+     "corn_cut": 130,
+     "dollars_earned": 128.0,
+     "machine_visits": 12,
+     "sale_visits": 10,
+     "bag_holds": 10,
+     "bag_full_s": 34,
+     "upgrade_levels": 10
+    },
+    {
+     "at_s": 900,
+     "corn_cut": 550,
+     "dollars_earned": 518.0,
+     "machine_visits": 55,
+     "sale_visits": 16,
+     "bag_holds": 10,
+     "bag_full_s": 293,
+     "upgrade_levels": 16
+    }
+   ]
+  },
+  "only the hand": {
+   "first_sale_s": 40.5,
+   "hand_s": 41.3,
+   "bag_s": [
+    62.5,
+    239.1,
+    383.8,
+    684.0
+   ],
+   "out_of_the_enclosure_s": 183.3,
+   "longest_without_a_purchase_s": 111,
+   "marks": [
+    {
+     "at_s": 90,
+     "corn_cut": 36,
+     "dollars_earned": 30.0,
+     "machine_visits": 3,
+     "sale_visits": 3,
+     "bag_holds": 25,
+     "bag_full_s": 6,
+     "upgrade_levels": 5
+    },
+    {
+     "at_s": 180,
+     "corn_cut": 100,
+     "dollars_earned": 84.0,
+     "machine_visits": 7,
+     "sale_visits": 7,
+     "bag_holds": 25,
+     "bag_full_s": 6,
+     "upgrade_levels": 9
+    },
+    {
+     "at_s": 300,
+     "corn_cut": 160,
+     "dollars_earned": 150.0,
+     "machine_visits": 10,
+     "sale_visits": 10,
+     "bag_holds": 50,
+     "bag_full_s": 6,
+     "upgrade_levels": 12
+    },
+    {
+     "at_s": 900,
+     "corn_cut": 989,
+     "dollars_earned": 1091.0,
+     "machine_visits": 22,
+     "sale_visits": 20,
+     "bag_holds": 250,
+     "bag_full_s": 20,
+     "upgrade_levels": 22
+    }
+   ]
+  },
+  "the game as it would be sold (tools as tagged)": {
+   "first_sale_s": 40.5,
+   "hand_s": 41.3,
+   "bag_s": [
+    62.5,
+    239.1,
+    384.0,
+    718.4
+   ],
+   "out_of_the_enclosure_s": 183.3,
+   "longest_without_a_purchase_s": 74,
+   "marks": [
+    {
+     "at_s": 90,
+     "corn_cut": 36,
+     "dollars_earned": 30.0,
+     "machine_visits": 3,
+     "sale_visits": 3,
+     "bag_holds": 25,
+     "bag_full_s": 6,
+     "upgrade_levels": 5
+    },
+    {
+     "at_s": 180,
+     "corn_cut": 100,
+     "dollars_earned": 84.0,
+     "machine_visits": 7,
+     "sale_visits": 7,
+     "bag_holds": 25,
+     "bag_full_s": 6,
+     "upgrade_levels": 9
+    },
+    {
+     "at_s": 300,
+     "corn_cut": 160,
+     "dollars_earned": 150.0,
+     "machine_visits": 10,
+     "sale_visits": 10,
+     "bag_holds": 50,
+     "bag_full_s": 6,
+     "upgrade_levels": 12
+    },
+    {
+     "at_s": 900,
+     "corn_cut": 1118,
+     "dollars_earned": 1151.0,
+     "machine_visits": 22,
+     "sale_visits": 21,
+     "bag_holds": 250,
+     "bag_full_s": 19,
+     "upgrade_levels": 22
+    }
+   ]
+  },
+  "the demo, slow hands": {
+   "first_sale_s": 44.5,
+   "hand_s": 46.3,
+   "bag_s": [
+    73.6,
+    331.9,
+    458.0,
+    636.1
+   ],
+   "out_of_the_enclosure_s": 238.2,
+   "longest_without_a_purchase_s": 99,
+   "marks": [
+    {
+     "at_s": 90,
+     "corn_cut": 30,
+     "dollars_earned": 20.0,
+     "machine_visits": 2,
+     "sale_visits": 2,
+     "bag_holds": 25,
+     "bag_full_s": 10,
+     "upgrade_levels": 4
+    },
+    {
+     "at_s": 180,
+     "corn_cut": 71,
+     "dollars_earned": 51.0,
+     "machine_visits": 6,
+     "sale_visits": 5,
+     "bag_holds": 25,
+     "bag_full_s": 10,
+     "upgrade_levels": 7
+    },
+    {
+     "at_s": 300,
+     "corn_cut": 100,
+     "dollars_earned": 84.0,
+     "machine_visits": 7,
+     "sale_visits": 7,
+     "bag_holds": 25,
+     "bag_full_s": 10,
+     "upgrade_levels": 9
+    },
+    {
+     "at_s": 900,
+     "corn_cut": 1690,
+     "dollars_earned": 1755.0,
+     "machine_visits": 25,
+     "sale_visits": 23,
+     "bag_holds": 250,
+     "bag_full_s": 42,
+     "upgrade_levels": 25
+    }
+   ]
+  },
+  "tools as tagged, slow hands": {
+   "first_sale_s": 44.5,
+   "hand_s": 46.3,
+   "bag_s": [
+    73.6,
+    306.2,
+    483.4,
+    874.1
+   ],
+   "out_of_the_enclosure_s": 238.2,
+   "longest_without_a_purchase_s": 90,
+   "marks": [
+    {
+     "at_s": 90,
+     "corn_cut": 30,
+     "dollars_earned": 20.0,
+     "machine_visits": 2,
+     "sale_visits": 2,
+     "bag_holds": 25,
+     "bag_full_s": 10,
+     "upgrade_levels": 4
+    },
+    {
+     "at_s": 180,
+     "corn_cut": 71,
+     "dollars_earned": 51.0,
+     "machine_visits": 6,
+     "sale_visits": 5,
+     "bag_holds": 25,
+     "bag_full_s": 10,
+     "upgrade_levels": 7
+    },
+    {
+     "at_s": 300,
+     "corn_cut": 100,
+     "dollars_earned": 84.0,
+     "machine_visits": 7,
+     "sale_visits": 7,
+     "bag_holds": 25,
+     "bag_full_s": 10,
+     "upgrade_levels": 9
+    },
+    {
+     "at_s": 900,
+     "corn_cut": 796,
+     "dollars_earned": 863.0,
+     "machine_visits": 20,
+     "sale_visits": 19,
+     "bag_holds": 250,
+     "bag_full_s": 28,
+     "upgrade_levels": 20
+    }
+   ]
+  }
+ }
+}

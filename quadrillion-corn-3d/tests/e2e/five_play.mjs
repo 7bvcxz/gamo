@@ -83,6 +83,8 @@ export async function five(io, { seconds = 300, tool = 'rocket', until = '' } = 
     return false;
   };
   const tap = async (x, y) => { const f = id++; await put(f, x, y); await wait(70); await lift(f); };
+  const bag = data.upgrades.find((u) => u.id === 'bag');
+  const holds = () => data.player.carry + bag.adds['player.carry'].slice(0, s.owned?.bag || 0).reduce((a, n) => a + n, 0);      // rules.gd carry()
   const lanes = { yard: 0.9, west: -5.5, east: 4.4 };
   // the last place is well inside what each building reaches (2.6 m, 2.8 m): a thumb that is told where it is four times a second stops up to half a metre off,
   // and a place at the rim (as the first one here was) leaves it standing outside, the popcorn in the tray for good
@@ -97,8 +99,11 @@ export async function five(io, { seconds = 300, tool = 'rocket', until = '' } = 
   { const off = await to_stall(); ok(off < 1.6, `and round to the stall (${off.toFixed(1)} m off)`); }
   await tick(); note('sale'); ok(num(s.cents) === 1000 && s.guide === 5 && s.sold === 1, `one popcorn sold for exactly $10 (${num(s.cents) / 100})`);
   await wait(1200); await tap(W - 14 - 46, 72 + 46); await wait(900);
-  await tap(W / 2, 106 + (H - 122) / 2); await wait(1200); await tick();      // the hand alone is in the middle of the page (upgrades.gd _fit)
-  note('hand'); ok(s.owned.hand === 1 && num(s.cents) === 500 && s.guide === 6, `the hand is bought for $5: all six of the first run are done (${JSON.stringify(s.owned)})`);
+  // the page has two nodes, the bag above the hand: where they are is upgrades.gd _fit. The bag first: with the hand the page grows, and the nodes move
+  { const big = Math.min(1.25, (H - 122) / (304 + 176)), y = 106 + (H - 122) / 2 + 130 * big; await shot('five_02a_two_to_buy');
+    await tap(W / 2, y - 304 * big); await wait(700); await tick(); ok(s.owned.bag === 1 && num(s.cents) === 500 && holds() === 25, `the bag for $5: it holds ${holds()} (${JSON.stringify(s.owned)})`);
+    await tap(W / 2, y); await wait(1200); await tick(); }
+  note('hand'); ok(s.owned.hand === 1 && num(s.cents) === 0 && s.guide === 6, `the hand is bought with the other $5: all six of the first run are done (${JSON.stringify(s.owned)})`);
   await shot('five_02_hand_bought'); await tap(W - 58, 58); await wait(700);
 
   // ---- 2b. the enclosure (Step 32) -------------------------------------------------------------------------------------------------------------
@@ -106,14 +111,19 @@ export async function five(io, { seconds = 300, tool = 'rocket', until = '' } = 
   // a step on whenever the plant before the eyes is gone
   const stands = () => { const b = Buffer.from(s.fields.f00.bytes, 'base64'); return [...zlib.zstdDecompressSync(b.subarray(8, 8 + b.readUInt32LE(4)))].map((hp, i) => [hp, PLANT(i)]).filter(([hp]) => hp > 0).map(([, p]) => p); };
   if (s.pen_at === -1) {
-    await turn(0); let thin = false;
+    await turn(0); let thin = false, trips = 0;
     for (const from = Date.now(); s.harvested < 100 && Date.now() - from < 900000;) {
       const up = stands(); if (!up.length) break;
       const x = up.reduce((a, p) => (Math.abs(p[0] - where(s)[0]) < Math.abs(a - where(s)[0]) ? p[0] : a), 99);
       const column = up.filter((p) => p[0] === x).sort((a, b) => b[1] - a[1]), south = column[0][1];
       await walk([where(s)[0], lanes.yard]); await walk([x, lanes.yard], 0.25);
-      const b = id++; await put(b, ...strike);                       // the striking thumb rests on its button for the whole column; the other one steps on when a plant is gone
+      let b = id++; await put(b, ...strike);                       // the striking thumb rests on its button for the whole column; the other one steps on when a plant is gone
       for (const [, z] of column) {
+        if (s.corn >= holds()) {                                     // full (#266): out of the column, to the machine and back
+          await lift(b); trips++; if (trips === 1) { await wait(300); await shot('five_02b_the_bag_is_full'); }
+          await walk([where(s)[0], lanes.yard]); await to_machine(); await tick(); ok(s.corn < 10, `a full bag to the machine: ${s.corn} are left in it`);
+          await walk([lanes.west, lanes.yard]); await walk([x, lanes.yard], 0.25); await turn(0); b = id++; await put(b, ...strike);
+        }
         await walk([x, z + 1.05], 0.22, 8000);
         for (const t = Date.now(); Date.now() - t < 20000 && stands().some((p) => p[0] === x && p[1] === z);) { await wait(120); await tick(); }
       }
@@ -121,7 +131,7 @@ export async function five(io, { seconds = 300, tool = 'rocket', until = '' } = 
       if (!thin && s.harvested >= 60) { thin = true; await shot('five_02b_the_field_grows_thin'); }
       say('column', { x, from: south, cut: s.harvested, left_of_the_field: stands().length, game_s: +((s.tick - t0) / 60).toFixed(1) });
     }
-    note('field done'); ok(s.harvested === 100 && s.pen_at === -1 && stands().length === 0, `the whole hundred by two thumbs, and the enclosure stands (${s.harvested})`);
+    note('field done'); ok(s.harvested === 100 && s.pen_at === -1 && stands().length === 0, `the whole hundred by two thumbs, and the enclosure stands (${s.harvested}, ${trips} times to the machine with a full bag)`);
     await wait(1100); await shot('five_02c_the_key'); await wait(2200);
     await walk([where(s)[0], lanes.yard]); await walk([0, lanes.yard]); const off = await walk([0, GATE + 1.6], 0.4); await turn(0);
     await wait(300); await shot('five_02d_before_the_gate'); note('at the gate'); ok(off < 1.0 && s.pen_at === -1, `before the gate, which waits for a press (${off.toFixed(2)} m off)`);
@@ -149,7 +159,7 @@ export async function five(io, { seconds = 300, tool = 'rocket', until = '' } = 
   while (left() > 45) {
     const had = s.harvested; const a = id++, b = id++;
     await turn(0); await put(a, ...stick); await put(a, stick[0], stick[1] - 60); await put(b, ...strike);
-    for (const from = Date.now(); Date.now() - from < 14000 && s.harvested - had < 150 && left() > 40;) { await wait(250); await tick(); if (s.harvested - had >= 30) await put(a, ...stick); }
+    for (const from = Date.now(); Date.now() - from < 14000 && s.corn < holds() && left() > 40;) { await wait(250); await tick(); if (s.harvested - had >= 30) await put(a, ...stick); }
     await lift(a); await lift(b); await tick();
     if (rounds === 0) { note('large harvest'); await shot('five_04_harvest'); }
     await to_machine();
@@ -164,6 +174,6 @@ export async function five(io, { seconds = 300, tool = 'rocket', until = '' } = 
   const end = await head();
   // what is asked is that the whole round was gone twice after the first run, and not how much was cut: these thumbs walk slowly (they are told where they are four times a second)
   ok(rounds >= 2 && s.harvested >= 60 && s.sold >= 5, `in five minutes: ${s.harvested} plants cut, ${s.made} popcorn made, ${s.sold} sold, $${num(s.cents) / 100} in the purse, ${rounds} rounds of harvest, machine and stall after the first run`);
-  ok(s.made * 10 + s.hopper + s.corn <= s.harvested && num(s.cents) === 500 + (s.sold - 1) * 1000, `the books are whole: ten corn a popcorn and $10 a popcorn, to the cent (${s.made} made of ${s.harvested} corn, ${s.sold} sold)`);
+  ok(s.made * 10 + s.hopper + s.corn <= s.harvested && num(s.cents) === (s.sold - 1) * 1000, `the books are whole: ten corn a popcorn and $10 a popcorn, to the cent (${s.made} made of ${s.harvested} corn, ${s.sold} sold)`);
   return { firsts_game_s: at, marks, rounds, radians_per_unit: +per.toFixed(5), end: { harvested: s.harvested, made: s.made, sold: s.sold, dollars: num(s.cents) / 100, corn_waiting: s.corn + s.hopper, popcorn_unsold: s.tray + s.popcorn, tools: Object.keys(s.tools ?? {}), yaw: +end[0].toFixed(3), game_s: Math.round((s.tick - t0) / 60), wall_s: Math.round((Date.now() - began) / 1000) } };
 }

@@ -35,14 +35,14 @@ const button = [W - 14 - 46, 72 + 46], out_of_it = [W - 58, 58], struck = s.stru
 await tap([W * 0.4, H * 0.3]); await g.page.waitForTimeout(300);               // the first finger brings the thumbs' buttons
 await tap(button); await g.page.waitForTimeout(900);
 await g.page.screenshot({ path: `${out}/01_the_hand_alone.png` });
-await tap(place(['hand'])('hand')); await g.page.waitForTimeout(2500);
+await tap(place(['hand', 'bag'])('hand')); await g.page.waitForTimeout(2500);
 s = await flush(g.page);
 ok(s.owned.hand === 1 && num(s.cents) === 1000, `a thumb buys the hand for $5 once (${num(s.cents)}, ${JSON.stringify(s.owned)})`);
 await g.page.screenshot({ path: `${out}/02_four_branches.png` });
-await tap(place(['hand', 'quick', 'wide', 'kettle', 'purse'])('kettle')); await g.page.waitForTimeout(3000);
+await tap(place(['hand', 'bag', 'quick', 'wide', 'kettle', 'purse'])('kettle')); await g.page.waitForTimeout(3000);
 s = await flush(g.page);
 ok(s.owned.kettle === 1 && num(s.cents) === 200, `and the kettle for $8 (${num(s.cents)}, ${JSON.stringify(s.owned)})`);
-const seen = place(['hand', 'quick', 'wide', 'kettle', 'purse', 'yield', 'pots']);
+const seen = place(['hand', 'bag', 'quick', 'wide', 'kettle', 'purse', 'yield', 'pots']);
 await tap(seen('yield')); await g.page.waitForTimeout(600);
 s = await flush(g.page);
 ok(!s.owned.yield && num(s.cents) === 200, 'what costs more than there is stays');

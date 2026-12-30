@@ -67,18 +67,31 @@ func run() -> void:
 	await shot("02_sold")
 	await think()
 	ok(await h.buy("hand") and r.level("hand") == 1 and r.cents == 500, "the hand for $5")
+	ok(await h.buy("bag") and r.carry() == 25 and r.cents == 0, "and the bag for the other $5: it holds 25 (#266)")
 	await h.close_page()
 	mark("first_upgrade")
 	var k: int = r.pen_field()
 	var shown := false
+	var trips := 0
 	while not r.cleared(k) and r.tick < 20 * 3600:      # the rest of the field, with the button held, as anybody would
-		if not await h.cut_until(r.corn + 1, 900):
+		if r.room() == 0:                                     # full: to the machine and back. Nobody has to wait there, or sell
+			if trips == 0:
+				await h.ticks(20)
+				await shot("02b_the_bag_is_full")
+			trips += 1
+			await think()
+			if not await h.go(spot("machine"), 2.3) or r.room() == 0:
+				break
+			await think()
+			if not await h.go(r.field.centre(h.nearest_plant(r.place())), 2.0, 2400, true):
+				break
+		if not await h.cut_more(1):
 			break
 		if not shown and r.field.cut[k] >= 60:
 			shown = true
 			await shot("03_the_field_grows_thin")
 	h.let_go()
-	ok(r.cleared(k) and r.pen_key() and r.penned(), "all 100 are cut, and the key is there")
+	ok(r.cleared(k) and r.pen_key() and r.penned(), "all 100 are cut, and the key is there (%d times to the machine with a full bag)" % trips)
 	mark("field_done")
 	await h.ticks(70)
 	await shot("04_the_key")
@@ -86,8 +99,7 @@ func run() -> void:
 	ok(main.hud.keys.held_box.size.x > 0.0, "it is on the glass")
 	var gate: Vector2 = r.pen["gate"]["at"]
 	ok(await h.go(gate + Vector2(0, 1.5), 0.6), "to the gate")
-	while not h.turn_to(gate, 1.1):
-		await physics_frame
+	await h.face(gate, 1.1)
 	await h.ticks(4)
 	ok(r.pen_faced() and main.hud.turn.visible, "it is faced, and the glass shows the key and a press")
 	var hole: Vector2 = main.view.camera.unproject_position(Vector3(gate.x, 1.2, gate.y)) * main.hud.size / Vector2(root.size)
@@ -121,7 +133,7 @@ func run() -> void:
 	await h.ticks(20)
 	ok(await h.play(), "to the title, and on with the same farm")
 	r = main.rules
-	ok(not r.shut_in() and not r.pen_key() and r.keys_held() == 1 and r.level("hand") == 1, "the enclosure is gone for good, and everything else is as it was")
+	ok(not r.shut_in() and not r.pen_key() and r.keys_held() == 1 and r.level("hand") == 1 and r.carry() == 25, "the enclosure is gone for good, and everything else is as it was")
 	ok(await h.go(Vector2(0, 7.0), 0.6), "and the house can be walked into")
 	await shot("09_in_the_house")
 	h.write(OS.get_environment("PLAY_OUT") + "/pen%s.json" % ("_slow" if OS.get_environment("HANDS") == "slow" else ""), {"kind": "scripted hands, a new farm from the title, nothing given", "seconds_of_the_game": at, "walked_m": snappedf(r.walked, 1.0), "failures": failures})

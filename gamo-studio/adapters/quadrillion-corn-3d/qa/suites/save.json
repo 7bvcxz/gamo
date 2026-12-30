@@ -80,10 +80,10 @@
       "with": {
         "scenario": "first-enclosure",
         "checkpoints": [
-          18900,
-          19060
+          23150,
+          23290
         ],
-        "until": 19250
+        "until": 23500
       }
     }
   ]

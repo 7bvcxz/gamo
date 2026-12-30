@@ -96,7 +96,10 @@ func one(n: int, old: Dictionary, all: Array) -> void:
 	var r: RefCounted = main.rules
 	ok(not main.titled and r.plan != null and r.carried == "rings", "save %d is gone on with: in the world of regions, carried from the world of two rings" % n)
 	ok(hist(r) == hist(was) and r.field.hp.count(0) == r.field.hp.size() - (62100 - Array(was.field.cut).reduce(func(a: int, b: int) -> int: return a + b, 0)), "  every field has as many plants standing, struck and cut as it had (%d cut in all), and no plant is anywhere else" % Array(was.field.cut).reduce(func(a: int, b: int) -> int: return a + b, 0))
-	ok(r.cents == was.cents and r.corn == was.corn and r.popcorn == was.popcorn and r.tools == was.tools and r.gifts == was.gifts and r.held == was.held and r.owned == was.owned and r.guide == (was.guide if was.guide < 6 else r.asks.size()) and not r.shut_in() and r.tick >= was.tick and r.tick <= was.tick + 12 and r.harvested == was.harvested, "  money ($%d), the bags, the tools (%s), the upgrades, the first run (%d of 6), the clock and the count are what they were" % [was.cents / 100, was.tools.keys(), was.guide])
+	var bought: Dictionary = r.owned.duplicate()
+	bought.erase("bag")
+	ok(r.level("bag") == [1, 2, 8][n - 1], "  the bag it would have had, for nothing (#266): it holds %d" % r.carry())
+	ok(r.cents == was.cents and r.corn == was.corn and r.popcorn == was.popcorn and r.tools == was.tools and r.gifts == was.gifts and r.held == was.held and bought == was.owned and r.guide == (was.guide if was.guide < 6 else r.asks.size()) and not r.shut_in() and r.tick >= was.tick and r.tick <= was.tick + 12 and r.harvested == was.harvested, "  money ($%d), the bags, the tools (%s), the upgrades, the first run (%d of 6), the clock and the count are what they were" % [was.cents / 100, was.tools.keys(), was.guide])
 	ok(r.lasting == was.lasting and r.gives == was.gives, "  what was given for good is given, once (%s), and every field gives what it gave: an old farm is not dealt anew" % [r.lasting])
 	var done_now: Array = range(r.field.clusters.size()).filter(r.cleared).map(func(k: int) -> String: return r.field.clusters[k]["id"])
 	var points: int = (old["whole"] as Array).size()

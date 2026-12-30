@@ -50,9 +50,17 @@
       "look_key_dps",
       "pitch_max_deg",
       "walk_pct",
-      "harvest_pct"
+      "harvest_pct",
+      "carry"
      ],
      "properties": {
+      "carry": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 1000000000,
+       "x-role": "balance",
+       "x-unit": "corn the bag holds"
+      },
       "walk_mps": {
        "type": "number",
        "minimum": 0.5,

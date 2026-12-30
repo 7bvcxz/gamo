@@ -7,7 +7,7 @@ const SCENARIO := "res://../gamo-studio/adapters/quadrillion-corn-3d/scenarios/f
 ## PLAN=enclosure writes the other one, first-enclosure: the same beginning, and then the whole hundred, the key, the gate, and out (#265).
 const PEN := "res://../gamo-studio/adapters/quadrillion-corn-3d/scenarios/first-enclosure.json"
 var all_of_it := OS.get_environment("PLAN") == "enclosure"
-var LAST := 20000 if all_of_it else 4200
+var LAST := 40000 if all_of_it else 4200
 const KEYS := {"W": Vector2(0, 1), "S": Vector2(0, -1), "A": Vector2(-1, 0), "D": Vector2(1, 0)}
 
 var r := Rules.new()
@@ -35,12 +35,21 @@ func _initialize() -> void:
 				if r.pen_key():
 					stage = "gate"
 					route = [r.pen["gate"]["at"] + Vector2(0, 1.7)]
+				elif r.room() == 0:                       # these hands buy nothing: ten at a time to the machine (#266)
+					stage = "trip"
+					route = [Vector2(r.pos.x, YARD), Vector2(WEST, YARD), Vector2(WEST, float(r.data["machine"]["z"]) + 1.6)]
 				elif not route.is_empty():
 					_go(hold, route[0], 0.2)
 				elif r.aimed() >= 0:
 					hold["F"] = true
 				else:
 					_go(hold, r.field.centre(_nearest()), 1.0)
+			"trip":
+				if r.room() > 0:
+					stage = "cut"
+					route = [Vector2(WEST, YARD), Vector2(float(r.data["spawn"]["x"]), YARD)]
+				elif not route.is_empty():
+					_go(hold, route[0], 0.2)
 			"gate":
 				if not route.is_empty():
 					_go(hold, route[0], 0.2)

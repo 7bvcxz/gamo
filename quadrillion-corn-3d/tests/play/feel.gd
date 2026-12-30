@@ -34,6 +34,7 @@ func run() -> void:
 	root.add_child(main)
 	await process_frame
 	h = Hands.new(self, main, OS.get_environment("PLAY_OUT"))
+	h.big_bag()
 	var r: RefCounted = main.rules
 	if root.size.x == 1280:
 		await blows(r)

@@ -135,5 +135,7 @@ def main():
             parts.append((at + 0.09, mul(tone(a, b, n), w, 0.16)))      # and its echo at the edge of the wood
         save(f"bird_{k + 1}", mix(0.95, *parts))
     wind()
+    r = random.Random(1300)                  # the bag is full: two pats on a stuffed sack, and the dry husks in it settle
+    save("brim", mix(0.44, *[(t, mul(tone(f, f * 0.72, n_of(0.12), 0.6), fall(n_of(0.12), 0.003, 0.030), 1.1)) for t, f in [(0.0, 196), (0.13, 262)]], (0.03, [0.55 * v for v in rustle(r, 0.30, 700, 3000, 60)])))
     save("tap", mix(0.05, (0, mul(tone(880, 700, n_of(0.045)), fall(n_of(0.045), 0.001, 0.010)))))
 if __name__ == "__main__": main()
