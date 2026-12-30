@@ -47,7 +47,7 @@ func old_farm(n: int) -> Dictionary:
 	r.tools = [{}, {"rake": true, "vacuum": true}, {"rake": true, "vacuum": true, "gun": true, "rocket": true}][n - 1]
 	r.gifts = r.tools.duplicate()
 	r.held = ["hand", "vacuum", "rocket"][n - 1]
-	r.owned = [{"hand": 1}, {"hand": 1, "quick": 2, "feet": 1}, {"hand": 1, "quick": 6, "wide": 2, "feet": 3, "yield": 2, "purse": 4}][n - 1]
+	r.owned = [{"hand": 1}, {"hand": 1, "quick": 2, "feet": 1}, {"hand": 1, "quick": 6, "wide": 2, "feet": 3, "yield": 2, "purse": 4, "grip": 1}][n - 1]
 	r._add_up()
 	r.guide = [3, 6, 6][n - 1]
 	r.tick = 60000 * n
@@ -56,6 +56,7 @@ func old_farm(n: int) -> Dictionary:
 	var save: Dictionary = Save.plain(r.to_save())
 	for newer: String in ["ledger", "found", "gives", "pen_at"]:
 		save.erase(newer)                              # 0.1.10 wrote none of these
+	save["econ"] = 2                                 # and this for the rules of money: one "grip" was the hand's, the rake's and the vacuum's (#268)
 	var body := JSON.stringify(save, "", true, true)
 	return {"rules": r, "text": "{\"schema\":4,\"sum\":\"" + body.md5_text() + "\",\"at\":" + str(1766000000 + n) + ",\"rules\":" + body + "}", "whole": whole, "half": half}
 
@@ -97,6 +98,9 @@ func one(n: int, old: Dictionary, all: Array) -> void:
 	ok(not main.titled and r.plan != null and r.carried == "rings", "save %d is gone on with: in the world of regions, carried from the world of two rings" % n)
 	ok(hist(r) == hist(was) and r.field.hp.count(0) == r.field.hp.size() - (62100 - Array(was.field.cut).reduce(func(a: int, b: int) -> int: return a + b, 0)), "  every field has as many plants standing, struck and cut as it had (%d cut in all), and no plant is anywhere else" % Array(was.field.cut).reduce(func(a: int, b: int) -> int: return a + b, 0))
 	var bought: Dictionary = r.owned.duplicate()
+	ok(int(bought.get("fist", 0)) == int(was.owned.get("grip", 0)) and int(bought.get("nozzle", 0)) == int(was.owned.get("grip", 0)) and r.value("hand.damage") == (100 if was.owned.has("grip") else 50) and r.value("rake.damage") == r.value("vacuum.damage") and r.value("rake.damage") == (50 if was.owned.has("grip") else 40), "slot %d: the strong grip is a strong hand, rake and vacuum, for who had it" % n)
+	bought.erase("fist")
+	bought.erase("nozzle")
 	bought.erase("bag")
 	ok(r.level("bag") == [1, 2, 8][n - 1], "  the bag it would have had, for nothing (#266): it holds %d" % r.carry())
 	ok(r.cents == was.cents and r.corn == was.corn and r.popcorn == was.popcorn and r.tools == was.tools and r.gifts == was.gifts and r.held == was.held and bought == was.owned and r.guide == (was.guide if was.guide < 6 else r.asks.size()) and not r.shut_in() and r.tick >= was.tick and r.tick <= was.tick + 12 and r.harvested == was.harvested, "  money ($%d), the bags, the tools (%s), the upgrades, the first run (%d of 6), the clock and the count are what they were" % [was.cents / 100, was.tools.keys(), was.guide])

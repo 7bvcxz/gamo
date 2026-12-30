@@ -11,6 +11,8 @@ export const page = (data, W, H) => {
   };
   // the middle of a node, with these on the page
   const node = (id, ids) => { const f = fit(ids), [x, y] = at(by(id)); return [f.x + x * f.big, f.y + y * f.big]; };
+  // the middle of a tab. Six of them fit between the money and the way out on every glass the browser tests use (_place_tabs)
+  const tab = (id) => { const t = data.tabs.filter((x) => !x.when).map((x) => x.id), side = Math.min(88, (W - 460) / t.length - 8); return [(W - t.length * (side + 8) + 8) / 2 + t.indexOf(id) * (side + 8) + side / 2, 14 + side / 2]; };
   // the middle of the button on its card
   const button = (id, ids) => {
     const { big } = fit(ids), [x, y] = node(id, ids), gx = Math.max(52 * big + 16, 92 * big), gy = 104 * 0.3 * big, w = 400, h = 236;
@@ -22,5 +24,5 @@ export const page = (data, W, H) => {
     to ??= [Math.max(room.x, Math.min(room.x + room.w - w, x < W / 2 ? x + gx : x - gx - w)), Math.max(room.y, Math.min(room.y + room.h - h, y - gy))];
     return [to[0] + 200, to[1] + 136 + 43];
   };
-  return { node, button };
+  return { node, button, tab };
 };

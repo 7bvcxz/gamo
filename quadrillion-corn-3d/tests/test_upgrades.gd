@@ -10,11 +10,12 @@ func run() -> void:
 	whole_tree()
 	effects()
 	await page()
+	await turning()
 	await fits()
 	main.queue_free()
 	await create_timer(0.4).timeout
-	print("%s upgrades (%d checks)" % ["PASS" if failures == 0 and checks >= 53 else "FAILED", checks])
-	quit(mini(failures, 100) if checks >= 53 else 99)
+	print("%s upgrades (%d checks)" % ["PASS" if failures == 0 and checks >= 90 else "FAILED", checks])
+	quit(mini(failures, 100) if checks >= 90 else 99)
 
 func fresh() -> RefCounted:
 	var r: RefCounted = load("res://src/rules.gd").new()
@@ -48,11 +49,12 @@ func money_rules() -> void:
 		step(r, {"buy": id})
 	ok(r.cents == 1000000 and r.owned.is_empty(), "what is not shown is not for sale, not even for one who knows its name")
 	step(r, {"buy": "hand"})
-	ok(shown(r) == ["hand", "bag", "quick", "wide", "kettle", "purse"], "the hand opens four: %s" % [shown(r)])
+	ok(shown(r) == ["hand", "wide", "fist", "bag"], "the hand opens two of its own, and nothing on another page: %s" % [shown(r)])
+	step(r, {"buy": "bag"})
+	ok(shown(r) == ["hand", "wide", "fist", "bag", "quick", "kettle", "purse"], "the bag opens three: %s" % [shown(r)])
 	step(r, {"buy": "quick"})
-	ok(shown(r).size() == 7 and r.shown("feet") and not r.shown("grip"), "the next one opens one more, and not what wants two of it")
+	ok(shown(r).size() == 8 and r.shown("feet") and not r.shown("yield"), "the next one opens one more, and not what wants another one")
 	step(r, {"buy": "quick"})
-	ok(r.shown("grip"), "and the second of it opens that as well")
 	var again := fresh()
 	again.from_save(r.to_save())
 	ok(again.owned == r.owned and again.extra == r.extra and again.value("player.harvest_pct") == 130, "a save brings them back with what they do")
@@ -60,18 +62,19 @@ func money_rules() -> void:
 	odd["owned"] = {"hand": 99, "quick": -3, "gone": 2, "kettle": "x"}
 	again = fresh()
 	again.from_save(odd)
-	ok(again.owned == {"hand": 1, "quick": 0} and again.value("hand.damage") == 50, "a save with nonsense in it gives no more than there is: %s" % [again.owned])
+	ok(again.owned == {"hand": 1, "quick": 0} and not again.shown("quick") and again.value("hand.damage") == 50, "a save with nonsense in it gives no more than there is: %s" % [again.owned])
 
 ## Everything there is can be reached and paid, and every single step changes a number of the game.
 func whole_tree() -> void:
 	var r := fresh()
+	r.tools = {"rake": true, "vacuum": true, "gun": true, "rocket": true}
 	var ids := {}
 	var places := {}
 	for u: Dictionary in r.data["upgrades"]:
 		ids[u["id"]] = true
-		places[str(u["at"])] = true
-		ok(u["adds"].values().all(func(a: Array) -> bool: return a.size() == u["cents"].size() and not a.has(0.0)) and ids.has_all(u["needs"].keys()), "%s: a gain for each price, and it needs what stands before it" % u["id"])
-	ok(ids.size() == r.data["upgrades"].size() and places.size() == ids.size(), "each has a name and a place of its own")
+		places[str(u["tab"], u["at"])] = true
+		ok(u["adds"].values().all(func(a: Array) -> bool: return a.size() == u["cents"].size() and not a.has(0.0)) and ids.has_all(u["needs"].keys()) and u["needs"].keys().all(func(n: String) -> bool: return r.upgrade(n)["tab"] == u["tab"]), "%s: a gain for each price, and it needs what stands before it on its own page" % u["id"])
+	ok(ids.size() == r.data["upgrades"].size() and places.size() == ids.size(), "each has a name and a place of its own on its page")
 	var spent := 0
 	var bought := 0
 	var dead := 0
@@ -142,7 +145,7 @@ func effects() -> void:
 	ok(bare[0] == 3 and hand[0] == 2, "a plant falls in three blows, and in two after the first upgrade")
 	var quick := felling(own(fresh(), {"hand": 1, "quick": 4}))
 	ok(quick[0] == 2 and quick[1] < hand[1], "a quick hand takes %d ticks for them, not %d" % [quick[1], hand[1]])
-	ok(felling(own(fresh(), {"hand": 1, "grip": 1}))[0] == 1, "the last hand fells it in one")
+	ok(felling(own(fresh(), {"hand": 1, "fist": 1}))[0] == 1 and felling(own(fresh(), {"hand": 1, "grip": 1, "nozzle": 1}))[0] == 2, "the last hand fells it in one; a strong rake or vacuum does nothing for a hand")
 	ok(hand[2] == 1 and felling(own(fresh(), {"hand": 1, "wide": 1}))[2] == 2 and felling(own(fresh(), {"hand": 1, "wide": 2}))[2] == 3, "a wide hand takes the plants beside it: one, two, three at once")
 	ok(batch(fresh(), 40, 180)[0] == 1 and batch(own(fresh(), {"kettle": 4}), 40, 180)[0] == 3, "a hot kettle makes three batches in the time of one")
 	ok(batch(own(fresh(), {"yield": 5}), 10, 180) == [1, 0], "no upgrade makes more than one popcorn of ten corn")
@@ -190,8 +193,11 @@ func page() -> void:
 	key(KEY_TAB, true)
 	key(KEY_TAB, false)
 	await ticks(2)
-	ok(main.page == "upgrades" and on_page() == ["hand", "bag"] and not main.hud.visible, "the page opens with the hand and the bag, and nothing else")
-	ok(((node_at("hand") + node_at("bag")) * 0.5).distance_to(root.get_visible_rect().size * 0.5) < 60.0, "the two of them in the middle of the screen")
+	ok(main.page == "upgrades" and on_page() == ["hand"] and not main.hud.visible, "the page opens with the hand, and nothing else on it")
+	ok(node_at("hand").distance_to(root.get_visible_rect().size * 0.5) < 60.0, "in the middle of the screen")
+	ok(main.tree._tabs.keys() == ["common", "hand", "rake", "vacuum", "gun", "rocket"], "six tabs, and no word of a seventh: %s" % [main.tree._tabs.keys()])
+	await tab("common")
+	ok(on_page() == ["bag"], "the page of what all tools share has the bag")
 	var place: Vector3 = r.pos
 	var before := blows()
 	key(KEY_W, true)
@@ -213,8 +219,12 @@ func page() -> void:
 	await ticks(2)
 	ok(r.level("hand") == 1 and r.cents == costs[1] + costs[2] + 300, "one click on its button buys once: %s are left" % main.hud.money(r.cents))
 	await ticks(50)
-	ok(on_page() == ["hand", "bag", "quick", "wide", "kettle", "purse"], "four branches have grown: %s" % [on_page()])
+	ok(on_page() == ["hand", "wide", "fist"], "two branches have grown: %s" % [on_page()])
 	ok(card().chosen and card().id == "hand" and not card().button.visible, "the hand is still chosen, all of it is bought, and there is nothing more to press")
+	r.owned["bag"] = 1                          # FIXTURE: what is bought there is bought in fast()
+	r._add_up()
+	await tab("common")
+	await ticks(40)
 	await tap("kettle")
 	ok(r.level("kettle") == 0 and card().id == "kettle" and card().chosen and card().button.visible, "a finger on another node chooses that one, and buys nothing")
 	var spot: Vector2 = card().button.get_global_rect().get_center()
@@ -241,7 +251,7 @@ func page() -> void:
 	ok(r.pos.distance_to(place) < 0.01 and blows() == before, "and nothing that was pressed on the page happens there")
 	main._press("upgrades")
 	await ticks(1)
-	ok(on_page() == there and there.size() == 10 and there.all(func(id: String) -> bool: return main.tree._out(id) == 1.0), "opened again it is as it was, grown: %d" % there.size())
+	ok(on_page() == there and there.size() == 7 and there.all(func(id: String) -> bool: return main.tree._out(id) == 1.0), "opened again it is as it was, grown: %d" % there.size())
 	main._go_on()
 
 func card() -> Control:
@@ -267,25 +277,34 @@ func move(at: Vector2, held := 0) -> void:
 func looking(r: RefCounted) -> void:
 	var had: int = r.cents
 	ok(not card().visible, "a page that was opened has nothing chosen")
-	await move(node_at("hand"))
-	ok(card().visible and card().id == "hand" and not card().chosen and not card().button.visible, "the mouse over a node shows its card, without a button")
+	r.owned["bag"] = 1                          # FIXTURE: more than one node on the page
+	r._add_up()
+	await tab("common")
+	await ticks(50)
+	await move(node_at("quick"))
+	ok(card().visible and card().id == "quick" and not card().chosen and not card().button.visible, "the mouse over a node shows its card, without a button")
 	await move(node_at("bag"))
 	ok(card().id == "bag", "over another, the other's")
 	await move(Vector2(200, 600))
 	ok(not card().visible, "and beside them none")
 	for i in 6:
 		await click(node_at("bag"))
-	ok(r.cents == had and r.owned.values().all(func(n: int) -> bool: return n == 0), "six clicks on a node buy nothing")
+	ok(r.cents == had and r.owned == {"bag": 1}, "six clicks on a node buy nothing")
 	ok(card().chosen and card().id == "bag" and card().button.is_visible_in_tree() and not card().button.disabled, "it is chosen, and its card has a button")
 	await move(Vector2(200, 600))
 	ok(card().visible and card().id == "bag", "which stays when the mouse goes")
-	await move(node_at("hand"))
-	ok(card().id == "hand" and not card().chosen, "over another node that one is looked at")
+	await move(node_at("quick"))
+	ok(card().id == "quick" and not card().chosen, "over another node that one is looked at")
 	await move(Vector2(200, 600))
 	ok(card().id == "bag" and card().chosen, "and then it is the chosen one again")
 	await click(Vector2(200, 600))
 	await ticks(2)
 	ok(not card().visible and main.page == "upgrades", "a click beside everything: none is chosen, and the page stays")
+	r.owned = {}
+	r._add_up()
+	main.tree.begin(r)
+	main.tree.open()
+	await ticks(3)
 	await click(node_at("hand"))
 	await move(Vector2(200, 600))
 	key(KEY_ESCAPE, true)
@@ -339,7 +358,7 @@ func fast(r: RefCounted) -> void:
 	await ticks(4)
 	ok(r.level("quick") == 2, "two fingers on the button together buy one: %d" % r.level("quick"))
 	r.owned.erase("quick")
-	r.owned.erase("bag")
+	r.owned["bag"] = 1
 	r._add_up()
 	r.cents = had
 	await ticks(2)
@@ -351,7 +370,7 @@ func strike(code: Key) -> void:
 
 func keys(r: RefCounted) -> void:
 	main.tree.let_go()
-	(main.tree._nodes["hand"] as Button).grab_focus()
+	(main.tree._nodes["bag"] as Button).grab_focus()
 	await strike(KEY_LEFT)
 	ok(card().id == "quick" and not card().chosen, "the arrow keys look at one after another: %s" % card().id)
 	await strike(KEY_ENTER)
@@ -361,9 +380,62 @@ func keys(r: RefCounted) -> void:
 	await strike(KEY_ESCAPE)
 	ok(main.page == "upgrades" and not card().chosen and main.tree._nodes["quick"].has_focus(), "Escape leads back to its node")
 
+func tab(id: String) -> void:
+	await click(main.tree._tabs[id].get_global_rect().get_center())
+	await ticks(3)
+
+## From page to page (#268): by a finger, by Q and E, by a tool's own key. Never a purchase.
+func turning() -> void:
+	var r: RefCounted = main.rules
+	r.owned = {"hand": 1, "bag": 1}
+	r.tools = {}
+	r._add_up()
+	r.cents = 1000000
+	main.tree.begin(r)
+	main._press("upgrades")
+	await ticks(50)
+	ok(main.tree._tab == "common", "with the hand bought, the page of what is shared is the first")
+	await tab("rake")
+	ok(main.tree._tab == "common" and r.cents == 1000000 and on_page().has("bag"), "the tab of a tool that is not the player's does not open")
+	r.tools = {"rake": true, "rocket": true}
+	await tab("rake")
+	ok(main.tree._tab == "rake" and on_page() == ["grip"], "with the rake it does, and has the rake's first step: %s" % [on_page()])
+	await ticks(40)
+	await click(node_at("grip"))
+	var spot: Vector2 = card().button.get_global_rect().get_center()
+	await tab("rocket")
+	ok(on_page() == ["reload"] and not card().visible and r.cents == 1000000, "another page has nothing chosen")
+	await tab("rake")
+	ok(card().chosen and card().id == "grip", "and back on the first one, what was chosen there is chosen still")
+	await click(spot)
+	ok(r.cents == 1000000 and r.level("grip") == 0, "whose button does nothing in the moment in which the page is turned")
+	await ticks(20)
+	await click(spot)
+	await ticks(2)
+	ok(r.cents == 990000 and r.level("grip") == 1 and r.value("rake.damage") == 50, "and buys after it, once")
+	await strike(KEY_E)
+	ok(main.tree._tab == "rocket", "E goes on, past the tools that are not here: %s" % main.tree._tab)
+	await strike(KEY_E)
+	await strike(KEY_Q)
+	await strike(KEY_Q)
+	ok(main.tree._tab == "rake", "round, and Q back: %s" % main.tree._tab)
+	await strike(KEY_ENTER)
+	await strike(KEY_1)
+	await strike(KEY_ENTER)
+	await strike(KEY_5)
+	ok(main.tree._tab == "rocket" and main.rules.held == "hand" and r.cents == 990000, "a tool's own key leads to its page, takes nothing into the hand, and Enter after each only chose")
+	await strike(KEY_4)
+	ok(main.tree._tab == "rocket", "but not to that of a tool that is not here")
+	main._go_on()
+	main._press("upgrades")
+	await ticks(3)
+	ok(main.tree._tab == "rocket" and not card().chosen, "opened again it is the same page, and nothing is chosen")
+	main._go_on()
+
 ## Everything on the screen at once, on every kind of screen, large enough for a thumb, no node on another's words.
 func fits() -> void:
 	var r: RefCounted = main.rules
+	r.tools = {"rake": true, "vacuum": true, "gun": true, "rocket": true}
 	for u: Dictionary in r.data["upgrades"]:
 		r.owned[u["id"]] = u["cents"].size() - 1 if u["cents"].size() > 1 else 1
 	r._add_up()
@@ -375,36 +447,43 @@ func fits() -> void:
 		main.show_now()
 		await ticks(3)
 		var glass := root.get_visible_rect()
-		var boxes: Array = []
-		for u: Dictionary in r.data["upgrades"]:
-			var side: float = main.tree.NODE * main.tree._big
-			var at: Vector2 = main.tree._place(u)
-			boxes.append(Rect2(at - Vector2(side * 0.72, side * 0.62), Vector2(side * 1.44, side * 1.72)))
-		var apart := true
-		for i in boxes.size():
-			for j in i:
-				apart = apart and not boxes[i].intersects(boxes[j])
 		var close: Rect2 = main.tree.get_child(1).get_global_rect()
-		var pixels: float = main.tree.NODE * main.tree._big * s.y / glass.size.y
-		ok(boxes.all(func(b: Rect2) -> bool: return glass.encloses(b) and not b.intersects(close)) and apart, "%s: all %d are on the glass, apart from each other and from the way out" % [s, boxes.size()])
-		ok(pixels >= 40.0, "%s: each is %.0f pixels wide" % [s, pixels])
+		var purse: Rect2 = main.tree._money.get_global_rect()
+		var tabs: Array = main.tree._tabs.values().map(func(b: Button) -> Rect2: return b.get_global_rect())
+		var touching := range(tabs.size()).any(func(n: int) -> bool: return range(n).any(func(k: int) -> bool: return tabs[n].intersects(tabs[k])))
+		ok(tabs.size() == 6 and not touching and tabs.all(func(t: Rect2) -> bool: return glass.encloses(t) and not t.intersects(close) and not t.intersects(purse) and t.size.x * s.y / glass.size.y >= 40.0), "%s: six tabs, each %.0f pixels wide, off the money and the way out" % [s, tabs[0].size.x * s.y / glass.size.y])
 		var bad: Array = []
+		var out: Array = []
 		var least := INF
-		for u: Dictionary in r.data["upgrades"]:
-			var full: int = r.level(u["id"])
-			for n in ([full] if u["cents"].size() == 1 else [full, full + 1]):      # with its button, and with all of it bought
-				r.owned[u["id"]] = n
-				main.tree.choose(u["id"])
-				await ticks(1)
-				var c := Rect2(card().position, card().size)
-				var node: Vector2 = main.tree._place(u)
-				var ring: float = main.tree.NODE * main.tree._big * 0.5
-				if not glass.grow(-8.0).encloses(c) or c.grow(ring - 1.0).has_point(node) or c.intersects(close) or c.intersects(main.tree._money.get_global_rect()) or card()._wide(preload("res://src/words.gd").say("up_" + u["id"]), 30) > 210.0:
-					bad.append([u["id"], n, c, node])
-				if card().button.visible:
-					least = minf(least, card().button.size.y * s.y / glass.size.y)
-			r.owned[u["id"]] = full
-		main.tree.let_go()
-		ok(bad.is_empty() and least >= 40.0, "%s: every card is whole on the glass, off its own node, the money and the way out; its button is %.0f pixels high %s" % [s, least, bad.slice(0, 3)])
+		for t: String in main.tree._tabs:
+			main.tree.turn_to(t)
+			await ticks(2)
+			var boxes: Array = []
+			var mine: Array = r.data["upgrades"].filter(func(u: Dictionary) -> bool: return u["tab"] == t)
+			for u: Dictionary in mine:
+				var side: float = main.tree.NODE * main.tree._big
+				var at: Vector2 = main.tree._place(u)
+				boxes.append(Rect2(at - Vector2(side * 0.72, side * 0.62), Vector2(side * 1.44, side * 1.72)))
+			var apart := not range(boxes.size()).any(func(n: int) -> bool: return range(n).any(func(k: int) -> bool: return boxes[n].intersects(boxes[k])))
+			var pixels: float = main.tree.NODE * main.tree._big * s.y / glass.size.y
+			if not apart or pixels < 40.0 or on_page().size() != mine.size() or not boxes.all(func(b: Rect2) -> bool: return glass.encloses(b) and not tabs.any(b.intersects) and not b.intersects(close)):
+				out.append([t, apart, pixels])
+			for u: Dictionary in mine:
+				var full: int = r.level(u["id"])
+				for n in ([full] if u["cents"].size() == 1 else [full, full + 1]):      # with its button, and with all of it bought
+					r.owned[u["id"]] = n
+					main.tree.choose(u["id"])
+					await ticks(1)
+					var c := Rect2(card().position, card().size)
+					var node: Vector2 = main.tree._place(u)
+					var ring: float = main.tree.NODE * main.tree._big * 0.5
+					if not glass.grow(-8.0).encloses(c) or c.grow(ring - 1.0).has_point(node) or c.intersects(close) or c.intersects(purse) or tabs.any(c.intersects) or card()._wide(preload("res://src/words.gd").say("up_" + u["id"]), 30) > 210.0:
+						bad.append([u["id"], n, c, node])
+					if card().button.visible:
+						least = minf(least, card().button.size.y * s.y / glass.size.y)
+				r.owned[u["id"]] = full
+			main.tree.let_go()
+		ok(out.is_empty(), "%s: on each page all of it is on the glass, apart, off the tabs and the way out, and large enough for a thumb %s" % [s, out])
+		ok(bad.is_empty() and least >= 40.0, "%s: every card is whole on the glass, off its own node, the tabs, the money and the way out; its button is %.0f pixels high %s" % [s, least, bad.slice(0, 3)])
 		main._go_on()
 	root.size = Vector2i(1280, 720)

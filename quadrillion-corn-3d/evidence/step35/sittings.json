@@ -1,0 +1,542 @@
+{
+ "kind": "scripted hands, a new farm from the title, nothing given, fifteen minutes; seconds of the game's own clock. The hands buy the cheapest thing on the shared page and on the page of the tool they use. No person played.",
+ "sittings": {
+  "the demo, every tool, the rocket in the hand": {
+   "first_sale_s": 39.9,
+   "out_of_the_enclosure_s": 184.8,
+   "longest_without_a_purchase_s": 83,
+   "marks": [
+    {
+     "at_s": 90,
+     "corn_cut": 34,
+     "dollars_earned": 30.0,
+     "upgrade_levels": 5
+    },
+    {
+     "at_s": 180,
+     "corn_cut": 99,
+     "dollars_earned": 84.0,
+     "upgrade_levels": 9
+    },
+    {
+     "at_s": 300,
+     "corn_cut": 167,
+     "dollars_earned": 150.0,
+     "upgrade_levels": 12
+    },
+    {
+     "at_s": 900,
+     "corn_cut": 2863,
+     "dollars_earned": 3160.0,
+     "upgrade_levels": 28
+    }
+   ],
+   "bought": [
+    "hand 1 at 40 s",
+    "wide 1 at 41 s",
+    "bag 1 at 62 s",
+    "quick 1 at 63 s",
+    "kettle 1 at 84 s",
+    "purse 1 at 105 s",
+    "wide 2 at 124 s",
+    "feet 1 at 148 s",
+    "yield 1 at 166 s",
+    "rocket 1 at 247 s",
+    "vacuum 1 at 252 s",
+    "rake 1 at 256 s",
+    "bag 2 at 257 s",
+    "quick 2 at 277 s",
+    "kettle 2 at 294 s",
+    "pots 1 at 312 s",
+    "purse 2 at 331 s",
+    "bag 3 at 354 s",
+    "yield 2 at 375 s",
+    "feet 2 at 399 s",
+    "quick 3 at 430 s",
+    "kettle 3 at 458 s",
+    "bag 4 at 497 s",
+    "pots 2 at 526 s",
+    "purse 3 at 558 s",
+    "yield 3 at 592 s",
+    "feet 3 at 633 s",
+    "reload 1 at 675 s",
+    "bag 5 at 734 s",
+    "quick 4 at 781 s",
+    "kettle 4 at 864 s"
+   ]
+  },
+  "the same with slow hands (reload at $500)": {
+   "first_sale_s": 44.5,
+   "out_of_the_enclosure_s": 240.8,
+   "longest_without_a_purchase_s": 99,
+   "marks": [
+    {
+     "at_s": 90,
+     "corn_cut": 30,
+     "dollars_earned": 20.0,
+     "upgrade_levels": 4
+    },
+    {
+     "at_s": 180,
+     "corn_cut": 71,
+     "dollars_earned": 51.0,
+     "upgrade_levels": 7
+    },
+    {
+     "at_s": 300,
+     "corn_cut": 100,
+     "dollars_earned": 84.0,
+     "upgrade_levels": 9
+    },
+    {
+     "at_s": 900,
+     "corn_cut": 1667,
+     "dollars_earned": 1975.0,
+     "upgrade_levels": 25
+    }
+   ],
+   "bought": [
+    "hand 1 at 46 s",
+    "wide 1 at 47 s",
+    "bag 1 at 74 s",
+    "quick 1 at 75 s",
+    "kettle 1 at 103 s",
+    "purse 1 at 131 s",
+    "wide 2 at 157 s",
+    "feet 1 at 193 s",
+    "yield 1 at 218 s",
+    "rocket 1 at 317 s",
+    "vacuum 1 at 324 s",
+    "rake 1 at 332 s",
+    "bag 2 at 334 s",
+    "quick 2 at 360 s",
+    "kettle 2 at 382 s",
+    "pots 1 at 406 s",
+    "purse 2 at 432 s",
+    "bag 3 at 461 s",
+    "yield 2 at 489 s",
+    "feet 2 at 518 s",
+    "quick 3 at 553 s",
+    "kettle 3 at 592 s",
+    "bag 4 at 640 s",
+    "pots 2 at 680 s",
+    "purse 3 at 718 s",
+    "yield 3 at 762 s",
+    "feet 3 at 812 s",
+    "bag 5 at 886 s"
+   ]
+  },
+  "the hand and no other tool": {
+   "first_sale_s": 39.9,
+   "out_of_the_enclosure_s": 184.8,
+   "longest_without_a_purchase_s": 74,
+   "marks": [
+    {
+     "at_s": 90,
+     "corn_cut": 34,
+     "dollars_earned": 30.0,
+     "upgrade_levels": 5
+    },
+    {
+     "at_s": 180,
+     "corn_cut": 99,
+     "dollars_earned": 84.0,
+     "upgrade_levels": 9
+    },
+    {
+     "at_s": 300,
+     "corn_cut": 156,
+     "dollars_earned": 150.0,
+     "upgrade_levels": 12
+    },
+    {
+     "at_s": 900,
+     "corn_cut": 1310,
+     "dollars_earned": 1334.0,
+     "upgrade_levels": 24
+    }
+   ],
+   "bought": [
+    "hand 1 at 40 s",
+    "wide 1 at 41 s",
+    "bag 1 at 62 s",
+    "quick 1 at 63 s",
+    "kettle 1 at 84 s",
+    "purse 1 at 105 s",
+    "wide 2 at 124 s",
+    "feet 1 at 148 s",
+    "yield 1 at 166 s",
+    "bag 2 at 240 s",
+    "quick 2 at 264 s",
+    "kettle 2 at 289 s",
+    "pots 1 at 319 s",
+    "purse 2 at 352 s",
+    "bag 3 at 388 s",
+    "yield 2 at 426 s",
+    "feet 2 at 465 s",
+    "fist 1 at 524 s",
+    "quick 3 at 564 s",
+    "kettle 3 at 609 s",
+    "bag 4 at 670 s",
+    "pots 2 at 715 s",
+    "purse 3 at 768 s",
+    "yield 3 at 828 s"
+   ]
+  },
+  "the rake and no other": {
+   "first_sale_s": 39.9,
+   "out_of_the_enclosure_s": 184.8,
+   "longest_without_a_purchase_s": 81,
+   "marks": [
+    {
+     "at_s": 90,
+     "corn_cut": 34,
+     "dollars_earned": 30.0,
+     "upgrade_levels": 5
+    },
+    {
+     "at_s": 180,
+     "corn_cut": 99,
+     "dollars_earned": 84.0,
+     "upgrade_levels": 9
+    },
+    {
+     "at_s": 300,
+     "corn_cut": 145,
+     "dollars_earned": 128.0,
+     "upgrade_levels": 11
+    },
+    {
+     "at_s": 900,
+     "corn_cut": 1192,
+     "dollars_earned": 1211.0,
+     "upgrade_levels": 24
+    }
+   ],
+   "bought": [
+    "hand 1 at 40 s",
+    "wide 1 at 41 s",
+    "bag 1 at 62 s",
+    "quick 1 at 63 s",
+    "kettle 1 at 84 s",
+    "purse 1 at 105 s",
+    "wide 2 at 124 s",
+    "feet 1 at 148 s",
+    "yield 1 at 166 s",
+    "rake 1 at 247 s",
+    "bag 2 at 248 s",
+    "quick 2 at 274 s",
+    "kettle 2 at 304 s",
+    "pots 1 at 338 s",
+    "purse 2 at 371 s",
+    "bag 3 at 408 s",
+    "yield 2 at 441 s",
+    "feet 2 at 485 s",
+    "quick 3 at 542 s",
+    "grip 1 at 594 s",
+    "sweep 1 at 629 s",
+    "kettle 3 at 677 s",
+    "bag 4 at 743 s",
+    "pots 2 at 793 s",
+    "purse 3 at 848 s"
+   ]
+  },
+  "the vacuum and no other": {
+   "first_sale_s": 39.9,
+   "out_of_the_enclosure_s": 184.8,
+   "longest_without_a_purchase_s": 79,
+   "marks": [
+    {
+     "at_s": 90,
+     "corn_cut": 34,
+     "dollars_earned": 30.0,
+     "upgrade_levels": 5
+    },
+    {
+     "at_s": 180,
+     "corn_cut": 99,
+     "dollars_earned": 84.0,
+     "upgrade_levels": 9
+    },
+    {
+     "at_s": 300,
+     "corn_cut": 163,
+     "dollars_earned": 150.0,
+     "upgrade_levels": 12
+    },
+    {
+     "at_s": 900,
+     "corn_cut": 2280,
+     "dollars_earned": 2485.0,
+     "upgrade_levels": 27
+    }
+   ],
+   "bought": [
+    "hand 1 at 40 s",
+    "wide 1 at 41 s",
+    "bag 1 at 62 s",
+    "quick 1 at 63 s",
+    "kettle 1 at 84 s",
+    "purse 1 at 105 s",
+    "wide 2 at 124 s",
+    "feet 1 at 148 s",
+    "yield 1 at 166 s",
+    "vacuum 1 at 246 s",
+    "bag 2 at 247 s",
+    "quick 2 at 266 s",
+    "kettle 2 at 289 s",
+    "pots 1 at 314 s",
+    "purse 2 at 337 s",
+    "bag 3 at 366 s",
+    "yield 2 at 390 s",
+    "feet 2 at 419 s",
+    "quick 3 at 452 s",
+    "kettle 3 at 490 s",
+    "bag 4 at 539 s",
+    "pots 2 at 578 s",
+    "purse 3 at 615 s",
+    "yield 3 at 654 s",
+    "feet 3 at 702 s",
+    "nozzle 1 at 748 s",
+    "motor 1 at 797 s",
+    "bag 5 at 870 s"
+   ]
+  },
+  "tools sold for money": {
+   "first_sale_s": 39.9,
+   "out_of_the_enclosure_s": 184.8,
+   "longest_without_a_purchase_s": 74,
+   "marks": [
+    {
+     "at_s": 90,
+     "corn_cut": 34,
+     "dollars_earned": 30.0,
+     "upgrade_levels": 5
+    },
+    {
+     "at_s": 180,
+     "corn_cut": 99,
+     "dollars_earned": 84.0,
+     "upgrade_levels": 9
+    },
+    {
+     "at_s": 300,
+     "corn_cut": 156,
+     "dollars_earned": 150.0,
+     "upgrade_levels": 12
+    },
+    {
+     "at_s": 900,
+     "corn_cut": 1279,
+     "dollars_earned": 1391.0,
+     "upgrade_levels": 25
+    }
+   ],
+   "bought": [
+    "hand 1 at 40 s",
+    "wide 1 at 41 s",
+    "bag 1 at 62 s",
+    "quick 1 at 63 s",
+    "kettle 1 at 84 s",
+    "purse 1 at 105 s",
+    "wide 2 at 124 s",
+    "feet 1 at 148 s",
+    "yield 1 at 166 s",
+    "bag 2 at 240 s",
+    "quick 2 at 264 s",
+    "kettle 2 at 289 s",
+    "pots 1 at 319 s",
+    "purse 2 at 352 s",
+    "bag 3 at 388 s",
+    "yield 2 at 424 s",
+    "feet 2 at 465 s",
+    "fist 1 at 523 s",
+    "quick 3 at 563 s",
+    "rake 1 at 616 s",
+    "grip 1 at 664 s",
+    "sweep 1 at 690 s",
+    "kettle 3 at 731 s",
+    "bag 4 at 785 s",
+    "pots 2 at 827 s",
+    "purse 3 at 877 s"
+   ]
+  }
+ },
+ "before (#267, one tree)": {
+  "the demo, every tool, the rocket in the hand": {
+   "first_sale_s": 39.9,
+   "out_of_the_enclosure_s": 181.7,
+   "longest_without_a_purchase_s": 80,
+   "marks": [
+    {
+     "at_s": 90,
+     "corn_cut": 36,
+     "dollars_earned": 30.0,
+     "upgrade_levels": 5
+    },
+    {
+     "at_s": 180,
+     "corn_cut": 100,
+     "dollars_earned": 84.0,
+     "upgrade_levels": 9
+    },
+    {
+     "at_s": 300,
+     "corn_cut": 195,
+     "dollars_earned": 150.0,
+     "upgrade_levels": 12
+    },
+    {
+     "at_s": 900,
+     "corn_cut": 2960,
+     "dollars_earned": 3056.0,
+     "upgrade_levels": 28
+    }
+   ],
+   "bought": [
+    "hand 1 at 40 s",
+    "wide 1 at 41 s",
+    "bag 1 at 62 s",
+    "quick 1 at 62 s",
+    "kettle 1 at 82 s",
+    "purse 1 at 103 s",
+    "wide 2 at 122 s",
+    "feet 1 at 145 s",
+    "yield 1 at 163 s",
+    "rocket 1 at 244 s",
+    "vacuum 1 at 248 s",
+    "rake 1 at 253 s",
+    "bag 2 at 254 s",
+    "quick 2 at 273 s",
+    "kettle 2 at 290 s",
+    "pots 1 at 308 s",
+    "purse 2 at 327 s",
+    "bag 3 at 350 s",
+    "yield 2 at 371 s",
+    "feet 2 at 395 s",
+    "quick 3 at 425 s",
+    "kettle 3 at 453 s",
+    "bag 4 at 492 s",
+    "pots 2 at 521 s",
+    "purse 3 at 552 s",
+    "yield 3 at 587 s",
+    "grip 1 at 628 s",
+    "feet 3 at 667 s",
+    "bag 5 at 729 s",
+    "quick 4 at 781 s",
+    "kettle 4 at 840 s"
+   ]
+  },
+  "the hand and no other tool": {
+   "first_sale_s": 40.5,
+   "out_of_the_enclosure_s": 183.3,
+   "longest_without_a_purchase_s": 111,
+   "marks": [
+    {
+     "at_s": 90,
+     "corn_cut": 36,
+     "dollars_earned": 30.0,
+     "upgrade_levels": 5
+    },
+    {
+     "at_s": 180,
+     "corn_cut": 100,
+     "dollars_earned": 84.0,
+     "upgrade_levels": 9
+    },
+    {
+     "at_s": 300,
+     "corn_cut": 160,
+     "dollars_earned": 150.0,
+     "upgrade_levels": 12
+    },
+    {
+     "at_s": 900,
+     "corn_cut": 989,
+     "dollars_earned": 1091.0,
+     "upgrade_levels": 22
+    }
+   ],
+   "bought": [
+    "hand 1 at 41 s",
+    "wide 1 at 41 s",
+    "bag 1 at 62 s",
+    "quick 1 at 62 s",
+    "kettle 1 at 82 s",
+    "purse 1 at 103 s",
+    "wide 2 at 124 s",
+    "feet 1 at 147 s",
+    "yield 1 at 164 s",
+    "bag 2 at 239 s",
+    "quick 2 at 262 s",
+    "kettle 2 at 288 s",
+    "pots 1 at 317 s",
+    "purse 2 at 350 s",
+    "bag 3 at 383 s",
+    "yield 2 at 421 s",
+    "feet 2 at 468 s",
+    "quick 3 at 526 s",
+    "kettle 3 at 595 s",
+    "bag 4 at 684 s",
+    "pots 2 at 761 s",
+    "purse 3 at 873 s"
+   ]
+  },
+  "tools sold for money": {
+   "first_sale_s": 40.5,
+   "out_of_the_enclosure_s": 183.3,
+   "longest_without_a_purchase_s": 74,
+   "marks": [
+    {
+     "at_s": 90,
+     "corn_cut": 36,
+     "dollars_earned": 30.0,
+     "upgrade_levels": 5
+    },
+    {
+     "at_s": 180,
+     "corn_cut": 100,
+     "dollars_earned": 84.0,
+     "upgrade_levels": 9
+    },
+    {
+     "at_s": 300,
+     "corn_cut": 160,
+     "dollars_earned": 150.0,
+     "upgrade_levels": 12
+    },
+    {
+     "at_s": 900,
+     "corn_cut": 1118,
+     "dollars_earned": 1151.0,
+     "upgrade_levels": 22
+    }
+   ],
+   "bought": [
+    "hand 1 at 41 s",
+    "wide 1 at 41 s",
+    "bag 1 at 62 s",
+    "quick 1 at 62 s",
+    "kettle 1 at 82 s",
+    "purse 1 at 103 s",
+    "wide 2 at 124 s",
+    "feet 1 at 147 s",
+    "yield 1 at 164 s",
+    "bag 2 at 239 s",
+    "quick 2 at 262 s",
+    "kettle 2 at 288 s",
+    "pots 1 at 317 s",
+    "purse 2 at 350 s",
+    "bag 3 at 384 s",
+    "yield 2 at 422 s",
+    "feet 2 at 468 s",
+    "quick 3 at 527 s",
+    "rake 1 at 590 s",
+    "kettle 3 at 652 s",
+    "bag 4 at 718 s",
+    "pots 2 at 780 s",
+    "purse 3 at 850 s"
+   ]
+  }
+ }
+}

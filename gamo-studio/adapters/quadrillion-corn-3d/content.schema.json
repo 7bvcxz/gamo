@@ -26,7 +26,8 @@
     "rocket",
     "dummies",
     "buffs",
-    "policy"
+    "policy",
+    "tabs"
    ],
    "properties": {
     "format": {
@@ -649,7 +650,8 @@
        "at",
        "needs",
        "cents",
-       "adds"
+       "adds",
+       "tab"
       ],
       "properties": {
        "id": {
@@ -706,6 +708,10 @@
           "x-unit": "added to the number of this key"
          }
         }
+       },
+       "tab": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
        }
       }
      }
@@ -849,7 +855,9 @@
       "rows",
       "damage",
       "cooldown_ticks",
-      "reach_m"
+      "reach_m",
+      "wide",
+      "deep"
      ],
      "properties": {
       "rows": {
@@ -883,6 +891,20 @@
        "x-role": "balance",
        "x-unit": "m",
        "description": "to the aimed plant; the house is 3.7 m from the corn, and nothing is struck through its wall"
+      },
+      "wide": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 14,
+       "x-role": "balance",
+       "x-unit": "cells more in every row"
+      },
+      "deep": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 14,
+       "x-role": "balance",
+       "x-unit": "rows more, going on as the last two do"
       }
      }
     },
@@ -893,7 +915,9 @@
       "rows",
       "damage",
       "cooldown_ticks",
-      "reach_m"
+      "reach_m",
+      "wide",
+      "deep"
      ],
      "properties": {
       "rows": {
@@ -927,6 +951,20 @@
        "x-role": "balance",
        "x-unit": "m",
        "description": "to the aimed plant; the house is 3.7 m from the corn, and nothing is struck through its wall"
+      },
+      "wide": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 14,
+       "x-role": "balance",
+       "x-unit": "cells more in every row"
+      },
+      "deep": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 14,
+       "x-role": "balance",
+       "x-unit": "rows more, going on as the last two do"
       }
      }
     },
@@ -994,7 +1032,10 @@
       "damage",
       "cooldown_ticks",
       "reach_m",
-      "speed_mps"
+      "speed_mps",
+      "wide",
+      "deep",
+      "speed_pct"
      ],
      "properties": {
       "rows": {
@@ -1033,6 +1074,27 @@
        "maximum": 60,
        "x-role": "balance",
        "x-unit": "m/s"
+      },
+      "wide": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 14,
+       "x-role": "balance",
+       "x-unit": "cells more in every row"
+      },
+      "deep": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 14,
+       "x-role": "balance",
+       "x-unit": "rows more, going on as the last two do"
+      },
+      "speed_pct": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 1000,
+       "x-role": "balance",
+       "x-unit": "percent of speed_mps and of reach_m"
       }
      }
     },
@@ -1135,6 +1197,40 @@
         "paid"
        ],
        "x-role": "balance"
+      }
+     }
+    },
+    "tabs": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 20,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "icon"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$",
+        "x-role": "id"
+       },
+       "icon": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+       },
+       "tool": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$",
+        "description": "the tool whose page it is: it opens for who has the tool"
+       },
+       "when": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$",
+        "description": "the variable of the run without which the page is not there at all"
+       }
       }
      }
     }

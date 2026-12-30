@@ -56,11 +56,25 @@ func run() -> void:
 	r._add_up()
 	r.cents = 6200
 	await h.ticks(90)
-	for id: String in ["quick", "purse", "yield", "pots", "feet", "grip", "bag", "wide"]:
+	r.tools = {"rake": true, "vacuum": true, "rocket": true}
+	for id: String in ["quick", "purse", "yield", "pots", "feet", "bag", "wide", "grip", "nozzle", "reload"]:
 		await h.choose(id)
 		await h.ticks(20)
 		whole(id)
 		await h.shot("05_%s" % id)
-	ok(r.cents == 6200, "eight of them were chosen, and $62 are still there")
+		ok(r.cents == 6200, "ten of them were chosen on five pages, and $62 are still there")
+	for t: String in ["rake", "vacuum", "gun", "rocket"]:
+		r.tools[t] = true
+	for u: Dictionary in r.data["upgrades"]:
+		r.owned[u["id"]] = u["cents"].size() - 1 if u["cents"].size() > 1 else 0
+	for id: String in ["grip", "nozzle", "hand"]:
+		r.owned[id] = 1
+	r._add_up()
+	r.cents = 9000000
+	for t: String in main.tree._tabs:
+		await h.turn_page(t)
+		main.tree.let_go()
+		await h.ticks(60)
+		await h.shot("06_page_%s" % t)
 	print("play %s" % ("OK" if failures == 0 else "FAILED %d" % failures))
 	await h.end(failures)

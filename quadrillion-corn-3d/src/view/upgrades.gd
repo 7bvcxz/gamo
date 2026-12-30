@@ -1,6 +1,7 @@
 extends Control
 ## What money makes better: a tree that grows out of the hand. A node is a picture, what it does now and would do next, and its price. What is not
 ## reached yet is not there at all. The world goes on behind it and the machine works; only the player's hands rest.
+## What all tools share and what is one tool's own are pages of their own, with a tab each (#268): data/rules.json, `tabs`.
 ## A node never spends money (#267). A pointer over it shows its card; a click, a tap or Enter chooses it, and then the card has a button: that buys.
 
 signal closed
@@ -26,6 +27,13 @@ var _slide := Vector2.INF                  # where the card is on its way to its
 var _big := 1.0                            # the scale at which all that is shown fits
 var _mid := Vector2.ZERO
 var _upright := false
+var _tab := ""                             # the page that is open
+var _tabs: Dictionary = {}                 # id -> Button, in the order of the data
+var _kept: Dictionary = {}                 # page -> the node that was chosen on it
+var _shaken := {}                          # page -> the tick at which it was pressed and could not be opened
+var _side := 88.0                          # a tab's side, and
+var _low := false                          # whether they have a row of their own, under the money: on a narrow glass
+var _lock: Texture2D = load("res://assets/icons/lock.svg")
 var _font: Font = ThemeDB.fallback_font
 
 func build() -> void:
@@ -60,9 +68,15 @@ func begin(rules: RefCounted) -> void:
 	_rules = rules
 	for n in _nodes.values():
 		n.queue_free()
+	for t in _tabs.values():
+		t.queue_free()
 	_nodes = {}
 	_born = {}
+	_tabs = {}
+	_kept = {}
+	_shaken = {}
 	let_go()
+	_tab = "hand" if rules.level("hand") == 0 else "common"      # the first thing there is to buy is the hand's
 	_mid = Vector2.ZERO
 	for u: Dictionary in rules.data["upgrades"]:
 		var b := Button.new()
@@ -80,19 +94,69 @@ func begin(rules: RefCounted) -> void:
 		if rules.shown(u["id"]):
 			_born[u["id"]] = -1000
 		b.visible = false
+	_set_tabs()
 	move_child(card, -1)                       # over the nodes
+
+## A tab for each page there is now. A page may come later than the others (rules.gd, tabs()).
+func _set_tabs() -> void:
+	for t: Dictionary in _rules.tabs():
+		if _tabs.has(t["id"]):
+			continue
+		var b := Button.new()
+		b.flat = true
+		b.icon = load("res://assets/icons/%s.svg" % t["icon"])
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+		b.pressed.connect(turn_to.bind(String(t["id"])))
+		add_child(b)
+		_tabs[t["id"]] = b
+	move_child(card, -1)
+
+## Another page. Nothing is spent by it, whatever is pressed next: what was chosen there is chosen again, and its button waits a moment.
+func turn_to(tab: String) -> void:
+	if not _rules.tab_open(tab):
+		_shaken[tab] = _rules.tick             # a tool that is not the player's: its tab shakes its head
+		return
+	if tab == _tab:
+		return
+	_kept[_tab] = _chosen
+	let_go()
+	_tab = tab
+	_chosen = String(_kept.get(tab, ""))
+	_mid = Vector2.ZERO
+	show_tick()
+	card.hush()
+
+## The next page that can be opened, or the one before it.
+func _turn_by(way: int) -> void:
+	var all: Array = _tabs.keys().filter(_rules.tab_open)
+	turn_to(all[posmod(all.find(_tab) + way, all.size())])
+	_first_focus()
+
+func _on_page() -> Array:
+	return _rules.data["upgrades"].filter(func(u: Dictionary) -> bool: return u["tab"] == _tab and _born.has(u["id"]))
 
 ## Open, with the keys on something that can be bought.
 func open() -> void:
 	visible = true
 	_mid = Vector2.ZERO
 	let_go()
+	_kept = {}
+	if not _rules.tab_open(_tab):
+		_tab = "common"                          # (a tool that only a QA run had)
 	show_tick()
-	for u: Dictionary in _rules.data["upgrades"]:
+	_first_focus()
+
+func _first_focus() -> void:
+	var all := _on_page()
+	for u: Dictionary in all:
 		if _rules.can_buy(u["id"]):
 			_nodes[u["id"]].grab_focus()
 			return
-	(_nodes[_rules.data["upgrades"][0]["id"]] as Button).grab_focus()
+	if not all.is_empty():
+		(_nodes[all[0]["id"]] as Button).grab_focus()
 
 ## This one: its card stays, with the button. Nothing is spent.
 func choose(id: String) -> void:
@@ -129,7 +193,44 @@ func _gui_input(event: InputEvent) -> void:
 		let_go()
 
 func _room() -> Rect2:
-	return Rect2(Vector2(16, 106), size - Vector2(32, 122))      # under the money and the way out
+	var top := 106.0 + (_side + 12.0 if _low else 0.0)      # under the money, the tabs and the way out
+	return Rect2(Vector2(16, top), size - Vector2(32, top + 16))
+
+## The tabs lie between the money and the way out; where there is no room for that, under them.
+func _place_tabs() -> void:
+	var n := _tabs.size()
+	var free := size.x - 2.0 * 230.0
+	_low = free < n * 76.0
+	_side = minf(88.0, (size.x - 32.0 if _low else free) / n - 8.0)
+	var left := (size.x - n * (_side + 8.0) + 8.0) * 0.5
+	var i := 0
+	for t: String in _tabs:
+		var b: Button = _tabs[t]
+		var gone: int = _rules.tick - int(_shaken.get(t, -1000))
+		b.size = Vector2(_side, _side)
+		b.position = Vector2(left + i * (_side + 8.0) + (sin(gone * 0.9) * 7.0 * (1.0 - gone / 22.0) if gone < 22 else 0.0), 106.0 if _low else 14.0)
+		b.modulate = Color.WHITE if t == _tab else (Color(0.86, 0.88, 0.86) if _rules.tab_open(t) else Color(0.42, 0.46, 0.44))
+		i += 1
+
+## A tab: its picture, bright and joined to the page when it is the open one; a yellow dot when something on it can be bought now; a lock when the
+## tool is not the player's.
+func _draw_tabs() -> void:
+	for t: String in _tabs:
+		var b: Button = _tabs[t]
+		var r := Rect2(b.position, b.size)
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color("2f6a52") if t == _tab else Color(0.10, 0.18, 0.15, 0.9)
+		box.border_color = Color.WHITE if t == _tab else Color(0.45, 0.55, 0.47, 0.6)
+		box.set_border_width_all(4 if t == _tab else 2)
+		box.set_corner_radius_all(16)
+		draw_style_box(box, r)
+		if b.has_focus() and _keys():
+			draw_rect(r.grow(6), WARM, false, 3.0)
+		if not _rules.tab_open(t):
+			draw_texture_rect(_lock, Rect2(r.end - Vector2(34, 36), Vector2(32, 32)), false)
+		elif t != _tab and _rules.data["upgrades"].any(func(u: Dictionary) -> bool: return u["tab"] == t and _rules.can_buy(u["id"])):
+			draw_circle(Vector2(r.end.x - 8, r.position.y + 8), 12.0, Color("16261f"))
+			draw_circle(Vector2(r.end.x - 8, r.position.y + 8), 8.5, WARM)
 
 func _show_card() -> void:
 	var id := _looked_at()
@@ -159,11 +260,10 @@ func _fit() -> void:
 	_upright = size.y > size.x
 	var box := Rect2()
 	var first := true
-	for u: Dictionary in _rules.data["upgrades"]:
-		if _born.has(u["id"]):
-			var r := Rect2(_at(u) - Vector2(80, 66), Vector2(160, 176))
-			box = r if first else box.merge(r)
-			first = false
+	for u: Dictionary in _on_page():
+		var r := Rect2(_at(u) - Vector2(80, 66), Vector2(160, 176))
+		box = r if first else box.merge(r)
+		first = false
 	var room := _room()
 	var big := minf(1.25, minf(room.size.x / box.size.x, room.size.y / box.size.y))
 	var mid := room.get_center() - box.get_center() * big
@@ -175,13 +275,15 @@ func show_tick() -> void:
 	if _rules == null or not visible:
 		return
 	for u: Dictionary in _rules.data["upgrades"]:
-		if not _born.has(u["id"]) and _rules.shown(u["id"]):
+		if u["tab"] == _tab and not _born.has(u["id"]) and _rules.shown(u["id"]):      # a branch grows when its page is looked at
 			_born[u["id"]] = _rules.tick
+	_set_tabs()
+	_place_tabs()
 	_fit()
 	_money.text = preload("res://src/view/hud.gd").money(_rules.cents)
 	for u: Dictionary in _rules.data["upgrades"]:
 		var b: Button = _nodes[u["id"]]
-		b.visible = _born.has(u["id"])
+		b.visible = u["tab"] == _tab and _born.has(u["id"])
 		if not b.visible:
 			continue
 		var out := _out(u["id"])
@@ -214,15 +316,14 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.13, 0.10, 0.86))
 	if _rules == null:
 		return
-	for u: Dictionary in _rules.data["upgrades"]:
-		if not _born.has(u["id"]):
-			continue
+	_draw_tabs()
+	for u: Dictionary in _on_page():
 		for need: String in u["needs"]:
 			var a := _place(_rules.upgrade(need))
 			var b := _place(u)
 			draw_line(a, a.lerp(b, _grown(u["id"])), Color("7fae76") if _rules.level(u["id"]) > 0 else Color(0.45, 0.55, 0.47), 7.0 * _big, true)
-	for u: Dictionary in _rules.data["upgrades"]:
-		if _born.has(u["id"]) and _out(u["id"]) > 0.0:
+	for u: Dictionary in _on_page():
+		if _out(u["id"]) > 0.0:
 			_draw_node(u)
 
 func _draw_node(u: Dictionary) -> void:
@@ -291,27 +392,39 @@ func _what_of(rules: RefCounted, u: Dictionary) -> Array:
 ## What it is now, and what the next one makes of it. Blows and not damage: how strong a hand is stays the corn's secret.
 func _what(u: Dictionary, has: int, full: bool) -> Array:
 	var key: String = u["adds"].keys()[0]
+	var tool := key.get_slice(".", 0)
+	if key.ends_with(".wide") or key.ends_with(".deep"):      # how many plants at once
+		var many := func(more: int) -> String:
+			var by := func(k: String) -> int: return _rules.value(tool + k) + (int(u["adds"].get(tool + k, [0])[has]) if more > 0 and u["adds"].has(tool + k) else 0)
+			var sum := 0
+			for w: int in _rules.rows_of(tool, by.call(".wide"), by.call(".deep")):
+				sum += w
+			return str(sum)
+		return [many.call(0)] if full else [many.call(0), many.call(1)]
 	var now: int = _rules.value(key)
 	var then: int = now + (0 if full else int(u["adds"][key][has]))
 	return [_say(key, now)] if full else [_say(key, now), _say(key, then)]
 
 func _say(key: String, n: int) -> String:
 	match key:
-		"hand.damage", "rake.damage":
+		"hand.damage", "rake.damage", "vacuum.damage":
 			return "×%d" % ceili(float(_rules.data["plant"]["hp"]) / n)
-		"machine.ticks":
+		"machine.ticks", "gun.load_ticks":
 			return "%.1fs" % (n / 60.0)
+		"rake.cooldown_ticks", "vacuum.cooldown_ticks", "gun.cooldown_ticks", "rocket.cooldown_ticks":
+			return "%.2fs" % (n / 60.0)
 		"machine.reach_cm":
 			return "%.1fm" % (float(_rules.data["machine"]["zone_m"]) + n / 100.0)
 		"stall.cents":
 			return preload("res://src/view/hud.gd").money(n)
-		"player.walk_pct", "player.harvest_pct":
+		"player.walk_pct", "player.harvest_pct", "rocket.speed_pct":
 			return "%d%%" % n
 	return preload("res://src/view/hud.gd").number(n)
 
 func _input(event: InputEvent) -> void:
 	if visible:
 		if event is InputEventKey:
+			_turn_by_key(event)
 			set_meta("keys", get_meta("keys", false) or not event.is_action("pause"))      # Escape alone does not take the lead from the mouse
 		elif event is InputEventMouseButton or event is InputEventScreenTouch:
 			set_meta("keys", false)
@@ -321,3 +434,19 @@ func _input(event: InputEvent) -> void:
 			_finger = false
 			if event.relative != Vector2.ZERO:
 				set_meta("keys", false)            # the mouse again
+
+## Q and E go from page to page, and a tool's own key leads to its page. A key the player gave to leaving the page, leaves it.
+func _turn_by_key(event: InputEventKey) -> void:
+	if not event.pressed or event.is_echo() or event.is_action("upgrade") or event.is_action("pause"):
+		return
+	for i in _rules.data["tools"].size():
+		if event.is_action_pressed("tool_%d" % (i + 1)):
+			set_meta("keys", true)
+			turn_to(String(_rules.data["tools"][i]["id"]))
+			_first_focus()
+			get_viewport().set_input_as_handled()
+			return
+	if event.physical_keycode in [KEY_Q, KEY_E]:
+		set_meta("keys", true)
+		_turn_by(-1 if event.physical_keycode == KEY_Q else 1)
+		get_viewport().set_input_as_handled()

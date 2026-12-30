@@ -107,6 +107,7 @@ func buy(id: String) -> bool:
 		key(KEY_TAB, true)
 		key(KEY_TAB, false)
 		await ticks(40)
+	await turn_page(String(rules().upgrade(id)["tab"]))
 	for i in 90:                                      # it has grown and stands still: a player waits for what moves
 		if main.tree._born.has(id) and main.tree._out(id) >= 1.0:
 			break
@@ -119,8 +120,15 @@ func buy(id: String) -> bool:
 	await ticks(2)
 	return rules().level(id) == had + 1
 
+## A click on a tab, if another page is open (#268).
+func turn_page(tab: String) -> void:
+	if main.tree._tab != tab:
+		await click(main.tree._tabs[tab].get_global_rect().get_center())
+		await ticks(20)
+
 ## A click on a node: its card comes, and nothing is bought.
 func choose(id: String) -> void:
+	await turn_page(String(rules().upgrade(id)["tab"]))
 	await click(main.tree._nodes[id].get_global_rect().get_center())
 	await ticks(3)
 

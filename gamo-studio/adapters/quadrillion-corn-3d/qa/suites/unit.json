@@ -493,6 +493,28 @@
       "with": {
         "script": "res://tests/test_carry.gd"
       }
+    },
+    {
+      "id": "tabs",
+      "type": "godot-script",
+      "title": "Each tool's own page of upgrades: an older farm keeps what it paid for, once; steps only for who has the tool; what each changes; the page that is to come (tests/test_tabs.gd)",
+      "requirements": [
+        "REQ-TABS"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_tabs.gd"
+      }
     }
   ]
 }

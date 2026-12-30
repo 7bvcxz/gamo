@@ -123,7 +123,7 @@ func _on_the_way(from: Vector3, to: Vector3, part: float) -> Vector3:
 	return from.lerp(to, part) + Vector3(0, 1.5 * sin(PI * part) * minf(1.0, from.distance_to(to) / 8.0), 0)
 
 func _middle(plant: int, yaw: float) -> Vector3:
-	var at: Vector2 = _rules.field.centre(plant) + Vector2(-sin(yaw), -cos(yaw)) * _rules.field.cell * (_rules.data["rocket"]["rows"].size() / 2)
+	var at: Vector2 = _rules.field.centre(plant) + Vector2(-sin(yaw), -cos(yaw)) * _rules.field.cell * (_rules.rows("rocket").size() / 2)
 	return Vector3(at.x, 0.9 + _rules.field.high(at), at.y)
 
 func _show_rocket() -> void:
@@ -160,7 +160,7 @@ func _show_rocket() -> void:
 		_puffs.visible_instance_count = count
 		return
 	var mid := _middle(int(blast["plant"]), float(blast["yaw"]))
-	var half: float = _rules.data["rocket"]["rows"].size() * _rules.field.cell * 0.5
+	var half: float = _rules.rows("rocket").size() * _rules.field.cell * 0.5
 	_flash.transform = Transform3D(Basis().scaled(Vector3.ONE * maxf(0.01, half * 0.75 * sin(PI * minf(1.0, (age + 2) / 9.0)))), mid + Vector3(0, 0.5, 0))
 	var out := 1.0 - pow(1.0 - minf(1.0, age / 26.0), 2.0)
 	_wave.transform = Transform3D(Basis().scaled(Vector3(half * 1.2 * out + 0.01, 1.0, half * 1.2 * out + 0.01)), Vector3(mid.x, 0.12, mid.z))
@@ -187,4 +187,5 @@ func _show_frame() -> void:
 	if to >= 0:
 		var at: Vector2 = _rules.field.centre(to)
 		var ready := 1.0 if _rules.tick >= _rules.ready_at else 0.6
-		_frame.transform = Transform3D(Basis(Vector3.UP, _rules.yaw).scaled(Vector3(1.0, ready, 1.0)), Vector3(at.x, 2.62 + _rules.field.base(to) + 0.04 * sin(_rules.tick * 0.12), at.y))
+		var much: float = float(_rules.rows("rocket").size()) / _rules.data["rocket"]["rows"].size()      # the frame is made for the rocket as it is sold
+		_frame.transform = Transform3D(Basis(Vector3.UP, _rules.yaw).scaled(Vector3(much, ready, much)), Vector3(at.x, 2.62 + _rules.field.base(to) + 0.04 * sin(_rules.tick * 0.12), at.y))

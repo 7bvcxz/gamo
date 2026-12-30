@@ -61,7 +61,7 @@ func run() -> void:
 	for t in [8, 14, 12]:
 		await h.ticks(t)
 		await still("03_growing_%02d" % (r.tick - int(r.news[-1]["tick"])))
-	ok(await h.buy("quick") and r.cents == 0 and r.price("kettle") > 0, "and a quick hand from the $5 that are left")
+	ok(await h.buy("wide") and r.cents == 100, "and a second hand for $4 of the $5 that are left")
 	await h.ticks(45)
 	await still("04_more_behind_them")
 	await h.close_page()

@@ -34,7 +34,7 @@ var holding := false                 # whether the player wants to strike in thi
 
 var corn := 0                        # in the bag
 var popcorn := 0                     # in the other bag
-const ECON := 2                      # 2: ten corn are one popcorn (0.1.2). 1: they were ten, and "yield" added to them
+const ECON := 3                      # 3: each tool has upgrades of its own (#268). 2: ten corn are one popcorn (0.1.2). 1: they were ten, and "yield" added to them
 var econ := ECON                     # the rules of money this run was last saved under
 var came_from := ECON                # and those of the save it was read from: not saved. main.gd keeps a copy of an older one
 var plan: RefCounted = null          # the world of regions (world_plan.gd), where the data asks for it (#257); null in the world of two rings, which is the one that is published
@@ -81,6 +81,8 @@ var pen: Dictionary = {}             # the enclosure a new farm begins in (world
 var before_pen := false              # whether the save that was read is older than the enclosure: read, never written. main.gd keeps a copy of it
 var pen_at := PEN_STANDS             # the tick the enclosure's key was turned; PEN_STANDS before that, PEN_GONE in a farm that is older than the enclosure
 var owned: Dictionary = {}           # upgrade -> how many times it was bought
+var named: Dictionary = {}           # the upgrades of the data by their name, and
+var paged: Dictionary = {}           # their pages: made in begin(), never saved
 var extra: Dictionary = {}           # what they add to a number of the data, by its key ("hand.damage" -> 10). Not saved: it follows from `owned`
 var luck := RandomNumberGenerator.new()
 var news: Array = []                 # what happened, for the screen and for Studio: {kind, tick, ...}; the last 256
@@ -88,6 +90,12 @@ var news_count := 0
 
 func begin(rows: Dictionary, luck_seed: int) -> void:
 	data = rows
+	named = {}
+	for u: Dictionary in data["upgrades"]:
+		named[u["id"]] = u
+	paged = {}
+	for t: Dictionary in data["tabs"]:
+		paged[t["id"]] = t
 	econ = ECON
 	came_from = ECON
 	carried = ""
@@ -293,18 +301,31 @@ func _pay(plain: int) -> int:
 # ---- upgrades: money makes a number of the data better, for good ------------------------------------------------------------------
 
 func upgrade(id: String) -> Dictionary:
-	for u in data["upgrades"]:
-		if u["id"] == id:
-			return u
-	return {}
+	return named.get(id, {})
 
 func level(id: String) -> int:
 	return int(owned.get(id, 0))
 
-## Whether the player has come so far that it is there at all. What is not shown cannot be bought.
+## The page of an upgrade ("common", or a tool's), and whether that page can be used: a tool's upgrades are for who has the tool (#268).
+func tab_open(tab: String) -> bool:
+	var t: Dictionary = paged.get(tab, {})
+	return _is_there(t) and (not t.has("tool") or usable(String(t["tool"])))
+
+## The pages there are. One with a `when` is there only once that variable of this run is true: until then nothing says that it will be.
+func tabs() -> Array:
+	return data["tabs"].filter(_is_there)
+
+func _is_there(t: Dictionary) -> bool:
+	return not t.is_empty() and (not t.has("when") or (get(String(t["when"])) is bool and get(String(t["when"]))))
+
+## Whether the player has come so far that it is there at all. What is not shown cannot be bought. What was bought is always there.
 func shown(id: String) -> bool:
 	var u := upgrade(id)
 	if u.is_empty():
+		return false
+	if level(id) > 0:
+		return true
+	if not tab_open(String(u["tab"])):
 		return false
 	for n in u["needs"]:
 		if level(n) < int(u["needs"][n]):
@@ -316,8 +337,10 @@ func price(id: String) -> int:
 	var all: Array = upgrade(id).get("cents", [])
 	return int(all[level(id)]) if level(id) < all.size() else -1
 
+## Asked of every upgrade in every frame (the button that calls out): what is dear is left out first.
 func can_buy(id: String) -> bool:
-	return shown(id) and price(id) >= 0 and cents >= price(id)
+	var cost := price(id)
+	return cost >= 0 and cents >= cost and shown(id) and tab_open(String(upgrade(id)["tab"]))
 
 func buy(id: String) -> bool:
 	if not can_buy(id):
@@ -335,6 +358,25 @@ func _add_up() -> void:
 		for key in u["adds"]:
 			for i in level(u["id"]):
 				extra[key] = int(extra.get(key, 0)) + int(u["adds"][key][i])
+
+## Until 0.1.11 one upgrade, "grip" for $250, made the rake, the vacuum and the hand stronger. Now each has its own (#268). Who paid for the one has all
+## three, once: a run saved since then says so itself (`econ`).
+const GRIP_WAS := 25000
+func _split_grip() -> void:
+	if level("grip") > 0:
+		for id: String in ["fist", "nozzle"]:
+			owned[id] = maxi(level(id), 1)
+		_add_up()
+
+## The rows of cells a tool strikes, as they are for this player: each `wide` cells wider, and `deep` more of them, which go on as the last two do.
+func rows(id: String) -> Array:
+	return rows_of(id, value(id + ".wide"), value(id + ".deep"))
+
+func rows_of(id: String, wide: int, deep: int) -> Array:
+	var out: Array = data[id]["rows"].map(func(w: float) -> int: return int(w) + wide)
+	for i in deep:
+		out.append(2 * int(out[-1]) - int(out[-2]))
+	return out
 
 # ---- the first run: six things, one at a time ---------------------------------------------------------------------------------------
 
@@ -584,10 +626,14 @@ func _deeper(out: Vector2, p: Vector2, box: Rect2, r: float) -> Vector2:
 
 # ---- the hand ----------------------------------------------------------------------------------------------------------------
 
+## How far a tool reaches. A rocket that is thrown harder is aimed as much farther (#268).
+func reach_of(id: String) -> float:
+	return float(data[id].get("reach_m", 0.0)) * (value(id + ".speed_pct") / 100.0 if data[id].has("speed_pct") else 1.0)
+
 ## The plant a strike would hit first, or -1: the one that is looked at, else the one the body stands against and looks towards. Without the second, who
 ## walks on with the button held is stopped by a plant half beside the way, and the hand finds nothing to do.
 func aimed() -> int:
-	var id := sighted(float(data[held].get("reach_m", 0.0)))
+	var id := sighted(reach_of(held))
 	if id >= 0 and _behind(id):
 		id = -1
 	return id if id >= 0 else _in_the_way()
@@ -702,7 +748,7 @@ func targets() -> Array:
 			return [] if id < 0 else [id] + _beside(id, value("hand.targets") - 1)
 		"rows", "blast":
 			var id := aimed()
-			return [] if id < 0 else footprint(id, data[held]["rows"], ahead()).filter(strikeable)
+			return [] if id < 0 else footprint(id, rows(held), ahead()).filter(strikeable)
 	return []
 
 ## The cells a tool with `rows` covers from the aimed plant on: row after row away from the player, each as many cells wide as the data says, laid
@@ -761,7 +807,7 @@ func _older_bag() -> void:
 	var most := 0
 	for u: Dictionary in data["upgrades"]:
 		if level(u["id"]) > 0:
-			most = maxi(most, int(u["cents"][level(u["id"]) - 1]))
+			most = maxi(most, GRIP_WAS if u["id"] == "grip" else int(u["cents"][level(u["id"]) - 1]))
 	for t: Dictionary in data["tools"]:
 		if tools.has(t["id"]) and not gifts.has(t["id"]):
 			most = maxi(most, int(t["cents"]))
@@ -1194,7 +1240,7 @@ func _launch(pressed: bool) -> bool:
 	if to < 0 or not flying.is_empty() or _no_room(pressed):
 		return false
 	var from := eye() + Basis.from_euler(Vector3(pitch, yaw, 0.0)) * Vector3(0.16, -0.12, -0.8)
-	var ticks := maxi(6, roundi(place().distance_to(field.centre(to)) / float(data["rocket"]["speed_mps"]) * TICKS_PER_SECOND))
+	var ticks := maxi(6, roundi(place().distance_to(field.centre(to)) / (float(data["rocket"]["speed_mps"]) * value("rocket.speed_pct") / 100.0) * TICKS_PER_SECOND))
 	flying = {"to": to, "yaw": yaw, "from": [from.x, from.y, from.z], "fired": tick, "lands": tick + ticks}
 	_wait(value("rocket.cooldown_ticks"))
 	struck_at = tick
@@ -1207,7 +1253,7 @@ func _fly() -> void:
 		var to := int(flying["to"])
 		var way := float(flying["yaw"])
 		flying = {}                                # it is gone before it strikes: nothing can strike with it twice
-		var all := footprint(to, data["rocket"]["rows"], Vector2(-sin(way), -cos(way))).filter(strikeable)      # what it may strike is asked when it lands, of the land and the bag as they are then
+		var all := footprint(to, rows("rocket"), Vector2(-sin(way), -cos(way))).filter(strikeable)      # what it may strike is asked when it lands, of the land and the bag as they are then
 		all = fitting(all, to, value("rocket.damage"))
 		_tell("blast", {"plant": to, "yaw": way, "of": all.size()})
 		for id: int in all:
@@ -1382,6 +1428,8 @@ func from_save(s: Dictionary) -> void:
 			gifts[id] = true
 	if not s.has("pen_at"):
 		_older_bag()
+	if int(s.get("econ", 1)) < 3:
+		_split_grip()
 	if not usable(held):
 		held = "hand"
 	ammo = clampi(ammo, 0, value("gun.shots"))

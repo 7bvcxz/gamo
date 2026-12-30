@@ -58,6 +58,10 @@ func show_for(rules: RefCounted, u: Dictionary, with_button: bool, what: Array) 
 	visible = true
 	queue_redraw()
 
+## The page under it was changed: the button does nothing for a moment. What was pressed was the other page.
+func hush() -> void:
+	_bought_at = _rules.tick if _rules != null else -1000
+
 func leave() -> void:
 	id = ""
 	chosen = false

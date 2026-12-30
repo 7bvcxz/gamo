@@ -94,17 +94,20 @@ func order() -> void:
 		ok(got[0] > 0 and got[1] > got[0] and got[2] > got[1] and got[3] > got[2], "%s: each tool cuts more than the one before it in the same 15 seconds %s" % ["with nothing bought" if tree.is_empty() else "with the whole tree", got])
 	part("order")
 
-## Of the steps that make cutting better, only the two that show hands are the hand's own; and those cost less than the rake.
+## What is on a tool's page changes that tool and no other (#268); what is shared is shared by all. The hand's own steps cost less than the rake.
 func every_tool() -> void:
 	var data := rows()
 	for u: Dictionary in data["upgrades"]:
-		var keys: Array = u["adds"].keys()
-		if keys.any(func(k: String) -> bool: return k.begins_with("hand.")) and not keys.any(func(k: String) -> bool: return k.begins_with("rake.")):
+		var mine: bool = u["adds"].keys().all(func(k: String) -> bool: return k.begins_with(u["tab"] + "."))
+		var none: bool = not u["adds"].keys().any(func(k: String) -> bool: return CUTS.has(k.get_slice(".", 0)) or k.begins_with("gun."))
+		ok(none if u["tab"] == "common" else mine, "%s is on the page of what it changes: %s" % [u["id"], u["tab"]])
+		if u["tab"] == "hand":
 			ok(u["cents"].all(func(c: float) -> bool: return c < data["tools"][1]["cents"]), "%s is for the bare hand, and costs less than the rake that follows it" % u["id"])
 	var blows := func(id: String, tree: Dictionary) -> int:
 		return ceili(float(data["plant"]["hp"]) / given(id, tree).value(id + ".damage"))
 	ok(SWUNG.map(func(id: String) -> int: return blows.call(id, {})) == [3, 3, 3], "with nothing bought a plant takes three blows of each")
-	ok(SWUNG.map(func(id: String) -> int: return blows.call(id, {"hand": 1, "quick": 2, "grip": 1})) == [1, 2, 2], "and with the strong grip one of the hand, two of the rake and the vacuum")
+	ok(SWUNG.map(func(id: String) -> int: return blows.call(id, {"hand": 1, "fist": 1, "grip": 1, "nozzle": 1})) == [1, 2, 2], "and with the strong step of each, one of the hand, two of the rake and the vacuum")
+	ok(SWUNG.map(func(id: String) -> int: return blows.call(id, {"grip": 1})) == [3, 2, 3], "the strong rake is the rake's alone")
 	part("every_tool")
 
 ## The ticks between two uses, in which a plant is always there to be struck.

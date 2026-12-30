@@ -290,6 +290,12 @@
    "risk": "high",
    "text": "The bag holds corn up to its number and never more by any tool: a plant whose corn has no place is not struck and keeps the health it had, the plants nearest to where a tool lands come first and of two as near the one with the smaller number, a full bag says so once and again only for a new press, the machine takes whole batches of ten and leaves the rest, the first ten dollars buy the hand and the bag, and an older farm with more than its bag is for keeps all of it",
    "source": "#266; tests/test_carry.gd; tests/play/pen.gd"
+  },
+  {
+   "id": "REQ-TABS",
+   "risk": "high",
+   "text": "What all tools share is on one page of upgrades and each tool's own on a page of its own; a tool's page opens for who has the tool and changes that tool and no other; turning a page spends nothing; a farm that had paid for the one strong grip has the strong hand, rake and vacuum it had, once, and keeps every other step; a page that is to come is seen nowhere",
+   "source": "#268; tests/test_tabs.gd; tests/test_upgrades.gd turning, fits; tests/test_pacing.gd every_tool"
   }
  ]
 }

@@ -575,6 +575,36 @@
     },
     {
       "file": "src/rules.gd",
+      "symbol": "upgrade",
+      "purpose": "one upgrade of the data",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "tab_open",
+      "purpose": "whether a page of upgrades can be used",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "tabs",
+      "purpose": "the pages of upgrades there are",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "rows",
+      "purpose": "the cells a tool strikes, as they are for this player",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "reach_of",
+      "purpose": "how far a tool reaches",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
       "symbol": "room",
       "purpose": "how many more go in",
       "query": true
@@ -1057,6 +1087,21 @@
       "note": "level"
     },
     {
+      "where": "src/rules.gd:tab_open",
+      "class": "rule",
+      "note": "The page of an upgrade (\"common\", or a tool's), and whether that page can be used"
+    },
+    {
+      "where": "src/rules.gd:tabs",
+      "class": "rule",
+      "note": "The pages there are"
+    },
+    {
+      "where": "src/rules.gd:_is_there",
+      "class": "rule",
+      "note": "is there"
+    },
+    {
       "where": "src/rules.gd:shown",
       "class": "rule",
       "note": "Whether the player has come so far that it is there at all"
@@ -1069,7 +1114,7 @@
     {
       "where": "src/rules.gd:can_buy",
       "class": "rule",
-      "note": "can buy"
+      "note": "Asked of every upgrade in every frame (the button that calls out)"
     },
     {
       "where": "src/rules.gd:buy",
@@ -1080,6 +1125,21 @@
       "where": "src/rules.gd:_add_up",
       "class": "rule",
       "note": "add up"
+    },
+    {
+      "where": "src/rules.gd:_split_grip",
+      "class": "rule",
+      "note": "split grip"
+    },
+    {
+      "where": "src/rules.gd:rows",
+      "class": "rule",
+      "note": "The rows of cells a tool strikes, as they are for this player"
+    },
+    {
+      "where": "src/rules.gd:rows_of",
+      "class": "rule",
+      "note": "rows of"
     },
     {
       "where": "src/rules.gd:guide_done",
@@ -1210,6 +1270,11 @@
       "where": "src/rules.gd:_deeper",
       "class": "rule",
       "note": "deeper"
+    },
+    {
+      "where": "src/rules.gd:reach_of",
+      "class": "rule",
+      "note": "How far a tool reaches"
     },
     {
       "where": "src/rules.gd:aimed",
@@ -3002,6 +3067,11 @@
       "note": "show for"
     },
     {
+      "where": "src/view/upgrade_card.gd:hush",
+      "class": "presentation",
+      "note": "The page under it was changed"
+    },
+    {
       "where": "src/view/upgrade_card.gd:leave",
       "class": "presentation",
       "note": "leave"
@@ -3042,9 +3112,34 @@
       "note": "Another game, or a save that was read"
     },
     {
+      "where": "src/view/upgrades.gd:_set_tabs",
+      "class": "presentation",
+      "note": "A tab for each page there is now"
+    },
+    {
+      "where": "src/view/upgrades.gd:turn_to",
+      "class": "presentation",
+      "note": "Another page"
+    },
+    {
+      "where": "src/view/upgrades.gd:_turn_by",
+      "class": "presentation",
+      "note": "The next page that can be opened, or the one before it"
+    },
+    {
+      "where": "src/view/upgrades.gd:_on_page",
+      "class": "presentation",
+      "note": "on page"
+    },
+    {
       "where": "src/view/upgrades.gd:open",
       "class": "presentation",
       "note": "Open, with the keys on something that can be bought"
+    },
+    {
+      "where": "src/view/upgrades.gd:_first_focus",
+      "class": "presentation",
+      "note": "first focus"
     },
     {
       "where": "src/view/upgrades.gd:choose",
@@ -3075,6 +3170,16 @@
       "where": "src/view/upgrades.gd:_room",
       "class": "presentation",
       "note": "room"
+    },
+    {
+      "where": "src/view/upgrades.gd:_place_tabs",
+      "class": "presentation",
+      "note": "The tabs lie between the money and the way out; where there is no room for that, under them"
+    },
+    {
+      "where": "src/view/upgrades.gd:_draw_tabs",
+      "class": "presentation",
+      "note": "A tab"
     },
     {
       "where": "src/view/upgrades.gd:_show_card",
@@ -3160,6 +3265,11 @@
       "where": "src/view/upgrades.gd:_input",
       "class": "presentation",
       "note": "input"
+    },
+    {
+      "where": "src/view/upgrades.gd:_turn_by_key",
+      "class": "presentation",
+      "note": "Q and E go from page to page, and a tool's own key leads to its page"
     },
     {
       "where": "src/view/water.gd:build",
@@ -3768,6 +3878,10 @@
       {
         "kind": "buy",
         "id_pattern": "^buy:[a-z][a-z0-9_]*$"
+      },
+      {
+        "kind": "tab",
+        "id_pattern": "^tab:[a-z][a-z0-9_]*$"
       }
     ],
     "events": {

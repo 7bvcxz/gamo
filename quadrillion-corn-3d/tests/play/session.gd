@@ -110,6 +110,8 @@ func wanted() -> Dictionary:
 	var saving: bool = FIRST == "tools" and r.level("hand") >= 1 and ["rake", "vacuum", "rocket"].any(func(id: String) -> bool: return not r.owns(id))
 	if buys in ["all", "upgrades"] and not saving:
 		for u in r.data["upgrades"]:
+			if not String(u["tab"]) in ["common", best()]:
+				continue                              # a tool's own steps are bought for the tool that is in the hand (#268)
 			if u["id"] != OS.get_environment("SKIP") and r.shown(u["id"]) and r.price(u["id"]) >= 0 and (FIRST != "tools" or r.level("hand") >= 1 or u["id"] == "hand"):
 				all.append({"kind": "upgrade", "id": u["id"], "cents": r.price(u["id"])})
 	if buys in ["all", "tools"] and not r.shut_in():      # the house is outside the first enclosure (Step 32)

@@ -107,7 +107,7 @@ func old_money() -> void:
 	Save.write(saved, FILE)
 	var now := fresh()
 	now.from_save(Save.read(FILE))
-	ok(now.came_from == 1 and now.econ == 2, "it is known as an older one")
+	ok(now.came_from == 1 and now.econ == now.ECON, "it is known as an older one")
 	Save.copy_aside(FILE)                            # what main.gd does then
 	Save.write(now.to_save(), FILE)
 	ok(Save._text(Save._kept(FILE, 1)) != "" and Save.read(Save._kept(FILE, 1)).get("popping") == 2 and not Save.read(Save._kept(FILE, 1)).has("econ"), "and the save as the older build left it is kept beside the new one")
@@ -122,7 +122,7 @@ func old_money() -> void:
 	ok(now.cents == 123456 + (30 + 12 + 24 + 2) * 1000, "and every old popcorn is sold for $10 like a new one")
 	var again := fresh()
 	again.from_save(now.to_save())
-	ok(again.came_from == 2 and again.tray == now.tray and again.made == now.made, "saved again, it is not changed a second time")
+	ok(again.came_from == again.ECON and again.tray == now.tray and again.made == now.made, "saved again, it is not changed a second time")
 	part("old money")
 
 func broken() -> void:
