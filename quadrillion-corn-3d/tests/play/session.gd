@@ -9,8 +9,8 @@ extends SceneTree
 ## What there is at 90 seconds and at 5, 15 and 30 minutes is written down in passing (marks), so that one long sitting answers for the short ones.
 ## `slow` turns at under half the speed and stands still for a moment before everything it does. GUN=1 also buys the gun, which cuts nothing.
 ## Step 25: WORLD=regions is the world of regions (DEVELOPMENT, not what is published). The hands cut only the fields of the regions whose gates are open,
-## and with a key in the pocket they walk to the next gate. There the SCRIPT opens it (rules.open_gate): there is no keyhole to press yet (Step 26). When
-## each point, key and gate came is written down (`keys`), and how many there were at each mark.
+## and with a key in the pocket they walk to the next gate, look at it, press the button before it and walk through (Step 26: until then the script
+## opened it). When each point, key and gate came is written down (`keys`), and how many there were at each mark.
 const Hands := preload("res://tests/play/hands.gd")
 var TAKES: String = OS.get_environment("TAKES") if OS.get_environment("TAKES") != "" else "best"      # under the demo's rule: "best" takes the dearest tool first, "order" the cheapest first, "never" none
 const BEST: Array[String] = ["rocket", "vacuum", "rake", "hand"]       # what it cuts with, of what it has
@@ -193,21 +193,39 @@ func plant() -> int:
 func reached(k: int) -> bool:
 	return not r.keyed() or (r.plan.data["chain"] as Array).find(r.field.clusters[k]["region"]) <= r.keys_spent()
 
-## With a key in the pocket: to the gate it opens, on foot. FIXTURE: the gate is opened by the script, for there is no keyhole yet (Step 26).
+## With a key in the pocket: to the gate it opens, on foot; a press before it, looking at it; and through it.
 func to_the_gate() -> void:
 	while r.keyed() and r.keys_held() > 0 and r.next_gate() >= 0 and not over():
-		var g: Dictionary = r.plan.gates[r.next_gate()]
+		var n: int = r.next_gate()
+		var g: Dictionary = r.plan.gates[n]
 		var where: Dictionary = r.plan.gate_place(g)
+		var mid: Vector2 = where["at"]
 		var from: int = r.tick
 		await think()
-		var there: bool = await h.go(where["at"], 2.6, 4800, true)
+		var there: bool = await h.go(mid - (where["through"] as Vector2) * 2.0, 0.6, 4800, true)
 		account("walk", from)
-		h.note("at the gate" if there else "not at the gate", {"gate": g["id"], "walk_s": (r.tick - from) / 60, "far_m": snappedf(r.place().distance_to(where["at"]), 0.1)})
-		if not there and r.place().distance_to(where["at"]) > 8.0:
-			print("FAIL no way to the gate %s" % g["id"])
+		h.note("at the gate" if there else "not at the gate", {"gate": g["id"], "walk_s": (r.tick - from) / 60, "far_m": snappedf(r.place().distance_to(mid), 0.1)})
+		for i in 300:
+			if h.turn_to(mid, 1.1):
+				break
+			await physics_frame
+		await h.ticks(2)
+		h.button(true)
+		pressed += 1
+		await h.ticks(4)
+		h.button(false)
+		await h.ticks(30)
+		if r.gate_state(n) == r.LOCKED:
+			print("FAIL the gate %s did not open to a press before it" % g["id"])
 			failures += 1
 			return
-		r.open_gate(g["id"])
+		from = r.tick
+		if not await h.go(mid + (where["through"] as Vector2) * 3.0, 0.8, 1200) or r.gate_state(n) != r.CROSSED:
+			print("FAIL the gate %s was not walked through" % g["id"])
+			failures += 1
+			return
+		account("walk", from)
+		h.note("through the gate", {"gate": g["id"], "region": r.region()})
 
 ## Corn for the next thing, or for as long as a person might stay before looking at the shop again.
 func cut() -> void:
@@ -345,7 +363,7 @@ func run() -> void:
 	longest_gap = maxi(longest_gap, r.tick - idle_since)
 	var all := {"kind": "scripted hands, a normal start, nothing given", "minutes": minutes, "buys": buys, "hands": "slow" if slow else "quick", "only": ONLY, "first": FIRST, "tools_cost": "as tagged (PROFILE of a paid release)" if not r.free_tools() else "nothing (the demo)", "marks": marks, "sale_visits": visits, "longest_wait_s": longest_wait / 60, "popcorn_made": r.made, "popcorn_sold": r.sold, "firsts_s": firsts, "bought": bought, "by_minute": minutes_log, "cleared": cleared,
 		"share": spent, "walked_m": snappedf(r.walked, 1.0), "presses": pressed, "button_down_share": snappedf(float(held_down) / r.tick, 0.01), "longest_without_a_purchase_s": longest_gap / 60, "corn": r.harvested, "earned_dollars": earned() / 100,
-		"world": "regions (DEVELOPMENT: gates opened by the script on arrival, no keyhole yet)" if r.keyed() else "rings (published)", "keys": key_log, "ledger": r.ledger,
+		"world": "regions (DEVELOPMENT; the hands press before a gate and walk through it)" if r.keyed() else "rings (published)", "keys": key_log, "ledger": r.ledger,
 		"left": {"bag": r.corn, "hopper": r.hopper, "in_the_pots": r.popping * r.value("machine.corn"), "tray": r.tray, "popcorn": r.popcorn, "cents": r.cents}}
 	for k: String in spent:
 		spent[k] = snappedf(float(spent[k]) / r.tick, 0.01)

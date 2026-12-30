@@ -1,0 +1,79 @@
+{
+  "gpu": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "note": "the same views with the fences drawn and not drawn, five rounds in turns, the middle of the rounds' middles. Software GL unless a card is named: not a phone.",
+  "panels": 607,
+  "pieces_of_fence_in_the_rules": 20,
+  "rows": [
+    {
+      "cost_ms": 8.91,
+      "draw_calls_with": 152.0,
+      "draw_calls_without": 134.0,
+      "rounds": 5,
+      "triangles_with": 150816.0,
+      "triangles_without": 31872.0,
+      "what": "before the first gate, looking at it",
+      "with_fences_p50_ms": 20.66,
+      "with_fences_p95_ms": 22.21,
+      "without_p50_ms": 11.75,
+      "without_p95_ms": 12.78,
+      "worst_tick_ms": 1.42
+    },
+    {
+      "cost_ms": 9.66,
+      "draw_calls_with": 150.0,
+      "draw_calls_without": 121.0,
+      "rounds": 5,
+      "triangles_with": 159020.0,
+      "triangles_without": 40760.0,
+      "what": "at the crossroads of the three gates, turning",
+      "with_fences_p50_ms": 20.66,
+      "with_fences_p95_ms": 22.42,
+      "without_p50_ms": 11.0,
+      "without_p95_ms": 12.78,
+      "worst_tick_ms": 1.23
+    },
+    {
+      "cost_ms": 15.91,
+      "draw_calls_with": 246.0,
+      "draw_calls_without": 220.0,
+      "rounds": 5,
+      "triangles_with": 223002.0,
+      "triangles_without": 95954.0,
+      "what": "along the fence to the Hills, 160 m of it ahead",
+      "with_fences_p50_ms": 38.6,
+      "with_fences_p95_ms": 41.43,
+      "without_p50_ms": 22.69,
+      "without_p95_ms": 24.25,
+      "worst_tick_ms": 1.93
+    },
+    {
+      "cost_ms": 11.16,
+      "draw_calls_with": 220.0,
+      "draw_calls_without": 116.0,
+      "rounds": 5,
+      "triangles_with": 182430.0,
+      "triangles_without": 36212.0,
+      "what": "in a corner of the world, turning",
+      "with_fences_p50_ms": 25.63,
+      "with_fences_p95_ms": 27.58,
+      "without_p50_ms": 14.47,
+      "without_p95_ms": 16.91,
+      "worst_tick_ms": 1.24
+    },
+    {
+      "cost_ms": 9.42,
+      "draw_calls_with": 209.0,
+      "draw_calls_without": 183.0,
+      "rounds": 5,
+      "triangles_with": 199412.0,
+      "triangles_without": 72364.0,
+      "what": "before the door, as a game begins",
+      "with_fences_p50_ms": 29.97,
+      "with_fences_p95_ms": 31.76,
+      "without_p50_ms": 20.55,
+      "without_p95_ms": 22.66,
+      "worst_tick_ms": 2.16
+    }
+  ],
+  "size": "(1280, 720)"
+}

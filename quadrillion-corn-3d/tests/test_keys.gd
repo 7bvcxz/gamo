@@ -30,6 +30,9 @@ func nearly(r: RefCounted, id: String) -> int:
 ## The last plant of a field falls by the rules' own blow.
 func finish(r: RefCounted, id: String) -> void:
 	var last := nearly(r, id)
+	if not r.open_land(last):                          # a field of a region that is locked cannot be cut (#259): the test that asks for it is wrong
+		ok(false, "%s is in a region that is locked" % id)
+		return
 	while r.field.standing(last):
 		r._blow(last, {"plant": last, "first": last, "of": 1, "by": "hand", "yaw": 0.0})
 
@@ -102,17 +105,31 @@ func points_and_keys() -> void:
 func together() -> void:
 	# three fields fall in one tick (a rocket's blast over a corner would do it): the points are counted one by one and none is lost
 	var r := regions()
-	var lasts: Array = ["f00", "f01", "f03", "f02", "f04"].map(func(id: String) -> int: return nearly(r, id))
+	finish(r, "f00")
+	finish(r, "f01")
+	r.open_gate("g1")                                  # the Hills are open: a field of theirs can fall with two of Homestead
+	var lasts: Array = ["f03", "f02", "f04"].map(func(id: String) -> int: return nearly(r, id))
 	var seq: int = r.news_count
 	for last: int in lasts:
 		while r.field.standing(last):
 			r._blow(last, {"plant": last, "first": lasts[0], "of": lasts.size(), "by": "rocket", "yaw": 0.0})
-	ok(state(r) == [5, 2, 0, 2, 0, 3] and r.ledger["done"] == ["f00", "f01", "f03", "f02", "f04"], "five fields done in one tick: five points, two keys (2 + 3), and what was over the first key counted for the second")
-	ok(kinds(r, seq, ["point", "key"]) == ["point", "point", "key", "point", "point", "point", "key"], "each is told in its turn: the key with the point that made it")
+	ok(state(r) == [5, 2, 1, 1, 0, 3] and r.ledger["done"] == ["f00", "f01", "f03", "f02", "f04"], "three fields done in one tick, on top of two: five points, the second key (2 + 3), and nothing towards the third yet")
+	ok(kinds(r, seq, ["point", "key"]) == ["point", "point", "point", "key"], "each is told in its turn: the key with the point that made it")
+	var both := regions()
+	var two: Array = ["f00", "f01", "f03"].map(func(id: String) -> int: return nearly(both, id))
+	for last: int in two:
+		while both.field.standing(last):
+			both._blow(last, {"plant": last, "first": two[0], "of": two.size(), "by": "rocket", "yaw": 0.0})
+	ok(state(both) == [3, 1, 0, 1, 1, 3], "three in one tick from nothing: the key at the second, and the third counts for the next key: 1/3")
 	# every field of the world: three keys and no fourth
+	r.open_gate("g2")
+	for id: String in ["f08", "f12", "f05"]:
+		finish(r, id)
+	r.open_gate("g3")
 	for c: Dictionary in r.field.clusters:
-		finish(r, c["id"])
-	ok(state(r) == [14, 3, 0, 3, 0, 0] and r.gauge()["nth"] == 0, "all fourteen fields: three keys, as many as there are gates, and the gauge is over: six points count for nothing, and nothing piles up")
+		if not r.cleared(place_of(r, c["id"])):
+			finish(r, c["id"])
+	ok(state(r) == [14, 3, 3, 0, 0, 0] and r.gauge()["nth"] == 0, "all fourteen fields: three keys, as many as there are gates, and the gauge is over: six points count for nothing, and nothing piles up")
 	part("together")
 
 func the_gates() -> void:
@@ -139,9 +156,10 @@ func the_gates() -> void:
 
 func saves() -> void:
 	var r := regions()
-	for id: String in ["f00", "f03", "f01", "f02", "f04"]:
+	for id: String in ["f00", "f03", "f01", "f02"]:
 		finish(r, id)
 	r.open_gate("g1")
+	finish(r, "f04")
 	var was := state(r)
 	var s: Dictionary = Save.exact(Save.plain(r.to_save()))
 	var b := regions(5)
@@ -180,7 +198,7 @@ func old_farms() -> void:
 	a._count_up()
 	a.cleared_at = {"f07": 900, "f00": 100, "f01": 500, "f05": 1300}       # the last two fell before that was written down
 	var saved: Dictionary = Save.exact(Save.plain(a.to_save()))
-	ok(not a.keyed() and a.ledger == {"done": [], "opened": []} and state(a) == [0, 0, 0, 0, 0, 0], "in the world of two rings there are no keys: six cleared fields are no point")
+	ok(not a.keyed() and a.ledger == {"done": [], "opened": [], "crossed": []} and state(a) == [0, 0, 0, 0, 0, 0], "in the world of two rings there are no keys: six cleared fields are no point")
 	var b := regions()
 	b.from_save(saved)
 	ok(b.carried == "rings" and state(b) == [6, 2, 0, 2, 1, 3] and kinds(b, 0, ["point", "key"]).is_empty(), "read in the world of regions: six points and two keys, counted once and without a show")
@@ -228,12 +246,12 @@ func no_keys_in_the_rings() -> void:
 	var r := fresh()
 	finish(r, "f00")
 	finish(r, "f01")
-	ok(not r.keyed() and state(r) == [0, 0, 0, 0, 0, 0] and r.next_gate() == -1 and not r.open_gate("g1") and kinds(r, 0, ["point", "key", "gate"]).is_empty() and r.ledger == {"done": [], "opened": []}, "the published world: no key, no point, no gate, and nothing is told of them")
+	ok(not r.keyed() and state(r) == [0, 0, 0, 0, 0, 0] and r.next_gate() == -1 and not r.open_gate("g1") and kinds(r, 0, ["point", "key", "gate"]).is_empty() and r.ledger == {"done": [], "opened": [], "crossed": []}, "the published world: no key, no point, no gate, and nothing is told of them")
 	var s: Dictionary = Save.exact(Save.plain(r.to_save()))
 	s["ledger"] = {"done": ["f00", "f01"], "opened": ["g1"]}
 	var b := fresh()
 	b.from_save(s)
-	ok(b.ledger == {"done": [], "opened": []} and b.cleared(place_of(b, "f01")), "and a save that brings a ledger there has none")
+	ok(b.ledger == {"done": [], "opened": [], "crossed": []} and b.cleared(place_of(b, "f01")), "and a save that brings a ledger there has none")
 	part("no_keys_in_the_rings")
 
 func ticks(n: int) -> void:

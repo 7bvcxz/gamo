@@ -77,6 +77,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/play/fence_frames.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/play/fields.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -118,6 +123,11 @@
     },
     {
       "where": "tests/test_art.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/test_gates.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
@@ -374,6 +384,17 @@
       "symbol": "region",
       "purpose": "the region the player stands in",
       "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "gate_faced",
+      "purpose": "gates: the locked gate the player stands before and looks at",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "fences",
+      "purpose": "the pieces of fence and the gates' openings, as the plan lays them"
     },
     {
       "file": "src/rules.gd",
@@ -1096,6 +1117,46 @@
       "note": "gate open"
     },
     {
+      "where": "src/rules.gd:gate_state",
+      "class": "rule",
+      "note": "The state of a gate, by its place in plan.gates"
+    },
+    {
+      "where": "src/rules.gd:_fence_up",
+      "class": "rule",
+      "note": "How high every piece stands, from the ledger"
+    },
+    {
+      "where": "src/rules.gd:unlocked",
+      "class": "rule",
+      "note": "Whether a region is one the player may be in"
+    },
+    {
+      "where": "src/rules.gd:open_land",
+      "class": "rule",
+      "note": "Whether a cell's corn can be aimed at and struck"
+    },
+    {
+      "where": "src/rules.gd:strikeable",
+      "class": "rule",
+      "note": "strikeable"
+    },
+    {
+      "where": "src/rules.gd:_passes",
+      "class": "rule",
+      "note": "Whether the regions let the body go from one place to the next"
+    },
+    {
+      "where": "src/rules.gd:gate_faced",
+      "class": "rule",
+      "note": "The locked gate the player stands before and looks at"
+    },
+    {
+      "where": "src/rules.gd:_gate",
+      "class": "rule",
+      "note": "Before a locked gate the hand does nothing but this"
+    },
+    {
       "where": "src/rules.gd:open_gate",
       "class": "rule",
       "note": "A key is turned in a gate"
@@ -1611,6 +1672,61 @@
       "note": "flag"
     },
     {
+      "where": "src/view/fences.gd:low_panel",
+      "class": "presentation",
+      "note": "The low part of a panel"
+    },
+    {
+      "where": "src/view/fences.gd:upper_panel",
+      "class": "presentation",
+      "note": "The upper part"
+    },
+    {
+      "where": "src/view/fences.gd:far_low",
+      "class": "presentation",
+      "note": "The same from far away, where nobody tells a picket from the gap beside it"
+    },
+    {
+      "where": "src/view/fences.gd:far_upper",
+      "class": "presentation",
+      "note": "far upper"
+    },
+    {
+      "where": "src/view/fences.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/fences.gd:_many",
+      "class": "presentation",
+      "note": "many"
+    },
+    {
+      "where": "src/view/fences.gd:_gate",
+      "class": "presentation",
+      "note": "One gate"
+    },
+    {
+      "where": "src/view/fences.gd:resync",
+      "class": "presentation",
+      "note": "After a save was read"
+    },
+    {
+      "where": "src/view/fences.gd:open_part",
+      "class": "presentation",
+      "note": "How far a gate's leaves are open, 0 to 1, and how far its fence's upper part has gone down"
+    },
+    {
+      "where": "src/view/fences.gd:sunk_part",
+      "class": "presentation",
+      "note": "sunk part"
+    },
+    {
+      "where": "src/view/fences.gd:show_tick",
+      "class": "presentation",
+      "note": "show tick"
+    },
+    {
       "where": "src/view/flights.gd:build",
       "class": "presentation",
       "note": "build"
@@ -1879,6 +1995,11 @@
       "where": "src/view/keys.gd:_plate",
       "class": "presentation",
       "note": "plate"
+    },
+    {
+      "where": "src/view/keys.gd:_ring",
+      "class": "presentation",
+      "note": "ring"
     },
     {
       "where": "src/view/keys.gd:_draw",
@@ -2789,6 +2910,31 @@
       "where": "src/world_plan.gd:gate_place",
       "class": "presentation",
       "note": "The middle of a gate, in metres, and the way through it from its `from` side"
+    },
+    {
+      "where": "src/world_plan.gd:fence",
+      "class": "presentation",
+      "note": "A number of the fences, in metres"
+    },
+    {
+      "where": "src/world_plan.gd:gate_of",
+      "class": "presentation",
+      "note": "The gate that joins two regions (their places in `regions`), or -1"
+    },
+    {
+      "where": "src/world_plan.gd:chain_place",
+      "class": "presentation",
+      "note": "Where a region is in the chain"
+    },
+    {
+      "where": "src/world_plan.gd:fences",
+      "class": "presentation",
+      "note": "Every straight piece of boundary, each once"
+    },
+    {
+      "where": "src/world_plan.gd:_pieces",
+      "class": "presentation",
+      "note": "pieces"
     },
     {
       "where": "src/world_plan.gd:key_needs",

@@ -13,7 +13,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'applic
  *  pointer), or 'none' (stay on the title). The first of the menu is New Game, or Continue where there is a save; the save is the first empty one, or the
  *  one played last. A build under test says where its buttons are (window.__title, in parts of the glass); a release does not, and there the first save's
  *  place is taken from view/title.gd's place(). */
-export async function open(folder, { size = { width: 1280, height: 720 }, phone = false, scale = 1, init = null, enter = phone ? 'tap' : 'key' } = {}) {
+export async function open(folder, { size = { width: 1280, height: 720 }, phone = false, scale = 1, init = null, enter = phone ? 'tap' : 'key', query = '' } = {}) {
   const server = http.createServer((q, a) => {
     const f = path.join(folder, path.normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)).replace(/\/$/, '/index.html'));
     if (!f.startsWith(folder) || !fs.existsSync(f)) { a.writeHead(404); return a.end(); }
@@ -28,7 +28,7 @@ export async function open(folder, { size = { width: 1280, height: 720 }, phone 
   const log = [], errors = [];
   page.on('console', (m) => { log.push(m.text()); if (m.type() === 'error' || /SCRIPT ERROR|^ERROR/.test(m.text())) errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(String(e)));
-  const url = `http://127.0.0.1:${server.address().port}/index.html`;
+  const url = `http://127.0.0.1:${server.address().port}/index.html${query}`;      // query: '?world=regions' is the world that is being built, in a build under test (#257)
   const from = Date.now();
   await page.goto(url);
   // the engine says its name when it runs; the loading screen says nothing

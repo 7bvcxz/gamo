@@ -27,12 +27,14 @@ const HEARD := {
 	"blast": [["boom"], 1.0, ""],
 	"cleared": [["feast"], 0.9, ""],
 	"gate": [["buy"], 0.8, ""],
+	"locked": [["no"], 0.45, ""],
+	"crossed": [["collect"], 0.8, ""],
 }
 const KEY_AFTER := 150                    # ticks from a key being made to its sound: with its show (keys.gd WAITS), after the field's feast
 ## What a blow of a tool adds to the sound of the plants.
 const TOOLS := {"rake": ["rake", 0.5], "vacuum": ["suck", 0.42]}
 ## What a phone does at it, in thousandths of a second: the longest of a tick, and not again before BUZZ_GAP. [초안]
-const FELT := {"hit": 9, "harvested": 16, "bonk": 14, "shot": 12, "refused": 28, "sold": 24, "bought": 24, "got": 40, "fired": 36, "blast": 80, "cleared": 140}
+const FELT := {"hit": 9, "harvested": 16, "bonk": 14, "shot": 12, "refused": 28, "sold": 24, "bought": 24, "got": 40, "fired": 36, "blast": 80, "cleared": 140, "locked": 24, "gate": 60, "crossed": 40}
 const BUZZ_GAP := 6                        # ticks
 const WIND := [0.07, 0.15]                 # how loud the wind is: in the yard, and in the leaves
 const STRIDE := 1.75                       # metres between two footfalls that are heard

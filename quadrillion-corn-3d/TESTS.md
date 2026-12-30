@@ -68,6 +68,8 @@
 | 로켓은 7×7에 100씩, 많아야 49그루 (#241) | `test_range`, `play.sh range` |
 | 밭마다 +0.3%, 안에 있는 동안만, 다 베면 영원히, 두 밭이면 +0.6% (#242) | `test_buffs`, `play.sh feast` |
 | 벤 자리와 반쯤 상한 옥수수까지 저장, 10^15까지 정확 (#243) | `test_save`, `test_again`, `web.sh save` |
+| (만드는 중, #259) 울타리와 문: 잠김·열림·건넘, 잠긴 울타리로 600번 달려들기, 문 앞의 누름(열쇠 없이·누른 채·등지고·멀리서), 건넌 뒤의 뜀, 잠긴 구역의 옥수수, 세이브, 장면의 그림 | `test_gates`(80가지) |
+| (만드는 중, #259) 같은 것을 실제 입력으로 | `tests/play.sh gates`(키와 마우스, 17가지), `tests/web.sh gates`·`gates nokey`(폰 모양 페이지의 터치, 10·4가지) |
 | (만드는 중, #258) 열쇠: 다 벤 밭마다 한 점씩 한 번만, 2·3·3점에 열쇠, 문 하나에 열쇠 하나, 세이브·옛 농장·아무 차례, 화면의 자리 | `test_keys`(60가지) |
 | (만드는 중, #257) 세계의 큰 구역: 같은 밭 열넷 62,100그루가 제 구역 안에, 문이 아니면 구역을 나갈 수 없고, 옛 농장이 밭별로 그루 대 그루로 옮겨진다 | `test_world`(40가지) |
 | 제목은 새 게임 / 설정 / 종료, 세이브가 있으면 이어하기가 앞에. 세이브는 셋이고 고른 하나만 쓴다. 찬 슬롯은 묻고 나서, 옛 세이브는 한 번 옮긴다 (#252의 추가 요구, #255) | `test_title`(99가지), `web.sh slots`, `web.sh save` |
@@ -99,6 +101,8 @@
 - 켜기: `godot --path quadrillion-corn-3d -- --world=regions`(디버그 빌드만. 브라우저의 디버그 빌드는 주소 뒤에 `?world=regions`). 릴리스는 어떻게 청해도 공개된 세계다.
 - 그 안의 세이브는 `…-regions.json`으로 따로 쓴다. 플레이어의 세이브를 건드리지 않는다.
 - 시험은 `main.world_layout = "regions"`라고 적고, 규칙만 볼 때는 자료에 `world.layout = "regions"`과 계획을 넣는다(`tests/test_world.gd`의 `regions()`).
-- 큰 구역에서의 한 판(열쇠가 언제 오는가): `WORLD=regions ONLY=hand MINUTES=30 PLAY_ARGS="--fixed-fps 60" tests/play.sh session`. 손은 문이 열린 구역의 밭만 베고, 열쇠가 생기면 문까지 걸어간다. **문은 스크립트가 연다**(누를 열쇠 구멍은 Step 26에서 생긴다). 결과의 `keys`에 점·열쇠·문의 시각이 적힌다.
+- 큰 구역에서의 한 판(열쇠가 언제 오는가): `WORLD=regions ONLY=hand MINUTES=30 PLAY_ARGS="--fixed-fps 60" tests/play.sh session`. 손은 문이 열린 구역의 밭만 베고, 열쇠가 생기면 문까지 걸어가 문을 보고 단추를 누르고 걸어서 지난다(Step 26부터 실제 입력). 결과의 `keys`에 점·열쇠·문의 시각이 적힌다.
+- 문과 울타리를 실제 입력으로: `tests/play.sh gates`(렌더, 키와 마우스. 열쇠가 되는 밭 둘만 스크립트가 벤다), `tests/web.sh gates`와 `tests/web.sh gates nokey`(폰 모양의 페이지에서 터치. 문 앞의 농장은 `tests/e2e/gate_save.gd`가 만든 고정 상황).
+- 울타리를 그리는 값: `tests/play.sh fence_frames`(같은 화면을 울타리가 있을 때와 없을 때 번갈아 다섯 번).
 - 계획의 그림을 다시 그리기: `godot --headless --path quadrillion-corn-3d --script res://tools/world_map.gd` → `design/world_plan.svg`.
 

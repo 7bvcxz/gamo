@@ -11,6 +11,7 @@ const Gear := preload("res://src/view/gear.gd")
 const Bonuses := preload("res://src/view/bonuses.gd")
 const Words := preload("res://src/words.gd")
 const Flights := preload("res://src/view/flights.gd")
+const Fences := preload("res://src/view/fences.gd")
 const MOST_FALLING := 64                  # plants and cobs in the air at once, never more
 const FALL_TICKS := 34
 const MOST_BITS := 160                    # leaf and kernel in the air at once
@@ -78,6 +79,7 @@ var _stubble: MultiMesh = null
 var _stood := Vector2i(-1, -1)            # the cell for which the stubble was laid
 var _stubbed := -1                        # and how much had been cut then
 var _rings: Dictionary = {}               # building -> its ring on the ground
+var fences: Node3D = null                 # fences.gd: the fences and gates of the world of regions (#259); null in the world of two rings
 var _key_sign: Sprite3D = null            # a key over the gate that the key in the pocket opens (the world of regions, #258)
 var _seen := 0                            # the news already shown
 var _was := Vector3.ZERO                  # where the eye was a tick ago
@@ -147,6 +149,8 @@ func resync() -> void:
 	_seen = _rules.news_count
 	_is = _rules.eye()
 	_was = _is
+	if fences != null:
+		fences.resync()
 	show_tick()
 
 func _piece(mesh: Mesh, parent: Node = self) -> MeshInstance3D:
@@ -255,6 +259,13 @@ func _show_straw(now := false) -> void:
 
 ## The world ends at a fence, and the fence is where one is stopped.
 func _fence(paint: Material) -> void:
+	fences = null
+	_key_sign = null
+	if _rules.plan != null:                           # the world of regions: a fence on every boundary of a region, and the gates in them
+		fences = Fences.new()
+		add_child(fences)
+		fences.build(_rules, paint)
+		return
 	const LONG := 3.2
 	var half: float = _rules.field.grid * _rules.field.cell * 0.5
 	var mesh: Mesh = Farm.fence(LONG).mesh(paint)
@@ -695,13 +706,15 @@ func _show_key_sign() -> void:
 		_key_sign.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_key_sign)
 	_key_sign.visible = true
-	_key_sign.position = (at as Vector3) + Vector3(0, 4.4 + 0.35 * sin(_rules.tick * 0.07), 0)
+	_key_sign.position = (at as Vector3) + Vector3(0, 4.5 + 0.3 * sin(_rules.tick * 0.07), 0)      # over the gate's beam
 	_key_sign.scale = Vector3.ONE * (1.0 + 0.08 * sin(_rules.tick * 0.14))
 
 ## The picture of the tick that has just been.
 func show_tick() -> void:
 	if _rules.keyed():
 		_show_key_sign()
+	if fences != null:
+		fences.show_tick()
 	for n in _rules.news:
 		if int(n["seq"]) > _seen and String(n["kind"]) == "harvested":
 			corn.fell(int(n["plant"]))

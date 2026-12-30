@@ -178,6 +178,15 @@ func _walled(from: Vector2, to: Vector2) -> bool:
 			return near.has_point(to)
 		return [0.25, 0.5, 0.75, 1.0].any(func(t: float) -> bool: return near.has_point(from.lerp(to, t))))
 
+## Whether a fence of the world of regions stands between two neighbouring cells (#259): another region, unless it is through a gate that is open.
+## The hands walk through gates; they do not plan a way over a fence.
+func _fenced(a: int, b: int) -> bool:
+	var plan: RefCounted = rules().plan
+	if plan == null or plan.region_at(a) == plan.region_at(b):
+		return false
+	var g: int = plan.gate_between(a, b)
+	return g < 0 or rules().gate_state(g) == rules().LOCKED
+
 ## Walk there by open ground: out of the corn by the way that was cut, and around the buildings, as a person who sees them would. With `closest`,
 ## where no open way leads there, as close to it as one does.
 func go(at: Vector2, near := 0.5, most := 2400, closest := false) -> bool:
@@ -195,7 +204,7 @@ func go(at: Vector2, near := 0.5, most := 2400, closest := false) -> bool:
 			break
 		for d: int in [1, -1, f.grid, -f.grid]:
 			var n := c + d
-			if before.has(n) or f.blocked(n % f.grid, n / f.grid) or _walled(f.centre(c), f.centre(n)):
+			if before.has(n) or f.blocked(n % f.grid, n / f.grid) or _walled(f.centre(c), f.centre(n)) or _fenced(c, n):
 				continue
 			before[n] = c
 			todo.append(n)

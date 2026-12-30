@@ -68,7 +68,9 @@ var cleared_at: Dictionary = {}      # field -> the tick its last plant fell: fo
 var early := 0                       # parts of a tick (of PARTS) by which the last wait was longer than it had to be: the next is that much shorter
 var small := 0                       # ten-thousandths of a cent that were earned and are not yet paid: the next sale pays them
 
-var ledger: Dictionary = {"done": [], "opened": []}      # keys (#258): the fields that were wholly cut, each once and in their order, and the gates a key was spent on. All else of keys follows from these two
+var ledger: Dictionary = {"done": [], "opened": [], "crossed": []}      # keys and gates (#258, #259): the fields that were wholly cut, each once and in their order; the gates a key was spent on; the gates that were then walked through. All else of keys and fences follows from these
+var fences: Array = []               # the pieces of fence and the gates' openings (world_plan.fences), as the plan lays them. Not saved
+var fence_high := PackedFloat32Array()      # how high each stands now: tall, low, or nothing (an open gate). Not saved: it follows from the ledger
 var owned: Dictionary = {}           # upgrade -> how many times it was bought
 var extra: Dictionary = {}           # what they add to a number of the data, by its key ("hand.damage" -> 10). Not saved: it follows from `owned`
 var luck := RandomNumberGenerator.new()
@@ -127,7 +129,9 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	owned = {}
 	extra = {}
 	cleared_at = {}
-	ledger = {"done": [], "opened": []}
+	ledger = {"done": [], "opened": [], "crossed": []}
+	fences = plan.fences() if plan != null else []
+	_fence_up()
 	early = 0
 	small = 0
 	_count_up()
@@ -157,7 +161,7 @@ func step(want: Dictionary = NOTHING) -> void:
 	var pressed: bool = want["harvest"] and not holding
 	holding = want["harvest"]
 	_shop(pressed)
-	if holding:
+	if holding and not _gate(pressed):             # before a locked gate the hand has the gate to do, and nothing else
 		strike(pressed)
 	_fly()
 	_pop()
@@ -406,6 +410,8 @@ func _walk(move: Vector2) -> void:
 		return
 	var was := place()
 	var now := _slide(was, was + going * DT)
+	if plan != null and not _passes(was, now):     # the fences are solid and stop the body themselves; this asks the regions, whatever the body did
+		now = was
 	walked += was.distance_to(now)
 	going = (now - was) / DT                       # what a wall stopped is gone, or it would push again when the wall is
 	pos.x = now.x
@@ -451,6 +457,10 @@ func _deepest(p: Vector2) -> Vector2:
 				out = _deeper(out, p, Rect2((cx - field.grid / 2) * field.cell, (cz - field.grid / 2) * field.cell, field.cell, field.cell), r)
 	for s in solids:
 		out = _deeper(out, p, s, r)
+	var low: float = plan.fence("low_m") + 0.001 if plan != null else 0.0
+	for i in fences.size():                            # a tall fence whatever the body does; a low one unless the feet are over it
+		if fence_high[i] > low or (fence_high[i] > 0.0 and pos.y < fence_high[i]):
+			out = _deeper(out, p, fences[i]["rect"], r)
 	return out
 
 func _deeper(out: Vector2, p: Vector2, box: Rect2, r: float) -> Vector2:
@@ -491,6 +501,15 @@ func _meets(from: Vector3, to: Vector3) -> Dictionary:
 		if at != null and from.distance_to(at) < least:
 			least = from.distance_to(at)
 			out = {"i": i, "at": at}
+	for i in fences.size():                            # a fence, as high as it stands now: -1 is no solid of the list, and no dummy
+		if fence_high[i] <= 0.0:
+			continue
+		var r: Rect2 = fences[i]["rect"]
+		var box := AABB(Vector3(r.position.x, 0.0, r.position.y), Vector3(r.size.x, fence_high[i], r.size.y))
+		var at: Variant = from if box.has_point(from) else box.intersects_segment(from, to)
+		if at != null and from.distance_to(at) < least:
+			least = from.distance_to(at)
+			out = {"i": -1, "fence": i, "at": at}
 	return out
 
 ## The standing plant that touches the body, or nearly, in front of it; the nearest one.
@@ -507,7 +526,7 @@ func _in_the_way() -> int:
 				continue
 			var corner := Vector2(cx - field.grid / 2, cz - field.grid / 2) * field.cell
 			var to := from.clamp(corner, corner + Vector2.ONE * field.cell) - from
-			if to.length() < most and to.normalized().dot(ahead()) > 0.5:
+			if to.length() < most and to.normalized().dot(ahead()) > 0.5 and open_land(cz * field.grid + cx):
 				most = to.length()
 				best = cz * field.grid + cx
 	return best
@@ -537,7 +556,7 @@ func sighted(reach := 0.0) -> int:
 			var a := high + slope * into
 			var b := high + slope * leaves
 			if minf(a, b) <= tall and maxf(a, b) >= 0.0:
-				return cz * field.grid + cx
+				return cz * field.grid + cx if open_land(cz * field.grid + cx) else -1      # corn of a region that is locked is seen and not aimed at, and nothing behind it either
 		if high + slope * leaves < 0.0:            # the ground ends the line of sight
 			return -1
 		into = leaves
@@ -558,7 +577,7 @@ func targets() -> Array:
 			return [] if id < 0 else [id] + _beside(id, value("hand.targets") - 1)
 		"rows", "blast":
 			var id := aimed()
-			return [] if id < 0 else footprint(id, data[held]["rows"], ahead()).filter(field.standing)
+			return [] if id < 0 else footprint(id, data[held]["rows"], ahead()).filter(strikeable)
 	return []
 
 ## The cells a tool with `rows` covers from the aimed plant on: row after row away from the player, each as many cells wide as the data says, laid
@@ -607,6 +626,8 @@ func strike(pressed := true) -> bool:
 
 ## The one way in which a plant is struck, whatever strikes it. `what` is for the screen: the plant, the first and the number of those struck together.
 func _blow(id: int, what: Dictionary) -> void:
+	if not open_land(id):                          # whatever found it: no plant of a locked region loses anything
+		return
 	if field.hit(id, value(String(what["by"]) + ".damage")):
 		corn += 1
 		harvested += 1
@@ -689,12 +710,98 @@ func next_gate() -> int:
 func gate_open(id: String) -> bool:
 	return id in ledger["opened"]
 
+# ---- fences and gates (#259) -------------------------------------------------------------------------------------------------------
+# A fence stands on every boundary of a region. It is never harmed by anything. A gate between two regions is LOCKED until a key is turned in it,
+# OPEN from then on, and CROSSED once the player has walked through it into the region behind. Until then the fence on that boundary is tall and
+# nobody gets over it; from then on it stands low, and a jump clears it anywhere along it, both ways. Its gate stays open. The fence round the
+# world, and the fence between two regions that have no gate between them, stay tall for ever. The three states are in the ledger and nowhere else.
+const LOCKED := 0
+const OPEN := 1
+const CROSSED := 2
+
+## The state of a gate, by its place in plan.gates.
+func gate_state(g: int) -> int:
+	var id: String = plan.gates[g]["id"]
+	return CROSSED if id in ledger["crossed"] else (OPEN if id in ledger["opened"] else LOCKED)
+
+## How high every piece stands, from the ledger.
+func _fence_up() -> void:
+	fence_high.resize(fences.size())
+	for i in fences.size():
+		var f: Dictionary = fences[i]
+		var state: int = gate_state(f["gate"]) if int(f["gate"]) >= 0 else LOCKED
+		if f["opening"]:
+			fence_high[i] = plan.fence("tall_m") if state == LOCKED else 0.0
+		else:
+			fence_high[i] = plan.fence("low_m") if state == CROSSED else plan.fence("tall_m")
+
+## Whether a region is one the player may be in: the first, and every one whose gate was opened. By its place in plan.regions.
+func unlocked(region: int) -> bool:
+	return plan == null or (plan.chain_place(region) >= 0 and plan.chain_place(region) <= keys_spent())
+
+## Whether a cell's corn can be aimed at and struck: everywhere in the world of two rings; in the world of regions not in a region that is locked.
+func open_land(id: int) -> bool:
+	return plan == null or unlocked(plan.region_at(id))
+
+func strikeable(id: int) -> bool:
+	return field.standing(id) and open_land(id)
+
+## Whether the regions let the body go from one place to the next. The fences stop it before this is asked (they are solid); this is the rule
+## itself, and it holds whatever the body did to get there: too fast, through a seam, over a corner. From a region into another only by their gate
+## when it is open, or over their fence when the gate was crossed and the feet are above what is left of the fence. Out of the world never.
+func _passes(was: Vector2, now: Vector2) -> bool:
+	var a: int = plan.region_at(field.at(was))
+	var b: int = plan.region_at(field.at(now))
+	if a == b or a < 0:                            # (from outside the world, where nobody should be, every way leads back in)
+		return true
+	var g: int = plan.gate_of(a, b)
+	if b < 0 or g < 0 or gate_state(g) == LOCKED:
+		return false
+	var gate: Dictionary = plan.gates[g]
+	var along: float = (was.y + now.y) * 0.5 if gate["along"] == "z" else (was.x + now.x) * 0.5
+	if along > float(gate["first"]) * plan.cell and along < float(gate["after"]) * plan.cell:
+		if gate_state(g) == OPEN:                  # through the open gate, for the first time: from now on its fence can be jumped
+			(ledger["crossed"] as Array).append(gate["id"])
+			_fence_up()
+			_tell("crossed", {"gate": gate["id"], "from": plan.regions[a]["id"], "to": plan.regions[b]["id"]})
+		return true
+	return gate_state(g) == CROSSED and pos.y >= plan.fence("low_m")
+
+## The locked gate the player stands before and looks at: its place in plan.gates, or -1.
+func gate_faced() -> int:
+	if plan == null:
+		return -1
+	var reach: float = plan.fence("reach_m")
+	for i in fences.size():
+		var f: Dictionary = fences[i]
+		if not f["opening"] or gate_state(f["gate"]) != LOCKED:
+			continue
+		var r: Rect2 = f["rect"]
+		var to := place().clamp(r.position, r.end) - place()
+		if to.length() <= reach and (to.length() < 0.4 or to.normalized().dot(ahead()) > 0.6):
+			return int(f["gate"])
+	return -1
+
+## Before a locked gate the hand does nothing but this: a press turns a key in it, if there is one and it is this gate's turn. A button that was
+## already down when the player came there turns nothing, and a press without a key costs nothing: the gate says no. True before a locked gate.
+func _gate(pressed: bool) -> bool:
+	var g := gate_faced()
+	if g < 0:
+		return false
+	if pressed:
+		var id: String = plan.gates[g]["id"]
+		if not open_gate(id):
+			var need := gauge()
+			_tell("locked", {"gate": id, "keys": keys_held(), "have": need["have"], "need": need["need"], "next": g == next_gate()})
+	return true
+
 ## A key is turned in a gate. Only the next gate takes one, and only once: true when this call opened it.
 func open_gate(id: String) -> bool:
 	var n := next_gate()
 	if n < 0 or plan.gates[n]["id"] != id or keys_held() < 1:
 		return false
 	(ledger["opened"] as Array).append(id)
+	_fence_up()
 	_tell("gate", {"gate": id, "to": plan.gates[n]["to"], "keys": keys_held()})
 	return true
 
@@ -714,7 +821,18 @@ func _reconcile() -> void:
 			if not (were is Array and g["id"] in were):
 				break
 			opened.append(g["id"])
-	ledger = {"done": done, "opened": opened}
+	var crossed: Array = []
+	var went: Variant = ledger.get("crossed")
+	for id: String in opened:                          # a gate that was not opened was never walked through
+		if went is Array and id in went:
+			crossed.append(id)
+	ledger = {"done": done, "opened": opened, "crossed": crossed}
+	_fence_up()
+	if plan != null and not unlocked(plan.region_at(field.at(place()))):      # the save has the player in a region that is locked, or outside the world: back before the door
+		pos = Vector3(float(data["spawn"]["x"]), 0.0, float(data["spawn"]["z"]))
+		yaw = deg_to_rad(float(data["spawn"].get("yaw_deg", 0.0)))
+		going = Vector2.ZERO
+		rising = 0.0
 	var late: Array = range(field.clusters.size()).filter(cleared)
 	late.sort_custom(func(a: int, b: int) -> bool:      # in the order in which they fell, as far as that is known
 		var at_a := int(cleared_at.get(field.clusters[a]["id"], 0))
@@ -771,7 +889,7 @@ func _fly() -> void:
 		var to := int(flying["to"])
 		var way := float(flying["yaw"])
 		flying = {}                                # it is gone before it strikes: nothing can strike with it twice
-		var all := footprint(to, data["rocket"]["rows"], Vector2(-sin(way), -cos(way))).filter(field.standing)
+		var all := footprint(to, data["rocket"]["rows"], Vector2(-sin(way), -cos(way))).filter(strikeable)      # what it may strike is asked when it lands, of the land as it is then
 		_tell("blast", {"plant": to, "yaw": way, "of": all.size()})
 		for id: int in all:
 			_blow(id, {"plant": id, "first": to, "of": all.size(), "by": "rocket", "yaw": way})
@@ -795,7 +913,7 @@ func _ends(from: Vector3, to: Vector3) -> bool:
 			by = "corn"
 			break
 	if by == "" and not met.is_empty():
-		var dummy: int = int(met["i"]) - (solids.size() - data["dummies"].size())
+		var dummy: int = int(met["i"]) - (solids.size() - data["dummies"].size()) if int(met["i"]) >= 0 else -1      # a fence is a wall: it harms nothing, and nothing harms it
 		by = "wall" if dummy < 0 else "dummy"
 		if dummy >= 0:
 			_tell("bonk", {"id": data["dummies"][dummy]["id"], "at": [at.x, at.y, at.z], "yaw": atan2(from.x - to.x, from.z - to.z)})
@@ -815,7 +933,7 @@ func _beside(id: int, most: int) -> Array:
 	for dz: int in [-1, 0, 1]:
 		for dx: int in [-1, 0, 1]:
 			var other := id + dz * field.grid + dx
-			if (dx != 0 or dz != 0) and field.standing(other):
+			if (dx != 0 or dz != 0) and strikeable(other):
 				near.append([place().distance_squared_to(field.centre(other)), other])
 	near.sort()
 	return near.slice(0, most).map(func(n: Array) -> int: return n[1])

@@ -127,6 +127,80 @@ func gate_place(g: Dictionary) -> Dictionary:
 		inward = Vector2(0, -1) if int(from[1]) == int(g["at"]) else Vector2(0, 1)
 	return {"at": here, "through": inward, "wide_m": (float(g["after"]) - float(g["first"])) * cell}
 
+# ---- fences (#259): what stands on every boundary ------------------------------------------------------------------------------------
+
+const FENCE := {"tall_m": 1.9, "low_m": 0.62, "thick_m": 0.24, "reach_m": 2.6}
+
+## A number of the fences, in metres.
+func fence(key: String) -> float:
+	return float((data.get("fences", {}) as Dictionary).get(key, FENCE[key]))
+
+## The gate that joins two regions (their places in `regions`), or -1: the world's end, or two regions that only lie side by side.
+func gate_of(a: int, b: int) -> int:
+	for g in gates.size():
+		var ends := [place(gates[g]["from"]), place(gates[g]["to"])]
+		if (a >= 0 and b >= 0) and ((ends[0] == a and ends[1] == b) or (ends[0] == b and ends[1] == a)):
+			return g
+	return -1
+
+## Where a region is in the chain: 0 for the first, which nobody has to open. -1 for none.
+func chain_place(region: int) -> int:
+	return (data["chain"] as Array).find(regions[region]["id"]) if region >= 0 and region < regions.size() else -1
+
+## Every straight piece of boundary, each once: [{along, at, first, after, a, b, gate, opening, rect}]. `along` "z": it runs north-south at the
+## column `at`, from the row `first` to before `after`; "x": east-west at the row `at`. `a`, `b`: the regions on its two sides (west or north
+## first), -1 for the outside. `gate`: the gate that joins a and b, or -1. `opening`: this piece is that gate's own opening and not fence.
+## `rect`: where it stands, in metres, as thick as a fence is; a piece of fence is half that longer at each end, so corners and gate posts are shut.
+func fences() -> Array:
+	var out: Array = []
+	var cols := {}
+	var rows := {}
+	for r: Dictionary in regions:
+		cols[int(r["rect"][0])] = true
+		cols[int(r["rect"][2])] = true
+		rows[int(r["rect"][1])] = true
+		rows[int(r["rect"][3])] = true
+	var lines: Array = []
+	for c: int in cols:
+		lines.append(["z", c])
+	for r: int in rows:
+		lines.append(["x", r])
+	lines.sort()
+	for l: Array in lines:
+		var from := -half + 1
+		var was := [-2, -2]
+		for n in range(-half + 1, half):
+			var pair := [-2, -2]
+			if n < half - 1:
+				var a := region_at(id(int(l[1]) - 1, n) if l[0] == "z" else id(n, int(l[1]) - 1))
+				var b := region_at(id(int(l[1]), n) if l[0] == "z" else id(n, int(l[1])))
+				if a != b:
+					pair = [a, b]
+			if pair != was:
+				if was[0] != -2:
+					_pieces(out, l[0], int(l[1]), from, n, was[0], was[1])
+				from = n
+				was = pair
+	return out
+
+func _pieces(out: Array, along: String, at: int, first: int, after: int, a: int, b: int) -> void:
+	var g := gate_of(a, b)
+	var cuts: Array = [[first, after, false]]
+	if g >= 0 and gates[g]["along"] == along and int(gates[g]["at"]) == at and int(gates[g]["first"]) >= first and int(gates[g]["after"]) <= after:
+		cuts = [[first, int(gates[g]["first"]), false], [int(gates[g]["first"]), int(gates[g]["after"]), true], [int(gates[g]["after"]), after, false]]
+	var thick := fence("thick_m")
+	for c: Array in cuts:
+		if int(c[0]) >= int(c[1]):
+			continue
+		var more := 0.0 if c[2] else thick * 0.5
+		var from := float(c[0]) * cell - more
+		var long := float(int(c[1]) - int(c[0])) * cell + 2.0 * more
+		if c[2]:                                           # the opening is what the posts leave of it
+			from += thick * 0.5
+			long -= thick
+		var rect := Rect2(at * cell - thick * 0.5, from, thick, long) if along == "z" else Rect2(from, at * cell - thick * 0.5, long, thick)
+		out.append({"along": along, "at": at, "first": int(c[0]), "after": int(c[1]), "a": a, "b": b, "gate": g, "opening": c[2], "rect": rect})
+
 # ---- keys (#258): what a cleared field counts for, and how much a key costs -----------------------------------------------------------
 
 ## The points for one more key, key by key: the n-th opens the n-th gate. No more keys than gates.

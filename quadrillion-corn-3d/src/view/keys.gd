@@ -8,10 +8,14 @@ const WAITS := 150                         # ticks from the key being made to it
 const RISES := 18                          # until it stands in the middle
 const STANDS := 78                         # until it leaves for the pocket
 const LANDS := 104                         # until it is there, and counts
+const NO := 30                             # ticks the gauge shakes when a gate was tried without a key
+const OVER := 210                          # ticks the sign of the jump stands after a gate was passed for the first time (#259)
 const MOST_PIPS := 6                       # a key that costs more is a number alone
 
 var _rules: RefCounted = null
 var _icon: Texture2D = preload("res://assets/icons/key.svg")
+var _jump: Texture2D = preload("res://assets/icons/jump.svg")
+var over_box := Rect2()                    # where the sign of the jump was laid last, for a test; empty when there is none
 var _font: Font = ThemeDB.fallback_font
 var _shown := ""
 var _right := Vector2.ZERO                 # the right end of the row, at the height of its middle
@@ -64,7 +68,8 @@ func show_tick(rules: RefCounted, purse: Control, paused: bool, _fingers := fals
 	if int(s["held"]) > 0 or showing:
 		var wide := 50.0 + _font.get_string_size("x%d" % maxi(1, int(s["held"])), HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 12.0
 		held_box = Rect2(x - wide, _right.y - 21.0, wide, 42.0)
-	var moves := showing or _since("point") < 30 or _since("key") < WAITS + LANDS + 30
+	over_box = Rect2(size.x * 0.5 - 92.0, size.y * 0.31 - 46.0, 184.0, 92.0) if _since("crossed") < OVER else Rect2()
+	var moves := showing or _since("point") < 30 or _since("key") < WAITS + LANDS + 30 or _since("locked") < NO + 2 or _since("crossed") < OVER + 2
 	var now := "%s %s %s" % [s, _right, size]
 	if moves or now != _shown:
 		_shown = "" if moves else now
@@ -100,13 +105,26 @@ func _plate(r: Rect2, gold: bool) -> void:
 	plate.border_color = Color("ffd23f") if gold else Color(1, 1, 1, 0.28)
 	draw_style_box(plate, r)
 
+func _ring(colour: Color) -> StyleBoxFlat:
+	var ring := StyleBoxFlat.new()
+	ring.bg_color = Color(0, 0, 0, 0)
+	ring.set_corner_radius_all(21)
+	ring.set_border_width_all(3)
+	ring.border_color = colour
+	return ring
+
 func _draw() -> void:
 	if _rules == null or not _rules.keyed():
 		return
 	var s := state()
+	var no := _since("locked")
+	if no < NO:                                    # a gate was tried without a key: what it wants shakes its head
+		draw_set_transform(Vector2(9.0 * sin(no * 0.9) * (1.0 - no / float(NO)), 0.0))
 	if box.size.x > 0.0:
 		var full: bool = s["full"]
 		_plate(box, full)
+		if no < NO:
+			draw_style_box(_ring(Color(1.0, 0.45, 0.35, 1.0 - no / float(NO))), box)
 		draw_texture_rect(_icon, Rect2(box.position.x + 9, box.position.y + 6, 30, 30), false, Color.WHITE if int(s["have"]) > 0 else Color(1, 1, 1, 0.72))
 		var x := box.position.x + 46.0
 		if int(s["need"]) <= MOST_PIPS:
@@ -120,6 +138,27 @@ func _draw() -> void:
 				x += 18.0
 			x += 4.0
 		draw_string(_font, Vector2(x, _right.y + 8.0), "%d/%d" % [s["have"], s["need"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("ffe680") if full else Color(0.93, 0.96, 0.90))
+	draw_set_transform(Vector2.ZERO)
+	var since := _since("crossed")
+	if since < OVER:                               # a gate was passed for the first time: its fence can be jumped now. A fence, and a jump over it
+		var seen := minf(1.0, since / 10.0) * (1.0 - smoothstep(OVER - 40.0, OVER, since))
+		var up := 1.0 + 0.35 * sin(PI * clampf(since / 22.0, 0.0, 1.0))
+		draw_set_transform(over_box.get_center(), 0.0, Vector2.ONE * up)
+		var plate := StyleBoxFlat.new()
+		plate.bg_color = Color(0.09, 0.15, 0.11, 0.78 * seen)
+		plate.set_corner_radius_all(26)
+		plate.set_border_width_all(2)
+		plate.border_color = Color(0.72, 0.95, 0.54, 0.9 * seen)
+		draw_style_box(plate, Rect2(-92, -46, 184, 92))
+		var wood := Color(0.80, 0.58, 0.36, seen)
+		for x: float in [-34.0, 0.0, 34.0]:
+			draw_rect(Rect2(x - 4, 6, 8, 30), wood)
+		draw_rect(Rect2(-44, 12, 88, 7), wood)
+		draw_rect(Rect2(-44, 25, 88, 7), wood)
+		var hop := fmod(since / 46.0, 1.0)                # the jump goes over it, again and again
+		var at := Vector2(lerpf(-62.0, 62.0, hop), -4.0 - 34.0 * sin(PI * hop))
+		draw_texture_rect(_jump, Rect2(at - Vector2(17, 17), Vector2(34, 34)), false, Color(1, 1, 1, seen))
+		draw_set_transform(Vector2.ZERO)
 	if held_box.size.x > 0.0 and int(s["held"]) > 0:
 		var landed: int = int(s["age"]) - LANDS if showing else _since("key") - WAITS - LANDS
 		var up := 1.0 + 0.35 * sin(PI * clampf(landed / 24.0, 0.0, 1.0)) if landed >= 0 else 1.0
