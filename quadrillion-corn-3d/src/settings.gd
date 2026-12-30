@@ -9,7 +9,7 @@ const MOVES := ["move_forward", "move_left", "move_back", "move_right"]
 const LOOKS := ["look_up", "look_left", "look_down", "look_right"]
 ## The keys of a new player, by the place of the key and not by its letter: WASD is where it is on every keyboard.
 const KEYS := {
-	"move_forward": KEY_W, "move_left": KEY_A, "move_back": KEY_S, "move_right": KEY_D, "jump": KEY_SPACE, "harvest": KEY_F, "upgrade": KEY_TAB,
+	"move_forward": KEY_W, "move_left": KEY_A, "move_back": KEY_S, "move_right": KEY_D, "jump": KEY_SPACE, "harvest": KEY_F, "upgrade": KEY_TAB, "map": KEY_M,
 	"tool_1": KEY_1, "tool_2": KEY_2, "tool_3": KEY_3, "tool_4": KEY_4, "tool_5": KEY_5,
 	"look_up": KEY_I, "look_left": KEY_J, "look_down": KEY_K, "look_right": KEY_L,
 }
@@ -39,6 +39,12 @@ func read() -> void:
 		for a in KEYS:
 			if got["keys"].get(a) is float and int(got["keys"][a]) > 0:
 				mine[a] = int(got["keys"][a])
+		for a in KEYS:                         # an action that is newer than the file (the map, #263): where its key was already given to something else, it takes the next one that is free
+			if not got["keys"].has(a) and mine.values().count(mine[a]) > 1:
+				for spare: int in [KEY_M, KEY_N, KEY_B, KEY_G, KEY_V, KEY_COMMA, KEY_PERIOD]:
+					if not spare in mine.values():
+						mine[a] = spare
+						break
 		var each := {}
 		for a in mine:
 			each[mine[a]] = true

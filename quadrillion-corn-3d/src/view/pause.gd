@@ -9,7 +9,7 @@ signal title_wanted                         # out of the game, to the title: mai
 
 const AGAIN_AFTER := 3.0                    # seconds that the seedling is held down before the farm begins anew: nobody does that by mistake
 
-const ROWS := [["move_forward", "jump"], ["move_left", "harvest"], ["move_back", "upgrade"], ["move_right", "look_up"], ["", "look_left"], ["", "look_down"], ["", "look_right"]]
+const ROWS := [["move_forward", "jump"], ["move_left", "harvest"], ["move_back", "upgrade"], ["move_right", "look_up"], ["map", "look_left"], ["", "look_down"], ["", "look_right"]]
 var settings: RefCounted = null
 var asks := ""                              # the action whose key the next key press will be
 var slider: HSlider = null                  # how fast the head turns
@@ -119,7 +119,7 @@ func _button(id: String, side: float) -> Button:
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	return b
 
-const PICTURE := {"move_forward": ["walk", 0.0], "move_left": ["walk", -90.0], "move_back": ["walk", 180.0], "move_right": ["walk", 90.0], "jump": ["jump", 0.0], "harvest": ["hand", 0.0], "upgrade": ["up", 0.0],
+const PICTURE := {"move_forward": ["walk", 0.0], "move_left": ["walk", -90.0], "move_back": ["walk", 180.0], "move_right": ["walk", 90.0], "jump": ["jump", 0.0], "harvest": ["hand", 0.0], "upgrade": ["up", 0.0], "map": ["map", 0.0],
 	"look_up": ["eye", 0.0], "look_left": ["eye", -90.0], "look_down": ["eye", 180.0], "look_right": ["eye", 90.0]}
 
 func _key_row(action: String, parent: Node) -> void:

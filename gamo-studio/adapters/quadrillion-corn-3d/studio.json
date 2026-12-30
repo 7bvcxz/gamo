@@ -62,6 +62,11 @@
       "consumer": "when a save was written, for the title's list of saves: it is written beside the rules, never into them, and no rule reads it"
     },
     {
+      "where": "src/view/map.gd:_dots",
+      "domain": "wall-operational",
+      "consumer": "how long the map's dots took to draw the first time, in milliseconds of the machine: a number for whoever measures, shown nowhere and read by no rule"
+    },
+    {
       "where": "src/view/title.gd:*",
       "domain": "wall-operational",
       "consumer": "the device's time zone, to say on the title when a save was written"
@@ -163,6 +168,11 @@
     },
     {
       "where": "tests/test_landmarks.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/test_map.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
@@ -2137,6 +2147,76 @@
       "where": "src/view/landmarks.gd:build",
       "class": "presentation",
       "note": "build"
+    },
+    {
+      "where": "src/view/map.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/map.gd:begin",
+      "class": "presentation",
+      "note": "A new run, or one that was read"
+    },
+    {
+      "where": "src/view/map.gd:_fit",
+      "class": "presentation",
+      "note": "fit"
+    },
+    {
+      "where": "src/view/map.gd:to_map",
+      "class": "presentation",
+      "note": "From a place of the world, in metres, to a place of the glass"
+    },
+    {
+      "where": "src/view/map.gd:to_world",
+      "class": "presentation",
+      "note": "And back"
+    },
+    {
+      "where": "src/view/map.gd:open",
+      "class": "presentation",
+      "note": "open"
+    },
+    {
+      "where": "src/view/map.gd:show_tick",
+      "class": "presentation",
+      "note": "show tick"
+    },
+    {
+      "where": "src/view/map.gd:_dots",
+      "class": "presentation",
+      "note": "The dots"
+    },
+    {
+      "where": "src/view/map.gd:fields",
+      "class": "presentation",
+      "note": "What stands for a field on the map"
+    },
+    {
+      "where": "src/view/map.gd:gates",
+      "class": "presentation",
+      "note": "What stands for a gate"
+    },
+    {
+      "where": "src/view/map.gd:player",
+      "class": "presentation",
+      "note": "Where the player is on the map, and the way they look as a step on it"
+    },
+    {
+      "where": "src/view/map.gd:_draw",
+      "class": "presentation",
+      "note": "draw"
+    },
+    {
+      "where": "src/view/map.gd:_peak",
+      "class": "presentation",
+      "note": "peak"
+    },
+    {
+      "where": "src/view/map.gd:_stamp",
+      "class": "presentation",
+      "note": "stamp"
     },
     {
       "where": "src/view/pause.gd:build",

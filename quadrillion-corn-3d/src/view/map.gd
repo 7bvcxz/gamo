@@ -1,0 +1,302 @@
+extends Control
+## The map of the whole world (#263), in the world of regions: M, or its button on a thumb's glass. It is drawn from what the rules have, and
+## from nothing else: the plan's regions and ground, the corn as it stands and is cut, the fences and gates as they are, the trees and rocks of
+## the rules' own list, where the player stands and which way they look. One transform takes a place of the world to a place of the map
+## (to_map), and everything on it goes through that. What a field gives is on it only once the player knows it (rules.shown_gift): until then
+## every field has the same question mark. Looking at the map finds nothing, opens nothing and moves nobody.
+
+signal closed
+
+const Bonuses := preload("res://src/view/bonuses.gd")
+const PAPER := Color("f4e6c2")
+const INK := Color("4a3a24")
+const GRASS := [Color("b9cf7c"), Color("a6cf86"), Color("c2c489"), Color("c9d68a")]      # Homestead, the Hills, the Ridge, the Coast: paler than the world, as on paper
+const KINDS := {"lane": Color("dcd39a"), "trees": Color("8fbf73"), "rock": Color("a9a49a"), "water": Color("7fc4d6"), "bridge": Color("b9814c"), "sand": Color("ead9a6"), "hub": Color("e3cf9c")}
+const CORN := Color("5f9a3a")
+const CUT := Color("e2c56f")
+
+var _rules: RefCounted = null
+var _plan: RefCounted = null
+var _first := Vector2i.ZERO                # the world's first column and row, of cells
+var _cells := Vector2i.ZERO                # and how many it is wide and deep
+var image: Image = null                    # a dot for every cell: the ground and the corn. Made when the map is first opened, and kept
+var _picture: ImageTexture = null
+var _cut_then: PackedInt32Array = []       # how much of each field was cut when its dots were last drawn
+var _icons: Dictionary = {}
+var _font: Font = ThemeDB.fallback_font
+var _close: Button = null
+var box := Rect2()                         # where the world lies on the glass, for a test
+var drawn_ms := 0                          # what the first drawing of the dots took, for the profile
+
+func build() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP              # nothing under it hears a click
+	visible = false
+	for id: String in ["lock", "key", "unknown", "home", "machine", "coin", "quick", "feet"]:
+		_icons[id] = load("res://assets/icons/%s.svg" % id)
+	_close = Button.new()
+	_close.icon = load("res://assets/icons/close.svg")
+	_close.expand_icon = true
+	_close.flat = true
+	_close.focus_mode = Control.FOCUS_NONE
+	_close.size = Vector2(72, 72)
+	_close.pressed.connect(func() -> void: closed.emit())
+	add_child(_close)
+	resized.connect(_fit)
+
+## A new run, or one that was read: the map is of this world, and nothing of the last one is left on it.
+func begin(rules: RefCounted) -> void:
+	_rules = rules
+	_plan = rules.plan
+	image = null
+	_picture = null
+	_cut_then = []
+	if _plan == null:
+		return
+	var low := Vector2i(1000000, 1000000)
+	var top := Vector2i(-1000000, -1000000)
+	for r: Dictionary in _plan.regions:
+		low = Vector2i(mini(low.x, int(r["rect"][0])), mini(low.y, int(r["rect"][1])))
+		top = Vector2i(maxi(top.x, int(r["rect"][2])), maxi(top.y, int(r["rect"][3])))
+	_first = low
+	_cells = top - low
+	_fit()
+
+func _fit() -> void:
+	if _plan == null:
+		return
+	var room := Rect2(Vector2(36, 78), size - Vector2(72, 104))      # under the keys, over the edge of the paper
+	var each := minf(room.size.x / _cells.x, room.size.y / _cells.y)
+	box = Rect2(room.get_center() - Vector2(_cells) * each * 0.5, Vector2(_cells) * each)
+	_close.position = Vector2(size.x - 92.0, 12.0)
+	queue_redraw()
+
+## From a place of the world, in metres, to a place of the glass. The one way onto the map.
+func to_map(at: Vector2) -> Vector2:
+	return box.position + (at / _plan.cell - Vector2(_first)) * (box.size.x / _cells.x)
+
+## And back: the place of the world that a place of the glass shows.
+func to_world(at: Vector2) -> Vector2:
+	return ((at - box.position) / (box.size.x / _cells.x) + Vector2(_first)) * _plan.cell
+
+func open() -> void:
+	if _plan == null:
+		return
+	_dots()
+	visible = true
+	queue_redraw()
+
+func show_tick() -> void:
+	if visible:
+		queue_redraw()                             # the player's mark breathes, and the game goes on behind the map
+
+## The dots: one for every cell of the world. All of them the first time; after that only the fields in which something was cut since.
+func _dots() -> void:
+	var f: RefCounted = _rules.field
+	var from := Time.get_ticks_msec()
+	if image == null:
+		image = Image.create(_cells.x, _cells.y, false, Image.FORMAT_RGBA8)
+		var names: Array = _plan.NAMES
+		var out := PackedByteArray()
+		out.resize(_cells.x * _cells.y * 4)
+		for row in _cells.y:
+			var c: int = _plan.id(_first.x, _first.y + row)
+			for col in _cells.x:
+				var region := int(_plan.region_of[c]) - 1
+				if region >= 0:
+					var paint: Color = GRASS[mini(region, 3)]
+					var kind := int(_plan.ground[c])
+					if kind != 0:
+						paint = KINDS[names[kind]]
+					elif (col + row) % 7 == 0:
+						paint = paint.darkened(0.035)          # a little grain, as of a pencil
+					var at := (row * _cells.x + col) * 4
+					out[at] = int(paint.r * 255.0)
+					out[at + 1] = int(paint.g * 255.0)
+					out[at + 2] = int(paint.b * 255.0)
+					out[at + 3] = 255
+				c += 1
+		image.set_data(_cells.x, _cells.y, false, Image.FORMAT_RGBA8, out)
+		_cut_then.resize(f.clusters.size())
+		_cut_then.fill(-1)
+		drawn_ms = 0
+	for k in f.clusters.size():
+		if _cut_then[k] == f.cut[k]:
+			continue
+		_cut_then[k] = f.cut[k]
+		for c in f.cells_of(k):
+			var col: int = c % f.grid - _plan.half - _first.x
+			var row: int = c / f.grid - _plan.half - _first.y
+			image.set_pixel(col, row, (CORN if (col + row) % 2 == 0 else CORN.lightened(0.10)) if f.hp[c] > 0 else CUT)
+	if drawn_ms == 0:
+		drawn_ms = maxi(1, Time.get_ticks_msec() - from)
+	if _picture == null:
+		_picture = ImageTexture.create_from_image(image)
+	else:
+		_picture.update(image)
+
+## What stands for a field on the map: {id, at, badge: a stat's name or "unknown", done, part}. For the drawing, and for a test.
+func fields() -> Array:
+	var out: Array = []
+	for k in _rules.field.clusters.size():
+		var c: Dictionary = _rules.field.clusters[k]
+		var gift: String = _rules.shown_gift(k)["stat"]
+		out.append({"id": c["id"], "at": to_map(Vector2(float(c["x"]), float(c["z"]))), "badge": gift if gift != "" else "unknown", "done": _rules.cleared(k), "part": float(_rules.field.cut[k]) / float(c["size"]),
+			"locked": not _rules.unlocked(_plan.place(c["region"]))})
+	return out
+
+## What stands for a gate: {id, at, state: "locked", "open" or "passed", next: the one the key in the pocket opens}.
+func gates() -> Array:
+	var out: Array = []
+	for g in _plan.gates.size():
+		var state: int = _rules.gate_state(g)
+		out.append({"id": _plan.gates[g]["id"], "at": to_map(_plan.gate_place(_plan.gates[g])["at"]), "state": ["locked", "open", "passed"][state], "next": g == _rules.next_gate() and _rules.keys_held() > 0})
+	return out
+
+## Where the player is on the map, and the way they look as a step on it.
+func player() -> Dictionary:
+	return {"at": to_map(_rules.place()), "way": _rules.ahead()}
+
+func _draw() -> void:
+	if _plan == null or _picture == null:
+		return
+	var each := box.size.x / _cells.x
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.08, 0.06, 0.72))
+	var paper := StyleBoxFlat.new()
+	paper.bg_color = PAPER
+	paper.set_corner_radius_all(18)
+	paper.set_border_width_all(4)
+	paper.border_color = INK.lightened(0.25)
+	paper.shadow_color = Color(0, 0, 0, 0.35)
+	paper.shadow_size = 14
+	draw_style_box(paper, box.grow(18.0))
+	draw_texture_rect(_picture, box, false)
+	# heights: a hill is rings, the ridge a row of peaks with its pass left open, the boulders a peak
+	for t: Dictionary in _plan.data.get("terrain", []):
+		match String(t["kind"]):
+			"hill":
+				var mid := to_map(Vector2(float(t["at"][0]), float(t["at"][1])) * _plan.cell)
+				for ring: float in [0.82, 0.52, 0.24]:
+					draw_arc(mid, float(t["radius"]) * each * ring, 0.0, TAU, 48, Color(INK, 0.20 + 0.10 * (1.0 - ring)), 1.5, true)
+				draw_circle(mid, float(t["radius"]) * each * 0.5, Color(1, 1, 1, 0.10))
+			"ridge":
+				var r: Array = t["rect"]
+				var z := (float(r[1]) + float(r[3])) * 0.5
+				var x := float(r[0]) + 6.0
+				while x < float(r[2]) - 4.0:
+					if x + 6.0 < float(t["pass"][0]) or x - 6.0 > float(t["pass"][1]):
+						_peak(to_map(Vector2(x, z) * _plan.cell), 13.0 * each, 16.0 * each)
+					x += 11.0
+			"outcrop":
+				var r: Array = t["rect"]
+				_peak(to_map(Vector2((float(r[0]) + float(r[2])) * 0.5, (float(r[1]) + float(r[3])) * 0.5) * _plan.cell), 9.0 * each, 9.0 * each)
+	# trees and rocks, each where it stands
+	for l: Dictionary in _rules.landmarks:
+		var at := to_map(Vector2(l["x"], l["z"]))
+		match String(l["kind"]):
+			"boulder":
+				draw_circle(at, 2.4 * each, Color("7d7a72"))
+				draw_circle(at + Vector2(-0.5, -0.6) * each, 1.5 * each, Color("b4b0a6"))
+			"pine":
+				draw_colored_polygon(PackedVector2Array([at + Vector2(0, -3.6) * each, at + Vector2(2.4, 2.0) * each, at + Vector2(-2.4, 2.0) * each]), Color("2f6a44"))
+			"palm":
+				for a: float in [0.3, 1.5, 2.7, 3.9, 5.1]:
+					draw_line(at, at + Vector2.from_angle(a) * 3.0 * each, Color("3f8a45"), maxf(1.5, 0.9 * each), true)
+				draw_circle(at, 0.9 * each, Color("7a5a36"))
+			_:
+				var big := 5.2 if l["kind"] == "great_oak" else 2.7
+				draw_circle(at, big * each, Color("3f7c36"))
+				draw_circle(at + Vector2(-0.3, -0.35) * big * each, big * 0.6 * each, Color("5c9c40"))
+	# a region that is locked is there to be seen, and pale: a wash and a hatch over it
+	for i in _plan.regions.size():
+		if _rules.unlocked(i):
+			continue
+		var r: Array = _plan.regions[i]["rect"]
+		var a := to_map(Vector2(float(r[0]), float(r[1])) * _plan.cell)
+		var b := to_map(Vector2(float(r[2]), float(r[3])) * _plan.cell)
+		draw_rect(Rect2(a, b - a), Color(0.93, 0.90, 0.80, 0.50))
+		var n := int((b.x - a.x + b.y - a.y) / 14.0)
+		for h in n:
+			var d := h * 14.0
+			var from := Vector2(a.x + minf(d, b.x - a.x), a.y + maxf(0.0, d - (b.x - a.x)))
+			var to := Vector2(a.x + maxf(0.0, d - (b.y - a.y)), a.y + minf(d, b.y - a.y))
+			draw_line(from, to, Color(INK, 0.13), 1.5, true)
+	# the fences: tall ones dark and whole, the low ones of a gate that was passed pale and broken; the gates' openings are left open
+	for i in _rules.fences.size():
+		var f: Dictionary = _rules.fences[i]
+		var rect: Rect2 = f["rect"]
+		var along_z: bool = f["along"] == "z"
+		var a := to_map(Vector2(rect.get_center().x, rect.position.y) if along_z else Vector2(rect.position.x, rect.get_center().y))
+		var b := to_map(Vector2(rect.get_center().x, rect.end.y) if along_z else Vector2(rect.end.x, rect.get_center().y))
+		if f["opening"]:
+			continue
+		if _rules.fence_high[i] > _plan.fence("low_m") + 0.01:
+			draw_line(a, b, INK, 3.0, true)
+		else:
+			draw_dashed_line(a, b, Color("9a7b52"), 2.5, 7.0, true)
+	# the yard: the house, the machine and the stall
+	var d: Dictionary = _rules.data
+	_stamp("home", to_map(Vector2(float(d["house"]["x0"]) + float(d["house"]["x1"]), float(d["house"]["z0"]) + float(d["house"]["z1"])) * 0.5), 30.0)
+	_stamp("machine", to_map(Vector2(float(d["machine"]["x"]), float(d["machine"]["z"]))), 24.0)
+	_stamp("coin", to_map(Vector2(float(d["stall"]["x"]), float(d["stall"]["z"]))), 20.0)
+	# the fields: what each gives, if that is known, and how far it is cut
+	for f: Dictionary in fields():
+		var at: Vector2 = f["at"]
+		var side := 30.0 if f["id"] != "f00" else 22.0
+		draw_circle(at, side * 0.5 + 3.0, Color(0, 0, 0, 0.28))
+		draw_circle(at, side * 0.5 + 1.0, Color("ffd23f") if f["done"] else Color("fff8e6"))
+		if float(f["part"]) > 0.0 and not f["done"]:
+			draw_arc(at, side * 0.5 + 2.0, -PI * 0.5, -PI * 0.5 + TAU * float(f["part"]), 40, Color("e39b1c"), 4.0, true)
+		_stamp(Bonuses.ICONS[f["badge"]] if f["badge"] != "unknown" else "unknown", at, side * 0.78, 0.55 if f["locked"] else 1.0)
+		if f["done"]:
+			draw_circle(at + Vector2(side * 0.42, -side * 0.42), 7.0, Color("3a8a3a"))
+			draw_polyline(PackedVector2Array([at + Vector2(side * 0.42 - 3.5, -side * 0.42), at + Vector2(side * 0.42 - 1.0, -side * 0.42 + 3.0), at + Vector2(side * 0.42 + 4.0, -side * 0.42 - 3.0)]), Color.WHITE, 2.0, true)
+	# the gates: a lock, an open gate, or a gate that was passed
+	for g: Dictionary in gates():
+		var at: Vector2 = g["at"]
+		if g["next"]:
+			draw_arc(at, 17.0 + 4.0 * sin(_rules.tick * 0.12), 0.0, TAU, 32, Color("ffcf3f"), 3.5, true)
+		draw_circle(at, 13.0, Color(0, 0, 0, 0.3))
+		match String(g["state"]):
+			"locked":
+				draw_circle(at, 12.0, Color("5b5346"))
+				_stamp("lock", at, 17.0)
+			"open":                                    # a doorway: two posts and a beam, and nothing in it
+				draw_circle(at, 12.0, Color("fff8e6"))
+				draw_polyline(PackedVector2Array([at + Vector2(-5.5, 7), at + Vector2(-5.5, -5), at + Vector2(5.5, -5), at + Vector2(5.5, 7)]), Color("8a5a32"), 3.0, true)
+			_:
+				draw_circle(at, 12.0, Color("3a8a3a"))
+				draw_polyline(PackedVector2Array([at + Vector2(-6, 0), at + Vector2(-2, 5), at + Vector2(7, -5)]), Color.WHITE, 3.0, true)
+	# the player: where they are and which way they look
+	var me := player()
+	var way: Vector2 = me["way"]
+	var here: Vector2 = me["at"]
+	var beat := 1.0 + 0.12 * sin(_rules.tick * 0.14)
+	draw_circle(here, 15.0 * beat, Color(1, 1, 1, 0.35))
+	var side := Vector2(-way.y, way.x)
+	var mark := PackedVector2Array([here + way * 15.0, here - way * 9.0 + side * 9.5, here - way * 4.0, here - way * 9.0 - side * 9.5])
+	draw_colored_polygon(mark, Color("ff5a36"))
+	draw_polyline(PackedVector2Array([mark[0], mark[1], mark[2], mark[3], mark[0]]), Color.WHITE, 2.5, true)
+	# the keys: how far the next one is, and those in the pocket
+	var gauge: Dictionary = _rules.gauge()
+	var x := box.position.x - 6.0
+	if int(gauge["need"]) > 0 or _rules.keys_held() > 0:
+		draw_texture_rect(_icons["key"], Rect2(x, 22.0, 40.0, 40.0), false)
+	x += 46.0
+	if int(gauge["need"]) > 0:
+		for i in int(gauge["need"]):
+			draw_circle(Vector2(x + 9.0, 42.0), 9.0, Color(0, 0, 0, 0.45))
+			draw_circle(Vector2(x + 9.0, 42.0), 7.0, Color("ffd23f") if i < int(gauge["have"]) else Color(1, 1, 1, 0.25))
+			x += 24.0
+		draw_string(_font, Vector2(x + 4.0, 52.0), "%d/%d" % [gauge["have"], gauge["need"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("fff3d8"))
+		x += 70.0
+	if _rules.keys_held() > 0:
+		draw_string(_font, Vector2(x + 8.0, 52.0), "x%d" % _rules.keys_held(), HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("ffd23f"))
+
+func _peak(at: Vector2, wide: float, high: float) -> void:
+	draw_colored_polygon(PackedVector2Array([at + Vector2(-wide * 0.5, high * 0.4), at + Vector2(0, -high * 0.6), at + Vector2(wide * 0.5, high * 0.4)]), Color("8f8b80"))
+	draw_colored_polygon(PackedVector2Array([at + Vector2(-wide * 0.17, -high * 0.27), at + Vector2(0, -high * 0.6), at + Vector2(wide * 0.17, -high * 0.27)]), Color("f1efe8"))
+	draw_polyline(PackedVector2Array([at + Vector2(-wide * 0.5, high * 0.4), at + Vector2(0, -high * 0.6), at + Vector2(wide * 0.5, high * 0.4)]), Color(INK, 0.6), 1.5, true)
+
+func _stamp(icon: String, at: Vector2, side: float, seen := 1.0) -> void:
+	draw_texture_rect(_icons[icon], Rect2(at - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, Color(1, 1, 1, seen))

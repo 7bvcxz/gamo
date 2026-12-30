@@ -38,6 +38,8 @@ var purse: Control = null                 # the row the money is in
 var _plates := ""                         # where the plates behind the numbers were drawn last
 var guide: Control = null                 # guide.gd: the first run's six things, under the upgrade button
 var deal_free: Label = null                # beside the price while the demo gives the tools away
+var map_button: Button = null             # under the money, left of the upgrades: the map of the whole world (#263). Only where there is a world of regions
+var map_key: Label = null
 var keys: Control = null                  # keys.gd: how far the next key is and the keys in the pocket, left of the money (the world of regions, #258)
 var gain: Label = null                    # what the last sale brought
 
@@ -63,6 +65,15 @@ func build() -> void:
 	add_child(upgrade)
 	upgrade_key = _text(20, upgrade)
 	upgrade_key.position = Vector2(-2, 56)
+	map_button = Button.new()
+	map_button.icon = load("res://assets/icons/map.svg")
+	map_button.expand_icon = true
+	map_button.flat = true
+	map_button.focus_mode = Control.FOCUS_NONE
+	map_button.size = Vector2(64, 64)
+	add_child(map_button)
+	map_key = _text(20, map_button)
+	map_key.position = Vector2(-2, 50)
 	bags = _row(Control.PRESET_BOTTOM_LEFT, Vector2(20, -76))
 	corn_icon = _icon("corn", 52, bags)
 	corn_icon.pivot_offset = Vector2(26, 26)
@@ -149,6 +160,7 @@ func _draw() -> void:
 ## What is written on the keys that are shown here.
 func name_keys(settings: RefCounted) -> void:
 	upgrade_key.text = settings.name_of(settings.keys["upgrade"])
+	map_key.text = settings.name_of(settings.keys["map"])
 	bar.keys = range(bar.slots.size()).map(func(i: int) -> String: return settings.name_of(settings.keys["tool_%d" % (i + 1)]))
 
 func _row(corner: int, at: Vector2) -> HBoxContainer:
@@ -213,6 +225,7 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	_say(field_text, "%s / %s" % [number(rules.field.cut[c]), number(int(rules.field.clusters[c]["size"]))] if c >= 0 else "")
 	field_text.modulate = Color("ffd23f") if c >= 0 and rules.cleared(c) else Color.WHITE
 	keys.show_tick(rules, purse, paused, fingers)
+	map_button.visible = rules.keyed()             # the published world of two rings has no map
 	bonuses.room_right = keys.left() if absf(keys.row() - bonuses.row(fingers)) < 42.0 else INF      # on the same row: what is given for good ends where the keys begin
 	bonuses.show_tick(rules, field_box, paused, fingers)
 	var plates := "%s %s %s %s %s %s %s %s" % [field_box.get_rect(), field_text.text != "", purse.get_rect(), bags.get_rect(), size, popcorn_box.visible, machine_box.visible, corn_text.size]
@@ -303,6 +316,9 @@ func for_fingers(yes: bool) -> void:
 	upgrade.size = Vector2.ONE * (92.0 if yes else 72.0)
 	upgrade.position = Vector2(size.x - upgrade.size.x - 14.0, 72.0)
 	upgrade_key.visible = not yes
+	map_button.size = Vector2.ONE * (80.0 if yes else 64.0)
+	map_button.position = Vector2(upgrade.position.x - map_button.size.x - (16.0 if yes else 10.0), 72.0 + (upgrade.size.y - map_button.size.y) * 0.5)
+	map_key.visible = not yes
 	bar.place(size, yes)
 
 func _say(l: Label, words: String) -> void:

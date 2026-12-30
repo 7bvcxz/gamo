@@ -9,6 +9,7 @@ const Hud := preload("res://src/view/hud.gd")
 const Touch := preload("res://src/view/touch.gd")
 const Pause := preload("res://src/view/pause.gd")
 const Upgrades := preload("res://src/view/upgrades.gd")
+const WorldMap := preload("res://src/view/map.gd")
 const Sound := preload("res://src/view/sound.gd")
 const Settings := preload("res://src/settings.gd")
 const Words := preload("res://src/words.gd")
@@ -43,6 +44,7 @@ var settings := Settings.new()            # the player's own: how fast the head 
 var touch: Control = null                 # view/touch.gd
 var sheet: Control = null                 # view/pause.gd
 var tree: Control = null                  # view/upgrades.gd
+var map: Control = null                   # view/map.gd: the map of the whole world (the world of regions, #263)
 var sound: Node = null                    # view/sound.gd
 var page := ""                            # what lies over the world while it goes on: "" or "upgrades". The hands rest, the machine does not
 var _turned := Vector2.ZERO               # what the mouse has turned since the last tick, in radians, before the player's own speed
@@ -83,11 +85,12 @@ func _ready() -> void:
 	glass.add_child(touch)
 	touch.build()
 	touch.tracing = may_qa()
-	touch.buttons = {"upgrades": hud.upgrade}
+	touch.buttons = {"upgrades": hud.upgrade, "map": hud.map_button}
 	for id: String in hud.bar.slots:
 		touch.buttons["tool:" + id] = hud.bar.slots[id]
 	touch.button_wanted.connect(_press)
 	hud.upgrade.pressed.connect(_press.bind("upgrades"))
+	hud.map_button.pressed.connect(_press.bind("map"))
 	touch.pause_wanted.connect(set_paused.bind(true))
 	touch.wide_wanted.connect(_whole_glass)
 	sound = Sound.new()
@@ -97,6 +100,10 @@ func _ready() -> void:
 	glass.add_child(tree)
 	tree.build()
 	tree.closed.connect(_go_on)
+	map = WorldMap.new()
+	glass.add_child(map)
+	map.build()
+	map.closed.connect(_go_on)
 	tree.wanted.connect(func(id: String) -> void: _buys = id)
 	sheet = Pause.new()
 	glass.add_child(sheet)
@@ -365,6 +372,7 @@ func show_now() -> void:
 	view.look(1.0, Vector2.ZERO)
 	hud.show_tick(rules, paused, touch.visible)
 	tree.begin(rules)
+	map.begin(rules)
 	_show_page()
 
 ## What lies over the world: the pause screen, the tree, or nothing.
@@ -375,7 +383,12 @@ func _show_page() -> void:
 			tree.open()
 	else:
 		tree.visible = false
-	hud.visible = not tree.visible and not titled
+	if page == "map" and not paused and rules.keyed():
+		if not map.visible:
+			map.open()
+	else:
+		map.visible = false
+	hud.visible = not tree.visible and not map.visible and not titled
 	touch.modulate.a = 0.0 if tree.visible else 1.0      # not `visible`: that says whether there are fingers at all
 
 func _physics_process(_delta: float) -> void:
@@ -395,6 +408,7 @@ func _physics_process(_delta: float) -> void:
 		sound.show_tick(rules)            # Studio runs many times faster than anyone could listen
 	hud.show_tick(rules, paused, touch.visible)
 	tree.show_tick()
+	map.show_tick()
 	if not smooth:
 		_look()
 
@@ -480,7 +494,7 @@ func _input(event: InputEvent) -> void:
 		if sheet.take(event):
 			get_viewport().set_input_as_handled()
 	elif page != "":
-		if event.is_action_pressed("upgrade"):      # Tab would walk through the buttons before it got to _unhandled_input
+		if event.is_action_pressed("upgrade") or (page == "map" and event.is_action_pressed("map")):      # Tab would walk through the buttons before it got to _unhandled_input; the map's own key shuts the map
 			_go_on()
 			get_viewport().set_input_as_handled()
 		return                            # its buttons hear the finger as the mouse the engine makes of it
@@ -519,6 +533,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			set_paused(not paused)
 	elif event.is_action_pressed("upgrade") and not paused:
 		_press("upgrades")
+	elif event.is_action_pressed("map") and not paused:
+		_press("map")
 
 ## The tool whose key this is, or "".
 func _tool_of(event: InputEvent) -> String:
@@ -532,6 +548,8 @@ func _press(what: String) -> void:
 	if what.begins_with("tool:"):
 		_picks = what.trim_prefix("tool:")
 		return
+	if what == "map" and not rules.keyed():
+		return                            # the published world of two rings has no map
 	page = what
 	_rest()
 	_show_page()
