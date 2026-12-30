@@ -68,6 +68,7 @@
 | 로켓은 7×7에 100씩, 많아야 49그루 (#241) | `test_range`, `play.sh range` |
 | 밭마다 +0.3%, 안에 있는 동안만, 다 베면 영원히, 두 밭이면 +0.6% (#242) | `test_buffs`, `play.sh feast` |
 | 벤 자리와 반쯤 상한 옥수수까지 저장, 10^15까지 정확 (#243) | `test_save`, `test_again`, `web.sh save` |
+| (만드는 중, #257) 세계의 큰 구역: 같은 밭 열넷 62,100그루가 제 구역 안에, 문이 아니면 구역을 나갈 수 없고, 옛 농장이 밭별로 그루 대 그루로 옮겨진다 | `test_world`(40가지) |
 | 제목은 새 게임 / 설정 / 종료, 세이브가 있으면 이어하기가 앞에. 세이브는 셋이고 고른 하나만 쓴다. 찬 슬롯은 묻고 나서, 옛 세이브는 한 번 옮긴다 (#252의 추가 요구, #255) | `test_title`(99가지), `web.sh slots`, `web.sh save` |
 | 위의 수가 성장 조정에도 그대로인가 (#245) | `test_pacing`, `test_rules`(설계 문서의 표와 비교) |
 
@@ -89,4 +90,13 @@
 - `tests/adb_kept.sh`가 지킨다: import, Web 내보내기, 에디터 열고 닫기 뒤에도 adb 서버가 같은 프로세스인가. `PROVE=1`은 사본 없이 먼저 돌려 이 검사가 실패할 수 있음을 보인다. **그것은 기계 전체의 adb 서버를 한 번 끈다.** 아무도 폰을 쓰지 않을 때만.
 - 루트의 `./deploy-web.sh`와 GAMO Studio(`tools/conformance.sh`, `tools/gate.sh`가 부르는 것)는 아직 끈다. 폰 시험이 도는 동안 부르지 않거나, 앞에 `XDG_CONFIG_HOME="$(quadrillion-corn-3d/tests/godot_cfg.sh)"`를 붙인다(Studio는 데몬을 그 환경으로 시작한다).
 - 폰 시험이 실패하면 하네스가 화면, 앞에 있던 앱, 바쁜 프로세스, 폰이 최근에 올린 프레임 수, 다시 물은 대답을 남긴다. 프레임이 계속 올라갔다면 멈춘 것은 게임이 아니라 선이다.
+
+## 만드는 중인 세계 (큰 구역, #257)
+
+공개된 게임은 허브를 두 겹으로 두른 밭의 세계다. 큰 구역의 세계는 개발 스위치 뒤에 있다.
+
+- 켜기: `godot --path quadrillion-corn-3d -- --world=regions`(디버그 빌드만. 브라우저의 디버그 빌드는 주소 뒤에 `?world=regions`). 릴리스는 어떻게 청해도 공개된 세계다.
+- 그 안의 세이브는 `…-regions.json`으로 따로 쓴다. 플레이어의 세이브를 건드리지 않는다.
+- 시험은 `main.world_layout = "regions"`라고 적고, 규칙만 볼 때는 자료에 `world.layout = "regions"`과 계획을 넣는다(`tests/test_world.gd`의 `regions()`).
+- 계획의 그림을 다시 그리기: `godot --headless --path quadrillion-corn-3d --script res://tools/world_map.gd` → `design/world_plan.svg`.
 

@@ -46,6 +46,8 @@ MAIN = {
     '_whole_glass': ('environment', "the whole glass, and where the game is on its side the browser is asked to lay the glass down"),
     'handheld': ('environment', 'whether this is a device of fingers held in the hands: asked of the device once'),
     '_tell_glass': ('environment', "a build under test tells the page how its glass lies, for a test's finger"),
+    'slot_path': ('io', "where the n-th save is: the player's, a QA run's, or one of the world of regions while that is being built"),
+    'regions': ('environment', 'DEVELOPMENT (#257): whether this run is in the world of regions; only a build under test can be asked for it'),
     '_let_go': ('environment', 'whatever the hands held or had asked for is over'),
     '_rest': ('environment', 'the hands leave the world: the pointer is free and nothing is held'),
     'set_paused': ('hold', 'the game stands, or goes on: no tick passes while it stands'),

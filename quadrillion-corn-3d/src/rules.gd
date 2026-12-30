@@ -6,6 +6,7 @@ extends RefCounted
 ## and which of them the owner has confirmed is written in design/DESIGN.md.
 
 const Field := preload("res://src/field.gd")
+const WorldPlan := preload("res://src/world_plan.gd")
 const TICKS_PER_SECOND := 60
 const DT := 1.0 / TICKS_PER_SECOND
 const WHOLE := 10000                 # a bonus is counted in basis points, ten-thousandths: 0.3% is 30
@@ -36,6 +37,8 @@ var popcorn := 0                     # in the other bag
 const ECON := 2                      # 2: ten corn are one popcorn (0.1.2). 1: they were ten, and "yield" added to them
 var econ := ECON                     # the rules of money this run was last saved under
 var came_from := ECON                # and those of the save it was read from: not saved. main.gd keeps a copy of an older one
+var plan: RefCounted = null          # the world of regions (world_plan.gd), where the data asks for it (#257); null in the world of two rings, which is the one that is published
+var carried := ""                    # the save was of another world ("rings") and its corn was carried over field by field: not saved, and main.gd keeps a copy of it
 var old_land := false                # the save was of the map before the starter field: not saved, and main.gd keeps a copy of it too
 var cents := 0                       # money, in hundredths
 var hopper := 0                      # corn that waits in the machine for its turn, in whole batches
@@ -75,7 +78,12 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	data = rows
 	econ = ECON
 	came_from = ECON
-	field.plant(data["world"], int(data["plant"]["hp"]))
+	carried = ""
+	plan = null
+	if data["world"].get("layout", "rings") == "regions" and data.get("world_plan") is Dictionary:
+		plan = WorldPlan.new()
+		plan.read(data["world_plan"], data["world"]["hub"])
+	field.plant(data["world"], int(data["plant"]["hp"]), plan)
 	solids = []
 	heights = []
 	for w in data["walls"]:
@@ -787,7 +795,16 @@ const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", 
 	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at"]
 
 func to_save() -> Dictionary:
-	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "corn_now": field.hp.compress(FileAccess.COMPRESSION_ZSTD), "map": field.mark()}
+	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "map": field.mark()}
+	if plan == null:
+		out["corn_now"] = field.hp.compress(FileAccess.COMPRESSION_ZSTD)
+	else:                                           # the world of regions: every field's plants in the field's own order, whatever the map (progress())
+		out["world"] = plan.data["id"]
+		var packed := {}
+		var all := progress(field)
+		for id: String in all:
+			packed[id] = (all[id] as PackedByteArray).compress(FileAccess.COMPRESSION_ZSTD)
+		out["fields"] = packed
 	for k in SAVED:
 		out[k] = get(k)
 	return out
@@ -838,7 +855,10 @@ func from_save(s: Dictionary) -> void:
 		popping_until = 0
 	econ = ECON
 	var plants: Variant = s.get("field_hp")        # a byte for every cell: a save of schema 2
-	if s.get("corn_now") is PackedByteArray and not s["corn_now"].is_empty():
+	if plan != null:
+		plants = null                               # the world of regions reads the corn field by field
+		_carry(s)
+	elif s.get("corn_now") is PackedByteArray and not s["corn_now"].is_empty():
 		plants = s["corn_now"].decompress(field.hp.size(), FileAccess.COMPRESSION_ZSTD)
 	old_land = false
 	if plants is PackedByteArray and plants.size() == field.hp.size() and s.get("map", field.mark()) == field.mark():
@@ -871,6 +891,81 @@ func from_save(s: Dictionary) -> void:
 	zone = clampi(zone, -1, field.clusters.size() - 1)       # as it was, though it may have changed since: the next tick sees that, in both games
 
 ## The corn as it was, and the counts from it: they are never read from a file, so they cannot disagree with the plants.
+# ---- from one map to another (#257) ------------------------------------------------------------------------------------------------
+# A field keeps its name and its number of plants on every map. Its plants have an order of their own (field.cells_of: row by row from the north), and
+# the n-th plant of f05 on one map is the n-th plant of f05 on the other. What was cut and what was half cut is carried so, plant for plant: every field
+# has as many standing, as many struck and as many cut as before, a field that was cleared is cleared, and nothing is counted twice. Where in the
+# field the cut plants stand is another matter: the field has another shape. A cell's number is never carried from one map to another.
+
+## Every field's plants in the field's own order: {field's id: a byte for each plant}.
+static func progress(of: RefCounted) -> Dictionary:
+	var out := {}
+	for k in of.clusters.size():
+		var cells: PackedInt32Array = of.cells_of(k)
+		var hp := PackedByteArray()
+		hp.resize(cells.size())
+		for i in cells.size():
+			hp[i] = of.hp[cells[i]]
+		out[of.clusters[k]["id"]] = hp
+	return out
+
+## Puts every field's plants where the field is on this map. A field the other map does not have, or has with another number of plants, stands whole.
+## The fields' ids that were taken.
+func take_progress(got: Dictionary) -> Array:
+	var taken: Array = []
+	for k in field.clusters.size():
+		var id: String = field.clusters[k]["id"]
+		var cells: PackedInt32Array = field.cells_of(k)
+		if not got.get(id) is PackedByteArray or (got[id] as PackedByteArray).size() != cells.size():
+			continue
+		var hp: PackedByteArray = got[id]
+		field.cut[k] = 0
+		for i in cells.size():
+			field.hp[cells[i]] = mini(hp[i], field.full)
+			if hp[i] == 0:
+				field.cut[k] += 1
+		taken.append(id)
+	return taken
+
+## The corn of a save, in the world of regions. A save of this world has it field by field. A save of the world of rings (0.1.x, and what is published
+## now) has a byte for every cell of that map: that map is laid once more as it was, the save's corn is put on it, and each field is read off it.
+func _carry(s: Dictionary) -> void:
+	var got := {}
+	if s.get("fields") is Dictionary:
+		for id: String in s["fields"]:
+			var k := field.clusters.find_custom(func(c: Dictionary) -> bool: return c["id"] == id)
+			if k >= 0 and s["fields"][id] is PackedByteArray:
+				got[id] = (s["fields"][id] as PackedByteArray).decompress(int(field.clusters[k]["size"]), FileAccess.COMPRESSION_ZSTD)
+	else:
+		var rings := Field.new()
+		rings.plant(data["world"], field.full)
+		var plants: Variant = s.get("field_hp")
+		if s.get("corn_now") is PackedByteArray and not s["corn_now"].is_empty():
+			plants = s["corn_now"].decompress(rings.hp.size(), FileAccess.COMPRESSION_ZSTD)
+		if not plants is PackedByteArray or plants.size() != rings.hp.size():
+			return
+		var before: bool = rings.starter() >= 0 and s.get("map") == rings.mark_before_starter()      # the map of 0.1.2: the first field is new, and whole
+		if s.get("map", rings.mark()) != rings.mark() and not before:
+			return                                  # the corn of a map nobody knows: this world's stands as in a new game
+		for i in rings.hp.size():
+			rings.hp[i] = 0 if rings.cluster_of[i] == 0 else (rings.full if before and rings.cluster_of[i] == rings.starter() + 1 else mini(plants[i], rings.full))
+		got = progress(rings)
+		carried = "rings"
+	take_progress(got)
+	if carried != "" or field.standing(field.at(place())) or not plan.walkable(field.at(place())):      # where the player stood is another place now: back before the door
+		pos = Vector3(float(data["spawn"]["x"]), 0.0, float(data["spawn"]["z"]))
+		yaw = deg_to_rad(float(data["spawn"].get("yaw_deg", 0.0)))
+		pitch = 0.0
+		going = Vector2.ZERO
+		rising = 0.0
+
+## The region the player stands in: its id, or "" in the world of rings and outside every region.
+func region() -> String:
+	if plan == null:
+		return ""
+	var r: int = plan.region_at(field.at(place()))
+	return String(plan.regions[r]["id"]) if r >= 0 else ""
+
 func _regrow(hp: PackedByteArray) -> void:
 	field.hp = hp.duplicate()
 	field.cut.fill(0)

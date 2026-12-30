@@ -1,0 +1,79 @@
+{
+  "format": "corn3d-world-plan",
+  "format_version": 1,
+  "id": "regions-1",
+  "note": "Step 24 (#257), a DRAFT but for what the owner fixed: the fourteen fields with their sizes (62,100 plants), the hub and the first field where they are. Every number is in whole cells of 0.8 m from the hub's own corner (0, 0); x to the east, z to the south. A rect is [first column, first row, column after the last, row after the last].",
+  "plants": 62100,
+  "seed": 7,
+  "cell_m": 0.8,
+  "grid": 576,
+  "block": 2,
+  "margin": 4,
+  "regions": [
+    { "id": "homestead", "name": { "en": "Homestead", "ko": "농가" }, "theme": "homestead", "rect": [-60, -80, 140, 80] },
+    { "id": "hills", "name": { "en": "Rolling Hills", "ko": "푸른 언덕" }, "theme": "hills", "rect": [-260, -80, -60, 120] },
+    { "id": "ridge", "name": { "en": "Stone Ridge", "ko": "돌산 마루" }, "theme": "ridge", "rect": [-260, -280, -60, -80] },
+    { "id": "coast", "name": { "en": "Coast", "ko": "바닷가" }, "theme": "coast", "rect": [-60, -280, 180, -80] }
+  ],
+  "chain": ["homestead", "hills", "ridge", "coast"],
+  "gates": [
+    { "id": "g1", "from": "homestead", "to": "hills", "along": "z", "at": -60, "first": -72, "after": -66 },
+    { "id": "g2", "from": "hills", "to": "ridge", "along": "x", "at": -80, "first": -76, "after": -70 },
+    { "id": "g3", "from": "ridge", "to": "coast", "along": "z", "at": -60, "first": -94, "after": -88 }
+  ],
+  "clusters": [
+    { "id": "f01", "region": "homestead", "size": 3000, "site": [0, -46] },
+    { "id": "f02", "region": "homestead", "size": 5000, "site": [88, -24] },
+    { "id": "f03", "region": "homestead", "size": 3000, "site": [-28, 46] },
+    { "id": "f04", "region": "hills", "size": 3000, "site": [-112, -28] },
+    { "id": "f05", "region": "ridge", "size": 3000, "site": [-112, -128] },
+    { "id": "f06", "region": "coast", "size": 3000, "site": [-26, -130] },
+    { "id": "f07", "region": "coast", "size": 3000, "site": [-26, -222] },
+    { "id": "f08", "region": "hills", "size": 5000, "site": [-206, 8] },
+    { "id": "f09", "region": "ridge", "size": 5000, "site": [-212, -134] },
+    { "id": "f10", "region": "coast", "size": 5000, "site": [64, -132] },
+    { "id": "f11", "region": "coast", "size": 10000, "site": [92, -214] },
+    { "id": "f12", "region": "hills", "size": 7000, "site": [-116, 72] },
+    { "id": "f13", "region": "ridge", "size": 7000, "site": [-180, -246] },
+    { "id": "f00", "region": "homestead", "size": 100, "starter": true, "rect": [-6, -10, 4, 0] }
+  ],
+  "lanes": [
+    { "id": "home_west", "region": "homestead", "rect": [-56, -10, -18, -6] },
+    { "id": "home_north", "region": "homestead", "rect": [-56, -72, -52, -6] },
+    { "id": "home_gate", "region": "homestead", "rect": [-60, -72, -52, -66] },
+    { "id": "hills_square", "region": "hills", "rect": [-78, -80, -60, -62] },
+    { "id": "hills_west", "region": "hills", "rect": [-252, -70, -60, -66] },
+    { "id": "hills_south", "region": "hills", "rect": [-160, -70, -156, 112] },
+    { "id": "ridge_square", "region": "ridge", "rect": [-78, -98, -60, -80] },
+    { "id": "ridge_west", "region": "ridge", "rect": [-252, -92, -60, -88] },
+    { "id": "ridge_pass", "region": "ridge", "rect": [-160, -272, -156, -88] },
+    { "id": "coast_square", "region": "coast", "rect": [-60, -98, -44, -84] },
+    { "id": "coast_east", "region": "coast", "rect": [-60, -92, 152, -88] },
+    { "id": "coast_north", "region": "coast", "rect": [-48, -260, -44, -88] },
+    { "id": "coast_far", "region": "coast", "rect": [-48, -204, 24, -200] }
+  ],
+  "reserved": [
+    { "id": "grove", "region": "homestead", "kind": "trees", "rect": [92, 32, 136, 76] },
+    { "id": "old_oak", "region": "homestead", "kind": "trees", "rect": [-50, -64, -40, -54] },
+    { "id": "hilltop_tree", "region": "hills", "kind": "trees", "rect": [-212, 62, -200, 74] },
+    { "id": "ridge_west", "region": "ridge", "kind": "rock", "rect": [-256, -214, -160, -186] },
+    { "id": "ridge_east", "region": "ridge", "kind": "rock", "rect": [-156, -214, -64, -186] },
+    { "id": "boulders", "region": "ridge", "kind": "rock", "rect": [-100, -168, -88, -156] },
+    { "id": "sea_east", "region": "coast", "kind": "water", "rect": [156, -280, 180, -80] },
+    { "id": "sea_north", "region": "coast", "kind": "water", "rect": [-60, -280, 156, -264] },
+    { "id": "creek", "region": "coast", "kind": "water", "rect": [10, -264, 16, -80] },
+    { "id": "bridge_south", "region": "coast", "kind": "bridge", "rect": [10, -92, 16, -88] },
+    { "id": "bridge_north", "region": "coast", "kind": "bridge", "rect": [10, -204, 16, -200] },
+    { "id": "beach", "region": "coast", "kind": "sand", "rect": [146, -264, 156, -80] }
+  ],
+  "terrain": [
+    { "id": "home_flat", "region": "homestead", "kind": "flat", "rect": [-30, -30, 30, 24], "note": "the house, the machine, the stall and the first field stand on level ground" },
+    { "id": "hill_a", "region": "hills", "kind": "hill", "at": [-206, 8], "radius": 58, "height_m": 7.0 },
+    { "id": "hill_b", "region": "hills", "kind": "hill", "at": [-116, 72], "radius": 62, "height_m": 9.0 },
+    { "id": "hill_c", "region": "hills", "kind": "hill", "at": [-112, -28], "radius": 40, "height_m": 4.0 },
+    { "id": "the_ridge", "region": "ridge", "kind": "ridge", "rect": [-256, -214, -64, -186], "height_m": 22.0, "walkable": false, "pass": "ridge_pass" },
+    { "id": "upland", "region": "ridge", "kind": "hill", "at": [-180, -246], "radius": 70, "height_m": 6.0 },
+    { "id": "shore", "region": "coast", "kind": "shore", "rect": [146, -280, 180, -80], "height_m": -1.0 },
+    { "id": "creek_bed", "region": "coast", "kind": "shore", "rect": [10, -264, 16, -80], "height_m": -1.2 }
+  ]
+}

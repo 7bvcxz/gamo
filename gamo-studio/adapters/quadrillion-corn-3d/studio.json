@@ -434,7 +434,17 @@
     {
       "where": "src/field.gd:plant",
       "class": "rule",
-      "note": "plant"
+      "note": "`plan`"
+    },
+    {
+      "where": "src/field.gd:_regions",
+      "class": "rule",
+      "note": "regions"
+    },
+    {
+      "where": "src/field.gd:cells_of",
+      "class": "rule",
+      "note": "A cluster's cells in the order that names them whatever the map"
     },
     {
       "where": "src/field.gd:shares",
@@ -609,6 +619,16 @@
       "where": "src/main.gd:_path",
       "class": "io",
       "note": "the player's save, or the QA run's"
+    },
+    {
+      "where": "src/main.gd:slot_path",
+      "class": "io",
+      "note": "where the n-th save is: the player's, a QA run's, or one of the world of regions while that is being built"
+    },
+    {
+      "where": "src/main.gd:regions",
+      "class": "environment",
+      "note": "DEVELOPMENT (#257): whether this run is in the world of regions; only a build under test can be asked for it"
     },
     {
       "where": "src/main.gd:may_qa",
@@ -1055,9 +1075,29 @@
       "note": "Called on a run that has just begun"
     },
     {
+      "where": "src/rules.gd:progress",
+      "class": "rule",
+      "note": "Every field's plants in the field's own order"
+    },
+    {
+      "where": "src/rules.gd:take_progress",
+      "class": "rule",
+      "note": "Puts every field's plants where the field is on this map"
+    },
+    {
+      "where": "src/rules.gd:_carry",
+      "class": "rule",
+      "note": "The corn of a save, in the world of regions"
+    },
+    {
+      "where": "src/rules.gd:region",
+      "class": "rule",
+      "note": "The region the player stands in"
+    },
+    {
       "where": "src/rules.gd:_regrow",
       "class": "rule",
-      "note": "The corn as it was, and the counts from it"
+      "note": "regrow"
     },
     {
       "where": "src/rules.gd:_like",
@@ -2528,6 +2568,71 @@
       "where": "src/words.gd:add_font",
       "class": "presentation",
       "note": "The Korean letters come after the engine's own font, once"
+    },
+    {
+      "where": "src/world_plan.gd:read",
+      "class": "presentation",
+      "note": "read"
+    },
+    {
+      "where": "src/world_plan.gd:_fill",
+      "class": "presentation",
+      "note": "fill"
+    },
+    {
+      "where": "src/world_plan.gd:id",
+      "class": "presentation",
+      "note": "The place in the field's table of a cell of the plan"
+    },
+    {
+      "where": "src/world_plan.gd:place",
+      "class": "presentation",
+      "note": "place"
+    },
+    {
+      "where": "src/world_plan.gd:region_at",
+      "class": "presentation",
+      "note": "The region a cell of the table is in"
+    },
+    {
+      "where": "src/world_plan.gd:plantable",
+      "class": "presentation",
+      "note": "Whether corn may be planted in a cell"
+    },
+    {
+      "where": "src/world_plan.gd:walkable",
+      "class": "presentation",
+      "note": "Whether the ground itself lets one stand there (corn and buildings are another matter)"
+    },
+    {
+      "where": "src/world_plan.gd:gate_between",
+      "class": "presentation",
+      "note": "The gate between two neighbouring cells of different regions"
+    },
+    {
+      "where": "src/world_plan.gd:crossing",
+      "class": "presentation",
+      "note": "What stepping from a cell to a neighbour meets"
+    },
+    {
+      "where": "src/world_plan.gd:neighbours",
+      "class": "presentation",
+      "note": "The regions one comes to from a region, with the gate between"
+    },
+    {
+      "where": "src/world_plan.gd:gate_place",
+      "class": "presentation",
+      "note": "The middle of a gate, in metres, and the way through it from its `from` side"
+    },
+    {
+      "where": "src/world_plan.gd:mark",
+      "class": "presentation",
+      "note": "One number for the whole plan"
+    },
+    {
+      "where": "src/world_plan.gd:problems",
+      "class": "presentation",
+      "note": "What is wrong with the plan itself, before anything is planted"
     }
   ],
   "projection": {

@@ -1,0 +1,265 @@
+{
+ "cell_m": 0.8,
+ "fields": [
+  {
+   "box_first_col_row_last_col_row": [
+    260,
+    212,
+    319,
+    275
+   ],
+   "cells_hash": 998956993,
+   "first_cell": 122382,
+   "gives": "harvest",
+   "id": "f01",
+   "last_cell": 158695,
+   "plants": 3000,
+   "region": "homestead"
+  },
+  {
+   "box_first_col_row_last_col_row": [
+    338,
+    224,
+    417,
+    307
+   ],
+   "cells_hash": 2366538273,
+   "first_cell": 129400,
+   "gives": "price",
+   "id": "f02",
+   "last_cell": 177201,
+   "plants": 5000,
+   "region": "homestead"
+  },
+  {
+   "box_first_col_row_last_col_row": [
+    232,
+    302,
+    293,
+    363
+   ],
+   "cells_hash": 2806578687,
+   "first_cell": 174210,
+   "gives": "walk",
+   "id": "f03",
+   "last_cell": 209359,
+   "plants": 3000,
+   "region": "homestead"
+  },
+  {
+   "box_first_col_row_last_col_row": [
+    146,
+    228,
+    205,
+    295
+   ],
+   "cells_hash": 1034137278,
+   "first_cell": 131492,
+   "gives": "harvest",
+   "id": "f04",
+   "last_cell": 170099,
+   "plants": 3000,
+   "region": "hills"
+  },
+  {
+   "box_first_col_row_last_col_row": [
+    148,
+    128,
+    207,
+    191
+   ],
+   "cells_hash": 204227025,
+   "first_cell": 73894,
+   "gives": "price",
+   "id": "f05",
+   "last_cell": 110197,
+   "plants": 3000,
+   "region": "ridge"
+  },
+  {
+   "box_first_col_row_last_col_row": [
+    244,
+    120,
+    297,
+    191
+   ],
+   "cells_hash": 3912152526,
+   "first_cell": 69366,
+   "gives": "walk",
+   "id": "f06",
+   "last_cell": 110275,
+   "plants": 3000,
+   "region": "coast"
+  },
+  {
+   "box_first_col_row_last_col_row": [
+    240,
+    24,
+    297,
+    83
+   ],
+   "cells_hash": 3264716488,
+   "first_cell": 14066,
+   "gives": "harvest",
+   "id": "f07",
+   "last_cell": 48105,
+   "plants": 3000,
+   "region": "coast"
+  },
+  {
+   "box_first_col_row_last_col_row": [
+    42,
+    254,
+    123,
+    337
+   ],
+   "cells_hash": 3584826323,
+   "first_cell": 146378,
+   "gives": "price",
+   "id": "f08",
+   "last_cell": 194175,
+   "plants": 5000,
+   "region": "hills"
+  },
+  {
+   "box_first_col_row_last_col_row": [
+    34,
+    114,
+    117,
+    195
+   ],
+   "cells_hash": 3388451934,
+   "first_cell": 65736,
+   "gives": "walk",
+   "id": "f09",
+   "last_cell": 112401,
+   "plants": 5000,
+   "region": "ridge"
+  },
+  {
+   "box_first_col_row_last_col_row": [
+    308,
+    118,
+    397,
+    195
+   ],
+   "cells_hash": 1590760655,
+   "first_cell": 68308,
+   "gives": "harvest",
+   "id": "f10",
+   "last_cell": 112679,
+   "plants": 5000,
+   "region": "coast"
+  },
+  {
+   "box_first_col_row_last_col_row": [
+    322,
+    24,
+    433,
+    131
+   ],
+   "cells_hash": 1620858093,
+   "first_cell": 14174,
+   "gives": "price",
+   "id": "f11",
+   "last_cell": 75845,
+   "plants": 10000,
+   "region": "coast"
+  },
+  {
+   "box_first_col_row_last_col_row": [
+    132,
+    312,
+    223,
+    403
+   ],
+   "cells_hash": 1458061952,
+   "first_cell": 179872,
+   "gives": "walk",
+   "id": "f12",
+   "last_cell": 232331,
+   "plants": 7000,
+   "region": "hills"
+  },
+  {
+   "box_first_col_row_last_col_row": [
+    42,
+    12,
+    165,
+    73
+   ],
+   "cells_hash": 1247951353,
+   "first_cell": 6962,
+   "gives": "harvest",
+   "id": "f13",
+   "last_cell": 42207,
+   "plants": 7000,
+   "region": "ridge"
+  },
+  {
+   "box_first_col_row_last_col_row": [
+    282,
+    278,
+    291,
+    287
+   ],
+   "cells_hash": 4166846540,
+   "first_cell": 160410,
+   "gives": "harvest",
+   "id": "f00",
+   "last_cell": 165603,
+   "plants": 100,
+   "region": "homestead"
+  }
+ ],
+ "gates": [
+  {
+   "at_m": [
+    -48.0,
+    -55.2000007629395
+   ],
+   "from": "homestead",
+   "id": "g1",
+   "through": [
+    -1.0,
+    0.0
+   ],
+   "to": "hills",
+   "wide_m": 4.8
+  },
+  {
+   "at_m": [
+    -58.4000015258789,
+    -64.0
+   ],
+   "from": "hills",
+   "id": "g2",
+   "through": [
+    0.0,
+    -1.0
+   ],
+   "to": "ridge",
+   "wide_m": 4.8
+  },
+  {
+   "at_m": [
+    -48.0,
+    -72.8000030517578
+   ],
+   "from": "ridge",
+   "id": "g3",
+   "through": [
+    1.0,
+    0.0
+   ],
+   "to": "coast",
+   "wide_m": 4.8
+  }
+ ],
+ "grid": 576,
+ "map_mark": 2975393486,
+ "plan": "regions-1",
+ "plan_mark": 2389989935,
+ "plants": 62100,
+ "what": "the world of the plan regions-1 as the game's own generator lays it (tools: tests/test_world.gd pins the two marks). Columns and rows are of the field's table (576 by 576), which begins at the world's north-west corner; subtract 288 for cells from the hub's corner."
+}

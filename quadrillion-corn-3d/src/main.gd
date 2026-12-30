@@ -29,6 +29,8 @@ var over: CanvasLayer = null               # what lies over the world
 var glass: Control = null                 # and what all of it lies in: the picture as the player sees it
 var sideways := false                     # a phone held upright shows the game on its side, a quarter turned, without being asked (#256): no game is played upright on a phone
 var held_upright := -1                    # -1: the device is asked whether it is a phone. A test says 1 or 0 before the scene is in the tree, and says so
+var world_layout := ""                     # "": as the command or the address says (regions()). A test says "regions" or "rings" before the scene is in the tree
+var _asked_regions := -1
 var slot := 0                             # which of the three saves is played; 0 while none is chosen: nothing is written then
 var titled := false                       # the title is up: no tick passes, nothing is saved, no hand reaches the world
 var title: Control = null                 # view/title.gd
@@ -132,7 +134,7 @@ func _ready() -> void:
 func saves() -> Array:
 	var out := []
 	for n in range(1, Save.SLOTS + 1):
-		out.append(Save.peek(Save.slot_path(n, rules.qa)))
+		out.append(Save.peek(slot_path(n)))
 	return out
 
 ## The save a run takes that does not choose: the one played last, or the first that is empty.
@@ -182,7 +184,7 @@ func enter(by_key := false) -> void:
 		return
 	var n := usual_slot()
 	title.by_touch = title.by_touch and not by_key
-	choose(n, Save.peek(Save.slot_path(n, rules.qa))["is"] != "good", by_key)
+	choose(n, Save.peek(slot_path(n))["is"] != "good", by_key)
 
 ## Exit. The game was saved when it was left for the title. A browser's page can not be closed by what is in it: there the game says that it may be closed.
 func leave() -> void:
@@ -286,7 +288,20 @@ func save() -> void:
 
 ## The save that is played, and no other: the player's, or the same number's among those of QA access.
 func _path() -> String:
-	return Save.slot_path(slot, rules.qa)
+	return slot_path(slot)
+
+## Where the n-th save is. The world of regions, while it is being built, has saves of its own: a run in it never writes a player's farm.
+func slot_path(n: int) -> String:
+	return Save.slot_path(n, rules.qa).replace(".json", "-regions.json") if regions() else Save.slot_path(n, rules.qa)
+
+## DEVELOPMENT (#257): whether this run is in the world of regions. Only a build under test can be asked for it: `-- --world=regions` behind the command,
+## ?world=regions behind the page's address, or a test's own word. A release is always in the world that is published.
+func regions() -> bool:
+	if world_layout != "":
+		return world_layout == "regions"
+	if _asked_regions < 0:
+		_asked_regions = 1 if may_qa() and ("--world=regions" in OS.get_cmdline_user_args() or (OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(location.search).get('world') === 'regions'")))) else 0
+	return _asked_regions == 1
 
 ## QA access to every tool is for builds under test. A release has none, however it is asked.
 static func may_qa() -> bool:
@@ -316,6 +331,9 @@ func _begin_again() -> void:
 ## A new run, or the saved one.
 func new_game(fresh: bool) -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
+	if regions():                         # DEVELOPMENT (#257): the world of regions, which is being built. What is published is the world of two rings
+		data["world"]["layout"] = "regions"
+		data["world_plan"] = JSON.parse_string(FileAccess.get_file_as_string("res://data/world_regions.json"))
 	rules.begin(data, luck_seed if luck_seed != 0 else randi())
 	var saved := {}
 	if slot == 0:                         # behind the title: the farm that was played last, as it is on the disk, and nothing on the disk is touched
@@ -330,7 +348,7 @@ func new_game(fresh: bool) -> void:
 	read_a_save = not saved.is_empty()
 	if not saved.is_empty():
 		rules.from_save(saved)
-		if slot != 0 and (rules.came_from < rules.ECON or rules.old_land):
+		if slot != 0 and (rules.came_from < rules.ECON or rules.old_land or rules.carried != ""):
 			Save.copy_aside(_path())          # the game as the older build left it
 	_turned = Vector2.ZERO
 	_deaf_until = 0                       # it was counted in the ticks of the game before: a new game begins at 0, and the mouse would not turn the head for as long as the last game was (H-074)

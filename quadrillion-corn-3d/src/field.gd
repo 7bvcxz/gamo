@@ -12,20 +12,120 @@ var clusters: Array = []                   # {id, size, ring, x, z, box: [first 
 var _mark := 0                             # once it was asked for
 var cut := PackedInt32Array()              # by the cluster's place: how many of its plants are harvested
 
-func plant(world: Dictionary, plant_hp: int) -> void:
-	grid = int(world["grid"])
-	cell = float(world["cell_m"])
+## `plan`: the world of regions (world_plan.gd), or null for the world of two rings round the hub, which is the one that is published (#257: the
+## regions are being built, and stay behind a switch until their gates work).
+func plant(world: Dictionary, plant_hp: int, plan: RefCounted = null) -> void:
+	grid = int(world["grid"]) if plan == null else int(plan.grid)
+	cell = float(world["cell_m"]) if plan == null else float(plan.cell)
 	full = plant_hp
 	cluster_of = PackedByteArray()
 	cluster_of.resize(grid * grid)
 	hp = PackedByteArray()
 	hp.resize(grid * grid)
 	_mark = 0
-	clusters = _sites(world)
-	_spread(world)
-	_starter(world)
+	if plan == null:
+		clusters = _sites(world)
+		_spread(world)
+		_starter(world)
+	else:
+		_regions(plan)
 	cut = PackedInt32Array()
 	cut.resize(clusters.size())
+
+# ---- the world of regions (#257) ---------------------------------------------------------------------------------------------------
+# Every cluster is grown inside its own region, on ground the plan leaves open, from the place the plan names, block by block until it has exactly
+# its plants. The clusters of a region grow together, each at the pace of its size, as the rings did, so that none shuts another in. The fields keep
+# their names, their sizes and their order: f01 to f13 and then the first field, as in the world of rings.
+
+func _regions(plan: RefCounted) -> void:
+	var block := int(plan.data["block"])
+	var side := grid / block
+	var land := PackedByteArray()                    # by block: the region's place plus one where all four cells are open ground of one region
+	land.resize(side * side)
+	for bz in side:
+		for bx in side:
+			var at := bz * block * grid + bx * block
+			var r := int(plan.region_of[at])
+			if r != 0 and [at, at + 1, at + grid, at + grid + 1].all(func(c: int) -> bool: return int(plan.region_of[c]) == r and plan.plantable(c)):
+				land[bz * side + bx] = r
+	clusters = []
+	var first: Dictionary = {}
+	for c: Dictionary in plan.data["clusters"]:
+		if c.has("rect"):
+			first = c
+			continue
+		clusters.append({"id": c["id"], "size": int(c["size"]), "ring": plan.place(c["region"]), "region": c["region"],
+			"x": (float(c["site"][0]) + 0.5) * cell, "z": (float(c["site"][1]) + 0.5) * cell, "box": [grid, grid, -1, -1]})
+	var owner := PackedByteArray()
+	owner.resize(side * side)
+	var wild := FastNoiseLite.new()
+	wild.seed = int(plan.data["seed"])
+	wild.frequency = 0.045
+	var left := PackedInt32Array()
+	var pace := PackedFloat32Array()
+	var middles := PackedVector2Array()
+	for k in clusters.size():
+		left.append(int(clusters[k]["size"]) / (block * block))
+		pace.append(FINE / sqrt(left[k]))
+		middles.append(Vector2(float(clusters[k]["x"]), float(clusters[k]["z"])) / (cell * block) + Vector2.ONE * (side / 2))
+	var steps := PackedInt32Array([1, -1, side, -side])
+	for region in plan.regions.size():
+		var waiting: Array[PackedInt32Array] = [PackedInt32Array()]      # by order of growth: block * 256 + field
+		for k in clusters.size():
+			if int(clusters[k]["ring"]) == region:
+				waiting[0].append((int(middles[k].y) * side + int(middles[k].x)) * 256 + k)
+		var turn := 0
+		while turn < waiting.size():
+			var i := 0
+			while i < waiting[turn].size():
+				var b := waiting[turn][i] >> 8
+				var k := waiting[turn][i] & 255
+				i += 1
+				if owner[b] != 0 or left[k] == 0 or land[b] != region + 1:
+					continue
+				owner[b] = k + 1
+				left[k] -= 1
+				for s in steps:
+					var to := b + s
+					if to < 0 or to >= owner.size() or owner[to] != 0 or land[to] != region + 1:
+						continue
+					var here := Vector2(to % side + 0.5, to / side + 0.5)
+					var order := maxi(turn, int(middles[k].distance_to(here) * pace[k] * (1.0 + 0.25 * wild.get_noise_2d(to % side, to / side))))
+					while waiting.size() <= order:
+						waiting.append(PackedInt32Array())
+					waiting[order].append(to * 256 + k)
+			turn += 1
+	for k in left.size():
+		if left[k] != 0:
+			push_error("field %s found no room in %s for %d of its %d plants" % [clusters[k]["id"], clusters[k]["region"], left[k] * block * block, clusters[k]["size"]])
+	for b in owner.size():
+		var k := owner[b]
+		if k != 0:
+			var at := (b / side * block) * grid + b % side * block
+			var box: Array = clusters[k - 1]["box"]
+			box[0] = mini(box[0], at % grid)
+			box[1] = mini(box[1], at / grid)
+			box[2] = maxi(box[2], at % grid + block - 1)
+			box[3] = maxi(box[3], at / grid + block - 1)
+			for c in [at, at + 1, at + grid, at + grid + 1]:
+				cluster_of[c] = k
+				hp[c] = full
+	if not first.is_empty():
+		var r: Array = first["rect"]
+		_starter({"starter": {"id": first["id"], "col0": int(r[0]), "row0": int(r[1]), "cols": int(r[2]) - int(r[0]), "rows": int(r[3]) - int(r[1])}})
+		clusters[-1]["region"] = first["region"]
+		clusters[-1]["ring"] = plan.place(first["region"])
+
+## A cluster's cells in the order that names them whatever the map: row by row from the north, in a row from the west. The n-th plant of a field is
+## the n-th in this order on every map that has the field, which is how what was cut is carried from one map to another (rules.gd).
+func cells_of(k: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var box: Array = clusters[k]["box"]
+	for row in range(int(box[1]), int(box[3]) + 1):
+		for col in range(int(box[0]), int(box[2]) + 1):
+			if cluster_of[row * grid + col] == k + 1:
+				out.append(row * grid + col)
+	return out
 
 # ---- the map -----------------------------------------------------------------------------------------------------------------
 # Fields lie in two rings around the hub and touch each other: from the hub there is no way out but through corn. A field is grown block by
