@@ -570,6 +570,7 @@ func _machine(paint: Material) -> void:
 	_tray.position = at + Vector3(0, 1.0, 0)
 	var lamp := Shapes.new()
 	lamp.lump(Vector3.ZERO, Vector3(0.12, 0.12, 0.12), 8, 5, Color.WHITE)
+	_lit = [-1, -1, -1]
 	_lamps = _many(lamp.mesh(Shapes.bright()), 3, true)
 	for i in 3:                                       # one lights up for each third of the batch
 		_lamps.set_instance_transform(i, Transform3D(Basis(), at + Vector3(1.08, 2.52, -0.5 + i * 0.5)))
@@ -793,6 +794,7 @@ var _round := 0.0
 ## The title's picture: the hand is put away and the eye leaves the player; or all of it comes back.
 func hold_still(on: bool) -> void:
 	_still = on
+	_show_walled()
 	_hand.visible = not on
 	_round = 0.0
 	if not on:
@@ -919,6 +921,7 @@ func show_tick() -> void:
 		elif int(n["seq"]) > _seen and String(n["kind"]) == "found":
 			_found_at[n["field"]] = int(n["tick"])
 	_seen = _rules.news_count
+	_show_walled()
 	corn.near(_rules.place())
 	if landmarks != null:
 		landmarks.near(_rules.place())
@@ -935,6 +938,35 @@ func show_tick() -> void:
 	_flights.show_tick()
 	_show_mist()
 	_show_hand()
+
+# While the enclosure stands its wall hides the fields and fences behind it, and to draw them all the same was a quarter of the first picture (#270:
+# 5.8 of 21.6 ms). What is certainly behind it is not drawn: for an eye that stands, over the lowest plank, at the wall's farthest corner. Who jumps
+# may see over it: then all is drawn, and also from the first tick of its fall.
+const PLANKS := 0.24                       # metres that the lowest plank is under the wall's height (pen.gd)
+const STANDS := 0.04                       # and that an eye may be over where it is when one stands
+var _fences_from := Vector2.INF
+
+func _show_walled() -> void:
+	var high: float = maxf(_rules.eye().y, _is.y)
+	var least: float = float(_rules.data["player"]["eye_m"]) + STANDS
+	var wall := Vector2.ZERO
+	if _rules.penned() and not _still and high <= least and _rules.in_pen(_rules.place()):
+		var r: Rect2 = _rules.pen["rect"]
+		var far := 0.0
+		for c: Vector2 in [r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)]:
+			far = maxf(far, _rules.place().distance_to(c))
+		wall = Vector2(far, float(_rules.pen["tall"]) - PLANKS - least)
+	var turned: bool = (wall == Vector2.ZERO) != (corn.wall == Vector2.ZERO)
+	corn.wall = wall
+	corn.eye_high = least
+	if turned and _still:
+		corn.near(_rules.place())
+	if fences != null and (turned or (wall != Vector2.ZERO and _fences_from.distance_to(_rules.place()) > 0.5)):
+		_fences_from = _rules.place()
+		for s: Dictionary in fences.stretches:
+			var hid: bool = corn.hides(wall, least, corn._away(s["box"], _rules.place()), s["top"])
+			for n: Node3D in s["nodes"]:
+				n.visible = not hid
 
 func _show_blows() -> void:
 	var gust := PackedVector3Array()
@@ -1173,6 +1205,8 @@ func _warm_up() -> void:
 func _mouth() -> Vector3:
 	return _rules.eye() + Basis.from_euler(Vector3(_rules.pitch, _rules.yaw, 0.0)) * Vector3(0.16, -0.22, -0.95)
 
+var _lit := [-1, -1, -1]                   # the machine's three lamps as they are
+
 func _show_hub() -> void:
 	var pops: bool = _rules.popping_until != 0
 	var left := float(_rules.popping_until - _rules.tick) / float(_rules.value("machine.ticks")) if pops else 0.0
@@ -1188,7 +1222,9 @@ func _show_hub() -> void:
 	_kettle.visible_instance_count = jumps
 	for i in 3:
 		var on: bool = pops and (1.0 - left) * 3.0 >= i or _rules.tray > 0
-		_lamps.set_instance_color(i, Color("ffe066") if on else Color("6b4a3a"))
+		if _lit[i] != int(on):
+			_lit[i] = int(on)
+			_lamps.set_instance_color(i, Color("ffe066") if on else Color("6b4a3a"))
 	_maker.position = _spot("machine") + (Vector3(0.007 * sin(_rules.tick * 1.7), 0.006 * absf(sin(_rules.tick * 1.1)), 0.0) if pops else Vector3.ZERO)
 	_goods.show_tick()
 	_show_shop()

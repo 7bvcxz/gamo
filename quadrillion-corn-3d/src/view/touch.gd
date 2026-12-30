@@ -9,6 +9,9 @@ signal button_wanted(what: String)        # a button of the page above: main.gd 
 signal wide_wanted                         # the whole glass, without the browser's bars
 
 const REACH := 95.0                        # from the middle of the stick to full speed
+const RUN_AT := 1.5                        # of that: the thumb went out over the ring, and runs (#270)
+const WALK_AT := 1.2                       # and it walks again only when it is back here: a thumb that trembles at the edge does not change its mind
+const OUT := 1.32                          # where the knob stands while it runs
 const DEAD := 0.14                         # of that, in which nothing moves
 const SLIP := 16.0                         # how far the striking thumb moves before it turns the head
 const TURN := 0.0042                       # radians for one unit of the canvas
@@ -16,6 +19,7 @@ const LEAP := 300.0                        # farther than this in one event no f
 
 var buttons: Dictionary = {}               # name -> Control: what lies over the world and is pressed, not played
 var move := Vector2.ZERO                   # x to the right, y forward
+var runs := false                          # the walking thumb is far out
 var harvest := false
 var _turned := Vector2.ZERO                # radians to the left and up since the last tick
 var _jumps := false
@@ -88,8 +92,8 @@ func _rest_stick() -> void:
 	var at := Vector2(room().position.x + 170.0, room().end.y - 170.0)
 	_middle(_base, at)
 	_middle(_knob, at)
-	_base.modulate.a = 0.45
-	_knob.modulate.a = 0.55
+	_base.modulate = Color(1, 1, 1, 0.45)
+	_knob.modulate = Color(1, 1, 1, 0.55)
 
 static func _middle(t: TextureRect, at: Vector2) -> void:
 	t.position = at - t.size * 0.5
@@ -184,7 +188,11 @@ func _drag(finger: int, at: Vector2, by: Vector2) -> void:
 	var took := Vector2.ZERO
 	match job:
 		"stick":
-			var off := (at - (_from[finger] as Vector2)).limit_length(REACH)
+			var far := at.distance_to(_from[finger]) / REACH
+			runs = far >= (WALK_AT if runs else RUN_AT)
+			_base.modulate = Color(1.0, 0.9, 0.55, 0.9) if runs else Color(1, 1, 1, 0.9)
+			_knob.modulate = Color(1.0, 0.9, 0.55) if runs else Color.WHITE
+			var off := (at - (_from[finger] as Vector2)).limit_length(REACH * (OUT if runs else 1.0))
 			_middle(_knob, (_from[finger] as Vector2) + off)
 			var much := off.length() / REACH
 			move = Vector2.ZERO if much < DEAD else Vector2(off.x, -off.y).normalized() * minf(1.0, (much - DEAD) / (0.9 - DEAD))
@@ -207,6 +215,7 @@ func _leave(finger: int) -> void:
 	match _job.get(finger, ""):
 		"stick":
 			move = Vector2.ZERO
+			runs = false
 			_rest_stick()
 		"harvest":
 			harvest = false
@@ -229,7 +238,7 @@ func show_now() -> void:
 	var thumb: Variant = _job.find_key("stick")
 	if thumb != null:
 		_middle(_base, _from[thumb])
-		_middle(_knob, (_from[thumb] as Vector2) + Vector2(move.x, -move.y) * REACH)
+		_middle(_knob, (_from[thumb] as Vector2) + Vector2(move.x, -move.y) * REACH * (OUT if runs else 1.0))
 		_base.modulate.a = 0.9
 		_knob.modulate.a = 1.0
 

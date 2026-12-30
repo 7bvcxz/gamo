@@ -14,7 +14,7 @@ const PARTS := 1000000000            # of a tick, in which what is left of a wai
 
 ## What a player can want in one tick. `move`: x to the right, y forward, at most 1 long. `look`: radians to the left and up.
 ## `buy`: the name of an upgrade, or "". `tool`: the name of the one to take into the hand, or "".
-const NOTHING := {"move": Vector2.ZERO, "look": Vector2.ZERO, "jump": false, "harvest": false, "buy": "", "tool": ""}
+const NOTHING := {"move": Vector2.ZERO, "look": Vector2.ZERO, "jump": false, "sprint": false, "harvest": false, "buy": "", "tool": ""}
 
 var data: Dictionary = {}            # data/rules.json
 var field := Field.new()             # the corn
@@ -24,6 +24,9 @@ var heights: PackedFloat32Array = [] # and how high each is: what is looked or t
 var tick := 0                        # ticks since the run began: the game's one clock
 var pos := Vector3.ZERO              # the player's feet
 var going := Vector2.ZERO            # metres a second over the ground
+var runs := false                      # whether the last step was a run (#270). Not saved: it is what the hands ask for now
+var over_fence := false                # and whether it began over a low fence, and which way one slips off its top. Not saved: found anew
+var slips := Vector2.ZERO
 var rising := 0.0                    # metres a second upwards
 var yaw := 0.0                       # 0 looks to -z, growing to the left
 var pitch := 0.0                     # up is positive
@@ -172,6 +175,10 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	guide = 0
 	guide_at = -100000
 	guide_last = ""
+	_near_at = Vector2.INF
+	runs = false
+	over_fence = false
+	slips = Vector2.ZERO
 	moved_at = 0
 	_seen = 0
 	_tell("begun", {})
@@ -187,7 +194,7 @@ func step(want: Dictionary = NOTHING) -> void:
 	if want["tool"] != "":
 		hold(want["tool"])
 	_turn(want["look"])
-	_walk(want["move"])
+	_walk(want["move"], want.get("sprint", false))
 	_jump(want["jump"])
 	_enter()
 	var pressed: bool = want["harvest"] and not holding
@@ -584,15 +591,25 @@ func base_of(id: int) -> float:
 func _closed(cx: int, cz: int) -> bool:
 	return field.blocked(cx, cz) or (plan != null and not plan.walkable(cz * field.grid + cx))
 
-func _walk(move: Vector2) -> void:
+## `fast`: the hand asks to run (#270). It is faster by `sprint_pct`, on top of whatever the upgrades and the fields gave; it costs nothing and is
+## never used up.
+func _walk(move: Vector2, fast := false) -> void:
 	var p: Dictionary = data["player"]
+	runs = fast and move != Vector2.ZERO
 	var f := ahead()
-	var aim_for := (Vector2(-f.y, f.x) * move.x + f * move.y).limit_length(1.0) * float(p["walk_mps"]) * value("player.walk_pct") / 100.0 * (WHOLE + bonus("walk")) / WHOLE
+	var aim_for := (Vector2(-f.y, f.x) * move.x + f * move.y).limit_length(1.0) * float(p["walk_mps"]) * value("player.walk_pct") / 100.0 * (WHOLE + bonus("walk")) / WHOLE * (value("player.sprint_pct") / 100.0 if runs else 1.0)
 	going = going.move_toward(aim_for, float(p["accel_mps2"]) * DT)
+	var was := place()
+	var top := _fence_top(was) if plan != null and pos.y > ground(was) + ON else -INF      # over a low fence, with the body on both sides of its line (#270)
+	over_fence = top > -INF
+	if over_fence and rising <= 0.0 and pos.y <= top + ON:
+		_slips(was)
+	else:
+		slips = Vector2.ZERO
 	if going == Vector2.ZERO:
 		return
-	var was := place()
-	var now := _slide(was, was + going * DT)
+	var meant := was + going * DT
+	var now := _slide(was, meant, INF if over_fence else pos.y)
 	if plan != null and (not _passes(was, now) or (penned() and not in_pen(now) and in_pen(was))):     # the fences are solid and stop the body themselves; this asks the regions, whatever the body did
 		now = was
 	if plan != null and not plan.flat:             # the ground has a height (#261): `pos.y` is how high the feet are in the world, not over the ground
@@ -603,8 +620,12 @@ func _walk(move: Vector2) -> void:
 			g = ground(was)
 		if on_it and pos.y - g <= plan.ground_is("snap_m"):      # the feet follow the ground up and down; where it falls away faster than that, one falls (_jump)
 			pos.y = g
+	if over_fence:                                 # its top may rise with the ground it stands on: the feet are never under it while the body is over it
+		pos.y = maxf(pos.y, _fence_top(now))
 	walked += was.distance_to(now)
-	going = (now - was) / DT                       # what a wall stopped is gone, or it would push again when the wall is
+	var push := now - meant                        # what a wall stopped is gone, or it would push again when the wall is. A push is never a speed (#270): out of a thing the body is set right, not thrown
+	var went := (now - was) / DT
+	going = went if went.length_squared() <= going.length_squared() + 0.0001 else going - push.normalized() * minf(0.0, going.dot(push.normalized()))
 	pos.x = now.x
 	pos.z = now.y
 
@@ -621,7 +642,12 @@ func _jump(wants: bool) -> void:
 		rising = float(p["jump_mps"])
 		_tell("jumped", {})
 	rising -= float(p["gravity_mps2"]) * DT
+	var top := _fence_top(place()) if rising < 0.0 and plan != null else -INF
+	var above := pos.y >= top - ON
 	pos.y += rising * DT
+	if above and pos.y <= top:                     # the feet come down on a low fence: they stay on its top, and slip off it (_slips)
+		pos.y = top
+		rising = 0.0
 	if pos.y <= g:
 		pos.y = g
 		rising = 0.0
@@ -629,40 +655,111 @@ func _jump(wants: bool) -> void:
 
 ## Where a body that wants to go to `to` ends. Standing corn fills its cell from the ground to the sky: nobody jumps over it, and where it is
 ## cut the cell is open to its edges. The deepest contact is answered first, so a row of plants is a flat wall and its joints cannot be felt.
-func _slide(from: Vector2, to: Vector2) -> Vector2:
+## `feet`: how high they are, for a low fence stops nobody who is over it; INF: over every one of them.
+func _slide(from: Vector2, to: Vector2, feet: float) -> Vector2:
 	var p := to
 	for i in 4:
-		var out := _deepest(p)
+		var out := _deepest(p, feet)
 		if out == Vector2.ZERO:
 			return p
 		p += out
-	if _deepest(p).length() < 0.001:
+	if _deepest(p, feet).length() < 0.001:
 		return p
 	for q: Vector2 in [Vector2(to.x, from.y), Vector2(from.x, to.y)]:
-		if _deepest(q) == Vector2.ZERO:
+		if _deepest(q, feet) == Vector2.ZERO:
 			return q
 	return from
 
+# On the top of a low fence (#270). Until Step 37 whoever came down on one was set beside it within a tick, 0.4 m away, and the way of that tick was
+# taken for speed: 24 m/s, and up to 6.7 m over the ground. Now the feet stay on the top for the few steps it takes to slip off it.
+const OVERLAP := 0.005                 # metres of the body that are over the fence before it is on it: beside a fence it touches it
+
+## How high the top of the low fence is that the body is over at a place, or -INF: over none.
+func _fence_top(p: Vector2) -> float:
+	var r := float(data["player"]["radius_m"]) - OVERLAP
+	var low: float = plan.fence("low_m") + 0.001
+	var out := -INF
+	_look_near(p)
+	for i in _near_fences:
+		var rect: Rect2 = fences[i]["rect"]
+		if fence_high[i] > 0.0 and fence_high[i] <= low and rect.grow(r).has_point(p):
+			var near := p.clamp(rect.position, rect.end)
+			if near.distance_squared_to(p) < r * r:
+				out = maxf(out, ground(near) + fence_high[i])
+	return out
+
+## Off the top, to one side, and to the same side until the body is off it. The hands may still walk along it or faster over it, but not stay.
+func _slips(at: Vector2) -> void:
+	if slips == Vector2.ZERO:
+		slips = _way_off(at)
+	var least: float = plan.fence("slip_mps")
+	if slips != Vector2.ZERO and going.dot(slips) < least:
+		going += slips * (least - going.dot(slips))
+
+## Which way is off: the nearest free place beside it to where the body will be in a moment, straight to one of the four sides. A place is free when
+## nothing stands in it, the way to it meets nothing but low fences, and the player may be in its region. None: nothing pushes, and one walks on it.
+func _way_off(at: Vector2) -> Vector2:
+	var out := Vector2.ZERO
+	var least := INF
+	for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		var ease_of: float = going.dot(way) * plan.fence("lean_s")
+		for i in range(1, 14):
+			var q := at + way * i * 0.1
+			if i * 0.1 - ease_of >= least or _deepest(q, INF) != Vector2.ZERO or not _may_be(at, q):
+				break
+			if _fence_top(q) == -INF:
+				least = i * 0.1 - ease_of
+				out = way
+				break
+	return out
+
+func _may_be(from: Vector2, to: Vector2) -> bool:
+	var a: int = plan.region_at(field.at(from))
+	var b: int = plan.region_at(field.at(to))
+	return a == b or (b >= 0 and plan.gate_of(a, b) >= 0 and gate_state(plan.gate_of(a, b)) == CROSSED)
+
 ## The way out of the thing the body is deepest in, or nothing.
-func _deepest(p: Vector2) -> Vector2:
+func _deepest(p: Vector2, feet := pos.y) -> Vector2:
 	var r := float(data["player"]["radius_m"])
 	var out := Vector2.ZERO
 	for cz in range(field.column(p.y - r), field.column(p.y + r) + 1):
 		for cx in range(field.column(p.x - r), field.column(p.x + r) + 1):
 			if _closed(cx, cz):
 				out = _deeper(out, p, Rect2((cx - field.grid / 2) * field.cell, (cz - field.grid / 2) * field.cell, field.cell, field.cell), r)
-	for s in solids:
-		out = _deeper(out, p, s, r)
+	_look_near(p)
+	for i in _near_solids:
+		out = _deeper(out, p, solids[i], r)
 	var low: float = plan.fence("low_m") + 0.001 if plan != null else 0.0
-	for i in fences.size():                            # a tall fence whatever the body does; a low one unless the feet are over it, by the ground the fence stands on there
+	for i in _near_fences:                             # a tall fence whatever the body does; a low one unless the feet are over it, by the ground the fence stands on there
 		var rect: Rect2 = fences[i]["rect"]
-		if fence_high[i] > low or (fence_high[i] > 0.0 and rect.grow(r).has_point(p) and pos.y - ground(p.clamp(rect.position, rect.end)) < fence_high[i]):
+		if fence_high[i] > low or (fence_high[i] > 0.0 and rect.grow(r).has_point(p) and feet - ground(p.clamp(rect.position, rect.end)) < fence_high[i]):
 			out = _deeper(out, p, rect, r)
 	if pen_at != PEN_GONE:                             # the enclosure's fence: whoever jumps is stopped by it as well as who walks
 		for piece: Dictionary in pen.get("pieces", []):
 			if _pen_stops(piece):
 				out = _deeper(out, p, piece["rect"], r)
 	return out
+
+# Which solids and fences are near enough to be met: asked of all of them once, and then only when the place is so far from where that was asked.
+# There are some three hundred, and a walking body asks four or five times in a tick (#270: 0.2 ms of every one).
+const NEAR := 2.0                      # metres from where it was asked, for which the answer holds
+var _near_at := Vector2.INF
+var _near_solids := PackedInt32Array()
+var _near_fences := PackedInt32Array()
+
+func _look_near(p: Vector2) -> void:
+	if _near_at.distance_squared_to(p) <= NEAR * NEAR:
+		return
+	_near_at = p
+	_near_solids.clear()
+	_near_fences.clear()
+	var far := NEAR + float(data["player"]["radius_m"]) + 0.1
+	for i in solids.size():
+		if solids[i].grow(far).has_point(p):
+			_near_solids.append(i)
+	for i in fences.size():
+		if (fences[i]["rect"] as Rect2).grow(far).has_point(p):
+			_near_fences.append(i)
 
 func _deeper(out: Vector2, p: Vector2, box: Rect2, r: float) -> Vector2:
 	var near := p.clamp(box.position, box.end)
@@ -1080,7 +1177,7 @@ func _passes(was: Vector2, now: Vector2) -> bool:
 			_fence_up()
 			_tell("crossed", {"gate": gate["id"], "from": plan.regions[a]["id"], "to": plan.regions[b]["id"]})
 		return true
-	return gate_state(g) == CROSSED and pos.y - ground((was + now) * 0.5) >= plan.fence("low_m")
+	return gate_state(g) == CROSSED and (over_fence or pos.y - ground((was + now) * 0.5) >= plan.fence("low_m"))
 
 ## The locked gate the player stands before and looks at: its place in plan.gates, or -1.
 func gate_faced() -> int:

@@ -32,7 +32,7 @@ func put(path: String, text: String) -> void:
 func variables(r: RefCounted) -> String:
 	var out := {"hp": r.field.hp, "cut": r.field.cut, "luck": r.luck.state}
 	for p in r.get_property_list():
-		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and not p["name"] in ["data", "field", "luck", "news", "news_count", "solids", "heights", "extra", "guide_last", "moved_at", "_seen"]:      # (the last three: twenty seconds anew for who comes back, #269)
+		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and not p["name"] in ["data", "field", "luck", "news", "news_count", "solids", "heights", "extra", "guide_last", "moved_at", "_seen", "runs", "over_fence", "slips", "_near_at", "_near_solids", "_near_fences"]:      # (twenty seconds anew for who comes back, #269; a run and a slip are found anew, #270)
 			out[p["name"]] = r.get(p["name"])
 	return var_to_str(out)
 

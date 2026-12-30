@@ -515,6 +515,28 @@
       "with": {
         "script": "res://tests/test_tabs.gd"
       }
+    },
+    {
+      "id": "walk",
+      "type": "godot-script",
+      "title": "Running, and what a low fence does to who comes down on it: speeds, slopes, every low fence and its ends, and what is shut stays shut (tests/test_walk.gd)",
+      "requirements": [
+        "REQ-RUN"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_walk.gd"
+      }
     }
   ]
 }

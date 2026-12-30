@@ -24,6 +24,7 @@ var _glow: MeshInstance3D = null           # round the keyhole, while the key is
 var _ring: MeshInstance3D = null           # and on the ground before it
 var _key: MeshInstance3D = null
 var _falls: Dictionary = {}                # piece -> which way it topples: 1 outwards, -1 inwards, 0 straight down. Asked when it begins to fall
+var _still := false                        # every piece is where it stands
 var _seen := 0
 
 ## A panel along +x from 0, its outer side to +z: a post with a cap, broad planks with pointed heads, and on the inner side two rails and a brace.
@@ -225,7 +226,8 @@ func show_tick() -> void:
 		return
 	var pieces: Array = _rules.pen["pieces"]
 	var tried := _since("pen_locked")
-	for i in pieces.size():
+	var still: bool = _rules.penned() and tried > NO + 1       # it stands: nothing of it is put anywhere anew (#270: thirty places in every tick)
+	for i in pieces.size() if not (still and _still) else 0:
 		var p: Dictionary = pieces[i]
 		var how := lean(i)
 		var way := Vector3(p["way"].x, 0, p["way"].y)
@@ -241,6 +243,7 @@ func show_tick() -> void:
 			_gate.transform = place
 		else:
 			_panels[_where[i][0]].set_instance_transform(_where[i][1], place)
+	_still = still
 	var has: bool = _rules.pen_key()
 	_glow.visible = has
 	_glow.scale = Vector3.ONE * (1.0 + 0.06 * sin(_rules.tick * 0.12))

@@ -64,7 +64,10 @@ func show_tick(rules: RefCounted, purse: Control, paused: bool, _fingers := fals
 		over_box = Rect2()
 		if rules.pen_key() and not Pen.on_its_way(rules):
 			held_box = Rect2(_right.x - 56.0, _right.y - 21.0, 56.0, 42.0)
-		queue_redraw()
+		var it := "pen %s %s %s" % [held_box, _right, size]
+		if it != _shown:
+			_shown = it
+			queue_redraw()
 		return
 	var s := state()
 	showing = int(s["age"]) >= 0

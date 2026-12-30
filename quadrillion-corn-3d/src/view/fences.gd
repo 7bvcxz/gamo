@@ -15,6 +15,7 @@ const NO := 30                             # ticks the lock shakes when it was t
 
 var _rules: RefCounted = null
 var _uppers: Dictionary = {}               # the gate a fence belongs to (-1: none, it stands for ever) -> the node of its upper parts
+var stretches: Array = []                  # {nodes, box, top}: what of the fences is drawn, or not, together (world_view.gd: a wall may hide it)
 var _gates: Array = []                     # for each gate of the plan: {id, leaves: [Node3D, Node3D], lock: Sprite3D, way: float}
 var _opened_at: Dictionary = {}            # gate id -> the tick it was opened, while the news has it
 var _crossed_at: Dictionary = {}
@@ -82,6 +83,7 @@ func build(rules: RefCounted, paint: Material) -> void:
 	_uppers = {}
 	panels = 0
 	chunks = 0
+	stretches = []
 	for f: Dictionary in rules.fences:
 		if f["opening"]:
 			continue
@@ -105,14 +107,18 @@ func build(rules: RefCounted, paint: Material) -> void:
 			b.y = rules.ground(Vector2(b.x, b.z))
 			some.append(Transform3D(Basis((b - a) / LONG, Vector3.UP, turn.z), a))
 			if some.size() == per or i == n - 1:           # a stretch of fence that is near is drawn whole, one that is far as boards, one behind the eye not at all
+				var nodes := []
 				if g < 0:
-					_many(meshes["whole"], some, self, 0.0, NEAR)
-					_many(meshes["far_whole"], some, self, NEAR, 0.0)
+					nodes = [_many(meshes["whole"], some, self, 0.0, NEAR), _many(meshes["far_whole"], some, self, NEAR, 0.0)]
 				else:
-					_many(meshes["low"], some, self, 0.0, NEAR)
-					_many(meshes["far_low"], some, self, NEAR, 0.0)
-					_many(meshes["upper"], some, _uppers[g], 0.0, NEAR)
-					_many(meshes["far_upper"], some, _uppers[g], NEAR, 0.0)
+					nodes = [_many(meshes["low"], some, self, 0.0, NEAR), _many(meshes["far_low"], some, self, NEAR, 0.0),
+						_many(meshes["upper"], some, _uppers[g], 0.0, NEAR), _many(meshes["far_upper"], some, _uppers[g], NEAR, 0.0)]
+				var box := Rect2(some[0].origin.x, some[0].origin.z, 0, 0)
+				var top := -INF
+				for t in some:
+					box = box.expand(Vector2(t.origin.x, t.origin.z)).expand(Vector2(t.origin.x, t.origin.z) + Vector2(t.basis.x.x, t.basis.x.z) * LONG)
+					top = maxf(top, maxf(t.origin.y, t.origin.y + t.basis.x.y * LONG) + tall + 0.2)
+				stretches.append({"nodes": nodes, "box": box, "top": top})
 				chunks += 1
 				some = []
 		panels += n

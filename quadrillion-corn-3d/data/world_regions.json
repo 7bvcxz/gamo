@@ -22,11 +22,13 @@
     { "id": "g3", "from": "ridge", "to": "coast", "along": "z", "at": -60, "first": -94, "after": -88 }
   ],
   "fences": {
-    "note": "Step 26 (#259), a DRAFT. A fence stands on every boundary of a region: between two regions and round the world. `tall_m`: as it stands while its gate was not passed, and for ever where there is no gate: nobody jumps it (a jump rises 0.87 m). `low_m`: what is left of it once its gate was passed: a jump clears it. `reach_m`: how near a locked gate one stands to turn a key in it.",
+    "note": "Step 26 (#259), a DRAFT. A fence stands on every boundary of a region: between two regions and round the world. `tall_m`: as it stands while its gate was not passed, and for ever where there is no gate: nobody jumps it (a jump rises 0.87 m). `low_m`: what is left of it once its gate was passed: a jump clears it. `reach_m`: how near a locked gate one stands to turn a key in it. `slip_mps`: whoever comes down on the top of a low fence slips off it to the nearest free side, no slower than this; `lean_s`: the nearest side to where the body will be in so many seconds, so that who runs across goes on (Step 37, #270).",
     "tall_m": 1.9,
     "low_m": 0.62,
     "thick_m": 0.24,
-    "reach_m": 2.6
+    "reach_m": 2.6,
+    "slip_mps": 2.4,
+    "lean_s": 0.05
   },
   "enclosure": {
     "note": "Step 32 (#265), a DRAFT but for what the owner fixed: a new farm begins inside a high wooden fence that holds the first field, the machine and the stall. `field`: when it is wholly cut the player has the enclosure's own key, once; it is no key of `keys` and counts for none. `rect_m`: where the fence stands, in metres [west, north, east, south]. `gate`: the piece with the keyhole. It is turned with a press from within `reach_m`, never by itself. Then the pieces fall one after the other from the gate both ways round: the gate `turn_ticks` after the key was turned, each next one `step_ticks` later, on the ground after `fall_ticks`; `safe_ticks` after a piece began to fall nobody is stopped by it any more. The fence never comes back in that farm. A farm that was begun before there was one, and in which anything was done, has none.",

@@ -83,11 +83,13 @@ func run() -> void:
 	await cancelled()
 	await upright()
 	await keyboard()
+	await running()
+	await far_out()
 	await pointer()
 	main.queue_free()
 	await process_frame
-	print("%s controls (%d checks)" % ["PASS" if failures == 0 and checks >= 62 else "FAILED", checks])
-	quit(mini(failures, 100) if checks >= 62 else 99)
+	print("%s controls (%d checks)" % ["PASS" if failures == 0 and checks >= 84 else "FAILED", checks])
+	quit(mini(failures, 100) if checks >= 84 else 99)
 
 func fingers() -> void:
 	var r: RefCounted = main.rules
@@ -463,6 +465,160 @@ func keyboard() -> void:
 	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	ok(main.paused and not quit_on_go_back, "Back in the field pauses, and the engine does not end the game by itself")
 	main._go_on()
+
+var stood: Variant = null
+
+## Step 37 (#270): Shift, held, runs; and it is let go by whatever takes the hands from the world.
+func running() -> void:
+	var r: RefCounted = main.rules
+	main.settings.keys = main.settings.KEYS.duplicate()
+	main.sheet.changed.emit()
+	main._go_on()
+	stood = r.field.hp.duplicate()
+	for id: int in r.field.hp.size():
+		r.field.hp[id] = 0                             # FIXTURE: open ground, until far_out() is over
+	var yaw: float = r.yaw
+	var start := func() -> void:
+		r.pos = Vector3(0.4, 0, 2.0)
+		r.going = Vector2.ZERO
+	start.call()
+	key(KEY_W, true)
+	await ticks(12)
+	ok(absf(r.going.length() - 4.6) < 0.05 and not r.runs, "W walks: %.2f m/s" % r.going.length())
+	start.call()
+	key(KEY_SHIFT, true)
+	await ticks(12)
+	ok(absf(r.going.length() - 6.9) < 0.05 and r.runs, "Shift, and it runs: %.2f" % r.going.length())
+	start.call()
+	key(KEY_SHIFT, false)
+	await ticks(12)
+	ok(absf(r.going.length() - 4.6) < 0.05 and not r.runs, "Shift is let go, and it walks: %.2f" % r.going.length())
+	start.call()
+	key(KEY_SHIFT, true)
+	key(KEY_SPACE, true)
+	key(KEY_F, true)
+	await ticks(6)
+	ok(r.runs and r.pos.y > 0.2 and r.holding, "running, jumping and striking at once")
+	key(KEY_SPACE, false)
+	key(KEY_F, false)
+	await ticks(60)
+	for what: String in ["a page", "the pause", "another window"]:
+		start.call()
+		key(KEY_SHIFT, false)
+		key(KEY_SHIFT, true)
+		await ticks(4)
+		var ran: bool = r.runs
+		match what:
+			"a page":
+				main._press("upgrades")
+				await ticks(4)
+				ok(ran and not r.runs and r.going.length() < 0.8, "the page of upgrades is open: nobody runs")
+				main._go_on()
+			"the pause":
+				main.set_paused(true)
+				await ticks(4)
+				main._go_on()
+			"another window":
+				main.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+		start.call()
+		await ticks(8)
+		ok(ran and not r.runs and r.going.length() < 4.65, "after %s with Shift still down: it walks until Shift is pressed anew" % what)
+	start.call()
+	key(KEY_SHIFT, false)
+	key(KEY_SHIFT, true)
+	await ticks(4)
+	ok(r.runs, "pressed anew, it runs")
+	key(KEY_SHIFT, false)
+	key(KEY_W, false)
+	await ticks(10)
+	ok(r.going == Vector2.ZERO and r.yaw == yaw, "all let go: it stands, and looks where it looked")
+	main.settings.bind("sprint", KEY_C)
+	main.sheet.changed.emit()
+	start.call()
+	key(KEY_C, true)
+	key(KEY_W, true)
+	await ticks(4)
+	ok(r.runs and main.sheet._keys.has("sprint"), "another key can be given to it, on the page of keys")
+	key(KEY_C, false)
+	key(KEY_W, false)
+	main.settings.keys = main.settings.KEYS.duplicate()
+	main.sheet.changed.emit()
+	await ticks(4)
+
+## The walking thumb far outside its ring runs. It never turns the head, and the other thumb does all that it did.
+func far_out() -> void:
+	var r: RefCounted = main.rules
+	var t: Control = main.touch
+	var stick := Vector2(260, 480)
+	var up := func(rings: float) -> Vector2: return stick + Vector2(0, -t.REACH * rings)
+	r.pos = Vector3(0.4, 0, 2.6)
+	var yaw: float = r.yaw
+	var pitch: float = r.pitch
+	var at := stick
+	finger(0, stick, true)
+	var says := []
+	for rings: float in [0.5, 1.0, 1.4, 1.55, 1.4, 1.25, 1.15, 1.4, 1.6]:
+		drag(0, up.call(rings), (up.call(rings) as Vector2) - at)
+		at = up.call(rings)
+		await ticks(1)
+		says.append(r.runs)
+	ok(says == [false, false, false, true, true, true, false, false, true], "out over the ring it runs, and walks again only when it is well back: %s" % [says])
+	var half: float = 0.0
+	drag(0, up.call(0.5), Vector2.ZERO)
+	await ticks(1)
+	half = t.move.y
+	ok(half > 0.3 and half < 0.6 and not t.runs, "half out it is as fine as it was: %.2f" % half)
+	# trembling at the edge
+	var changes := 0
+	var last := false
+	for i in 40:
+		drag(0, up.call(1.5 + 0.08 * (i % 2) - 0.04), Vector2.ZERO)
+		await ticks(1)
+		changes += int(t.runs != last)
+		last = t.runs
+	ok(changes == 1, "a thumb that trembles at the edge starts to run once: %d" % changes)
+	ok(t._knob.position.distance_to(up.call(t.OUT) - t._knob.size * 0.5) < 1.0 and t._base.modulate.b < 0.8, "the knob stands outside its ring, and both are gold")
+	# the other thumb strikes, jumps and turns meanwhile
+	r.pos = Vector3(0.4, 0, 2.6)
+	finger(1, middle(t._hand), true)
+	finger(2, middle(t._jump), true)
+	await ticks(6)
+	ok(r.runs and r.holding and r.pos.y > 0.2 and r.yaw == yaw and r.pitch == pitch, "running, striking and jumping with three fingers: the head stays")
+	finger(1, middle(t._hand), false)
+	finger(2, middle(t._jump), false)
+	var look := Vector2(900, 200)
+	finger(3, look, true)
+	for i in 10:
+		drag(0, (up.call(1.6) as Vector2) + Vector2(i * 9, 0), Vector2(-500, 40))
+		drag(3, look + Vector2(-10 * (i + 1), 0), Vector2(500, -40))
+		await ticks(1)
+	ok(absf(r.yaw - yaw - 100.0 * t.TURN) < 0.002 and r.pitch == pitch and t.runs, "the right one turns the head by its own way only (%.3f), the left one by nothing" % (r.yaw - yaw))
+	finger(3, look, false)
+	finger(0, up.call(1.6), false)
+	await ticks(12)
+	ok(not t.runs and not r.runs and r.going == Vector2.ZERO and t._base.modulate == Color(1, 1, 1, 0.45), "the thumb leaves: nothing runs, and the stick is white")
+	for how: String in ["canceled", "the pause", "put away"]:
+		finger(0, stick, true)
+		drag(0, up.call(1.7), Vector2.ZERO)
+		await ticks(2)
+		var ran: bool = t.runs
+		match how:
+			"canceled":
+				finger(0, up.call(1.7), false, true)
+			"the pause":
+				main.set_paused(true)
+				await ticks(2)
+				main._go_on()
+			"put away":
+				main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+		await ticks(3)
+		ok(ran and not t.runs and t.move == Vector2.ZERO and not r.runs, "%s: the run is over" % how)
+		finger(0, stick, false)
+	finger(0, stick, true)
+	await ticks(1)
+	ok(not t.runs, "and the next touch begins at a walk")
+	finger(0, stick, false)
+	r.field.hp = stood
 
 func pointer() -> void:
 	var r: RefCounted = main.rules

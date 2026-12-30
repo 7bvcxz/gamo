@@ -11,6 +11,9 @@ var _rules: RefCounted = null
 var _side := 62.0
 var _fingers := false
 var _font: Font = ThemeDB.fallback_font
+var _shown := 0                            # what is drawn, in one number; 0: something moves
+var _had := -1                             # how many tools there were, and until when a new one is shown to be new
+var _got_until := -1
 
 func build(tools: Array) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -35,9 +38,20 @@ func place(glass: Vector2, fingers: bool) -> void:
 		(slots[id] as Control).size = Vector2(_side, _side)
 		x += _side + gap
 
+## Drawn anew only when something of it is another (#270): the five plates in every tick were one of the 22 ms of a frame.
 func show_tick(rules: RefCounted) -> void:
 	_rules = rules
-	queue_redraw()
+	var held: String = rules.held
+	var moves: bool = _since("held", held) <= 15 or _since("got", held) <= 41 or (held in ["gun", "rocket"] and rules.tick <= rules.ready_at + 1) \
+			or (rules.tick <= _got_until)
+	if rules.tools.size() != _had:
+		_had = rules.tools.size()
+		_got_until = rules.tick + 41
+		moves = true
+	var now := hash([held, rules.tools, rules.gifts, rules.qa, rules.ammo if held == "gun" else 0, rules.value("gun.shots") if held == "gun" else 0, size, position, _side, _fingers, keys, slots.keys().map(rules.usable)])
+	if moves or now != _shown:
+		_shown = 0 if moves else now
+		queue_redraw()
 
 ## The age of the last news of a kind about a tool, in ticks.
 func _since(kind: String, id: String) -> int:

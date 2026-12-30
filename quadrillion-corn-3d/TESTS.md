@@ -155,3 +155,11 @@
 - `SIZE=… HANDS=touch SPEAKS=en tests/play.sh mission_frames`: 모든 얼굴의 그림.
 - Studio: 관찰 `presentation`의 울타리 묶음에 `mission`과 `stuck`이 있다.
 - 화면의 단추가 숨 쉬는 동안(`scale`)에는 `get_rect()`가 함께 커진다. 자리를 견줄 때는 `position`과 `size`로 만든다.
+
+## 달리기와 울타리 (#270)
+
+- `tests/run.sh walk`: 걷기와 달리기의 속도, 언덕, 울타리 위에 내려앉기(가만히·걸어서·달려서·비스듬히), 모든 낮은 울타리와 그 끝, 닫힌 곳은 닫힌 채. Step 37 이전의 규칙을 되돌리면 6.19m로 실패한다.
+- `tests/run.sh controls`: Shift와 엄지(떨림, 세 손가락, 놓기, 초기화).
+- `tests/web.sh running`: 브라우저의 키보드와 터치로 잰 속도(게임이 적은 걸은 거리와 틱).
+- `tests/play.sh fence_top`: 내려앉는 장면. `tests/play.sh behind_wall`: 첫 울타리 뒤에 가려진 것을 빼고 그린 그림과 모두 그린 그림을 48곳에서 픽셀로 견준다.
+- 브라우저에서 창을 잃는 것은 캔버스의 `blur`로 흉내 낸다. 창의 `blur` 사건은 엔진이 듣지 않는다.

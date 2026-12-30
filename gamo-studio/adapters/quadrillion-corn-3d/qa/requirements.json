@@ -296,6 +296,12 @@
    "risk": "high",
    "text": "What all tools share is on one page of upgrades and each tool's own on a page of its own; a tool's page opens for who has the tool and changes that tool and no other; turning a page spends nothing; a farm that had paid for the one strong grip has the strong hand, rake and vacuum it had, once, and keeps every other step; a page that is to come is seen nowhere",
    "source": "#268; tests/test_tabs.gd; tests/test_upgrades.gd turning, fits; tests/test_pacing.gd every_tool"
+  },
+  {
+   "id": "REQ-RUN",
+   "risk": "high",
+   "text": "Shift held, or the walking thumb far outside its ring, runs half as fast again as one walks with whatever makes one faster; it is never used up, changes nothing else the hands do, never turns the head, and ends when it is let go and with a page, the pause, another window or a touch that is taken away. Who comes down on a low fence slips off its top to the nearest free side: hands off, half a metre at the most, never faster than one came; nobody is thrown, left on it, inside anything or behind what is shut",
+   "source": "#270; tests/test_walk.gd; tests/test_controls.gd running, far_out; tests/e2e/running.mjs"
   }
  ]
 }

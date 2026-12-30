@@ -49,6 +49,7 @@ var map: Control = null                   # view/map.gd: the map of the whole wo
 var sound: Node = null                    # view/sound.gd
 var page := ""                            # what lies over the world while it goes on: "" or "upgrades". The hands rest, the machine does not
 var _turned := Vector2.ZERO               # what the mouse has turned since the last tick, in radians, before the player's own speed
+var _sprints := false                     # the key of running went down on the world, and nothing let it go since
 var _holds := false                       # the mouse button is down on the world
 var _jumps := false                       # a jump was asked for since the last tick
 var _taps := false                        # and a blow: a button that went down and up between two ticks was pressed all the same
@@ -439,6 +440,7 @@ func _want() -> Dictionary:
 	var out := {
 		"move": (Input.get_vector("move_left", "move_right", "move_back", "move_forward") + touch.move).limit_length(1.0),
 		"look": (_turned + touch.turned()) * settings.look + keys * deg_to_rad(float(rules.data["player"]["look_key_dps"])) / Rules.TICKS_PER_SECOND,
+		"sprint": (_sprints and Input.is_action_pressed("sprint")) or touch.runs,
 		"jump": _jumps or touch.jumps() or Input.is_action_pressed("jump"),
 		"harvest": _holds or _taps or touch.strikes() or Input.is_action_pressed("harvest"),
 		"buy": "",
@@ -453,6 +455,7 @@ func _want() -> Dictionary:
 ## Whatever the hands held or had asked for is over.
 func _let_go() -> void:
 	_holds = false
+	_sprints = false
 	_taps = false
 	_jumps = false
 	_turned = Vector2.ZERO
@@ -468,6 +471,7 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		if is_node_ready():
 			_holds = false
+			_sprints = false
 			touch.let_go()
 			save()                        # a phone puts the game away and may never bring it back
 
@@ -511,6 +515,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if paused and event.is_action_pressed("pause"):
 			_go_on()                      # Escape closes the settings, back to the title
 		return
+	if event.is_action("sprint"):             # held, and pressed anew after a page, the pause or another window: no key that was let go elsewhere makes anybody run (#270)
+		_sprints = event.is_pressed() and (_sprints or not event.is_echo()) and not paused and page == ""
 	var press := event as InputEventMouseButton
 	var motion := event as InputEventMouseMotion
 	if press != null and press.button_index == MOUSE_BUTTON_LEFT and press.device != InputEvent.DEVICE_ID_EMULATION:

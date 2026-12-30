@@ -373,7 +373,7 @@ func ground_mark() -> int:
 
 # ---- fences (#259): what stands on every boundary ------------------------------------------------------------------------------------
 
-const FENCE := {"tall_m": 1.9, "low_m": 0.62, "thick_m": 0.24, "reach_m": 2.6}
+const FENCE := {"tall_m": 1.9, "low_m": 0.62, "thick_m": 0.24, "reach_m": 2.6, "slip_mps": 2.4, "lean_s": 0.05}
 
 ## A number of the fences, in metres.
 func fence(key: String) -> float:

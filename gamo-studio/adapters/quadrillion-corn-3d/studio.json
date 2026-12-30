@@ -82,6 +82,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/play/behind_wall.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/play/draw_map.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -1281,7 +1286,7 @@
     {
       "where": "src/rules.gd:_walk",
       "class": "rule",
-      "note": "walk"
+      "note": "`fast`"
     },
     {
       "where": "src/rules.gd:_jump",
@@ -1294,9 +1299,34 @@
       "note": "Where a body that wants to go to `to` ends"
     },
     {
+      "where": "src/rules.gd:_fence_top",
+      "class": "rule",
+      "note": "How high the top of the low fence is that the body is over at a place, or -INF"
+    },
+    {
+      "where": "src/rules.gd:_slips",
+      "class": "rule",
+      "note": "Off the top, to one side, and to the same side until the body is off it"
+    },
+    {
+      "where": "src/rules.gd:_way_off",
+      "class": "rule",
+      "note": "Which way is off"
+    },
+    {
+      "where": "src/rules.gd:_may_be",
+      "class": "rule",
+      "note": "may be"
+    },
+    {
       "where": "src/rules.gd:_deepest",
       "class": "rule",
       "note": "The way out of the thing the body is deepest in, or nothing"
+    },
+    {
+      "where": "src/rules.gd:_look_near",
+      "class": "rule",
+      "note": "look near"
     },
     {
       "where": "src/rules.gd:_deeper",
@@ -1914,6 +1944,11 @@
       "note": "away"
     },
     {
+      "where": "src/view/corn_view.gd:hides",
+      "class": "presentation",
+      "note": "Whether a wall all round the eye hides what is `away` metres off and no higher than `top`"
+    },
+    {
       "where": "src/view/corn_view.gd:near",
       "class": "presentation",
       "note": "Choose what is near"
@@ -2286,7 +2321,7 @@
     {
       "where": "src/view/hotbar.gd:show_tick",
       "class": "presentation",
-      "note": "show tick"
+      "note": "Drawn anew only when something of it is another (#270)"
     },
     {
       "where": "src/view/hotbar.gd:_since",
@@ -3532,6 +3567,11 @@
       "where": "src/view/world_view.gd:show_tick",
       "class": "presentation",
       "note": "The picture of the tick that has just been"
+    },
+    {
+      "where": "src/view/world_view.gd:_show_walled",
+      "class": "presentation",
+      "note": "show walled"
     },
     {
       "where": "src/view/world_view.gd:_show_blows",
