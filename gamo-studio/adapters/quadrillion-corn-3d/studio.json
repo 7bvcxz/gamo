@@ -403,6 +403,18 @@
     },
     {
       "file": "src/rules.gd",
+      "symbol": "known",
+      "purpose": "whether a field's gift is known to the player",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "shown_gift",
+      "purpose": "what a player may be shown of a field's gift: nothing until it is known",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
       "symbol": "ledger",
       "purpose": "keys: the fields done and the gates opened, from which all else of keys is counted"
     },
