@@ -1,4 +1,4 @@
-// The fields in a browser of a phone's size: the same map as on Linux, and how long a frame takes at the hub and in the middle of 10,000 plants.
+// The fields in a browser of a phone's size: the same map as on Linux, and how long a frame takes at the hub and in the middle of 5,000 plants.
 // FIXTURE: the player is put into the field by a changed save, not by play. A software renderer on a shared machine: no phone's frame rate.
 import { open, flush, judge, num } from './lib.mjs';
 import { execFileSync } from 'node:child_process';
@@ -27,8 +27,9 @@ let s = await flush(g.page);
 ok(s.map === map.mark, `the browser grows the same map as Linux (${s.map}, ${map.mark})`);
 await g.page.screenshot({ path: `${out}/01_hub.png` });
 await frames('phone size, hub');
-const big = map.fields.find((f) => f.size === 10000);
-const place = Buffer.alloc(16); place.writeInt32LE(9, 0); place.writeFloatLE(big.x, 4); place.writeFloatLE(0, 8); place.writeFloatLE(big.z, 12);   // a Vector3 as the engine writes it
+const big = map.fields.find((f) => f.size === 5000 && f.region === 'homestead');      // the largest field one may be in from the first moment (the one of 10,000 is behind three gates since 0.1.11)
+const door = map.doors[big.id];      // a place before that field, all its corn to the north: a save that has the player inside standing corn is set before the door of the house (#257)
+const place = Buffer.alloc(16); place.writeInt32LE(9, 0); place.writeFloatLE(door[0], 4); place.writeFloatLE(0, 8); place.writeFloatLE(door[1], 12);   // a Vector3 as the engine writes it
 // the page writes its own save when it is left: the changed one goes in before the game of the next page begins
 const text = await g.page.evaluate(() => localStorage.getItem('user://quadrillion-corn-3d_slot1.json'));
 const save = JSON.parse(text); save.rules.pos = { is: 'fixture', bytes: place.toString('base64') }; delete save.sum;
@@ -36,9 +37,9 @@ await g.context.addInitScript((t) => { if (!sessionStorage.getItem('fixture')) {
 await g.page.reload(); await g.page.waitForTimeout(4000);
 s = await flush(g.page);
 const at = Buffer.from(s.pos.bytes, 'base64');
-ok(Math.hypot(at.readFloatLE(4) - big.x, at.readFloatLE(12) - big.z) < 2, `the fixture stands in the field of 10,000 (${at.readFloatLE(4).toFixed(1)}, ${at.readFloatLE(12).toFixed(1)})`);
-await g.page.screenshot({ path: `${out}/02_middle_of_10000.png` });
-await frames('phone size, in the middle of 10,000');
+ok(Math.hypot(at.readFloatLE(4) - door[0], at.readFloatLE(12) - door[1]) < 2, `the fixture stands before the field of 5,000, its corn before the eyes (${at.readFloatLE(4).toFixed(1)}, ${at.readFloatLE(12).toFixed(1)})`);
+await g.page.screenshot({ path: `${out}/02_before_5000.png` });
+await frames('phone size, before 5,000 plants');
 const was = s.harvested;
 await g.page.keyboard.down('KeyF');
 await frames('phone size, cutting there');

@@ -15,7 +15,7 @@ for (const [held, at, long, did] of [['hand', [2.4, -8.6], 7000, (s, w) => s.har
   const g = await open(folder, { size: { width: 640, height: 360 }, init: `(${LOG})()` });
   await flush(g.page);
   const save = JSON.parse(await g.page.evaluate((k) => localStorage.getItem(k), KEY)); delete save.sum;
-  Object.assign(save.rules, { pos: place(...at), corn: 40, tools: { rake: true, vacuum: true, gun: true, rocket: true }, held });
+  Object.assign(save.rules, { pos: place(...at), yaw: Math.PI, corn: 40, tools: { rake: true, vacuum: true, gun: true, rocket: true }, held });      // just north of the first field, looking south at it
   await g.context.addInitScript(([k, t]) => { if (!sessionStorage.getItem('g')) { sessionStorage.setItem('g', '1'); localStorage.setItem(k, t); } }, [KEY, JSON.stringify(save)]);
   await g.page.reload(); await g.page.waitForTimeout(4500);
   const was = await flush(g.page), before = await g.page.evaluate(() => window.__links.length);

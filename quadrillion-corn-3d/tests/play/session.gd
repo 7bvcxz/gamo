@@ -8,7 +8,7 @@ extends SceneTree
 ## cost what their tags say): a PROFILE, not the demo that is published. FIRST=tools saves for the next tool before any upgrade but the first of the hand.
 ## What there is at 90 seconds and at 5, 15 and 30 minutes is written down in passing (marks), so that one long sitting answers for the short ones.
 ## `slow` turns at under half the speed and stands still for a moment before everything it does. GUN=1 also buys the gun, which cuts nothing.
-## Step 25: WORLD=regions is the world of regions (DEVELOPMENT, not what is published). The hands cut only the fields of the regions whose gates are open,
+## Step 25, 31: the world of regions is what is published since 0.1.11 (WORLD=rings is the world before it). The hands cut only the fields of the regions whose gates are open,
 ## and with a key in the pocket they walk to the next gate, look at it, press the button before it and walk through (Step 26: until then the script
 ## opened it). When each point, key and gate came is written down (`keys`), and how many there were at each mark.
 const Hands := preload("res://tests/play/hands.gd")
@@ -226,6 +226,63 @@ func to_the_gate() -> void:
 			return
 		account("walk", from)
 		h.note("through the gate", {"gate": g["id"], "region": r.region()})
+		await over_the_fence(where, g["id"])
+		await the_map(g["id"])
+
+## Step 31: the fence of the gate that was just passed is jumped, back and forth, by Space, six metres along it from the gate. Written down, and a
+## failure of the run if it does not carry over: this is the route's own claim (#264).
+func over_the_fence(where: Dictionary, gate: String) -> void:
+	var from: int = r.tick
+	var through: Vector2 = where["through"]
+	var along := Vector2(-through.y, through.x)
+	var here: String = r.region()
+	var beside: Vector2 = (where["at"] as Vector2) + along * 6.0
+	if not await h.go(beside + through * 2.4, 0.5, 1200, true):
+		h.note("no place beside the fence", {"gate": gate})
+		return
+	var went: Array = []
+	for way: float in [-1.0, 1.0]:                      # back into the region one came from, and over again
+		var far: Vector2 = beside + through * way * 8.0
+		for i in 300:
+			if h.turn_to(far, 1.6):
+				break
+			await physics_frame
+		h.key(KEY_W, true)
+		for i in 300:
+			if absf((r.place() - beside).dot(through)) < 1.0:
+				break
+			await physics_frame
+		h.key(KEY_SPACE, true)
+		await h.ticks(8)
+		h.key(KEY_SPACE, false)
+		await h.ticks(50)
+		h.key(KEY_W, false)
+		await h.ticks(6)
+		went.append(r.region())
+	account("walk", from)
+	h.note("over the fence and back", {"gate": gate, "regions": went, "s": snappedf((r.tick - from) / 60.0, 0.1)})
+	if went.size() != 2 or went[0] == here or went[1] != here:
+		print("FAIL the fence of %s was not jumped back and forth: %s" % [gate, went])
+		failures += 1
+
+## The map is opened by M, looked at for a second, and shut by M: the game goes on behind it and the hands are back in the world after.
+func the_map(gate: String) -> void:
+	var at: Vector3 = r.pos
+	h.key(KEY_M, true)
+	await h.ticks(3)
+	h.key(KEY_M, false)
+	await h.ticks(6)
+	var open: bool = main.page == "map" and main.map.visible
+	await h.shot("%04d_map_after_%s" % [r.tick / 60, gate])
+	await h.ticks(60)
+	h.key(KEY_M, true)
+	await h.ticks(3)
+	h.key(KEY_M, false)
+	await h.ticks(6)
+	h.note("the map", {"after": gate, "opened": open, "shut": main.page == "", "moved_m": snappedf(r.pos.distance_to(at), 0.01)})
+	if not open or main.page != "" or r.pos.distance_to(at) > 0.3:      # (the body comes to rest over a few centimetres when the hands leave it: that is not walking)
+		print("FAIL the map did not open and shut by M after %s" % gate)
+		failures += 1
 
 ## Corn for the next thing, or for as long as a person might stay before looking at the shop again.
 func cut() -> void:
@@ -281,8 +338,8 @@ func walk(at: Vector2, near: float) -> bool:
 
 func run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
-	if OS.get_environment("WORLD") == "regions":
-		main.world_layout = "regions"                   # DEVELOPMENT (#257): the world that is being built, not the one that is published
+	if OS.get_environment("WORLD") == "rings":
+		main.world_layout = "rings"                     # the world before 0.1.11, to compare with (#264)
 	root.add_child(main)
 	await process_frame
 	var draw := OS.get_environment("DRAW") == "1"
@@ -361,9 +418,20 @@ func run() -> void:
 			await h.close_page()
 	h.let_go()
 	longest_gap = maxi(longest_gap, r.tick - idle_since)
+	if OS.get_environment("AGAIN") == "1" and failures == 0:      # Step 31: out to the title (the game's own call: the door of the pause page has tests/e2e/slots.mjs) and on with the same save by the title's buttons
+		var had := [r.cents, r.harvested, r.ledger.duplicate(true), r.found.duplicate(), r.tools.duplicate(), r.owned.duplicate()]
+		main.to_title()
+		await h.ticks(20)
+		var on: bool = await h.play()
+		r = main.rules
+		var has := [r.cents, r.harvested, r.ledger, r.found, r.tools, r.owned]
+		h.note("on with the save", {"through_the_title": on, "the_same": has == had})
+		if not on or has != had:
+			print("FAIL the farm that was gone on with is not the farm that was left")
+			failures += 1
 	var all := {"kind": "scripted hands, a normal start, nothing given", "minutes": minutes, "buys": buys, "hands": "slow" if slow else "quick", "only": ONLY, "first": FIRST, "tools_cost": "as tagged (PROFILE of a paid release)" if not r.free_tools() else "nothing (the demo)", "marks": marks, "sale_visits": visits, "longest_wait_s": longest_wait / 60, "popcorn_made": r.made, "popcorn_sold": r.sold, "firsts_s": firsts, "bought": bought, "by_minute": minutes_log, "cleared": cleared,
 		"share": spent, "walked_m": snappedf(r.walked, 1.0), "presses": pressed, "button_down_share": snappedf(float(held_down) / r.tick, 0.01), "longest_without_a_purchase_s": longest_gap / 60, "corn": r.harvested, "earned_dollars": earned() / 100,
-		"world": "regions (DEVELOPMENT; the hands press before a gate and walk through it)" if r.keyed() else "rings (published)", "keys": key_log, "ledger": r.ledger,
+		"world": "regions (published since 0.1.11; the hands press before a gate and walk through it)" if r.keyed() else "rings (the world until 0.1.10)", "keys": key_log, "ledger": r.ledger,
 		"left": {"bag": r.corn, "hopper": r.hopper, "in_the_pots": r.popping * r.value("machine.corn"), "tray": r.tray, "popcorn": r.popcorn, "cents": r.cents}}
 	for k: String in spent:
 		spent[k] = snappedf(float(spent[k]) / r.tick, 0.01)

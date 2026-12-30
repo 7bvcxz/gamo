@@ -396,7 +396,7 @@ func in_the_scene() -> void:
 	await ticks(4)
 	var r: RefCounted = main.rules
 	var v: Node3D = main.view
-	ok(v.ground_pieces > 20 and v.ground_pieces < 70 and v.ground_triangles > 4000 and v.ground_triangles < 20000 and v.decks > 100, "the ground is drawn in %d pieces of %d triangles together (all that is level is one of them, two triangles for each 38 m square), and the two bridges have their decks" % [v.ground_pieces, v.ground_triangles])
+	ok(v.ground_pieces >= 8 and v.ground_pieces < 40 and v.ground_triangles > 4000 and v.ground_triangles < 30000 and v.decks > 100, "the ground is drawn in %d pieces of %d triangles together (all that is level is one of them, two triangles for each 144 m square), and the two bridges have their decks" % [v.ground_pieces, v.ground_triangles])
 	var CornView: GDScript = load("res://src/view/corn_view.gd")
 	var off := 0.0
 	var highest := 0.0

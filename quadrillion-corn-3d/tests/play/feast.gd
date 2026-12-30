@@ -44,6 +44,7 @@ func strip(k: int, keep: Array) -> void:
 
 func run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
+	main.world_layout = "rings"               # the world before 0.1.11, where the places and the fields' gifts of this script are (#264). What it shows, the feast, is the same in the world of regions; there tests/test_gifts.gd and tests/play/terrain.gd ask for it
 	main.title_first = false                    # FIXTURE: straight into the game. The title has tests/test_title.gd, and first_sale and session press Play
 	root.add_child(main)
 	await process_frame

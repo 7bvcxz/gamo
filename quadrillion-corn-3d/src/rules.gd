@@ -1264,12 +1264,7 @@ func from_save(s: Dictionary) -> void:
 static func progress(of: RefCounted) -> Dictionary:
 	var out := {}
 	for k in of.clusters.size():
-		var cells: PackedInt32Array = of.cells_of(k)
-		var hp := PackedByteArray()
-		hp.resize(cells.size())
-		for i in cells.size():
-			hp[i] = of.hp[cells[i]]
-		out[of.clusters[k]["id"]] = hp
+		out[of.clusters[k]["id"]] = of.plants_of(k)
 	return out
 
 ## Puts every field's plants where the field is on this map. A field the other map does not have, or has with another number of plants, stands whole.

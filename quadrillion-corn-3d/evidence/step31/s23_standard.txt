@@ -1,0 +1,14 @@
+SM-S911N, Android 15, {"w":587,"h":233,"dpr":3.6000001430511475,"canvas":[2113,838],"card":"ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)"}, playing after 13250 ms
+{"what":"hub, the first seconds, turning","fps":62,"p50_ms":16.7,"p95_ms":16.8,"max_ms":25.1,"longest_at_ms":[[142,25.1],[309,16.8],[451,16.8],[551,16.8]],"phone_free_mb":2315,"sounds_begun":3}
+{"what":"hub, whole glass, turning","fps":115,"p50_ms":8.3,"p95_ms":8.5,"max_ms":58.4,"longest_at_ms":[[5556,58.4],[5206,16.8],[209,16.7],[826,16.7]],"phone_free_mb":2357,"sounds_begun":5}
+{"what":"at the edge of the field, cutting","fps":60.8,"p50_ms":16.7,"p95_ms":16.8,"max_ms":33.5,"longest_at_ms":[[134,33.5],[275,25],[300,25],[384,16.8]],"phone_free_mb":2295,"sounds_begun":46}
+{"what":"two thumbs, traced","events":0,"relative_not_the_fingers_own":0,"largest_such":0,"examples":[],"yaw_resting":0,"yaw_dragging":0.3356}
+{"what":"before 5,000 plants, the first seconds, turning","fps":60.3,"p50_ms":16.7,"p95_ms":16.8,"max_ms":50.1,"longest_at_ms":[[334,50.1],[142,25.1],[117,16.8],[217,16.8]],"phone_free_mb":2322,"sounds_begun":4}
+{"what":"before 5,000 plants, turning","fps":114.7,"p50_ms":8.3,"p95_ms":8.5,"max_ms":25.1,"longest_at_ms":[[159,25.1],[33,16.8],[50,16.8],[100,16.8]],"phone_free_mb":2295,"sounds_begun":8}
+{"what":"before 5,000 plants, cutting","fps":62.3,"p50_ms":16.7,"p95_ms":16.8,"max_ms":25,"longest_at_ms":[[300,25],[401,16.9],[934,16.8],[1051,16.8]],"phone_free_mb":2287,"sounds_begun":12}
+{"what":"a save, written","letters":2345,"p50_ms":1.7,"max_ms":2.4}
+{"what":"mowing whole corn with the vacuum","fps":59.3,"p50_ms":16.7,"p95_ms":16.8,"max_ms":50.1,"longest_at_ms":[[5590,50.1],[5623,33.3],[25,25.1],[267,25]],"phone_free_mb":2320,"sounds_begun":62}
+{"what":"rockets into whole corn","fps":59.9,"p50_ms":16.7,"p95_ms":16.8,"max_ms":25.1,"longest_at_ms":[[59,25.1],[284,25],[17,16.8],[367,16.8]],"phone_free_mb":2262,"sounds_begun":10}
+{"what":"the upgrade screen, every upgrade bought","fps":60.4,"p50_ms":16.7,"p95_ms":16.8,"max_ms":33.4,"longest_at_ms":[[184,33.4],[33,16.8],[217,16.8],[250,16.8]],"phone_free_mb":2237,"sounds_begun":5}
+{"what":"Home and back","saved_by_itself_ticks_later":210,"ticks_while_away":0,"ticks_on_the_way_back":149,"ticks_in_the_next_second":74}
+no tab of this game is left open

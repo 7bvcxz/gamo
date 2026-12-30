@@ -1,0 +1,1174 @@
+{
+ "demo_fast_hand": {
+  "tools_cost": "nothing (the demo)",
+  "hands": "quick",
+  "only": "hand",
+  "first": "",
+  "point_s": [
+   189.2,
+   1692.7
+  ],
+  "key_s": [
+   189.2,
+   null,
+   null
+  ],
+  "gate_s": [
+   209.3,
+   null,
+   null
+  ],
+  "marks": [
+   {
+    "at_s": 90,
+    "corn_cut": 36,
+    "points": 0,
+    "keys_made": 0,
+    "gates_open": 0,
+    "gauge": "0/1",
+    "fields_cleared": 0,
+    "held": "hand",
+    "dollars_earned": 30.0,
+    "upgrade_levels": 4
+   },
+   {
+    "at_s": 300,
+    "corn_cut": 152,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "hand",
+    "dollars_earned": 161.0,
+    "upgrade_levels": 10
+   },
+   {
+    "at_s": 900,
+    "corn_cut": 991,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "hand",
+    "dollars_earned": 1025.0,
+    "upgrade_levels": 19
+   },
+   {
+    "at_s": 1800,
+    "corn_cut": 3130,
+    "points": 2,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "1/2",
+    "fields_cleared": 2,
+    "held": "hand",
+    "dollars_earned": 3991.0,
+    "upgrade_levels": 24
+   }
+  ],
+  "done": [
+   "f00",
+   "f01"
+  ],
+  "walked_m": 3442.0,
+  "corn": 3130
+ },
+ "demo_fast_rake": {
+  "tools_cost": "nothing (the demo)",
+  "hands": "quick",
+  "only": "rake",
+  "first": "",
+  "point_s": [
+   192.3,
+   1557.8
+  ],
+  "key_s": [
+   192.3,
+   null,
+   null
+  ],
+  "gate_s": [
+   212.3,
+   null,
+   null
+  ],
+  "marks": [
+   {
+    "at_s": 90,
+    "corn_cut": 39,
+    "points": 0,
+    "keys_made": 0,
+    "gates_open": 0,
+    "gauge": "0/1",
+    "fields_cleared": 0,
+    "held": "rake",
+    "dollars_earned": 30.0,
+    "upgrade_levels": 4
+   },
+   {
+    "at_s": 300,
+    "corn_cut": 158,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "rake",
+    "dollars_earned": 161.0,
+    "upgrade_levels": 11
+   },
+   {
+    "at_s": 900,
+    "corn_cut": 1359,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "rake",
+    "dollars_earned": 1532.0,
+    "upgrade_levels": 21
+   },
+   {
+    "at_s": 1800,
+    "corn_cut": 3706,
+    "points": 2,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "1/2",
+    "fields_cleared": 2,
+    "held": "rake",
+    "dollars_earned": 4819.77,
+    "upgrade_levels": 25
+   }
+  ],
+  "done": [
+   "f00",
+   "f01"
+  ],
+  "walked_m": 3270.0,
+  "corn": 3706
+ },
+ "demo_fast_vacuum": {
+  "tools_cost": "nothing (the demo)",
+  "hands": "quick",
+  "only": "vacuum",
+  "first": "",
+  "point_s": [
+   133.5,
+   757.5,
+   1105.5,
+   1671.2
+  ],
+  "key_s": [
+   133.5,
+   1105.5,
+   null
+  ],
+  "gate_s": [
+   153.8,
+   1133.3,
+   null
+  ],
+  "marks": [
+   {
+    "at_s": 90,
+    "corn_cut": 59,
+    "points": 0,
+    "keys_made": 0,
+    "gates_open": 0,
+    "gauge": "0/1",
+    "fields_cleared": 0,
+    "held": "vacuum",
+    "dollars_earned": 51.0,
+    "upgrade_levels": 5
+   },
+   {
+    "at_s": 300,
+    "corn_cut": 367,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "vacuum",
+    "dollars_earned": 398.0,
+    "upgrade_levels": 15
+   },
+   {
+    "at_s": 900,
+    "corn_cut": 4027,
+    "points": 2,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "1/2",
+    "fields_cleared": 2,
+    "held": "vacuum",
+    "dollars_earned": 4841.0,
+    "upgrade_levels": 26
+   },
+   {
+    "at_s": 1800,
+    "corn_cut": 11696,
+    "points": 4,
+    "keys_made": 2,
+    "gates_open": 2,
+    "gauge": "1/3",
+    "fields_cleared": 4,
+    "held": "vacuum",
+    "dollars_earned": 15187.04,
+    "upgrade_levels": 30
+   }
+  ],
+  "done": [
+   "f00",
+   "f01",
+   "f03",
+   "f02"
+  ],
+  "walked_m": 5211.0,
+  "corn": 11696
+ },
+ "demo_fast_rocket": {
+  "tools_cost": "nothing (the demo)",
+  "hands": "quick",
+  "only": "rocket",
+  "first": "",
+  "point_s": [
+   186.8,
+   639.0,
+   1160.0,
+   1461.1
+  ],
+  "key_s": [
+   186.8,
+   1160.0,
+   null
+  ],
+  "gate_s": [
+   206.1,
+   1188.3,
+   null
+  ],
+  "marks": [
+   {
+    "at_s": 90,
+    "corn_cut": 73,
+    "points": 0,
+    "keys_made": 0,
+    "gates_open": 0,
+    "gauge": "0/1",
+    "fields_cleared": 0,
+    "held": "rocket",
+    "dollars_earned": 50.0,
+    "upgrade_levels": 6
+   },
+   {
+    "at_s": 300,
+    "corn_cut": 610,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "rocket",
+    "dollars_earned": 527.0,
+    "upgrade_levels": 16
+   },
+   {
+    "at_s": 900,
+    "corn_cut": 5705,
+    "points": 2,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "1/2",
+    "fields_cleared": 2,
+    "held": "rocket",
+    "dollars_earned": 6070.0,
+    "upgrade_levels": 27
+   },
+   {
+    "at_s": 1800,
+    "corn_cut": 14022,
+    "points": 4,
+    "keys_made": 2,
+    "gates_open": 2,
+    "gauge": "1/3",
+    "fields_cleared": 4,
+    "held": "rocket",
+    "dollars_earned": 19444.86,
+    "upgrade_levels": 31
+   }
+  ],
+  "done": [
+   "f00",
+   "f01",
+   "f02",
+   "f03"
+  ],
+  "walked_m": 4814.0,
+  "corn": 14022
+ },
+ "demo_fast_rocket_first": {
+  "tools_cost": "nothing (the demo)",
+  "hands": "quick",
+  "only": "rocket",
+  "first": "",
+  "point_s": [
+   149.6,
+   636.0,
+   1170.3,
+   1470.8
+  ],
+  "key_s": [
+   149.6,
+   1170.3,
+   null
+  ],
+  "gate_s": [
+   169.8,
+   1197.0,
+   null
+  ],
+  "marks": [
+   {
+    "at_s": 90,
+    "corn_cut": 124,
+    "points": 0,
+    "keys_made": 0,
+    "gates_open": 0,
+    "gauge": "0/1",
+    "fields_cleared": 0,
+    "held": "rocket",
+    "dollars_earned": 84.0,
+    "upgrade_levels": 8
+   },
+   {
+    "at_s": 300,
+    "corn_cut": 584,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "rocket",
+    "dollars_earned": 671.0,
+    "upgrade_levels": 17
+   },
+   {
+    "at_s": 900,
+    "corn_cut": 5788,
+    "points": 2,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "1/2",
+    "fields_cleared": 2,
+    "held": "rocket",
+    "dollars_earned": 6044.0,
+    "upgrade_levels": 27
+   },
+   {
+    "at_s": 1800,
+    "corn_cut": 13990,
+    "points": 4,
+    "keys_made": 2,
+    "gates_open": 2,
+    "gauge": "1/3",
+    "fields_cleared": 4,
+    "held": "rocket",
+    "dollars_earned": 19389.58,
+    "upgrade_levels": 31
+   }
+  ],
+  "done": [
+   "f00",
+   "f01",
+   "f02",
+   "f03"
+  ],
+  "walked_m": 4892.0,
+  "corn": 13990
+ },
+ "demo_cautious_hand": {
+  "tools_cost": "nothing (the demo)",
+  "hands": "slow",
+  "only": "hand",
+  "first": "",
+  "point_s": [
+   246.1
+  ],
+  "key_s": [
+   246.1,
+   null,
+   null
+  ],
+  "gate_s": [
+   268.4,
+   null,
+   null
+  ],
+  "marks": [
+   {
+    "at_s": 90,
+    "corn_cut": 30,
+    "points": 0,
+    "keys_made": 0,
+    "gates_open": 0,
+    "gauge": "0/1",
+    "fields_cleared": 0,
+    "held": "hand",
+    "dollars_earned": 20.0,
+    "upgrade_levels": 3
+   },
+   {
+    "at_s": 300,
+    "corn_cut": 102,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 0,
+    "held": "hand",
+    "dollars_earned": 95.0,
+    "upgrade_levels": 9
+   },
+   {
+    "at_s": 900,
+    "corn_cut": 710,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "hand",
+    "dollars_earned": 794.0,
+    "upgrade_levels": 17
+   },
+   {
+    "at_s": 1800,
+    "corn_cut": 2204,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "hand",
+    "dollars_earned": 2429.0,
+    "upgrade_levels": 23
+   }
+  ],
+  "done": [
+   "f00"
+  ],
+  "walked_m": 3268.0,
+  "corn": 2204
+ },
+ "demo_cautious_rake": {
+  "tools_cost": "nothing (the demo)",
+  "hands": "slow",
+  "only": "rake",
+  "first": "",
+  "point_s": [
+   275.9
+  ],
+  "key_s": [
+   275.9,
+   null,
+   null
+  ],
+  "gate_s": [
+   298.1,
+   null,
+   null
+  ],
+  "marks": [
+   {
+    "at_s": 90,
+    "corn_cut": 33,
+    "points": 0,
+    "keys_made": 0,
+    "gates_open": 0,
+    "gauge": "0/1",
+    "fields_cleared": 0,
+    "held": "rake",
+    "dollars_earned": 20.0,
+    "upgrade_levels": 3
+   },
+   {
+    "at_s": 300,
+    "corn_cut": 129,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 0,
+    "held": "rake",
+    "dollars_earned": 95.0,
+    "upgrade_levels": 9
+   },
+   {
+    "at_s": 900,
+    "corn_cut": 860,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "rake",
+    "dollars_earned": 1025.0,
+    "upgrade_levels": 19
+   },
+   {
+    "at_s": 1800,
+    "corn_cut": 2228,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "rake",
+    "dollars_earned": 2754.0,
+    "upgrade_levels": 23
+   }
+  ],
+  "done": [
+   "f00"
+  ],
+  "walked_m": 3681.0,
+  "corn": 2228
+ },
+ "demo_cautious_rocket": {
+  "tools_cost": "nothing (the demo)",
+  "hands": "slow",
+  "only": "rocket",
+  "first": "",
+  "point_s": [
+   252.4,
+   846.7,
+   1673.3
+  ],
+  "key_s": [
+   252.4,
+   1673.3,
+   null
+  ],
+  "gate_s": [
+   273.6,
+   1709.8,
+   null
+  ],
+  "marks": [
+   {
+    "at_s": 90,
+    "corn_cut": 38,
+    "points": 0,
+    "keys_made": 0,
+    "gates_open": 0,
+    "gauge": "0/1",
+    "fields_cleared": 0,
+    "held": "rocket",
+    "dollars_earned": 20.0,
+    "upgrade_levels": 3
+   },
+   {
+    "at_s": 300,
+    "corn_cut": 189,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 0,
+    "held": "rocket",
+    "dollars_earned": 194.0,
+    "upgrade_levels": 12
+   },
+   {
+    "at_s": 900,
+    "corn_cut": 3268,
+    "points": 2,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "1/2",
+    "fields_cleared": 2,
+    "held": "rocket",
+    "dollars_earned": 4047.35,
+    "upgrade_levels": 25
+   },
+   {
+    "at_s": 1800,
+    "corn_cut": 8541,
+    "points": 3,
+    "keys_made": 2,
+    "gates_open": 2,
+    "gauge": "0/3",
+    "fields_cleared": 3,
+    "held": "rocket",
+    "dollars_earned": 11068.35,
+    "upgrade_levels": 29
+   }
+  ],
+  "done": [
+   "f00",
+   "f01",
+   "f02"
+  ],
+  "walked_m": 4536.0,
+  "corn": 8541
+ },
+ "paid_fast_tree": {
+  "tools_cost": "as tagged (PROFILE of a paid release)",
+  "hands": "quick",
+  "only": "",
+  "first": "",
+  "point_s": [
+   189.2,
+   1507.2
+  ],
+  "key_s": [
+   189.2,
+   null,
+   null
+  ],
+  "gate_s": [
+   209.3,
+   null,
+   null
+  ],
+  "marks": [
+   {
+    "at_s": 90,
+    "corn_cut": 36,
+    "points": 0,
+    "keys_made": 0,
+    "gates_open": 0,
+    "gauge": "0/1",
+    "fields_cleared": 0,
+    "held": "hand",
+    "dollars_earned": 30.0,
+    "upgrade_levels": 4
+   },
+   {
+    "at_s": 300,
+    "corn_cut": 152,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "hand",
+    "dollars_earned": 161.0,
+    "upgrade_levels": 10
+   },
+   {
+    "at_s": 900,
+    "corn_cut": 1141,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "rake",
+    "dollars_earned": 1381.0,
+    "upgrade_levels": 20
+   },
+   {
+    "at_s": 1800,
+    "corn_cut": 5328,
+    "points": 2,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "1/2",
+    "fields_cleared": 2,
+    "held": "vacuum",
+    "dollars_earned": 6635.0,
+    "upgrade_levels": 27
+   }
+  ],
+  "done": [
+   "f00",
+   "f01"
+  ],
+  "walked_m": 3605.0,
+  "corn": 5328
+ },
+ "paid_fast_save": {
+  "tools_cost": "as tagged (PROFILE of a paid release)",
+  "hands": "quick",
+  "only": "",
+  "first": "tools",
+  "point_s": [
+   252.8,
+   1220.7
+  ],
+  "key_s": [
+   252.8,
+   null,
+   null
+  ],
+  "gate_s": [
+   274.4,
+   null,
+   null
+  ],
+  "marks": [
+   {
+    "at_s": 90,
+    "corn_cut": 34,
+    "points": 0,
+    "keys_made": 0,
+    "gates_open": 0,
+    "gauge": "0/1",
+    "fields_cleared": 0,
+    "held": "hand",
+    "dollars_earned": 10.0,
+    "upgrade_levels": 1
+   },
+   {
+    "at_s": 300,
+    "corn_cut": 100,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 0,
+    "held": "hand",
+    "dollars_earned": 70.0,
+    "upgrade_levels": 1
+   },
+   {
+    "at_s": 900,
+    "corn_cut": 1708,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "vacuum",
+    "dollars_earned": 660.0,
+    "upgrade_levels": 1
+   },
+   {
+    "at_s": 1800,
+    "corn_cut": 5612,
+    "points": 2,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "1/2",
+    "fields_cleared": 2,
+    "held": "vacuum",
+    "dollars_earned": 3675.25,
+    "upgrade_levels": 1
+   }
+  ],
+  "done": [
+   "f00",
+   "f01"
+  ],
+  "walked_m": 2670.0,
+  "corn": 5612
+ },
+ "paid_cautious_tree": {
+  "tools_cost": "as tagged (PROFILE of a paid release)",
+  "hands": "slow",
+  "only": "",
+  "first": "",
+  "point_s": [
+   245.9
+  ],
+  "key_s": [
+   245.9,
+   null,
+   null
+  ],
+  "gate_s": [
+   268.2,
+   null,
+   null
+  ],
+  "marks": [
+   {
+    "at_s": 90,
+    "corn_cut": 30,
+    "points": 0,
+    "keys_made": 0,
+    "gates_open": 0,
+    "gauge": "0/1",
+    "fields_cleared": 0,
+    "held": "hand",
+    "dollars_earned": 20.0,
+    "upgrade_levels": 3
+   },
+   {
+    "at_s": 300,
+    "corn_cut": 102,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 0,
+    "held": "hand",
+    "dollars_earned": 95.0,
+    "upgrade_levels": 9
+   },
+   {
+    "at_s": 900,
+    "corn_cut": 793,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "rake",
+    "dollars_earned": 926.0,
+    "upgrade_levels": 17
+   },
+   {
+    "at_s": 1800,
+    "corn_cut": 2394,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "rake",
+    "dollars_earned": 2889.0,
+    "upgrade_levels": 23
+   }
+  ],
+  "done": [
+   "f00"
+  ],
+  "walked_m": 3071.0,
+  "corn": 2394
+ },
+ "paid_cautious_save": {
+  "tools_cost": "as tagged (PROFILE of a paid release)",
+  "hands": "slow",
+  "only": "",
+  "first": "tools",
+  "point_s": [
+   288.6,
+   1514.4
+  ],
+  "key_s": [
+   288.6,
+   null,
+   null
+  ],
+  "gate_s": [
+   310.6,
+   null,
+   null
+  ],
+  "marks": [
+   {
+    "at_s": 90,
+    "corn_cut": 31,
+    "points": 0,
+    "keys_made": 0,
+    "gates_open": 0,
+    "gauge": "0/1",
+    "fields_cleared": 0,
+    "held": "hand",
+    "dollars_earned": 10.0,
+    "upgrade_levels": 1
+   },
+   {
+    "at_s": 300,
+    "corn_cut": 100,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 0,
+    "gauge": "0/2",
+    "fields_cleared": 0,
+    "held": "hand",
+    "dollars_earned": 90.0,
+    "upgrade_levels": 1
+   },
+   {
+    "at_s": 900,
+    "corn_cut": 808,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "vacuum",
+    "dollars_earned": 630.0,
+    "upgrade_levels": 1
+   },
+   {
+    "at_s": 1800,
+    "corn_cut": 4125,
+    "points": 2,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "1/2",
+    "fields_cleared": 2,
+    "held": "vacuum",
+    "dollars_earned": 3423.3,
+    "upgrade_levels": 1
+   }
+  ],
+  "done": [
+   "f00",
+   "f01"
+  ],
+  "walked_m": 2559.0,
+  "corn": 4125
+ },
+ "long_demo_rocket_first": {
+  "tools_cost": "nothing (the demo)",
+  "hands": "quick",
+  "only": "rocket",
+  "first": "",
+  "point_s": [
+   149.6,
+   620.0,
+   1148.9,
+   1448.8,
+   2394.3,
+   2911.0,
+   3163.5
+  ],
+  "key_s": [
+   149.6,
+   1148.9,
+   2911.0
+  ],
+  "gate_s": [
+   169.7,
+   1175.9,
+   2946.6
+  ],
+  "marks": [
+   {
+    "at_s": 90,
+    "corn_cut": 124,
+    "points": 0,
+    "keys_made": 0,
+    "gates_open": 0,
+    "gauge": "0/1",
+    "fields_cleared": 0,
+    "held": "rocket",
+    "dollars_earned": 84.0,
+    "upgrade_levels": 8
+   },
+   {
+    "at_s": 300,
+    "corn_cut": 584,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "rocket",
+    "dollars_earned": 671.0,
+    "upgrade_levels": 17
+   },
+   {
+    "at_s": 900,
+    "corn_cut": 5740,
+    "points": 2,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "1/2",
+    "fields_cleared": 2,
+    "held": "rocket",
+    "dollars_earned": 6041.0,
+    "upgrade_levels": 27
+   },
+   {
+    "at_s": 1800,
+    "corn_cut": 13990,
+    "points": 4,
+    "keys_made": 2,
+    "gates_open": 2,
+    "gauge": "1/3",
+    "fields_cleared": 4,
+    "held": "rocket",
+    "dollars_earned": 19386.58,
+    "upgrade_levels": 31
+   }
+  ],
+  "done": [
+   "f00",
+   "f01",
+   "f02",
+   "f03",
+   "f12",
+   "f08",
+   "f06"
+  ],
+  "walked_m": 9747.0,
+  "corn": 26200
+ },
+ "long_demo_hand": {
+  "tools_cost": "nothing (the demo)",
+  "hands": "quick",
+  "only": "hand",
+  "first": "",
+  "point_s": [
+   189.2,
+   1692.7,
+   3249.7,
+   4207.8
+  ],
+  "key_s": [
+   189.2,
+   3249.7,
+   null
+  ],
+  "gate_s": [
+   209.3,
+   3267.1,
+   null
+  ],
+  "marks": [
+   {
+    "at_s": 90,
+    "corn_cut": 36,
+    "points": 0,
+    "keys_made": 0,
+    "gates_open": 0,
+    "gauge": "0/1",
+    "fields_cleared": 0,
+    "held": "hand",
+    "dollars_earned": 30.0,
+    "upgrade_levels": 4
+   },
+   {
+    "at_s": 300,
+    "corn_cut": 152,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "hand",
+    "dollars_earned": 161.0,
+    "upgrade_levels": 10
+   },
+   {
+    "at_s": 900,
+    "corn_cut": 991,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "hand",
+    "dollars_earned": 1025.0,
+    "upgrade_levels": 19
+   },
+   {
+    "at_s": 1800,
+    "corn_cut": 3130,
+    "points": 2,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "1/2",
+    "fields_cleared": 2,
+    "held": "hand",
+    "dollars_earned": 3991.0,
+    "upgrade_levels": 24
+   }
+  ],
+  "done": [
+   "f00",
+   "f01",
+   "f04",
+   "f03"
+  ],
+  "walked_m": 17595.0,
+  "corn": 12611
+ },
+ "long_paid_save": {
+  "tools_cost": "as tagged (PROFILE of a paid release)",
+  "hands": "quick",
+  "only": "",
+  "first": "tools",
+  "point_s": [
+   252.8,
+   1226.5,
+   3151.9,
+   3523.9,
+   4500.4,
+   5322.2,
+   5733.1
+  ],
+  "key_s": [
+   252.8,
+   3151.9,
+   5322.2
+  ],
+  "gate_s": [
+   274.4,
+   3188.4,
+   5359.7
+  ],
+  "marks": [
+   {
+    "at_s": 90,
+    "corn_cut": 34,
+    "points": 0,
+    "keys_made": 0,
+    "gates_open": 0,
+    "gauge": "0/1",
+    "fields_cleared": 0,
+    "held": "hand",
+    "dollars_earned": 10.0,
+    "upgrade_levels": 1
+   },
+   {
+    "at_s": 300,
+    "corn_cut": 100,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 0,
+    "held": "hand",
+    "dollars_earned": 70.0,
+    "upgrade_levels": 1
+   },
+   {
+    "at_s": 900,
+    "corn_cut": 1711,
+    "points": 1,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "0/2",
+    "fields_cleared": 1,
+    "held": "vacuum",
+    "dollars_earned": 660.0,
+    "upgrade_levels": 1
+   },
+   {
+    "at_s": 1800,
+    "corn_cut": 5643,
+    "points": 2,
+    "keys_made": 1,
+    "gates_open": 1,
+    "gauge": "1/2",
+    "fields_cleared": 2,
+    "held": "vacuum",
+    "dollars_earned": 3660.0,
+    "upgrade_levels": 1
+   }
+  ],
+  "done": [
+   "f00",
+   "f01",
+   "f02",
+   "f03",
+   "f12",
+   "f08",
+   "f06"
+  ],
+  "walked_m": 17424.0,
+  "corn": 28875
+ }
+}

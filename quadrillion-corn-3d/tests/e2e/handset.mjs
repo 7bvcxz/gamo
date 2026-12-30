@@ -5,7 +5,8 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import os from 'node:os';
 import { judge, num, TAP, fingers, glassOf } from './lib.mjs';
 const [folder, out] = process.argv.slice(2);
 const { ok, end } = judge();
@@ -151,7 +152,57 @@ try {
     }
     fs.writeFileSync(`${out}/held.json`, JSON.stringify({ kind: `REAL PHONE held upright (its turning locked): ${adb('shell', 'getprop', 'ro.product.model')}, Chrome${process.env.REFUSE ? '; FIXTURE: the whole glass refused' : ''}`, rows }, null, 1));
   }
-  if (!process.env.FIVE && !process.env.LOCK && !process.env.HELD) {
+  if (process.env.WORLD) {      // Step 31 (#264): the world of regions on the real phone by two thumbs: the gate, the fence, the map. FIXTURE: the save has the key and stands before the gate (tests/e2e/gate_save.gd); earning it is tests/play/session.gd's
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-world-'));
+    const made = spawnSync('godot', ['--headless', '--path', process.cwd(), '--script', 'res://tests/e2e/gate_save.gd'], { env: { ...process.env, XDG_DATA_HOME: home }, encoding: 'utf8' });
+    const line = (made.stdout ?? '').split('\n').find((l) => l.startsWith('FIXTURE\t'));
+    if (!line) throw new Error('the fixture was not made');
+    const text = fs.readFileSync(line.split('\t')[1], 'utf8'); fs.rmSync(home, { recursive: true, force: true });
+    const fix = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('${KEY}', ${JSON.stringify(text)})` });
+    await boot(60000); await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: fix.identifier });
+    page = await look(); measure();
+    const at = (v) => { const t = String(v.pos.is ?? v.pos).match(/-?[0-9.]+(e-?[0-9]+)?/g).map(Number); return [t[0], t[2]]; };
+    const strike = spot.strike(), stick = spot.stick(), jump = [W - 108, H - 312], map = [W - 14 - 92 - 16 - 40, 72 + 46], shut = [W - 92 + 36, 12 + 36];
+    s = await flush();
+    ok(s.ledger.opened.length === 0 && s.ledger.done.length === 2, `FIXTURE: the farm goes on before the first gate with one key (at ${JSON.stringify(at(s).map((v) => +v.toFixed(1)))})`);
+    await frames('before the locked gate, standing'); shot('world_01_before_the_gate');      // (not turning: the gate must still be faced for the tap)
+    await put(2, ...strike); await wait(120); await lift(2); await wait(1200);
+    s = await flush();
+    ok(JSON.stringify(s.ledger.opened) === '["g1"]' && s.ledger.crossed.length === 0, 'the right thumb taps the hand\'s button before the gate: it is open, the key is spent, and it is not yet passed');
+    shot('world_02_open');
+    await put(1, ...stick); await put(1, stick[0], stick[1] - 90);
+    for (const from = Date.now(); s.ledger.crossed.length === 0 && Date.now() - from < 20000;) s = await flush();
+    await lift(1); await wait(500); s = await flush();
+    ok(JSON.stringify(s.ledger.crossed) === '["g1"]' && at(s)[0] < -48.0, `the left thumb on the stick walks through: the gate is passed, in the Hills (x ${at(s)[0].toFixed(2)})`);
+    shot('world_03_in_the_hills');
+    await frames('in the Hills behind the gate, turning', turning); await lift(9);
+    // aside along the fence, then backwards at it: it holds without the jump button, and is jumped with it
+    await put(1, ...stick); await put(1, stick[0] - 90, stick[1]); await wait(1700); await lift(1); await wait(300);
+    await put(1, ...stick); await put(1, stick[0], stick[1] + 90); await wait(2200); await lift(1); await wait(300);
+    s = await flush(); const held = at(s);
+    ok(held[0] < -48.0 - 0.3, `backwards into the low fence without the jump button: it holds (x ${held[0].toFixed(2)})`);
+    await put(1, ...stick); await put(1, stick[0], stick[1] - 90); await wait(300); await lift(1); await wait(250);
+    s = await flush(); const far = -48.0 - at(s)[0];
+    await put(1, ...stick); await put(1, stick[0], stick[1] + 90); await wait(Math.max(0, (far - 1.4) / 4.6 * 1000));
+    await put(2, ...jump); await wait(150); shot('world_04_over_the_fence'); await wait(700); await lift(2); await lift(1); await wait(300);
+    s = await flush();
+    ok(at(s)[0] > -48.0 + 0.3, `backwards at it from ${far.toFixed(2)} m with the right thumb on the jump button: over the fence, in Homestead again (x ${at(s)[0].toFixed(2)})`);
+    // the map: its button, and what the thumbs do behind it
+    const before = at(s), yaw = num(s.yaw);
+    await put(3, ...map); await wait(120); await lift(3); await wait(900); shot('world_05_the_map');
+    await put(1, ...stick); await put(1, stick[0], stick[1] - 90); await put(2, W * 0.62, H * 0.5); for (let i = 1; i <= 8; i++) await put(2, W * 0.62 - i * 12, H * 0.5);
+    await wait(1200); await lift(2); await lift(1); await wait(300);
+    await frames('the map of the whole world open');
+    ok(rows.at(-1).fps > 50 && rows.at(-1).p95_ms < 26, `with the map open the phone still draws ${rows.at(-1).fps} frames a second (95 in 100 within ${rows.at(-1).p95_ms} ms): the map is not drawn anew every tick (it was: 12.4 a second, #264)`);
+    s = await flush();
+    ok(Math.hypot(at(s)[0] - before[0], at(s)[1] - before[1]) < 0.3 && Math.abs(num(s.yaw) - yaw) < 0.0001, 'a tap on the map\'s button opens it; a thumb on the stick and a finger dragged across do nothing to the game behind it');
+    await put(4, ...shut); await wait(120); await lift(4); await wait(700); shot('world_06_shut_again');
+    await put(1, ...stick); await put(1, stick[0], stick[1] - 90); await wait(1200); await lift(1); await wait(300);
+    s = await flush();
+    ok(Math.hypot(at(s)[0] - before[0], at(s)[1] - before[1]) > 2.0, `a tap on the map's own button shuts it, and the stick walks again (${Math.hypot(at(s)[0] - before[0], at(s)[1] - before[1]).toFixed(1)} m)`);
+    fs.writeFileSync(`${out}/world.json`, JSON.stringify({ kind: `REAL PHONE: ${adb('shell', 'getprop', 'ro.product.model')}, Chrome, touches through Chrome's own touch input; scripted thumbs, not a person. FIXTURE save: the key was not earned in this run`, page, rows }, null, 1));
+  }
+  if (!process.env.FIVE && !process.env.LOCK && !process.env.HELD && !process.env.WORLD) {
   await frames('hub, the first seconds, turning', turning); await lift(9);
   shot('01_hub');
   // where the page is on the glass: one touch from Android tells. The glass is as large as Android says, turned with the page
@@ -203,22 +254,24 @@ try {
   const [px, py] = real(spot.stop()); adb('shell', 'input', 'tap', px, py); await wait(400);
   const held = (await flush()).tick; await wait(700);
   ok((await flush()).tick === held, 'and one on the pause button pauses'); shot('03_pause');
-  // FIXTURE: into the middle of the field of 10,000 by a changed save, to measure there
-  const big = JSON.parse(fs.readFileSync(process.env.MAP)).fields.find((f) => f.size === 10000);
-  const place = Buffer.alloc(16); place.writeInt32LE(9, 0); place.writeFloatLE(big.x, 4); place.writeFloatLE(0, 8); place.writeFloatLE(big.z, 12);
+  // FIXTURE: before the field of 5,000 of the first region by a changed save, all its corn before the eyes, to measure there. (Until 0.1.10 this was the
+  // middle of the field of 10,000: that one is behind three gates now, and a save that has the player inside standing corn is set before the house's door.)
+  const world = JSON.parse(fs.readFileSync(process.env.MAP)), big = world.fields.find((f) => f.size === 5000 && f.region === 'homestead'), door = world.doors[big.id], first = world.doors.f01, other = world.doors.f03;
+  const place = Buffer.alloc(16); place.writeInt32LE(9, 0); place.writeFloatLE(door[0], 4); place.writeFloatLE(0, 8); place.writeFloatLE(door[1], 12);
   const save = JSON.parse(await run(`localStorage.getItem('${KEY}')`)); save.rules.pos = { is: 'fixture', bytes: place.toString('base64') }; delete save.sum;
   const fix = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(save))})` });
   await boot(save.rules.tick); await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: fix.identifier });
-  page = await look(); measure(); await frames('middle of 10,000, the first seconds, turning', turning); await lift(9);
-  await locate(); await widen(); ok(await run('document.fullscreenElement !== null'), `the whole glass again there (${page.canvas})`); shot('04_middle_of_10000');
-  await frames('middle of 10,000, turning', turning); await lift(9);
-  await put(2, ...spot.strike()); await frames('middle of 10,000, cutting'); await lift(2);
-  // FIXTURE: with every tool, at the edge of the first field: the vacuum through whole corn, then rockets into it
+  page = await look(); measure(); await frames('before 5,000 plants, the first seconds, turning', turning); await lift(9);
+  await locate(); await widen(); ok(await run('document.fullscreenElement !== null'), `the whole glass again there (${page.canvas})`); shot('04_before_5000');
+  await frames('before 5,000 plants, turning', turning); await lift(9);
+  await put(2, ...spot.strike()); await frames('before 5,000 plants, cutting'); await lift(2);
+  // FIXTURE: with every tool, at the edge of the first field of 3,000: the vacuum through whole corn, then rockets into it
   const cost = await run(`(() => { const ms = []; for (let i = 0; i < 30; i++) { const t = performance.now(); document.dispatchEvent(new Event('visibilitychange')); ms.push(performance.now() - t); } ms.sort((a, b) => a - b); return { letters: localStorage.getItem('${KEY}').length, p50_ms: +ms[15].toFixed(1), max_ms: +ms[29].toFixed(1) }; })()`);
   rows.push({ what: 'a save, written', ...cost }); console.log('PHONE', JSON.stringify(rows.at(-1)));
   for (const [held, what] of [['vacuum', 'mowing whole corn with the vacuum'], ['rocket', 'rockets into whole corn']]) {
     const tooled = JSON.parse(await run(`localStorage.getItem('${KEY}')`)); delete tooled.sum;
-    const edge = Buffer.alloc(16); edge.writeInt32LE(9, 0); edge.writeFloatLE(held === 'vacuum' ? 2.4 : -4.0, 4); edge.writeFloatLE(-8.6, 12);
+    const from = held === 'vacuum' ? first : [other[0], other[1] + 1.0];      // the vacuum before the first field of 3,000, its corn to the north; the rocket before another whole one (the vacuum has cut a way into the first), a metre back
+    const edge = Buffer.alloc(16); edge.writeInt32LE(9, 0); edge.writeFloatLE(from[0], 4); edge.writeFloatLE(from[1], 12);
     Object.assign(tooled.rules, { pos: { is: 'fixture', bytes: edge.toString('base64') }, yaw: { is: 'fixture', bytes: Buffer.concat([Buffer.from([3, 0, 1, 0]), Buffer.alloc(8)]).toString('base64') }, tools: { rake: true, vacuum: true, gun: true, rocket: true }, held });
     const more = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(tooled))})` });
     const back = await boot(tooled.rules.tick); await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: more.identifier }); page = await look(); measure();

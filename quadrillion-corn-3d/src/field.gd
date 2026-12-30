@@ -9,6 +9,8 @@ var full := 100                            # what a plant that nobody touched ha
 var cluster_of := PackedByteArray()        # by plant id: 0 for none, else the cluster's number (its place in `clusters` plus one)
 var hp := PackedByteArray()                # by plant id: 0 where nothing stands
 var clusters: Array = []                   # {id, size, ring, x, z, box: [first column, first row, last column, last row]}: what was planted. Never changes in a run
+var _cells: Array = []                     # by the cluster's place: its cells in their own order (cells_of), listed once
+var _runs: Array = []                      # and the same as stretches of rows (plants_of)
 var land: RefCounted = null                # the plan of the world of regions, where the ground has a height (#261); null where it is level
 var _mark := 0                             # once it was asked for
 var cut := PackedInt32Array()              # by the cluster's place: how many of its plants are harvested
@@ -19,6 +21,8 @@ func plant(world: Dictionary, plant_hp: int, plan: RefCounted = null) -> void:
 	grid = int(world["grid"]) if plan == null else int(plan.grid)
 	cell = float(world["cell_m"]) if plan == null else float(plan.cell)
 	full = plant_hp
+	_cells = []
+	_runs = []
 	land = plan if plan != null and not plan.flat else null
 	cluster_of = PackedByteArray()
 	cluster_of.resize(grid * grid)
@@ -121,12 +125,36 @@ func _regions(plan: RefCounted) -> void:
 ## A cluster's cells in the order that names them whatever the map: row by row from the north, in a row from the west. The n-th plant of a field is
 ## the n-th in this order on every map that has the field, which is how what was cut is carried from one map to another (rules.gd).
 func cells_of(k: int) -> PackedInt32Array:
-	var out := PackedInt32Array()
-	var box: Array = clusters[k]["box"]
-	for row in range(int(box[1]), int(box[3]) + 1):
-		for col in range(int(box[0]), int(box[2]) + 1):
-			if cluster_of[row * grid + col] == k + 1:
-				out.append(row * grid + col)
+	if _cells.size() != clusters.size():
+		_cells = []
+		_runs = []
+		for c in clusters.size():
+			var out := PackedInt32Array()
+			var runs := PackedInt32Array()                 # the same cells as stretches of a row: [first cell, how many, …]
+			var box: Array = clusters[c]["box"]
+			for row in range(int(box[1]), int(box[3]) + 1):
+				var from := -1
+				for col in range(int(box[0]), int(box[2]) + 2):
+					var mine: bool = col <= int(box[2]) and cluster_of[row * grid + col] == c + 1
+					if mine:
+						out.append(row * grid + col)
+						if from < 0:
+							from = row * grid + col
+					elif from >= 0:
+						runs.append_array([from, row * grid + col - from])
+						from = -1
+			_cells.append(out)
+			_runs.append(runs)
+	return _cells[k]
+
+## The plants of a cluster as they are now, in that same order: a byte each. Taken a stretch of a row at a time, which is how a save can be
+## written many times a minute on a phone: going through 62,100 cells one by one took it 24 ms (#264).
+func plants_of(k: int) -> PackedByteArray:
+	cells_of(k)
+	var out := PackedByteArray()
+	var runs: PackedInt32Array = _runs[k]
+	for i in range(0, runs.size(), 2):
+		out.append_array(hp.slice(runs[i], runs[i] + runs[i + 1]))
 	return out
 
 # ---- the map -----------------------------------------------------------------------------------------------------------------

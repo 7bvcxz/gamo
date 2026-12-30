@@ -14,6 +14,7 @@ const THIN_BEYOND := 13.0                 # and from which a plant is a few tria
 const CLUMPS_BEYOND := 16.0               # metres to a big square from which its corn is clumps
 const BARE_BEYOND := 34.0                 # and from which a clump is one triangle a plant
 const HEDGE_BEYOND := 58.0                # and from which it is two for all four
+const FAR_END := 170.0                    # metres from which a big square is not drawn at all (#264): the air has taken two thirds of it by then, and in a world of 350 m the squares beyond were a fifth of all that is drawn
 const AHEAD := 8.0                        # metres before that at which its small squares are made
 const GONE_BEYOND := 28.0                 # and from which they are given up again: however far one walks, there are never more than those around
 const MAKE_A_TICK := 1                    # small squares made in one tick
@@ -181,6 +182,7 @@ func grow(field: RefCounted) -> void:
 			_big[big_of(id)]["blocks"].append(id)
 	for b in _big:
 		_big[b]["node"] = _many(_clump, _big[b]["blocks"].size(), _big[b]["box"])
+		(_big[b]["node"] as GeometryInstance3D).visibility_range_end = FAR_END
 		_old_big[b] = true
 
 ## The ground a square of `side` cells with this cell in it covers.

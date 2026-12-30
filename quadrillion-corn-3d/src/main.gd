@@ -30,7 +30,7 @@ var over: CanvasLayer = null               # what lies over the world
 var glass: Control = null                 # and what all of it lies in: the picture as the player sees it
 var sideways := false                     # a phone held upright shows the game on its side, a quarter turned, without being asked (#256): no game is played upright on a phone
 var held_upright := -1                    # -1: the device is asked whether it is a phone. A test says 1 or 0 before the scene is in the tree, and says so
-var world_layout := ""                     # "": as the command or the address says (regions()). A test says "regions" or "rings" before the scene is in the tree
+var world_layout := ""                     # "": the world that is published, or what the command or the address says (regions()). A test says "regions" or "rings" before the scene is in the tree
 var world_level := false                   # a test's own word: the world of regions without its heights, to compare what they cost (tests/play/ground_frames.gd)
 var _asked_regions := -1
 var slot := 0                             # which of the three saves is played; 0 while none is chosen: nothing is written then
@@ -300,15 +300,16 @@ func _path() -> String:
 
 ## Where the n-th save is. The world of regions, while it is being built, has saves of its own: a run in it never writes a player's farm.
 func slot_path(n: int) -> String:
-	return Save.slot_path(n, rules.qa).replace(".json", "-regions.json") if regions() else Save.slot_path(n, rules.qa)
+	return Save.slot_path(n, rules.qa) if regions() else Save.slot_path(n, rules.qa).replace(".json", "-rings.json")
 
-## DEVELOPMENT (#257): whether this run is in the world of regions. Only a build under test can be asked for it: `-- --world=regions` behind the command,
-## ?world=regions behind the page's address, or a test's own word. A release is always in the world that is published.
+## Whether this run is in the world of regions: the world that is published since 0.1.11 (#264). The world of two rings before it (0.1.0–0.1.10)
+## is still there for a build under test, to compare with and to make old saves in: `-- --world=rings` behind the command, ?world=rings behind the
+## page's address, or a test's own word. It has saves of its own there (…-rings.json). A release is always in the world that is published.
 func regions() -> bool:
 	if world_layout != "":
 		return world_layout == "regions"
 	if _asked_regions < 0:
-		_asked_regions = 1 if may_qa() and ("--world=regions" in OS.get_cmdline_user_args() or (OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(location.search).get('world') === 'regions'")))) else 0
+		_asked_regions = 0 if may_qa() and ("--world=rings" in OS.get_cmdline_user_args() or (OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(location.search).get('world') === 'rings'")))) else 1
 	return _asked_regions == 1
 
 ## QA access to every tool is for builds under test. A release has none, however it is asked.
@@ -339,7 +340,7 @@ func _begin_again() -> void:
 ## A new run, or the saved one.
 func new_game(fresh: bool) -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
-	if regions():                         # DEVELOPMENT (#257): the world of regions, which is being built. What is published is the world of two rings
+	if regions():                         # the world of regions (#257–#264): what is published since 0.1.11
 		data["world"]["layout"] = "regions"
 		data["world_plan"] = JSON.parse_string(FileAccess.get_file_as_string("res://data/world_regions.json"))
 		if world_level:

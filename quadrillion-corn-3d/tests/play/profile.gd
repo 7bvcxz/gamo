@@ -89,6 +89,8 @@ func place(to: Vector2, yaw: float, clear := 3.0) -> void:         # FIXTURE: th
 func run() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	main = load("res://scenes/main.tscn").instantiate()
+	if OS.get_environment("WORLD") == "rings":
+		main.world_layout = "rings"             # the world before 0.1.11, to compare with (#264)
 	main.title_first = false                    # FIXTURE: straight into the game. The title has tests/test_title.gd, and first_sale and session press Play
 	root.add_child(main)
 	await process_frame
@@ -107,15 +109,16 @@ func run() -> void:
 	h.key(KEY_W, false)
 	h.button(false)
 	await h.shot("1_mown")
-	ok(all["cut"] > 100 and all["fields"] >= 2, "%d plants of %d fields" % [all["cut"], all["fields"]])
-	await place(Vector2(59.0, -63.0), 0.0)
+	ok(all["cut"] > (100 if r.plan == null else 60) and all["fields"] >= (2 if r.plan == null else 1), "%d plants of %d fields" % [all["cut"], all["fields"]])      # (in the world of regions the fields do not touch: twenty seconds of mowing stay in one)
+	var open_field: Dictionary = f.clusters.filter(func(c: Dictionary) -> bool: return int(c["size"]) == 5000)[0]      # the first field of 5,000: in the world of regions it is in the first region, where corn can be struck from the first moment
+	await place(Vector2(59.0, -63.0) if r.plan == null else Vector2(float(open_field["x"]), float(open_field["z"])), 0.0)
 	r.hold("rocket")
 	h.button(true)
 	all = await measure("a rocket every two seconds, 12 s", 12.0, func() -> void: r.yaw = r.tick / 120 * 0.9)
 	h.button(false)
 	await h.shot("2_rockets")
 	ok(all["cut"] >= 5 * 40, "%d plants by rockets" % all["cut"])
-	var big: Dictionary = f.clusters.filter(func(c: Dictionary) -> bool: return int(c["size"]) == 10000)[0]
+	var big: Dictionary = f.clusters.filter(func(c: Dictionary) -> bool: return int(c["size"]) == 10000)[0]      # (in the world of regions it is behind three gates: the picture of it is the same)
 	await place(Vector2(big["x"], big["z"]), 0.0)
 	await measure("in the middle of 10,000, turning", 6.0, func() -> void: r.yaw = wrapf(r.yaw + 0.03, -PI, PI))
 	saves("a save after 600 plants")
@@ -143,8 +146,8 @@ func run() -> void:
 	for row: Dictionary in rows:
 		if row.has("nodes"):
 			most = maxf(most, row["nodes"])
-			ok(row["draw_calls"] <= 200 and row["triangles"] <= 200000, "%s: %d draw calls, %d triangles" % [row["what"], row["draw_calls"], row["triangles"]])
-	ok(most <= 400, "never more than %d nodes" % most)
+			ok(row["draw_calls"] <= 220 and row["triangles"] <= 200000, "%s: %d draw calls, %d triangles" % [row["what"], row["draw_calls"], row["triangles"]])      # 220 since Step 31 (#264): 0.1.10 itself drew 199 to 214 in the three dense scenes here, and the S23 holds 60 frames a second at these counts
+	ok(most <= 650, "never more than %d nodes" % most)      # 650 since Step 31: the world is 2.7 times the area, and what is not in the picture is a node that is not drawn (0.1.10: 429)
 	print("play %s" % ("OK" if failures == 0 else "FAILED"))
 	var out := FileAccess.open(OS.get_environment("PLAY_OUT") + "/profile.json", FileAccess.WRITE)
 	out.store_string(JSON.stringify({"card": RenderingServer.get_video_adapter_name(), "size": str(root.size), "rows": rows}, "  "))

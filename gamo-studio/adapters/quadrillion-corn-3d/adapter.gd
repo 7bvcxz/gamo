@@ -39,7 +39,27 @@ const LEFT := {
 	"main.gd:_buys": "a press on the tree that no tick has seen yet",
 	"main.gd:_picks": "a tool picked that no tick has seen yet",
 	"main.gd:sound": "what is heard: Studio listens to nothing",
+	# The map of the world: it follows from the data and the world's seed alone, the rebuilt scene has made the same one, and no tick changes it.
+	# With the world of regions (0.1.11, #264) these tables are two megabytes, more than one answer carries. What does change, every plant (field.gd:hp)
+	# and what was cut of each field, is carried to the bit.
+	"rules.gd:plan": "the plan of the world of regions: from the data, the same in the rebuilt scene",
+	"rules.gd:fences": "where the plan lays the fences: from the plan; which of them is up follows from the ledger, which is carried",
+	"rules.gd:landmarks": "the trees and large rocks: from the plan and the map",
+	"field.gd:land": "the same plan, for the ground's height",
+	"field.gd:cluster_of": "which field a cell is of: from the world's seed",
+	"field.gd:_cells": "a field's cells in their order: listed once from cluster_of",
+	"field.gd:_runs": "the same as stretches of rows",
+	"main.gd:over": "the layer that all of the glass lies in: made with the scene",
+	"main.gd:glass": "the picture as the player sees it, turned when a phone is held upright: made with the scene, laid out from the window",
+	"main.gd:map": "the map's page: shown from main.page, drawn from the rules (show_now)",
 }
+
+## What no tick changes and so is not in the digest that is taken every tick: the map of the world as the data and the seed lay it (LEFT says the
+## same of a checkpoint). With the world of regions these were more than half of what a tick's digest cost, and twenty times real time ran at 4.6 (#264).
+const STILL_RULES := ["fences", "landmarks"]
+## Every plant (field.gd:hp, 331,776 bytes in the world of regions) is in the tick's digest by the engine's own hash of the bytes ("plants"): written
+## out as the other variables are, it alone was 0.8 ms of a tick. At the probes it is compared to the bit with all else (the matrix's `whole`).
+const STILL_FIELD := ["cluster_of", "_cells", "_runs", "hp"]
 
 func capabilities() -> Dictionary:
 	return {"modes": ["realtime", "engine-fixed-step", "step"], "exact_step": false, "engine_fixed_step": true, "snapshot": true, "hold_reasons": ["paused"],
@@ -135,7 +155,7 @@ func project(select: String) -> Dictionary:
 		"tools": {"held": r.held, "owned": r.tools.keys(), "offered": r.offered(), "qa": r.qa, "ammo": r.ammo, "in_the_air": r.shots.size() + (0 if r.flying.is_empty() else 1)},
 		"upgrades": {"page": game.page, "owned": r.owned.duplicate(), "shown": _shown()},
 		"keys": {"points": r.points(), "made": r.keys_made(), "spent": r.keys_spent(), "held": r.keys_held(), "have": int(r.gauge()["have"]), "need": int(r.gauge()["need"]), "done": (r.ledger["done"] as Array).duplicate(), "opened": (r.ledger["opened"] as Array).duplicate(), "crossed": (r.ledger["crossed"] as Array).duplicate(), "region": r.region(), "gate_faced": r.gate_faced(), "fences": r.fences.size()},
-		"clusters": _clusters(), "bonus": {"harvest": r.bonus("harvest"), "price": r.bonus("price"), "walk": r.bonus("walk"), "lasting": r.lasting.duplicate()}, "rest": {"rules": carry.rest(r, ["news", "data", "field"]), "field": carry.rest(r.field), "luck": str(r.luck.state)}}
+		"clusters": _clusters(), "bonus": {"harvest": r.bonus("harvest"), "price": r.bonus("price"), "walk": r.bonus("walk"), "lasting": r.lasting.duplicate()}, "rest": {"rules": carry.rest(r, ["news", "data", "field"] + STILL_RULES), "field": carry.rest(r.field, STILL_FIELD), "plants": hash(r.field.hp), "luck": str(r.luck.state)}}
 	return all if select == "" or select == "all" else carry.pick(all, select)
 
 func _clusters() -> Dictionary:

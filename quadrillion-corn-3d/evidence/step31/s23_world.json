@@ -1,0 +1,96 @@
+{
+ "kind": "REAL PHONE: SM-S911N, Chrome, touches through Chrome's own touch input; scripted thumbs, not a person. FIXTURE save: the key was not earned in this run",
+ "page": {
+  "w": 587,
+  "h": 233,
+  "dpr": 3.6000001430511475,
+  "canvas": [
+   2113,
+   838
+  ],
+  "card": "ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)"
+ },
+ "rows": [
+  {
+   "what": "before the locked gate, standing",
+   "fps": 59.9,
+   "p50_ms": 16.7,
+   "p95_ms": 16.8,
+   "max_ms": 16.8,
+   "longest_at_ms": [
+    [
+     200,
+     16.8
+    ],
+    [
+     234,
+     16.8
+    ],
+    [
+     467,
+     16.8
+    ],
+    [
+     534,
+     16.8
+    ]
+   ],
+   "phone_free_mb": 2346,
+   "sounds_begun": 5
+  },
+  {
+   "what": "in the Hills behind the gate, turning",
+   "fps": 63.3,
+   "p50_ms": 16.7,
+   "p95_ms": 16.8,
+   "max_ms": 25.1,
+   "longest_at_ms": [
+    [
+     142,
+     25.1
+    ],
+    [
+     401,
+     16.8
+    ],
+    [
+     576,
+     16.8
+    ],
+    [
+     951,
+     16.8
+    ]
+   ],
+   "phone_free_mb": 2307,
+   "sounds_begun": 21
+  },
+  {
+   "what": "the map of the whole world open",
+   "fps": 59.9,
+   "p50_ms": 16.7,
+   "p95_ms": 16.8,
+   "max_ms": 16.9,
+   "longest_at_ms": [
+    [
+     84,
+     16.9
+    ],
+    [
+     517,
+     16.8
+    ],
+    [
+     617,
+     16.8
+    ],
+    [
+     801,
+     16.8
+    ]
+   ],
+   "phone_free_mb": 2287,
+   "sounds_begun": 49
+  }
+ ]
+}

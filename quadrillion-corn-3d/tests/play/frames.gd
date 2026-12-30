@@ -12,6 +12,8 @@ func run() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	main = load("res://scenes/main.tscn").instantiate()
 	main.title_first = false                    # FIXTURE: straight into the game. The title has tests/test_title.gd, and first_sale and session press Play
+	if OS.get_environment("WORLD") == "rings":
+		main.world_layout = "rings"             # the world before 0.1.11, to compare the same views with (#264)
 	root.add_child(main)
 	await process_frame
 	var r: RefCounted = main.rules

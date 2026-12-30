@@ -84,7 +84,7 @@ func old() -> void:
 	again.from_save(Save.read(FILE))
 	ok(again.field.hp == r.field.hp and [again.corn, again.cents, again.harvested, again.tick] == [r.corn, r.cents, r.harvested, r.tick], "a save of schema 2 is read whole")
 	Save.write(again.to_save(), FILE)
-	ok(Save._text(FILE + Save.BEFORE) == text and Save._text(FILE).begins_with("{\"schema\":4,"), "and stays beside the first save of schema 4")
+	ok(Save._text(FILE + Save.BEFORE) == text and Save._text(FILE).begins_with("{\"schema\":%d," % Save.SCHEMA), "and stays beside the first save of this build's schema")
 	part("old")
 
 ## Step 15: a save from when ten corn were ten popcorn, and "yield" one more each. Nothing the player had is taken: money, corn, popcorn that is
@@ -167,7 +167,7 @@ func others() -> void:
 	sweep()
 	var r := played()
 	Save.write(r.to_save(), FILE)
-	var later := Save._text(FILE).replace("{\"schema\":4,", "{\"schema\":5,")
+	var later := Save._text(FILE).replace("{\"schema\":%d," % Save.SCHEMA, "{\"schema\":%d," % (Save.SCHEMA + 1))
 	Save.write(r.to_save(), FILE)
 	put(FILE, later)
 	ok(Save.read(FILE).is_empty(), "a save of a newer build is not read, and an older one is not passed off as it")

@@ -47,7 +47,7 @@
     },
     "snapshot": {
       "level": "exact",
-      "reason": "every variable of the rules, of the corn and of main.gd to the bit (carry.gd); the picture is made again from them"
+      "reason": "every variable of the rules, of the corn and of main.gd that a tick can change, to the bit (carry.gd); the picture is made again from them, and the map of the world (the plan, which field a cell is of, the fences and landmarks as laid) from the data and the seed, as the rebuilt scene has already done"
     }
   },
   "clock_domains": [
@@ -173,6 +173,11 @@
     },
     {
       "where": "tests/test_map.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/test_migration.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
@@ -559,6 +564,11 @@
       "where": "src/field.gd:cells_of",
       "class": "rule",
       "note": "A cluster's cells in the order that names them whatever the map"
+    },
+    {
+      "where": "src/field.gd:plants_of",
+      "class": "rule",
+      "note": "The plants of a cluster as they are now, in that same order"
     },
     {
       "where": "src/field.gd:shares",
@@ -2149,6 +2159,11 @@
       "note": "build"
     },
     {
+      "where": "src/view/landmarks.gd:near",
+      "class": "presentation",
+      "note": "The eye is here"
+    },
+    {
       "where": "src/view/map.gd:build",
       "class": "presentation",
       "note": "build"
@@ -2181,7 +2196,12 @@
     {
       "where": "src/view/map.gd:show_tick",
       "class": "presentation",
-      "note": "show tick"
+      "note": "The game goes on behind the map"
+    },
+    {
+      "where": "src/view/map.gd:_state",
+      "class": "presentation",
+      "note": "state"
     },
     {
       "where": "src/view/map.gd:_dots",
@@ -2207,6 +2227,11 @@
       "where": "src/view/map.gd:_draw",
       "class": "presentation",
       "note": "draw"
+    },
+    {
+      "where": "src/view/map.gd:_draw_live",
+      "class": "presentation",
+      "note": "draw live"
     },
     {
       "where": "src/view/map.gd:_peak",

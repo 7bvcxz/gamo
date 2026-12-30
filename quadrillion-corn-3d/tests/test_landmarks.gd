@@ -265,7 +265,21 @@ func in_the_scene() -> void:
 	var faces := func(shape: RefCounted) -> int: return (shape.mesh() as ArrayMesh).get_faces().size() / 3
 	var near: Array = ["oak", "great_oak", "pine", "palm", "boulder"].map(func(k: String) -> int: return faces.call(Marks.call(k, false)))
 	var far: Array = ["oak", "great_oak", "pine", "palm", "boulder"].map(func(k: String) -> int: return faces.call(Marks.call(k, true)))
-	ok(near.max() <= 700 and far.max() <= 140 and near.min() > far.min(), "a landmark is at most %d triangles from near and %d from %d m on (oak, great oak, pine, palm, boulder: %s and %s)" % [near.max(), far.max(), int(Marks.NEAR), near, far])
+	var close := 0
+	v.landmarks._eye = Vector2.INF
+	v.landmarks.near(r.place())
+	for l: Dictionary in r.landmarks:
+		close += int(Vector2(l["x"], l["z"]).distance_to(r.place()) < Marks.NEAR)
+	ok(near.max() <= 700 and far.max() <= 140 and v.landmarks.get_child_count() == 10 and v.landmarks.drawn_near == close and close > 0 and close < 60, "a landmark is at most %d triangles as it is and %d as a trunk and a crown (oak, great oak, pine, palm, boulder: %s, %s); all of them are ten meshes drawn many times, and the %d within %d m of the eye are the ones drawn as they are (%d are)" % [near.max(), far.max(), near, far, close, Marks.NEAR, v.landmarks.drawn_near])
+	var stood: Vector3 = r.pos
+	r.pos = Vector3(-120.0, 0.0, 40.0)
+	v.landmarks.near(r.place())
+	var there := 0
+	for l: Dictionary in r.landmarks:
+		there += int(Vector2(l["x"], l["z"]).distance_to(r.place()) < Marks.NEAR)
+	ok(v.landmarks.drawn_near == there and there > 0, "and after a walk to the hills it is the %d near there (%d are)" % [there, v.landmarks.drawn_near])
+	r.pos = stood
+	v.landmarks.near(r.place())
 	ok(v.water != null and v.water.triangles > 800 and v.water.triangles < 3000 and v.decks > 300, "the water is one mesh of %d triangles, and the bridges have their decks and rails" % (v.water.triangles if v.water != null else 0))
 	main.world_layout = "rings"
 	main.new_game(true)

@@ -9,8 +9,8 @@ const Farm := preload("res://src/view/farm.gd")
 const LONG := 3.2                          # metres of one panel, before it is fitted to its piece
 const SWING := 26                          # ticks the leaves take to open
 const SINKS := 70                          # ticks the upper part takes to go into the ground
-const CHUNK := 16                          # panels in one stretch that is drawn, or not, together
-const NEAR := 64.0                         # metres up to which a stretch is drawn with its pickets
+const CHUNK := 24                          # panels in one stretch that is drawn, or not, together: 77 m. A stretch is near or far by its middle, so it must be shorter than twice NEAR
+const NEAR := 70.0                         # metres up to which a stretch is drawn with its pickets
 const NO := 30                             # ticks the lock shakes when it was tried without a key
 
 var _rules: RefCounted = null
@@ -74,7 +74,11 @@ func build(rules: RefCounted, paint: Material) -> void:
 	var plan: RefCounted = rules.plan
 	var low: float = plan.fence("low_m")
 	var tall: float = plan.fence("tall_m")
-	var meshes := {"low": low_panel(low).mesh(paint), "upper": upper_panel(low, tall).mesh(paint), "far_low": far_low(low).mesh(paint), "far_upper": far_upper(low, tall).mesh(paint)}
+	var whole := low_panel(low)                        # a fence that never goes down (the world's end, two regions with no gate) is one mesh, low part and upper part
+	whole.join(upper_panel(low, tall), Vector3.ZERO)
+	var far_whole := far_low(low)
+	far_whole.join(far_upper(low, tall), Vector3.ZERO)
+	var meshes := {"low": low_panel(low).mesh(paint), "upper": upper_panel(low, tall).mesh(paint), "far_low": far_low(low).mesh(paint), "far_upper": far_upper(low, tall).mesh(paint), "whole": whole.mesh(paint), "far_whole": far_whole.mesh(paint)}
 	_uppers = {}
 	panels = 0
 	chunks = 0
@@ -82,7 +86,7 @@ func build(rules: RefCounted, paint: Material) -> void:
 		if f["opening"]:
 			continue
 		var g := int(f["gate"])
-		if not _uppers.has(g):
+		if g >= 0 and not _uppers.has(g):
 			_uppers[g] = Node3D.new()
 			add_child(_uppers[g])
 		var r: Rect2 = f["rect"]
@@ -92,6 +96,7 @@ func build(rules: RefCounted, paint: Material) -> void:
 		var turn := Basis(Vector3.UP, -PI * 0.5) if along_z else Basis.IDENTITY
 		var n := maxi(1, roundi(long / LONG))
 		var fit := long / (n * LONG)
+		var per := CHUNK if g < 0 else 40                   # the fence of a gate is a few long stretches (each has four meshes to its name); the rest is many of one mesh
 		var some: Array[Transform3D] = []
 		for i in n:                                        # each panel stands on the ground at its own two ends (#261): its posts upright, its rails along the slope
 			var a: Vector3 = from + turn * Vector3(i * LONG * fit, 0, 0)
@@ -99,11 +104,15 @@ func build(rules: RefCounted, paint: Material) -> void:
 			a.y = rules.ground(Vector2(a.x, a.z))
 			b.y = rules.ground(Vector2(b.x, b.z))
 			some.append(Transform3D(Basis((b - a) / LONG, Vector3.UP, turn.z), a))
-			if some.size() == CHUNK or i == n - 1:         # a stretch of fence that is near is drawn whole, one that is far as boards, one behind the eye not at all
-				_many(meshes["low"], some, self, 0.0, NEAR)
-				_many(meshes["far_low"], some, self, NEAR, 0.0)
-				_many(meshes["upper"], some, _uppers[g], 0.0, NEAR)
-				_many(meshes["far_upper"], some, _uppers[g], NEAR, 0.0)
+			if some.size() == per or i == n - 1:           # a stretch of fence that is near is drawn whole, one that is far as boards, one behind the eye not at all
+				if g < 0:
+					_many(meshes["whole"], some, self, 0.0, NEAR)
+					_many(meshes["far_whole"], some, self, NEAR, 0.0)
+				else:
+					_many(meshes["low"], some, self, 0.0, NEAR)
+					_many(meshes["far_low"], some, self, NEAR, 0.0)
+					_many(meshes["upper"], some, _uppers[g], 0.0, NEAR)
+					_many(meshes["far_upper"], some, _uppers[g], NEAR, 0.0)
 				chunks += 1
 				some = []
 		panels += n
@@ -147,7 +156,7 @@ func _gate(g: int, paint: Material, tall: float) -> Dictionary:
 	body.mesh = frame.mesh(paint)
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(body)
-	for face: float in [1.0, -1.0]:
+	for face: float in [1.0, -1.0]:                     # on both faces of the plate
 		var key := Sprite3D.new()
 		key.texture = preload("res://assets/icons/key.svg")
 		key.pixel_size = 0.74 / 128.0
@@ -166,18 +175,16 @@ func _gate(g: int, paint: Material, tall: float) -> Dictionary:
 			leaf.box(Vector3(x, tall * 0.5 + 0.04, 0), Vector3(half / planks - 0.03, tall - 0.12, 0.06), Farm._aged(Farm.WOOD, 1000 + i + int(side) * 7, 0.2))
 		for y: float in [0.32, tall - 0.3]:
 			leaf.box(Vector3(-side * half * 0.5, y, 0.0), Vector3(half, 0.16, 0.11), Farm.BEAM.lightened(0.1))
-		var hinge := Node3D.new()
+		var hinge := MeshInstance3D.new()                  # the leaf is its own hinge: it turns about the post it hangs on
+		hinge.mesh = leaf.mesh(paint)
+		hinge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		hinge.position = Vector3(side * (wide * 0.5 - 0.19), 0, 0)
 		node.add_child(hinge)
-		var shape := MeshInstance3D.new()
-		shape.mesh = leaf.mesh(paint)
-		shape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		hinge.add_child(shape)
 		leaves.append(hinge)
 	var lock := Node3D.new()
 	lock.position = Vector3(0, 1.08, 0)
 	node.add_child(lock)
-	for face: float in [1.0, -1.0]:
+	for face: float in [1.0, -1.0]:                     # before the leaves on both sides
 		var one := Sprite3D.new()
 		one.texture = preload("res://assets/icons/lock.svg")
 		one.pixel_size = 0.82 / 128.0

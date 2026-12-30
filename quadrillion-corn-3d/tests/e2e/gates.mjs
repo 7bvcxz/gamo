@@ -1,12 +1,11 @@
-// Step 26 (#259): the gate and the fence with fingers, in the Web build on a phone-shaped page (emulated: a desktop browser with touch, not a phone),
-// in the world of regions (DEVELOPMENT: ?world=regions, a build under test only).   tests/web.sh gates        tests/web.sh gates nokey
+// Step 26 (#259): the gate and the fence with fingers, in the Web build on a phone-shaped page (emulated: a desktop browser with touch, not a phone).   tests/web.sh gates        tests/web.sh gates nokey
 // FIXTURE: the farm it begins with is made by tests/e2e/gate_save.gd: before the first gate, with one key (or none). Everything after that is touch.
 import { open, judge, num, fingers, glassOf } from './lib.mjs';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 const [folder, out, how] = process.argv.slice(2);
 const { ok, end } = judge();
-const KEY = 'user://quadrillion-corn-3d_slot1-regions.json';
+const KEY = 'user://quadrillion-corn-3d_slot1.json';
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-'));
 const made = spawnSync('godot', ['--headless', '--path', process.cwd(), '--script', 'res://tests/e2e/gate_save.gd', '--', ...(how === 'nokey' ? ['nokey'] : [])],
   { env: { ...process.env, XDG_DATA_HOME: home }, encoding: 'utf8' });      // tests/web.sh runs this in the game's folder
@@ -15,7 +14,7 @@ if (!line) { console.log(made.stdout, made.stderr); throw new Error('the fixture
 const text = fs.readFileSync(line.split('\t')[1], 'utf8');
 fs.rmSync(home, { recursive: true, force: true });
 const size = { width: 844, height: 390 };
-const g = await open(folder, { size, phone: true, scale: 1, query: '?world=regions',
+const g = await open(folder, { size, phone: true, scale: 1, 
   init: `if (!localStorage.getItem(${JSON.stringify(KEY)})) localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(text)});` });
 const cdp = await g.context.newCDPSession(g.page);
 const { unit, W, H, turn } = glassOf(size);

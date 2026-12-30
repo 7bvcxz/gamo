@@ -35,7 +35,7 @@ const REGION_GRASS := [Color("86ab50"), Color("8aad4e"), Color("74ad52"), Color(
 const ROCK := Color("8f8b80")
 const SAND := Color("dcc793")
 const BED := Color("9aa58a")
-const GROUND_CHUNK := 12                  # squares of the ground's lattice along one side of a piece of ground that is drawn, or not, as a whole
+const GROUND_CHUNK := 36                  # squares of the ground's lattice along one side of a piece of ground that is drawn, or not, as a whole
 const GRASS := Color("86ab50")
 const EARTH := Color("7d5b3a")
 const STRAW := Color("e6cb80")
@@ -890,6 +890,8 @@ func show_tick() -> void:
 			_found_at[n["field"]] = int(n["tick"])
 	_seen = _rules.news_count
 	corn.near(_rules.place())
+	if landmarks != null:
+		landmarks.near(_rules.place())
 	corn.refresh()
 	_was = _is
 	_is = _rules.eye()

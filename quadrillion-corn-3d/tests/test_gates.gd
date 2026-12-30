@@ -17,6 +17,7 @@ func regions(change := Callable()) -> RefCounted:
 	return fresh(1, func(d: Dictionary) -> void:
 		d["world"]["layout"] = "regions"
 		d["world_plan"] = plan_data()
+		d["world_plan"]["keys"]["need"] = [2, 3, 3]     # the prices these checks were written with (Step 25): what is asked here is how keys work, not what they cost today
 		if change.is_valid():
 			change.call(d))
 
@@ -445,11 +446,11 @@ func in_the_scene() -> void:
 	await ticks(4)
 	var r: RefCounted = main.rules
 	var f: Node3D = main.view.fences
-	ok(f != null and f.panels > 500 and f.panels < 800 and f._gates.size() == 3 and f._uppers.keys().size() == 4, "the fences stand in the scene: %d panels of 3.2 m, three gates, and the upper parts in four groups (one for each gate's fence, one for those that stay)" % (f.panels if f != null else 0))
+	ok(f != null and f.panels > 500 and f.panels < 800 and f._gates.size() == 3 and f._uppers.keys().size() == 3, "the fences stand in the scene: %d panels of 3.2 m, three gates, and the upper parts of each gate's fence in a group of their own (the fences that stay for ever are one mesh, low and upper part)" % (f.panels if f != null else 0))
 	var faces := func(shape: RefCounted) -> int: return (shape.mesh() as ArrayMesh).get_faces().size() / 3
 	var near: int = faces.call(f.low_panel(0.62)) + faces.call(f.upper_panel(0.62, 1.9))
 	var far: int = faces.call(f.far_low(0.62)) + faces.call(f.far_upper(0.62, 1.9))
-	ok(near <= 170 and far <= 30 and f.chunks >= 30 and f.chunks <= 60, "a panel is %d triangles with its pickets and %d as the boards that are drawn from %d m on; the panels stand in %d stretches, each of which is drawn or not as a whole (before this was so, every picture had all of them: 120,000 triangles)" % [near, far, int(f.NEAR), f.chunks])
+	ok(near <= 170 and far <= 30 and f.chunks >= 20 and f.chunks <= 40 and f.get_child_count() <= 80, "a panel is %d triangles with its pickets and %d as the boards that are drawn from %d m on; the panels stand in %d stretches, each of which is drawn or not as a whole (before this was so, every picture had all of them: 120,000 triangles)" % [near, far, int(f.NEAR), f.chunks])
 	var long := 0.0
 	for piece: Dictionary in r.fences:
 		if not piece["opening"]:
@@ -493,7 +494,7 @@ func in_the_scene() -> void:
 	root.size = Vector2i(1280, 720)
 	main.touch.visible = false
 	await ticks(f.SINKS + 4)
-	ok(f.sunk_part(0) == 1.0 and not (f._uppers[0] as Node3D).visible and (f._uppers[1] as Node3D).visible and (f._uppers[-1] as Node3D).visible and is_equal_approx(r.fence_high[range(r.fences.size()).filter(func(i: int) -> bool: return int(r.fences[i]["gate"]) == 0 and not r.fences[i]["opening"])[0]], 0.62), "%d ticks later only the low part of that fence is drawn, as high as the rules have it; the other fences are whole" % f.SINKS)
+	ok(f.sunk_part(0) == 1.0 and not (f._uppers[0] as Node3D).visible and (f._uppers[1] as Node3D).visible and (f._uppers[2] as Node3D).visible and is_equal_approx(r.fence_high[range(r.fences.size()).filter(func(i: int) -> bool: return int(r.fences[i]["gate"]) == 0 and not r.fences[i]["opening"])[0]], 0.62), "%d ticks later only the low part of that fence is drawn, as high as the rules have it; the other fences are whole" % f.SINKS)
 	await ticks(k.OVER)
 	ok(k.over_box == Rect2(), "and the sign is gone")
 	main.save()

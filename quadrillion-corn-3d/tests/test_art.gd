@@ -81,19 +81,30 @@ func run() -> void:
 	ok(off < 0.002 and sun.basis.z.distance_to(Farm.to_sun()) < 0.001, "the corn's own light and air are those of the world (%.4f off at the most)" % off)
 	var paints: Array = ["paint", "paint_out"].map(func(n: String) -> Array: return Array(FileAccess.get_file_as_string("res://src/view/%s.gdshader" % n).split("\n")).filter(func(l: String) -> bool: return l.begins_with("uniform vec3")).map(func(l: String) -> String: return l.get_slice(";", 0)))
 	ok(paints[0].size() == 2 and paints[0] == paints[1], "what stands outside has the light of the sky and the ground that the rest has")
-	var floors: Array = v.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and n.mesh != null and n.mesh.get_surface_count() == 2 and n.mesh.surface_get_material(0).get_shader_parameter("yard_box") != null)
-	var covers: Array = []
-	for i in 2:
-		var at: PackedVector3Array = floors[0].mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
-		var by: PackedInt32Array = floors[0].mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX]
-		var much := 0.0
-		for k in range(0, by.size(), 3):
-			much += (at[by[k + 1]] - at[by[k]]).cross(at[by[k + 2]] - at[by[k]]).length() * 0.5
-		covers.append(much)
 	var side: float = r.field.grid * r.field.cell
-	var yard: Vector4 = floors[0].mesh.surface_get_material(0).get_shader_parameter("yard_box")
-	ok(floors.size() == 1 and absf(covers[0] + covers[1] - side * side) < 1.0 and absf(covers[1] - yard.z * yard.w * 0.94 * 0.94) < 0.1, "the ground has no hole and lies nowhere twice: %.0f m2 of fields and %.0f of yard" % covers)
-	ok(floors[0].mesh.surface_get_material(1).shader.code.get_slice("#ifdef FIELDS", 0).count("texture(") == 2 and not floors[0].mesh.surface_get_material(1).shader.code.contains("#define FIELDS") and floors[0].mesh.surface_get_material(0).shader.code.contains("#define FIELDS") and FileAccess.get_file_as_string("res://src/view/ground.gdshader").contains("vec2(%.2f), in_yard" % v.YARD_EDGE), "and inside the yard a dot asks two pictures and not four")
+	if r.plan != null:                              # the world of regions (published since 0.1.11): the ground is pieces of terrain. Seen from above they cover the world once, with no hole
+		var pieces: Array = v.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and n.mesh != null and n.mesh.get_surface_count() == 1 and n.mesh.surface_get_material(0) is ShaderMaterial and n.mesh.surface_get_material(0).get_shader_parameter("yard_box") != null)
+		var flat := 0.0
+		for piece: MeshInstance3D in pieces:
+			var at: PackedVector3Array = piece.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var by: PackedInt32Array = piece.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+			for k in range(0, by.size(), 3):
+				flat += absf((at[by[k + 1]] - at[by[k]]).cross(at[by[k + 2]] - at[by[k]]).y) * 0.5
+		ok(pieces.size() == v.ground_pieces and pieces.size() >= 8 and absf(flat - side * side) < 1.0, "the ground has no hole and lies nowhere twice: its %d pieces cover %.0f m2 as seen from above, which is the world" % [pieces.size(), flat])
+		ok((pieces[0] as MeshInstance3D).mesh.surface_get_material(0).shader.code.contains("#define FIELDS"), "and it is drawn with the fields' own ground, yard and all")
+	else:
+		var floors: Array = v.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and n.mesh != null and n.mesh.get_surface_count() == 2 and n.mesh.surface_get_material(0).get_shader_parameter("yard_box") != null)
+		var covers: Array = []
+		for i in 2:
+			var at: PackedVector3Array = floors[0].mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			var by: PackedInt32Array = floors[0].mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX]
+			var much := 0.0
+			for k in range(0, by.size(), 3):
+				much += (at[by[k + 1]] - at[by[k]]).cross(at[by[k + 2]] - at[by[k]]).length() * 0.5
+			covers.append(much)
+		var yard: Vector4 = floors[0].mesh.surface_get_material(0).get_shader_parameter("yard_box")
+		ok(floors.size() == 1 and absf(covers[0] + covers[1] - side * side) < 1.0 and absf(covers[1] - yard.z * yard.w * 0.94 * 0.94) < 0.1, "the ground has no hole and lies nowhere twice: %.0f m2 of fields and %.0f of yard" % covers)
+		ok(floors[0].mesh.surface_get_material(1).shader.code.get_slice("#ifdef FIELDS", 0).count("texture(") == 2 and not floors[0].mesh.surface_get_material(1).shader.code.contains("#define FIELDS") and floors[0].mesh.surface_get_material(0).shader.code.contains("#define FIELDS") and FileAccess.get_file_as_string("res://src/view/ground.gdshader").contains("vec2(%.2f), in_yard" % v.YARD_EDGE), "and inside the yard a dot asks two pictures and not four")
 	var sizes := [triangles(CornView.corn_mesh(null)), triangles(CornView.plain_mesh(null)), triangles(CornView.thin_mesh(null)), triangles(CornView.clump_mesh(null, 0.8)), triangles(CornView.clump_mesh(null, 0.8, true)), triangles(CornView.hedge_mesh(null, 0.8))]
 	ok(sizes[0] <= 120 and sizes[1] <= 24 and sizes[2] <= 8 and sizes[3] <= 12 and sizes[4] <= 4 and sizes[5] <= 2, "a plant is %d triangles before the eye, %d a few steps off and then %d, four of them %d, %d and %d far away" % sizes)
 
@@ -151,7 +162,7 @@ func run() -> void:
 	main.touch.visible = true
 	for size: Vector2i in [Vector2i(585, 1266), Vector2i(1266, 585)]:
 		root.size = size
-		var big: Dictionary = f.clusters.filter(func(c: Dictionary) -> bool: return int(c["size"]) == 10000)[0]
+		var big: Dictionary = f.clusters.filter(func(c: Dictionary) -> bool: return int(c["size"]) == (5000 if r.plan != null else 10000))[0]      # a large field one may be in: in the world of regions the largest of the first region (the one of 10,000 is behind three gates)
 		r.pos = Vector3(big["x"], 0, big["z"])
 		main.show_now()
 		await ticks(3)

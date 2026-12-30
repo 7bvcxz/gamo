@@ -11,6 +11,7 @@ func regions(luck_seed := 1, change := Callable()) -> RefCounted:
 	return fresh(luck_seed, func(d: Dictionary) -> void:
 		d["world"]["layout"] = "regions"
 		d["world_plan"] = plan_data()
+		d["world_plan"]["keys"]["need"] = [2, 3, 3]     # the prices these checks were written with (Step 25): what is asked here is how keys work, not what they cost today
 		if change.is_valid():
 			change.call(d))
 
@@ -60,9 +61,9 @@ func run() -> void:
 func the_plan() -> void:
 	var p := Plan.new()
 	p.read(plan_data(), rows()["world"]["hub"])
-	ok(p.key_needs() == [2, 3, 3] and p.gates.size() == 3, "the plan prices three keys for three gates: 2, 3 and 3 points (DRAFT)")
+	ok(p.key_needs() == [1, 2, 3] and p.gates.size() == 3, "the plan prices three keys for three gates: 1, 2 and 3 points (DRAFT of Step 31; Step 25 began with 2, 3, 3, and the checks below keep those)")
 	ok(["f00", "f01", "f11", "f13"].all(func(id: String) -> bool: return p.key_points(id) == 1), "a field is one point whatever its size: the first of a hundred as the one of ten thousand")
-	ok([p.points_within(0), p.points_within(1), p.points_within(2), p.points_within(3)] == [4, 7, 10, 14], "points that can be had with 0, 1, 2 and 3 gates open: 4, 7, 10, 14: more than the 2, 5 and 8 that are asked, so not every field has to be cut")
+	ok([p.points_within(0), p.points_within(1), p.points_within(2), p.points_within(3)] == [4, 7, 10, 14], "points that can be had with 0, 1, 2 and 3 gates open: 4, 7, 10, 14: more than the 1, 3 and 6 that are asked, so not every field has to be cut")
 	ok(p.problems().is_empty(), "and the plan finds nothing wrong with its keys")
 	var bad := plan_data()
 	bad["keys"]["need"] = [2, 6, 1]                   # 8 points before the second gate, where 7 can be had
@@ -268,7 +269,9 @@ func on_the_glass() -> void:
 	root.add_child(main)
 	await ticks(4)
 	var r: RefCounted = main.rules
+	r.plan.data["keys"]["need"] = [2, 3, 3]          # FIXTURE: the prices of Step 25, which the numbers below were written with
 	var k: Control = main.hud.keys
+	await ticks(2)
 	ok(r.keyed() and k.visible and k.box.size.x > 60.0 and k.held_box == Rect2() and k.state()["have"] == 0 and k.state()["need"] == 2, "a new game in the world of regions: the gauge is on the glass at 0/2, and no key beside it")
 	r.pos = Vector3(float(r.field.clusters[-1]["x"]), 0, float(r.field.clusters[-1]["z"]))      # in the first field: its own bonus is written
 	finish(r, "f00")
@@ -329,6 +332,8 @@ func on_the_glass() -> void:
 	main.new_game(false)
 	await ticks(3)
 	r = main.rules
+	r.plan.data["keys"]["need"] = [2, 3, 3]
+	await ticks(2)
 	ok(r.gate_open("g1") and r.points() == 4 and main.hud.keys.state()["have"] == 2 and not main.hud.keys.showing and main.hud.keys.held_box == Rect2(), "the game saved and read again: the same, and no key is shown as if it had just been made")
 	main.world_layout = "rings"
 	main.new_game(true)

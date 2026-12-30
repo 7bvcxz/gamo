@@ -1,14 +1,17 @@
 extends Node3D
 ## The trees and large rocks of the world of regions (#262), as the rules have them (rules.landmarks): each stands where its solid is, on the
 ## ground there, as large as the list says. Five kinds, each one mesh of this file's own making (shapes.gd: no model or picture from anywhere
-## else), drawn many times: an oak, a great oak, a pine, a palm, a boulder. From NEAR metres on a tree is its trunk and one crown.
+## else), drawn many times: an oak, a great oak, a pine, a palm, a boulder.
 
 const Shapes := preload("res://src/view/shapes.gd")
 const Farm := preload("res://src/view/farm.gd")
-const NEAR := 80.0
+const NEAR := 70.0                         # metres up to which a landmark is drawn as it is
 const BARK := Color("6b4a2e")
 
 var shown: Dictionary = {}                 # kind -> how many stand, for a test
+var _kinds: Dictionary = {}                # kind -> {at: [Transform3D], where: PackedVector2Array, near: MultiMesh, far: MultiMesh}
+var _eye := Vector2.INF
+var drawn_near := 0                        # how many are drawn as they are now, for a test
 var places: Array = []                     # [kind, x, z] of each that is drawn, in the order of the rules' list: for the same test
 
 static func oak(far := false) -> RefCounted:
@@ -82,26 +85,56 @@ static func boulder(far := false) -> RefCounted:
 func build(rules: RefCounted, paint: Material) -> void:
 	shown = {}
 	places = []
-	var by: Dictionary = {}
+	_kinds = {}
 	for l: Dictionary in rules.landmarks:
 		var at := Vector2(l["x"], l["z"])
-		if not by.has(l["kind"]):
-			by[l["kind"]] = []
-		(by[l["kind"]] as Array).append(Transform3D(Basis(Vector3.UP, float(l["turn"])).scaled(Vector3.ONE * float(l["size"])), Vector3(at.x, rules.ground(at) - 0.06, at.y)))
-		places.append([l["kind"], at.x, at.y])
-	for kind: String in by:
-		shown[kind] = (by[kind] as Array).size()
+		var kind: String = l["kind"]
+		if not _kinds.has(kind):
+			_kinds[kind] = {"at": [], "where": PackedVector2Array(), "near": null, "far": null}
+		(_kinds[kind]["at"] as Array).append(Transform3D(Basis(Vector3.UP, float(l["turn"])).scaled(Vector3.ONE * float(l["size"])), Vector3(at.x, rules.ground(at) - 0.06, at.y)))
+		var where: PackedVector2Array = _kinds[kind]["where"]      # (a packed array out of a dictionary is a copy: it is put back)
+		where.append(at)
+		_kinds[kind]["where"] = where
+		places.append([kind, at.x, at.y])
+		shown[kind] = int(shown.get(kind, 0)) + 1
+	# Each kind is two meshes drawn many times: as it is, for those within NEAR metres of the eye, and as a trunk and one crown for the rest.
+	# Which is which is told anew as the eye walks (near()). Ten things to draw in all, and at the first look 5,000 triangles where all of them
+	# whole were 28,000 (#264). (The card's own near-and-far by distance goes by the middle of all that one mesh draws, not by each tree.)
+	for kind: String in _kinds:
 		for far: bool in [false, true]:
-			var shape: RefCounted = call(kind, far)
 			var m := MultiMesh.new()
 			m.transform_format = MultiMesh.TRANSFORM_3D
-			m.mesh = shape.mesh(paint)
-			m.instance_count = (by[kind] as Array).size()
-			for i in m.instance_count:
-				m.set_instance_transform(i, by[kind][i])
+			m.mesh = (call(kind, far) as RefCounted).mesh(paint)
+			m.instance_count = (_kinds[kind]["at"] as Array).size()
+			m.visible_instance_count = 0
 			var node := MultiMeshInstance3D.new()
 			node.multimesh = m
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			node.visibility_range_begin = NEAR if far else 0.0
-			node.visibility_range_end = 0.0 if far else NEAR
+			node.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 80, 800))      # what it draws changes: its box is the world's
 			add_child(node)
+			_kinds[kind]["far" if far else "near"] = m
+	_eye = Vector2.INF
+	near(Vector2(rules.pos.x, rules.pos.z))
+
+## The eye is here: which landmarks are drawn as they are. Told anew every few metres walked.
+func near(eye: Vector2) -> void:
+	if _eye != Vector2.INF and eye.distance_to(_eye) < 3.0:
+		return
+	_eye = eye
+	drawn_near = 0
+	for kind: String in _kinds:
+		var where: PackedVector2Array = _kinds[kind]["where"]
+		var close: MultiMesh = _kinds[kind]["near"]
+		var away: MultiMesh = _kinds[kind]["far"]
+		var a := 0
+		var b := 0
+		for i in where.size():
+			if where[i].distance_to(eye) < NEAR:
+				close.set_instance_transform(a, _kinds[kind]["at"][i])
+				a += 1
+			else:
+				away.set_instance_transform(b, _kinds[kind]["at"][i])
+				b += 1
+		close.visible_instance_count = a
+		away.visible_instance_count = b
+		drawn_near += a

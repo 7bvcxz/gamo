@@ -29,8 +29,8 @@
     "reach_m": 2.6
   },
   "keys": {
-    "note": "Step 25 (#258), a DRAFT. A field that is wholly cut is a point, whatever its size; the first field of a hundred too. `need` is the points for one more key, gate by gate: the first key after two fields, the second after three more, the third after three more. A field named in `none` gives no point; one in `points` gives that many.",
-    "need": [2, 3, 3],
+    "note": "Step 25 (#258), a DRAFT. A field that is wholly cut is a point, whatever its size; the first field of a hundred too. `need` is the points for one more key, gate by gate: the first key after one field (the first field of a hundred is enough), the second after two more, the third after three more (Step 31, #264: with 2, 3, 3 the first key took 10 to 27 minutes and nobody had the second in half an hour). A field named in `none` gives no point; one in `points` gives that many.",
+    "need": [1, 2, 3],
     "each": 1,
     "points": {},
     "none": []

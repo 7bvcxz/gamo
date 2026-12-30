@@ -26,6 +26,8 @@ var _icons: Dictionary = {}
 var _font: Font = ThemeDB.fallback_font
 var _close: Button = null
 var box := Rect2()                         # where the world lies on the glass, for a test
+var _live: Control = null                  # what moves on the map: the player's mark and the ring about the next gate. It alone is drawn anew every tick (#264)
+var _shown := 0                            # a mark of all else that the map shows, as it was last drawn
 var drawn_ms := 0                          # what the first drawing of the dots took, for the profile
 
 func build() -> void:
@@ -34,6 +36,11 @@ func build() -> void:
 	visible = false
 	for id: String in ["lock", "key", "unknown", "home", "machine", "coin", "quick", "feet"]:
 		_icons[id] = load("res://assets/icons/%s.svg" % id)
+	_live = Control.new()
+	_live.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_live.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_live.draw.connect(_draw_live)
+	add_child(_live)
 	_close = Button.new()
 	_close.icon = load("res://assets/icons/close.svg")
 	_close.expand_icon = true
@@ -86,9 +93,18 @@ func open() -> void:
 	visible = true
 	queue_redraw()
 
+## The game goes on behind the map. The player's mark breathes every tick; the map itself (some three hundred strokes: on a phone 60 ms of a
+## frame when they were all drawn anew every tick, 12 frames a second, #264) only when something that it shows is another.
 func show_tick() -> void:
-	if visible:
-		queue_redraw()                             # the player's mark breathes, and the game goes on behind the map
+	if not visible:
+		return
+	_live.queue_redraw()
+	if _rules.tick % 20 == 0 and _state() != _shown:
+		_dots()
+		queue_redraw()
+
+func _state() -> int:
+	return hash([fields(), gates().map(func(g: Dictionary) -> Array: return [g["state"], g["next"]]), _rules.gauge(), _rules.keys_held()])
 
 ## The dots: one for every cell of the world. All of them the first time; after that only the fields in which something was cut since.
 func _dots() -> void:
@@ -160,6 +176,7 @@ func player() -> Dictionary:
 func _draw() -> void:
 	if _plan == null or _picture == null:
 		return
+	_shown = _state()
 	var each := box.size.x / _cells.x
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.08, 0.06, 0.72))
 	var paper := StyleBoxFlat.new()
@@ -254,8 +271,6 @@ func _draw() -> void:
 	# the gates: a lock, an open gate, or a gate that was passed
 	for g: Dictionary in gates():
 		var at: Vector2 = g["at"]
-		if g["next"]:
-			draw_arc(at, 17.0 + 4.0 * sin(_rules.tick * 0.12), 0.0, TAU, 32, Color("ffcf3f"), 3.5, true)
 		draw_circle(at, 13.0, Color(0, 0, 0, 0.3))
 		match String(g["state"]):
 			"locked":
@@ -267,16 +282,6 @@ func _draw() -> void:
 			_:
 				draw_circle(at, 12.0, Color("3a8a3a"))
 				draw_polyline(PackedVector2Array([at + Vector2(-6, 0), at + Vector2(-2, 5), at + Vector2(7, -5)]), Color.WHITE, 3.0, true)
-	# the player: where they are and which way they look
-	var me := player()
-	var way: Vector2 = me["way"]
-	var here: Vector2 = me["at"]
-	var beat := 1.0 + 0.12 * sin(_rules.tick * 0.14)
-	draw_circle(here, 15.0 * beat, Color(1, 1, 1, 0.35))
-	var side := Vector2(-way.y, way.x)
-	var mark := PackedVector2Array([here + way * 15.0, here - way * 9.0 + side * 9.5, here - way * 4.0, here - way * 9.0 - side * 9.5])
-	draw_colored_polygon(mark, Color("ff5a36"))
-	draw_polyline(PackedVector2Array([mark[0], mark[1], mark[2], mark[3], mark[0]]), Color.WHITE, 2.5, true)
 	# the keys: how far the next one is, and those in the pocket
 	var gauge: Dictionary = _rules.gauge()
 	var x := box.position.x - 6.0
@@ -292,6 +297,23 @@ func _draw() -> void:
 		x += 70.0
 	if _rules.keys_held() > 0:
 		draw_string(_font, Vector2(x + 8.0, 52.0), "x%d" % _rules.keys_held(), HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("ffd23f"))
+
+func _draw_live() -> void:
+	if _plan == null or _picture == null:
+		return
+	for g: Dictionary in gates():                       # the gate that the key in the pocket opens: a ring that breathes
+		if g["next"]:
+			_live.draw_arc(g["at"], 17.0 + 4.0 * sin(_rules.tick * 0.12), 0.0, TAU, 32, Color("ffcf3f"), 3.5, true)
+	# the player: where they are and which way they look
+	var me := player()
+	var way: Vector2 = me["way"]
+	var here: Vector2 = me["at"]
+	var beat := 1.0 + 0.12 * sin(_rules.tick * 0.14)
+	_live.draw_circle(here, 15.0 * beat, Color(1, 1, 1, 0.35))
+	var side := Vector2(-way.y, way.x)
+	var mark := PackedVector2Array([here + way * 15.0, here - way * 9.0 + side * 9.5, here - way * 4.0, here - way * 9.0 - side * 9.5])
+	_live.draw_colored_polygon(mark, Color("ff5a36"))
+	_live.draw_polyline(PackedVector2Array([mark[0], mark[1], mark[2], mark[3], mark[0]]), Color.WHITE, 2.5, true)
 
 func _peak(at: Vector2, wide: float, high: float) -> void:
 	draw_colored_polygon(PackedVector2Array([at + Vector2(-wide * 0.5, high * 0.4), at + Vector2(0, -high * 0.6), at + Vector2(wide * 0.5, high * 0.4)]), Color("8f8b80"))

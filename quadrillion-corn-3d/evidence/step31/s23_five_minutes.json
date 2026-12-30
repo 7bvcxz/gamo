@@ -1,0 +1,209 @@
+{
+ "kind": "REAL PHONE: SM-S911N, Android 15, Chrome, touches through Chrome's own touch input; scripted thumbs, not a person",
+ "page": {
+  "w": 587,
+  "h": 233,
+  "dpr": 3.6000001430511475,
+  "canvas": [
+   2113,
+   838
+  ],
+  "card": "ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)"
+ },
+ "first_ms": 13236,
+ "frames": {
+  "frames": 17855,
+  "fps": 59.1,
+  "p50_ms": 16.7,
+  "p95_ms": 16.8,
+  "p99_ms": 25.2,
+  "max_ms": 66.8,
+  "over_34_ms": 2,
+  "over_100_ms": 0
+ },
+ "firsts_game_s": {
+  "blow": 1.3,
+  "corn": 3.4,
+  "ten corn": 31.8,
+  "popcorn": 103.9,
+  "sale": 116.3,
+  "hand": 120.2,
+  "rocket": 139.2,
+  "large harvest": 163.3
+ },
+ "marks": [
+  {
+   "wall_s": 30,
+   "game_s": 30,
+   "harvested": 9,
+   "made": 0,
+   "sold": 0,
+   "dollars": 0,
+   "corn_waiting": 9,
+   "popcorn_unsold": 0,
+   "tools": [],
+   "held": "hand",
+   "guide": 2
+  },
+  {
+   "wall_s": 60,
+   "game_s": 60,
+   "harvested": 10,
+   "made": 0,
+   "sold": 0,
+   "dollars": 0,
+   "corn_waiting": 10,
+   "popcorn_unsold": 0,
+   "tools": [],
+   "held": "hand",
+   "guide": 3
+  },
+  {
+   "wall_s": 90,
+   "game_s": 90,
+   "harvested": 10,
+   "made": 0,
+   "sold": 0,
+   "dollars": 0,
+   "corn_waiting": 10,
+   "popcorn_unsold": 0,
+   "tools": [],
+   "held": "hand",
+   "guide": 3
+  },
+  {
+   "wall_s": 120,
+   "game_s": 120,
+   "harvested": 10,
+   "made": 1,
+   "sold": 1,
+   "dollars": 5,
+   "corn_waiting": 0,
+   "popcorn_unsold": 0,
+   "tools": [],
+   "held": "hand",
+   "guide": 6
+  },
+  {
+   "wall_s": 150,
+   "game_s": 150,
+   "harvested": 57,
+   "made": 1,
+   "sold": 1,
+   "dollars": 5,
+   "corn_waiting": 47,
+   "popcorn_unsold": 0,
+   "tools": [
+    "rocket"
+   ],
+   "held": "rocket",
+   "guide": 6
+  },
+  {
+   "wall_s": 180,
+   "game_s": 180,
+   "harvested": 57,
+   "made": 3,
+   "sold": 1,
+   "dollars": 5,
+   "corn_waiting": 17,
+   "popcorn_unsold": 2,
+   "tools": [
+    "rocket"
+   ],
+   "held": "rocket",
+   "guide": 6
+  },
+  {
+   "wall_s": 210,
+   "game_s": 210,
+   "harvested": 109,
+   "made": 5,
+   "sold": 4,
+   "dollars": 35,
+   "corn_waiting": 59,
+   "popcorn_unsold": 1,
+   "tools": [
+    "rocket"
+   ],
+   "held": "rocket",
+   "guide": 6
+  },
+  {
+   "wall_s": 240,
+   "game_s": 240,
+   "harvested": 109,
+   "made": 9,
+   "sold": 4,
+   "dollars": 35,
+   "corn_waiting": 9,
+   "popcorn_unsold": 5,
+   "tools": [
+    "rocket"
+   ],
+   "held": "rocket",
+   "guide": 6
+  },
+  {
+   "wall_s": 271,
+   "game_s": 271,
+   "harvested": 109,
+   "made": 10,
+   "sold": 9,
+   "dollars": 85,
+   "corn_waiting": 9,
+   "popcorn_unsold": 1,
+   "tools": [
+    "rocket"
+   ],
+   "held": "rocket",
+   "guide": 6
+  },
+  {
+   "wall_s": 301,
+   "game_s": 301,
+   "harvested": 109,
+   "made": 10,
+   "sold": 9,
+   "dollars": 85,
+   "corn_waiting": 9,
+   "popcorn_unsold": 1,
+   "tools": [
+    "rocket"
+   ],
+   "held": "rocket",
+   "guide": 6
+  },
+  {
+   "wall_s": 301,
+   "game_s": 301,
+   "harvested": 109,
+   "made": 10,
+   "sold": 9,
+   "dollars": 85,
+   "corn_waiting": 9,
+   "popcorn_unsold": 1,
+   "tools": [
+    "rocket"
+   ],
+   "held": "rocket",
+   "guide": 6
+  }
+ ],
+ "rounds": 2,
+ "radians_per_unit": 0.00421,
+ "end": {
+  "harvested": 109,
+  "made": 10,
+  "sold": 9,
+  "dollars": 85,
+  "corn_waiting": 9,
+  "popcorn_unsold": 1,
+  "tools": [
+   "rocket"
+  ],
+  "yaw": 0,
+  "game_s": 302,
+  "wall_s": 302
+ }
+}

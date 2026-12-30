@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 const [folder, out] = process.argv.slice(2);
 const { ok, end } = judge();
-const KEY = 'user://quadrillion-corn-3d_slot1-regions.json';
+const KEY = 'user://quadrillion-corn-3d_slot1.json';
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'map-'));
 const made = spawnSync('godot', ['--headless', '--path', process.cwd(), '--script', 'res://tests/e2e/gate_save.gd'], { env: { ...process.env, XDG_DATA_HOME: home }, encoding: 'utf8' });
 const line = (made.stdout ?? '').split('\n').find((l) => l.startsWith('FIXTURE\t'));
@@ -14,7 +14,7 @@ if (!line) { console.log(made.stdout, made.stderr); throw new Error('the fixture
 const text = fs.readFileSync(line.split('\t')[1], 'utf8');
 fs.rmSync(home, { recursive: true, force: true });
 for (const size of [{ width: 844, height: 390 }, { width: 1024, height: 768 }]) {
-  const g = await open(folder, { size, phone: true, scale: 1, query: '?world=regions',
+  const g = await open(folder, { size, phone: true, scale: 1, 
     init: `if (!localStorage.getItem(${JSON.stringify(KEY)})) localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(text)});` });
   const cdp = await g.context.newCDPSession(g.page);
   const { unit, W, H, turn } = glassOf(size);
