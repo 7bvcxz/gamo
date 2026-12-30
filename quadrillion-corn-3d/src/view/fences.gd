@@ -93,8 +93,12 @@ func build(rules: RefCounted, paint: Material) -> void:
 		var n := maxi(1, roundi(long / LONG))
 		var fit := long / (n * LONG)
 		var some: Array[Transform3D] = []
-		for i in n:
-			some.append(Transform3D(turn * Basis.from_scale(Vector3(fit, 1, 1)), from + turn * Vector3(i * LONG * fit, 0, 0)))
+		for i in n:                                        # each panel stands on the ground at its own two ends (#261): its posts upright, its rails along the slope
+			var a: Vector3 = from + turn * Vector3(i * LONG * fit, 0, 0)
+			var b: Vector3 = from + turn * Vector3((i + 1) * LONG * fit, 0, 0)
+			a.y = rules.ground(Vector2(a.x, a.z))
+			b.y = rules.ground(Vector2(b.x, b.z))
+			some.append(Transform3D(Basis((b - a) / LONG, Vector3.UP, turn.z), a))
 			if some.size() == CHUNK or i == n - 1:         # a stretch of fence that is near is drawn whole, one that is far as boards, one behind the eye not at all
 				_many(meshes["low"], some, self, 0.0, NEAR)
 				_many(meshes["far_low"], some, self, NEAR, 0.0)

@@ -10,7 +10,7 @@
 |---|---|---|---|
 | `motorio` | 개발 중. 공개 빌드는 1.0.45, 소스는 1.0.47(결함 수정, 배포 전) | 소유자의 결정 `gamo-33`(공개 페이지의 디버그 키)·`gamo-32`(옛 세이브의 옆·앞 먹이기). 정해졌는지는 HeyDive에서 본다 | `RELEASES.md`, `TODO.md`, `design/PROGRESS.md` |
 | `quadrillion-corn` | 0.1.14 공개. 시작부터 끝까지 플레이할 수 있다 | 최종 이름, 실제 폰, 사람의 플레이 | `PROGRESS.md`, `ABOUT.md` |
-| `quadrillion-corn-3d` | 0.1.10 공개(체험판: 도구는 그냥 집는다. 첫 판의 여섯 가지 안내. 제목의 메뉴와 세이브 셋. 폰은 늘 가로). 1인칭 3D. Step 27(#260)까지 마쳤다. 큰 구역의 세계(Step 24–31)는 만드는 중이고 개발 스위치 뒤에 있다 | 결정 `gamo-44`·`gamo-45`·`gamo-46` | `PROGRESS.md`, `RELEASE.md` |
+| `quadrillion-corn-3d` | 0.1.10 공개(체험판: 도구는 그냥 집는다. 첫 판의 여섯 가지 안내. 제목의 메뉴와 세이브 셋. 폰은 늘 가로). 1인칭 3D. Step 28(#261)까지 마쳤다. 큰 구역의 세계(Step 24–31)는 만드는 중이고 개발 스위치 뒤에 있다 | 결정 `gamo-44`·`gamo-45`·`gamo-46` | `PROGRESS.md`, `RELEASE.md` |
 | `popcorn-glory` | 0.48.1 공개. 출시 후보 | 소유자의 Go/No-Go(`OWNER_REVIEW.md`) | `PROGRESS.md` |
 | `windup` | 0.12.1 공개. 후보 C | 사람 플레이테스트, 확장 여부(`design/RELEASE_CANDIDATE.md`) | `PROGRESS.md` |
 | `momonium` | 본 게임은 0.85.0에서 멈춤. Fun Lab(`experiments/`)의 C+·E+가 마지막 작업 | 소유자의 트랙 점수(`experiments/TRACKS.md`) | `PROGRESS.md` |
@@ -22,7 +22,7 @@
 
 - **GAMO Studio**(`gamo-studio/`): 로드맵 Step 00–36을 2026-12-26에 모두 닫았다. 기록은 `gamo-studio/Progress.md`, 게임별 적용은 `gamo-studio/architecture/ADOPTION.md`. 게임 폴더의 파일을 바꾸면(`game.toml`과 `ABOUT.md` 말고) 그 게임의 어댑터를 다시 확인해야 한다: 커밋한 뒤 `gstudio adapter.conformance`, `adapter.conform`.
 - **글·결정·게임 정보**는 HeyDive에서 읽고 정한다(아래 두 절).
-- **열린 GitHub 이슈**: #261–#264(quadrillion-corn-3d Step 28–31).
+- **열린 GitHub 이슈**: #262–#264(quadrillion-corn-3d Step 29–31).
 - **남은 일**: 소유자가 정하면 `docs/`의 옛 사이트 쪽과 `web/vercel.json`을 지운다.
 
 ## 정리 (2026-12-28)

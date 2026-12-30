@@ -28,6 +28,11 @@ var regions: Array = []                    # as in the data, in the data's order
 var gates: Array = []
 var region_of := PackedByteArray()         # by cell of the field's table: 0 outside the world, else the region's place plus one
 var ground := PackedByteArray()            # by cell: one of the kinds above
+var lattice := 4                           # cells between two corners at which the ground has a height of its own (#261)
+var rows := 0                              # corners along one side of the world
+var high := PackedFloat32Array()           # the height at each of them, in metres; empty where the plan has no terrain: flat ground
+var flat := true                           # no corner is anywhere but at 0
+static var _made: Dictionary = {}          # a plan's terrain -> its heights: worked out once in a run of the game, whoever asks
 var _place: Dictionary = {}                # a region's id -> its place in `regions`
 var _gate_at: Dictionary = {}              # a crossing "a>b" of two cells of the table -> the gate's place in `gates`
 
@@ -60,6 +65,7 @@ func read(plan: Dictionary, hub: Dictionary = {}) -> void:
 		for r: Dictionary in plan["reserved"]:
 			if r["kind"] == kind:
 				_fill(ground, r["rect"], NAMES.find(kind))
+	_raise()
 	_gate_at = {}
 	for g in gates.size():
 		var gate: Dictionary = gates[g]
@@ -126,6 +132,171 @@ func gate_place(g: Dictionary) -> Dictionary:
 	else:
 		inward = Vector2(0, -1) if int(from[1]) == int(g["at"]) else Vector2(0, 1)
 	return {"at": here, "through": inward, "wide_m": (float(g["after"]) - float(g["first"])) * cell}
+
+# ---- the ground's height (#261) -----------------------------------------------------------------------------------------------------
+# The ground is a surface of flat triangles over a lattice of corners, every `lattice`-th corner of a cell. The rules ask this file how high the
+# ground is, and the picture is made of the same triangles: nobody's feet are above or below what is drawn. The heights are worked out from the
+# plan's `terrain` with sums, products and square roots only, and rounded to 1/1024 m, so they are the same in a browser and on a desk.
+
+const GROUND := {"lattice": 4, "step_m": 0.45, "snap_m": 0.3, "walk_slope": 0.62, "plant_slope": 0.5, "bridge_m": 0.0}
+
+## A number of the ground.
+func ground_is(key: String) -> float:
+	return float((data.get("ground", {}) as Dictionary).get(key, GROUND[key]))
+
+## 0 at 0 and below, 1 at 1 and above, and smooth between: 3t² - 2t³.
+static func smooth(t: float) -> float:
+	t = clampf(t, 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
+
+func _raise() -> void:
+	lattice = maxi(1, int(ground_is("lattice")))
+	rows = grid / lattice + 1
+	var terrain: Array = data.get("terrain", [])
+	var key := "%d %d %s" % [grid, lattice, JSON.stringify(terrain)]
+	if not _made.has(key):
+		var out := PackedFloat32Array()
+		out.resize(rows * rows)
+		var any := false
+		for j in rows:
+			for i in rows:
+				var h := _height_of(terrain, -half + i * lattice, -half + j * lattice)
+				out[j * rows + i] = roundf(h * 1024.0) / 1024.0
+				any = any or out[j * rows + i] != 0.0
+		_made[key] = [out, not any]
+	high = _made[key][0]
+	flat = _made[key][1]
+
+## The height of a corner of the lattice, at a column and a row of cells, from every piece of the terrain.
+func _height_of(terrain: Array, col: int, row: int) -> float:
+	var h := 0.0
+	for t: Dictionary in terrain:
+		match String(t["kind"]):
+			"hill":
+				var dx := float(col - int(t["at"][0]))
+				var dz := float(row - int(t["at"][1]))
+				h += float(t["height_m"]) * smooth(1.0 - sqrt(dx * dx + dz * dz) / float(t["radius"]))
+			"ridge":                                   # a wall along x: up from both long sides, down to nothing at both ends, and cut down to a floor at the pass
+				var r: Array = t["rect"]
+				if col < int(r[0]) or col > int(r[2]) or row < int(r[1]) or row > int(r[3]):
+					continue
+				var deep := float(int(r[3]) - int(r[1])) * 0.5
+				var across := smooth(1.0 - absf(float(row) - (float(r[1]) + deep)) / deep)
+				var ends := smooth(float(mini(col - int(r[0]), int(r[2]) - col)) / float(t["ends"]))
+				var jag := 0.8 + 0.2 * smooth(absf(fmod(float(col - int(r[0])), 48.0) / 24.0 - 1.0))      # its top goes up and down a little
+				var top := float(t["height_m"]) * jag * ends
+				if col >= int(t["pass"][0]) and col <= int(t["pass"][1]):
+					top = float(t["pass_m"])
+				h += top * across
+			"outcrop":                                 # rock that stands up out of the ground: its edge is the ground's own height
+				var r: Array = t["rect"]
+				if col > int(r[0]) and col < int(r[2]) and row > int(r[1]) and row < int(r[3]):
+					h += float(t["height_m"])
+			"shore":                                   # down towards +x: first to the water's edge, then on under it
+				var r: Array = t["rect"]
+				if col >= int(r[0]) and row >= int(r[1]) and row <= int(r[3]):
+					h += float(t["height_m"]) * smooth(float(col - int(r[0])) / float(t["run"])) + float(t["deep_m"]) * smooth(float(col - int(r[0]) - int(t["run"])) / float(t["deep_run"]))
+			"bed":                                     # the floor of water: every corner in it lies that deep, and its banks are the lattice's own next step
+				var r: Array = t["rect"]
+				if col >= int(r[0]) and col <= int(r[2]) and row >= int(r[1]) and row <= int(r[3]):
+					h = minf(h, 0.0) + float(t["height_m"])
+	return maxf(h, -3.0)
+
+## How high the ground itself is at a place, in metres: on the triangle that is drawn there.
+func height(p: Vector2) -> float:
+	if flat:
+		return 0.0
+	var step := cell * lattice
+	var gx := clampf(p.x / step + float(rows - 1) * 0.5, 0.0, float(rows - 1) - 0.0001)
+	var gz := clampf(p.y / step + float(rows - 1) * 0.5, 0.0, float(rows - 1) - 0.0001)
+	var at := int(gz) * rows + int(gx)
+	var fx := gx - floorf(gx)
+	var fz := gz - floorf(gz)
+	if fx + fz <= 1.0:
+		return high[at] + (high[at + 1] - high[at]) * fx + (high[at + rows] - high[at]) * fz
+	return high[at + rows + 1] + (high[at + rows] - high[at + rows + 1]) * (1.0 - fx) + (high[at + 1] - high[at + rows + 1]) * (1.0 - fz)
+
+## What one stands on at a place: the ground, or a bridge's deck over it.
+func floor_at(p: Vector2) -> float:
+	if flat:
+		return 0.0
+	var c := id(floori(p.x / cell), floori(p.y / cell))
+	return ground_is("bridge_m") if c >= 0 and c < ground.size() and ground[c] == BRIDGE else height(p)
+
+## How the ground rises at a place: metres up for a metre along x, and for a metre along z, on the triangle there.
+func rise(p: Vector2) -> Vector2:
+	if flat:
+		return Vector2.ZERO
+	var step := cell * lattice
+	var gx := clampf(p.x / step + float(rows - 1) * 0.5, 0.0, float(rows - 1) - 0.0001)
+	var gz := clampf(p.y / step + float(rows - 1) * 0.5, 0.0, float(rows - 1) - 0.0001)
+	var at := int(gz) * rows + int(gx)
+	if gx - floorf(gx) + gz - floorf(gz) <= 1.0:
+		return Vector2(high[at + 1] - high[at], high[at + rows] - high[at]) / step
+	return Vector2(high[at + rows + 1] - high[at + rows], high[at + rows + 1] - high[at + 1]) / step
+
+## How steep the ground is at a place: its rise over its run.
+func slope(p: Vector2) -> float:
+	return rise(p).length()
+
+## The way that is up from the ground at a place: a unit.
+func normal(p: Vector2) -> Vector3:
+	var r := rise(p)
+	return Vector3(-r.x, 1.0, -r.y).normalized()
+
+## What is wrong with the ground: where it should be level and is not, where one may walk or plant and it is too steep, a gate on a slope.
+func _ground_problems() -> Array[String]:
+	var out: Array[String] = []
+	if flat:
+		return out
+	for t: Dictionary in data.get("terrain", []):
+		if t["kind"] == "flat":
+			var r: Array = t["rect"]
+			for j in rows:
+				for i in rows:
+					var col := -half + i * lattice
+					var row := -half + j * lattice
+					if col >= int(r[0]) and col <= int(r[2]) and row >= int(r[1]) and row <= int(r[3]) and high[j * rows + i] != 0.0:
+						out.append("the ground of %s is not level at the corner %d, %d: %.3f m" % [t["id"], col, row, high[j * rows + i]])
+						break
+	var walk := ground_is("walk_slope")
+	var plant := ground_is("plant_slope")
+	var step := cell * lattice
+	var steep_walk := 0
+	var steep_plant := 0
+	for j in rows - 1:
+		for i in rows - 1:
+			var at := j * rows + i
+			var first := Vector2(high[at + 1] - high[at], high[at + rows] - high[at]).length() / step
+			var second := Vector2(high[at + rows + 1] - high[at + rows], high[at + rows + 1] - high[at + 1]).length() / step
+			if maxf(first, second) <= plant:
+				continue
+			for dz in lattice:                                 # a square that is steep: no cell of its steep half may be walked on, or planted
+				for dx in lattice:
+					var c := id(-half + i * lattice + dx, -half + j * lattice + dz)
+					var here := first if dx + dz + 1 <= lattice else second
+					if region_of[c] == 0 or ground[c] == BRIDGE:
+						continue
+					if here > walk and WALKS[ground[c]]:
+						steep_walk += 1
+					if here > plant and ground[c] == OPEN:
+						steep_plant += 1
+	if steep_walk > 0:
+		out.append("%d cells that may be walked on lie on ground steeper than %.2f" % [steep_walk, walk])
+	if steep_plant > 0:
+		out.append("%d cells that may be planted lie on ground steeper than %.2f" % [steep_plant, plant])
+	for g: Dictionary in gates:
+		var where := gate_place(g)
+		for far: float in [-4.0, 0.0, 4.0]:
+			for side: float in [-2.0, 0.0, 2.0]:
+				var p: Vector2 = (where["at"] as Vector2) + (where["through"] as Vector2) * far + Vector2(-(where["through"] as Vector2).y, (where["through"] as Vector2).x) * side
+				if height(p) != 0.0:
+					out.append("gate %s does not stand on level ground" % g["id"])
+	return out
+
+## One number for the heights: two plans with the same number have the same ground.
+func ground_mark() -> int:
+	return hash(high) if not flat else 0
 
 # ---- fences (#259): what stands on every boundary ------------------------------------------------------------------------------------
 
@@ -317,6 +488,7 @@ func problems() -> Array[String]:
 			needed += needs[i]
 			if points_within(i) < needed:
 				out.append("the keys: gate %s wants %d points in all, and only %d can be had before it" % [gates[i]["id"], needed, points_within(i)])
+	out.append_array(_ground_problems())
 	if data.has("plants") and total != int(data["plants"]):
 		out.append("the clusters have %d plants, and not %d" % [total, int(data["plants"])])
 	return out

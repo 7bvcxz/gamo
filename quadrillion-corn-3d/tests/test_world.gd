@@ -7,7 +7,7 @@ extends "res://tests/kit.gd"
 const Plan := preload("res://src/world_plan.gd")
 const Field := preload("res://src/field.gd")
 const REGIONS_MAP := 2975393486            # the corn of the plan regions-1: which cell is which field's. It changes when the plan or the generator does, and then on purpose
-const REGIONS_PLAN := 2389989935           # and the plan itself: regions, ground, fields, gates, seed
+const REGIONS_PLAN := 516716170            # and the plan itself: regions, ground, fields, gates, seed
 const RINGS_MARK := 2069411872             # the published world: tests/test_field.gd has the same number
 
 func plan_data() -> Dictionary:

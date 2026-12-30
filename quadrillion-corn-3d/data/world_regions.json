@@ -70,24 +70,36 @@
     { "id": "grove", "region": "homestead", "kind": "trees", "rect": [92, 32, 136, 76] },
     { "id": "old_oak", "region": "homestead", "kind": "trees", "rect": [-50, -64, -40, -54] },
     { "id": "hilltop_tree", "region": "hills", "kind": "trees", "rect": [-212, 62, -200, 74] },
-    { "id": "ridge_west", "region": "ridge", "kind": "rock", "rect": [-256, -214, -160, -186] },
-    { "id": "ridge_east", "region": "ridge", "kind": "rock", "rect": [-156, -214, -64, -186] },
+    { "id": "ridge_west", "region": "ridge", "kind": "rock", "rect": [-260, -214, -160, -186] },
+    { "id": "ridge_east", "region": "ridge", "kind": "rock", "rect": [-156, -214, -60, -186] },
     { "id": "boulders", "region": "ridge", "kind": "rock", "rect": [-100, -168, -88, -156] },
     { "id": "sea_east", "region": "coast", "kind": "water", "rect": [156, -280, 180, -80] },
     { "id": "sea_north", "region": "coast", "kind": "water", "rect": [-60, -280, 156, -264] },
     { "id": "creek", "region": "coast", "kind": "water", "rect": [10, -264, 16, -80] },
-    { "id": "bridge_south", "region": "coast", "kind": "bridge", "rect": [10, -92, 16, -88] },
-    { "id": "bridge_north", "region": "coast", "kind": "bridge", "rect": [10, -204, 16, -200] },
+    { "id": "bridge_south", "region": "coast", "kind": "bridge", "rect": [8, -92, 20, -88] },
+    { "id": "bridge_north", "region": "coast", "kind": "bridge", "rect": [8, -204, 20, -200] },
     { "id": "beach", "region": "coast", "kind": "sand", "rect": [146, -264, 156, -80] }
   ],
+  "ground": {
+    "note": "Step 28 (#261), a DRAFT. The ground has a height at every `lattice`-th cell corner, worked out from `terrain` below with nothing but sums, products and square roots, and rounded to 1/1024 m: the same on every machine. Between those corners it is flat triangles (cut from the corner at +x to the one at +z): the rules stand on exactly the triangles that are drawn. `step_m`: no step up higher than this is walked. `snap_m`: ground that falls away by less than this in a tick is followed, more is a fall. `walk_slope`, `plant_slope`: the steepest ground, as rise over run, that may be walked on and planted on; the plan is checked against them. `bridge_m`: the height of a bridge's deck.",
+    "lattice": 4,
+    "step_m": 0.45,
+    "snap_m": 0.3,
+    "walk_slope": 0.62,
+    "plant_slope": 0.5,
+    "bridge_m": 0.0
+  },
   "terrain": [
-    { "id": "home_flat", "region": "homestead", "kind": "flat", "rect": [-30, -30, 30, 24], "note": "the house, the machine, the stall and the first field stand on level ground" },
+    { "id": "home_flat", "region": "homestead", "kind": "flat", "rect": [-60, -80, 140, 80], "note": "all of Homestead is level: the house, the machine, the stall, the first field, and the way to the first gate" },
+    { "id": "crossroads", "region": "hills", "kind": "flat", "rect": [-84, -104, -40, -56], "note": "the three gates stand on level ground" },
     { "id": "hill_a", "region": "hills", "kind": "hill", "at": [-206, 8], "radius": 58, "height_m": 7.0 },
-    { "id": "hill_b", "region": "hills", "kind": "hill", "at": [-116, 72], "radius": 62, "height_m": 9.0 },
-    { "id": "hill_c", "region": "hills", "kind": "hill", "at": [-112, -28], "radius": 40, "height_m": 4.0 },
-    { "id": "the_ridge", "region": "ridge", "kind": "ridge", "rect": [-256, -214, -64, -186], "height_m": 22.0, "walkable": false, "pass": "ridge_pass" },
+    { "id": "hill_b", "region": "hills", "kind": "hill", "at": [-116, 72], "radius": 54, "height_m": 9.0 },
+    { "id": "hill_c", "region": "hills", "kind": "hill", "at": [-112, -28], "radius": 36, "height_m": 4.0 },
+    { "id": "the_ridge", "region": "ridge", "kind": "ridge", "rect": [-260, -212, -60, -188], "height_m": 22.0, "ends": 16, "pass": [-160, -156], "pass_m": 2.4, "note": "a wall of rock across the region, from fence to fence, 22 m high and too steep to walk: `rock` in `reserved` covers all of it but the pass, a cut of four cells whose floor rises to 2.4 m in the middle" },
+    { "id": "boulders", "region": "ridge", "kind": "outcrop", "rect": [-100, -168, -88, -156], "height_m": 4.5 },
     { "id": "upland", "region": "ridge", "kind": "hill", "at": [-180, -246], "radius": 70, "height_m": 6.0 },
-    { "id": "shore", "region": "coast", "kind": "shore", "rect": [146, -280, 180, -80], "height_m": -1.0 },
-    { "id": "creek_bed", "region": "coast", "kind": "shore", "rect": [10, -264, 16, -80], "height_m": -1.2 }
+    { "id": "shore", "region": "coast", "kind": "shore", "rect": [146, -280, 180, -80], "height_m": -1.0, "run": 10, "deep_m": -1.6, "deep_run": 16 },
+    { "id": "sea_floor", "region": "coast", "kind": "bed", "rect": [-60, -280, 180, -268], "height_m": -1.6 },
+    { "id": "creek_bed", "region": "coast", "kind": "bed", "rect": [12, -268, 16, -84], "height_m": -1.2 }
   ]
 }

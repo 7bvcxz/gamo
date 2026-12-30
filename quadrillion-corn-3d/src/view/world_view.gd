@@ -29,6 +29,10 @@ const STUB_CELLS := 9
 const AIMS := 16                          # cells along one side of the picture that tells the shader which plants the next blow strikes
 const PULLED := 26                        # leaves in the air on their way into the vacuum
 const PULL_TICKS := 22
+const ROCK := Color("8f8b80")
+const SAND := Color("dcc793")
+const BED := Color("9aa58a")
+const GROUND_CHUNK := 12                  # squares of the ground's lattice along one side of a piece of ground that is drawn, or not, as a whole
 const GRASS := Color("86ab50")
 const EARTH := Color("7d5b3a")
 const STRAW := Color("e6cb80")
@@ -81,6 +85,9 @@ var _stubbed := -1                        # and how much had been cut then
 var _rings: Dictionary = {}               # building -> its ring on the ground
 var fences: Node3D = null                 # fences.gd: the fences and gates of the world of regions (#259); null in the world of two rings
 var _key_sign: Sprite3D = null            # a key over the gate that the key in the pocket opens (the world of regions, #258)
+var decks := 0                            # triangles of the bridges' decks: for a test
+var ground_pieces := 0                    # of the ground of the world of regions: how many are drawn, and of how many triangles: for a test and the profile
+var ground_triangles := 0
 var badges_shown: Array = []              # which picture is over each flag, and whether on gold, as it was last sent to the card: for a test
 var flags_mark := 0                       # one number for every corner and colour of the flags, for the same test
 var flags_mesh: Mesh = null               # the flags of all fields (and the stall): for a test that asks whether anything of a gift is in them
@@ -202,9 +209,18 @@ func _ground() -> void:
 	var g: int = f.grid
 	var out := PackedByteArray()
 	out.resize(g * g * 4)
+	var plan: RefCounted = _rules.plan
 	for id in g * g:
 		var grass: bool = f.cluster_of[id] == 0
 		var c := GRASS if grass else EARTH
+		if plan != null and grass:                        # what the plan keeps for something else has its own colour: rock, sand, the floor of water
+			match int(plan.ground[id]):
+				plan.ROCK:
+					c = ROCK
+				plan.SAND:
+					c = SAND
+				plan.WATER:
+					c = BED
 		var much := 0.94 + 0.12 * (hash(id) & 255) / 255.0
 		out[id * 4] = int(c.r * much * 255.0)
 		out[id * 4 + 1] = int(c.g * much * 255.0)
@@ -225,7 +241,95 @@ func _ground() -> void:
 	inner.shader = Shader.new()
 	inner.shader.code = m.shader.code.replace("#define FIELDS\n", "")
 	var box: Vector4 = m.get_shader_parameter("yard_box")
+	ground_pieces = 0
+	ground_triangles = 0
+	decks = 0
+	if plan != null and not plan.flat:                # the ground has a height (#261): the very triangles the rules stand on
+		_terrain(plan, m)
+		_decks(plan)
+		return
 	_piece(ground_mesh(g * f.cell, Rect2(box.x + box.z * YARD_EDGE, box.y + box.w * YARD_EDGE, box.z * (1.0 - 2.0 * YARD_EDGE), box.w * (1.0 - 2.0 * YARD_EDGE)), m, inner))
+
+## A deck of planks where the plan has a bridge: what the rules let one walk on there (world_plan.floor_at) is something one sees. Plain boards on
+## two beams, with a post at each corner down to the bed; its rails and the water under it are Step 29's.
+func _decks(plan: RefCounted) -> void:
+	var s := Shapes.new()
+	var top: float = plan.ground_is("bridge_m")
+	for b: Dictionary in plan.data["reserved"]:
+		if b["kind"] != "bridge":
+			continue
+		var r: Array = b["rect"]
+		var from: Vector2 = Vector2(float(r[0]), float(r[1])) * float(plan.cell)
+		var to: Vector2 = Vector2(float(r[2]), float(r[3])) * float(plan.cell)
+		var along_x: bool = to.x - from.x >= to.y - from.y
+		var long: float = to.x - from.x if along_x else to.y - from.y
+		var wide: float = to.y - from.y if along_x else to.x - from.x
+		var turn := Basis.IDENTITY if along_x else Basis(Vector3.UP, -PI * 0.5)
+		var mid := Vector3((from.x + to.x) * 0.5, top, (from.y + to.y) * 0.5)
+		var planks := roundi(long / 0.4)
+		for i in planks:
+			var x := -long * 0.5 + long * (i + 0.5) / planks
+			s.box(mid + turn * Vector3(x, -0.04, 0), Vector3(long / planks - 0.03, 0.08, wide), Farm._aged(Farm.WOOD, 1200 + i, 0.22), turn, 4)
+		for side: float in [-1.0, 1.0]:
+			s.box(mid + turn * Vector3(0, -0.2, side * (wide * 0.5 - 0.2)), Vector3(long, 0.24, 0.2), Farm.BEAM, turn)
+			for end: float in [-0.5, -0.17, 0.17, 0.5]:
+				var at: Vector3 = mid + turn * Vector3(end * (long - 0.4), 0, side * (wide * 0.5 - 0.2))
+				s.bar(Vector3(at.x, plan.height(Vector2(at.x, at.z)) - 0.3, at.z), Vector3(at.x, top + 0.12, at.z), 0.13, 0.11, 6, Farm.BEAM.lightened(0.08))
+	if s.corners() > 0:
+		_piece(s.mesh(Shapes.paint(true)))
+		decks = s.corners() / 3
+
+## The ground of the world of regions, from the plan's lattice of heights: a triangle here is a triangle of world_plan.height(), cut the same way.
+## In pieces of GROUND_CHUNK squares, each of which the card leaves out when it is not in the picture; a piece that is level all over (most are:
+## Homestead, the sea, the land outside) is two triangles, and all of those are one mesh.
+func _terrain(plan: RefCounted, paint: Material) -> void:
+	var n: int = plan.rows - 1
+	var step: float = plan.cell * plan.lattice
+	var half := n * step * 0.5
+	var at := func(i: int, j: int) -> Vector3: return Vector3(i * step - half, plan.high[j * plan.rows + i], j * step - half)
+	var up := func(i: int, j: int) -> Vector3:            # smooth over the corners: from the corners on either side
+		var a: float = plan.high[j * plan.rows + maxi(i - 1, 0)]
+		var b: float = plan.high[j * plan.rows + mini(i + 1, n)]
+		var c: float = plan.high[maxi(j - 1, 0) * plan.rows + i]
+		var d: float = plan.high[mini(j + 1, n) * plan.rows + i]
+		return Vector3(a - b, 2.0 * step, c - d).normalized()
+	var plain := SurfaceTool.new()                    # every piece that is level, in one mesh: each is two triangles, and a hundred draw calls for them cost more than the triangles
+	plain.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for cj in range(0, n, GROUND_CHUNK):
+		for ci in range(0, n, GROUND_CHUNK):
+			var i1 := mini(ci + GROUND_CHUNK, n)
+			var j1 := mini(cj + GROUND_CHUNK, n)
+			var first: float = plan.high[cj * plan.rows + ci]
+			var level := true
+			for j in range(cj, j1 + 1):
+				for i in range(ci, i1 + 1):
+					level = level and plan.high[j * plan.rows + i] == first
+			var s := plain
+			if not level:
+				s = SurfaceTool.new()
+				s.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var squares: Array = [[ci, cj, i1, j1]] if level else []
+			if not level:
+				for j in range(cj, j1):
+					for i in range(ci, i1):
+						squares.append([i, j, i + 1, j + 1])
+			for q: Array in squares:
+				for corner: Array in [[q[0], q[1]], [q[2], q[1]], [q[0], q[3]], [q[2], q[1]], [q[2], q[3]], [q[0], q[3]]]:
+					s.set_normal(up.call(corner[0], corner[1]))
+					s.add_vertex(at.call(corner[0], corner[1]))
+			ground_triangles += squares.size() * 2
+			if level:
+				continue
+			s.index()
+			var mesh := s.commit()
+			mesh.surface_set_material(0, paint)
+			_piece(mesh)
+			ground_pieces += 1
+	plain.index()
+	var rest := plain.commit()
+	rest.surface_set_material(0, paint)
+	_piece(rest)
+	ground_pieces += 1
 
 ## The ground: squares of some 11 m, because the air between is worked out at their corners, cut along the yard's edges, so that the yard is a surface of its own.
 static func ground_mesh(wide: float, yard: Rect2, outer: Material, inner: Material) -> ArrayMesh:
@@ -294,7 +398,7 @@ func _flags(paint: Material) -> void:
 	for k in _rules.field.clusters.size():
 		var c: Dictionary = _rules.field.clusters[k]
 		var big := sqrt(int(c["size"]) / 3000.0)
-		var at := Vector3(float(c["x"]), 0.0, float(c["z"]))
+		var at := Vector3(float(c["x"]), _rules.field.high(Vector2(float(c["x"]), float(c["z"]))), float(c["z"]))
 		if c.has("starter"):                              # small, so its flag is its own: as high as a large field's, a pennant in the colour of the door
 			Farm.flag(s, at, 4.6, 0.62, Color("ff7043"))
 			_edge(s, c)
@@ -366,7 +470,7 @@ func _show_badges() -> void:
 		var age: int = _rules.tick - int(_rules.cleared_at.get(c["id"], -1000))
 		var learnt: int = _rules.tick - int(_found_at.get(c["id"], -1000))      # the question mark turns into what it is, with a nod
 		var wide := 2.6 * big * (1.25 if given else 1.0) * (1.0 + (0.8 * sin(PI * age / 40.0) if given and age < 40 else (0.5 * sin(PI * learnt / 40.0) if learnt >= 0 and learnt < 40 else 0.0)))
-		_badges.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * wide), Vector3(float(c["x"]), 7.0 * big + 1.5 * big, float(c["z"]))))
+		_badges.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * wide), Vector3(float(c["x"]), 7.0 * big + 1.5 * big + _rules.field.high(Vector2(float(c["x"]), float(c["z"]))), float(c["z"]))))
 		var gift: String = _rules.shown_gift(k)["stat"]      # nothing of a gift that is not known reaches the picture: every such field has the same badge
 		var which: int = Bonuses.ICONS.keys().find(gift) if gift != "" else Bonuses.ICONS.size()
 		_badges.set_instance_custom_data(k, Color(which, 1.0 if given else 0.0, 0.0, 0.0))
@@ -692,7 +796,7 @@ func next_field() -> Variant:
 		var far: float = _rules.place().distance_to(Vector2(float(c["x"]), float(c["z"]))) - sqrt(int(c["size"]) / PI) * float(_rules.field.cell)
 		if not _rules.cleared(k) and far < least:
 			least = far
-			best = Vector3(float(c["x"]), 2.6, float(c["z"]))
+			best = Vector3(float(c["x"]), 2.6 + _rules.field.high(Vector2(float(c["x"]), float(c["z"]))), float(c["z"]))
 	return best
 
 ## Which building has something to do for the player now, or "".
@@ -875,8 +979,9 @@ func _show_bits() -> void:
 			var go := Vector3(way.x * 1.1 + x * 1.9, 0.8 + 1.7 * y, way.y * 1.1 + z * 1.9)      # away from the player more than to them
 			if String(n["by"]) == "rake":             # along with the sweep
 				go += Vector3(cos(float(n["yaw"])), 0.0, -sin(float(n["yaw"]))) * -2.2
-			var here := Vector3(at.x + x * 0.2, 1.05 + 0.45 * y, at.y + z * 0.2) + go * t + Vector3(0, -4.2 * t * t, 0)
-			here.y = maxf(here.y, 0.03)
+			var foot: float = _rules.field.high(at)        # the ground the plant stood on (#261)
+			var here := Vector3(at.x + x * 0.2, foot + 1.05 + 0.45 * y, at.y + z * 0.2) + go * t + Vector3(0, -4.2 * t * t, 0)
+			here.y = maxf(here.y, foot + 0.03)
 			var small := (1.0 - smoothstep(0.6, 1.0, float(age) / BIT_TICKS)) * clampf((here.distance_to(_is) - 0.45) / 1.3, 0.0, 1.0)      # none fills the eye
 			_bits.set_instance_transform(count, Transform3D(Basis(Vector3(x, 0.4, z).normalized(), t * (9.0 + 14.0 * y) + b).scaled(Vector3.ONE * small * (0.45 + 0.5 * y)), here))
 			_bits.set_instance_color(count, Color("ffcf3f") if falls and b % 3 == 0 else Color("6fae3d").lightened(0.25 * y))
@@ -895,7 +1000,7 @@ func _show_pull(count: int) -> int:
 		var t := float(at % PULL_TICKS) / PULL_TICKS
 		var id: int = _next[h % _next.size()]
 		var from: Vector2 = _rules.field.centre(id)
-		var way := Vector3(from.x, 0.7 + 1.1 * ((h >> 8) & 255) / 255.0, from.y)
+		var way := Vector3(from.x, _rules.field.base(id) + 0.7 + 1.1 * ((h >> 8) & 255) / 255.0, from.y)
 		var round := Basis((mouth - way).normalized(), t * 7.0 + s) * Vector3(0.0, 0.30 * (1.0 - t), 0.0)
 		var big := smoothstep(0.0, 0.25, t) * (1.0 - 0.75 * t) * 0.9
 		_bits.set_instance_transform(count, Transform3D(Basis(Vector3(0.6, 0.0, 0.8), t * 11.0 + s).scaled(Vector3.ONE * big), way.lerp(mouth, t * t) + round))
@@ -940,7 +1045,7 @@ func _show_mist() -> void:
 				if age < 34 and plants <= 14:
 					var t := age / 34.0
 					var at: Vector2 = _rules.field.centre(int(n["plant"]))
-					count = _cloud(count, Vector3(at.x, 0.18 + 0.35 * t, at.y), 0.45 + 0.9 * t, Color("cdb083"), 0.40 * (1.0 - t) * minf(1.0, age / 3.0))
+					count = _cloud(count, Vector3(at.x, _rules.field.high(at) + 0.18 + 0.35 * t, at.y), 0.45 + 0.9 * t, Color("cdb083"), 0.40 * (1.0 - t) * minf(1.0, age / 3.0))
 			"shot":
 				if age < 12:
 					count = _cloud(count, _mouth() + Vector3(0, 0.05 + 0.02 * age, 0), 0.10 + 0.03 * age, Color("fffdf4"), 0.5 * (1.0 - age / 12.0))

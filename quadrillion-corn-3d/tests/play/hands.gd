@@ -128,12 +128,12 @@ func let_go() -> void:
 		else:
 			key(c, false)
 
-## One tick of turning towards a place on the ground (and a height). True when it is looked at.
+## One tick of turning towards a place on the ground (and a height over the ground there). True when it is looked at.
 func turn_to(at: Vector2, height := 1.2) -> bool:
 	var r := rules()
 	var to: Vector2 = at - r.place()
 	var yaw := atan2(-to.x, -to.y)
-	var pitch := atan2(height - r.eye().y, maxf(to.length(), 0.3))
+	var pitch := atan2(height + r.ground(at) - r.eye().y, maxf(to.length(), 0.3))      # (#261: the ground there may be higher or lower than here)
 	var off := Vector2(wrapf(yaw - r.yaw, -PI, PI), pitch - r.pitch)
 	# A turn takes a frame to arrive. With the shorter way round chosen anew each frame, a head that looked almost exactly away went left and right in turn
 	# for ever (Step 22: a sitting stood still for 40 s at 13:55, the same in every run). The way round is chosen once and kept until the goal is before the eyes.
@@ -182,6 +182,8 @@ func _walled(from: Vector2, to: Vector2) -> bool:
 ## The hands walk through gates; they do not plan a way over a fence.
 func _fenced(a: int, b: int) -> bool:
 	var plan: RefCounted = rules().plan
+	if plan != null and (not plan.walkable(b) or absf(plan.floor_at(rules().field.centre(a)) - plan.floor_at(rules().field.centre(b))) > plan.ground_is("step_m")):
+		return true                            # rock, water, or a step that nobody takes (#261)
 	if plan == null or plan.region_at(a) == plan.region_at(b):
 		return false
 	var g: int = plan.gate_between(a, b)

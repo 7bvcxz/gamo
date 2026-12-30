@@ -48,7 +48,7 @@ static func stand(field: RefCounted, id: int) -> Transform3D:
 	var at: Vector2 = field.centre(id) + Vector2((h & 255) / 255.0 - 0.5, ((h >> 8) & 255) / 255.0 - 0.5) * 0.16
 	var tall := 0.84 + 0.30 * ((h >> 16) & 255) / 255.0
 	var lean := Vector3(((h >> 4) & 31) / 31.0 - 0.5, 0.0, ((h >> 12) & 31) / 31.0 - 0.5) * 0.13      # none stands quite straight
-	return Transform3D(Basis.from_euler(lean) * Basis(Vector3.UP, TAU * ((h >> 24) & 255) / 256.0).scaled(Vector3(1.0, tall, 1.0)), Vector3(at.x, 0.0, at.y))
+	return Transform3D(Basis.from_euler(lean) * Basis(Vector3.UP, TAU * ((h >> 24) & 255) / 256.0).scaled(Vector3(1.0, tall, 1.0)), Vector3(at.x, field.high(at), at.y))      # its foot is on the ground, wherever the ground is (#261)
 
 const STEM := Color("6f8c3a")
 const DARK := Color("2f6b2a")
@@ -209,7 +209,13 @@ func _many(mesh: Mesh, count: int, box: Rect2) -> MultiMeshInstance3D:
 	many.mesh = mesh
 	many.instance_count = count
 	many.visible_instance_count = 0
-	many.custom_aabb = AABB(Vector3(box.position.x - 1.0, 0.0, box.position.y - 1.0), Vector3(box.size.x + 2.0, 2.8, box.size.y + 2.0))
+	var low := INF                                     # the ground under it, from its lowest to its highest
+	var top := -INF
+	for part: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1), Vector2(0.5, 0.5), Vector2(0.5, 0), Vector2(0, 0.5), Vector2(1, 0.5), Vector2(0.5, 1)]:
+		var h: float = _field.high(box.position + box.size * part)
+		low = minf(low, h)
+		top = maxf(top, h)
+	many.custom_aabb = AABB(Vector3(box.position.x - 1.0, low - (0.0 if top == low else 0.6), box.position.y - 1.0), Vector3(box.size.x + 2.0, 2.8 + top - low + (0.0 if top == low else 1.2), box.size.y + 2.0))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = many
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -330,7 +336,7 @@ func _write_big(b: int) -> void:
 		if here > 0:
 			var h := hash(id * 31 + 5)
 			var at: Vector2 = _field.centre(id) + Vector2.ONE * _field.cell * 0.5
-			out.append_array(_row(Transform3D(Basis(Vector3.UP, PI * 0.5 * (h & 3)).scaled(Vector3(1.0, 0.94 + 0.14 * ((h >> 8) & 255) / 255.0, 1.0)), Vector3(at.x, 0.0, at.y))))
+			out.append_array(_row(Transform3D(Basis(Vector3.UP, PI * 0.5 * (h & 3)).scaled(Vector3(1.0, 0.94 + 0.14 * ((h >> 8) & 255) / 255.0, 1.0)), Vector3(at.x, _field.high(at), at.y))))
 		sum += here
 	_big[b]["stand"] = sum
 	_put(_big[b]["node"], out, _big[b]["blocks"].size() * 12)

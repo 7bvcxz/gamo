@@ -124,7 +124,7 @@ func _on_the_way(from: Vector3, to: Vector3, part: float) -> Vector3:
 
 func _middle(plant: int, yaw: float) -> Vector3:
 	var at: Vector2 = _rules.field.centre(plant) + Vector2(-sin(yaw), -cos(yaw)) * _rules.field.cell * (_rules.data["rocket"]["rows"].size() / 2)
-	return Vector3(at.x, 0.9, at.y)
+	return Vector3(at.x, 0.9 + _rules.field.high(at), at.y)
 
 func _show_rocket() -> void:
 	var count := 0
@@ -187,4 +187,4 @@ func _show_frame() -> void:
 	if to >= 0:
 		var at: Vector2 = _rules.field.centre(to)
 		var ready := 1.0 if _rules.tick >= _rules.ready_at else 0.6
-		_frame.transform = Transform3D(Basis(Vector3.UP, _rules.yaw).scaled(Vector3(1.0, ready, 1.0)), Vector3(at.x, 2.62 + 0.04 * sin(_rules.tick * 0.12), at.y))
+		_frame.transform = Transform3D(Basis(Vector3.UP, _rules.yaw).scaled(Vector3(1.0, ready, 1.0)), Vector3(at.x, 2.62 + _rules.field.base(to) + 0.04 * sin(_rules.tick * 0.12), at.y))

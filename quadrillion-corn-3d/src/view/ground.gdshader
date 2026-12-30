@@ -14,10 +14,12 @@ uniform float wide = 281.6;          // of the world
 
 varying vec2 at;
 varying float clear;                // how much of it the air lets through
+varying float lit;                  // how much of the sun the ground gets there, of what level ground gets: 1 on level ground (#261: a slope that faces the sun is brighter, one that turns away darker)
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	clear = exp(-distance((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD) * THICK);
+	lit = clamp(dot(normalize(NORMAL), TO_SUN) / TO_SUN.y, 0.25, 1.35);
 }
 
 void fragment() {
@@ -40,6 +42,6 @@ void fragment() {
 	shade = mix(1.0, y.a, on);
 #endif
 	// the ground is flat: the sun falls on all of it alike, and where the yard's picture says there is shade, only the sky's light is left
-	vec3 lights = (AROUND * (0.60 + 0.40 * shade) + SUN * TO_SUN.y) * 0.80;
+	vec3 lights = (AROUND * (0.60 + 0.40 * shade) + SUN * TO_SUN.y * lit) * 0.80;
 	ALBEDO = mix(AIR, c * (0.52 + 0.48 * shade) * lights, clear);
 }

@@ -30,6 +30,7 @@ var glass: Control = null                 # and what all of it lies in: the pict
 var sideways := false                     # a phone held upright shows the game on its side, a quarter turned, without being asked (#256): no game is played upright on a phone
 var held_upright := -1                    # -1: the device is asked whether it is a phone. A test says 1 or 0 before the scene is in the tree, and says so
 var world_layout := ""                     # "": as the command or the address says (regions()). A test says "regions" or "rings" before the scene is in the tree
+var world_level := false                   # a test's own word: the world of regions without its heights, to compare what they cost (tests/play/ground_frames.gd)
 var _asked_regions := -1
 var slot := 0                             # which of the three saves is played; 0 while none is chosen: nothing is written then
 var titled := false                       # the title is up: no tick passes, nothing is saved, no hand reaches the world
@@ -334,6 +335,8 @@ func new_game(fresh: bool) -> void:
 	if regions():                         # DEVELOPMENT (#257): the world of regions, which is being built. What is published is the world of two rings
 		data["world"]["layout"] = "regions"
 		data["world_plan"] = JSON.parse_string(FileAccess.get_file_as_string("res://data/world_regions.json"))
+		if world_level:
+			data["world_plan"]["terrain"] = []      # for a measurement: the same world on level ground
 	rules.begin(data, luck_seed if luck_seed != 0 else randi())
 	var saved := {}
 	if slot == 0:                         # behind the title: the farm that was played last, as it is on the disk, and nothing on the disk is touched

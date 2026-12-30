@@ -457,6 +457,20 @@ func _turn(by: Vector2) -> void:
 	var most := deg_to_rad(float(data["player"]["pitch_max_deg"]))
 	pitch = clampf(pitch + by.y, -most, most)
 
+const ON := 0.001                    # metres within which the feet are on the ground where the ground has a height: a place is kept in 32 bits and a height is worked out in 64, and the two are never quite the same number
+
+## How high what one stands on is at a place: the ground, or a bridge's deck (#261). 0 everywhere in the world of two rings, which is level.
+func ground(p: Vector2) -> float:
+	return plan.floor_at(p) if plan != null else 0.0
+
+## How high the ground is under a plant.
+func base_of(id: int) -> float:
+	return field.base(id)
+
+## Whether nobody can walk in a cell: corn stands there, the world ends, or (#261) it is ground that is not for walking: rock, water.
+func _closed(cx: int, cz: int) -> bool:
+	return field.blocked(cx, cz) or (plan != null and not plan.walkable(cz * field.grid + cx))
+
 func _walk(move: Vector2) -> void:
 	var p: Dictionary = data["player"]
 	var f := ahead()
@@ -468,6 +482,14 @@ func _walk(move: Vector2) -> void:
 	var now := _slide(was, was + going * DT)
 	if plan != null and not _passes(was, now):     # the fences are solid and stop the body themselves; this asks the regions, whatever the body did
 		now = was
+	if plan != null and not plan.flat:             # the ground has a height (#261): `pos.y` is how high the feet are in the world, not over the ground
+		var on_it := pos.y <= ground(was) + ON and rising <= 0.0
+		var g := ground(now)
+		if g > pos.y + plan.ground_is("step_m"):   # a step up that nobody takes in one stride: a wall, on foot and in the air
+			now = was
+			g = ground(was)
+		if on_it and pos.y - g <= plan.ground_is("snap_m"):      # the feet follow the ground up and down; where it falls away faster than that, one falls (_jump)
+			pos.y = g
 	walked += was.distance_to(now)
 	going = (now - was) / DT                       # what a wall stopped is gone, or it would push again when the wall is
 	pos.x = now.x
@@ -475,15 +497,20 @@ func _walk(move: Vector2) -> void:
 
 func _jump(wants: bool) -> void:
 	var p: Dictionary = data["player"]
-	if pos.y <= 0.0 and rising <= 0.0:
+	var g := ground(place())                        # 0 in the world of two rings: there this is what it always was
+	if pos.y <= g + (0.0 if plan == null or plan.flat else ON) and rising <= 0.0:
+		pos.y = g
+		if rising < 0.0:                           # the ground came up to meet who was falling (a jump up a slope): that is a landing too
+			rising = 0.0
+			_tell("landed", {})
 		if not wants:
 			return
 		rising = float(p["jump_mps"])
 		_tell("jumped", {})
 	rising -= float(p["gravity_mps2"]) * DT
 	pos.y += rising * DT
-	if pos.y <= 0.0:
-		pos.y = 0.0
+	if pos.y <= g:
+		pos.y = g
 		rising = 0.0
 		_tell("landed", {})
 
@@ -509,14 +536,15 @@ func _deepest(p: Vector2) -> Vector2:
 	var out := Vector2.ZERO
 	for cz in range(field.column(p.y - r), field.column(p.y + r) + 1):
 		for cx in range(field.column(p.x - r), field.column(p.x + r) + 1):
-			if field.blocked(cx, cz):
+			if _closed(cx, cz):
 				out = _deeper(out, p, Rect2((cx - field.grid / 2) * field.cell, (cz - field.grid / 2) * field.cell, field.cell, field.cell), r)
 	for s in solids:
 		out = _deeper(out, p, s, r)
 	var low: float = plan.fence("low_m") + 0.001 if plan != null else 0.0
-	for i in fences.size():                            # a tall fence whatever the body does; a low one unless the feet are over it
-		if fence_high[i] > low or (fence_high[i] > 0.0 and pos.y < fence_high[i]):
-			out = _deeper(out, p, fences[i]["rect"], r)
+	for i in fences.size():                            # a tall fence whatever the body does; a low one unless the feet are over it, by the ground the fence stands on there
+		var rect: Rect2 = fences[i]["rect"]
+		if fence_high[i] > low or (fence_high[i] > 0.0 and rect.grow(r).has_point(p) and pos.y - ground(p.clamp(rect.position, rect.end)) < fence_high[i]):
+			out = _deeper(out, p, rect, r)
 	return out
 
 func _deeper(out: Vector2, p: Vector2, box: Rect2, r: float) -> Vector2:
@@ -561,8 +589,12 @@ func _meets(from: Vector3, to: Vector3) -> Dictionary:
 		if fence_high[i] <= 0.0:
 			continue
 		var r: Rect2 = fences[i]["rect"]
-		var box := AABB(Vector3(r.position.x, 0.0, r.position.y), Vector3(r.size.x, fence_high[i], r.size.y))
+		var box := AABB(Vector3(r.position.x, -100.0, r.position.y), Vector3(r.size.x, 2000.0, r.size.y))      # where the way meets the fence's line; whether it meets the fence is asked of the ground it stands on there
 		var at: Variant = from if box.has_point(from) else box.intersects_segment(from, to)
+		if at != null:
+			var foot := ground(Vector2((at as Vector3).x, (at as Vector3).z))
+			if (at as Vector3).y < foot or (at as Vector3).y > foot + fence_high[i]:
+				at = null
 		if at != null and from.distance_to(at) < least:
 			least = from.distance_to(at)
 			out = {"i": -1, "fence": i, "at": at}
@@ -572,9 +604,8 @@ func _meets(from: Vector3, to: Vector3) -> Dictionary:
 func _in_the_way() -> int:
 	var from := place()
 	var most := float(data["player"]["radius_m"]) + float(data["hand"]["touch_m"])
-	var high := pos.y + float(data["player"]["eye_m"]) + tan(pitch) * most
-	if high < 0.0 or high > float(data["plant"]["height_m"]):      # who looks at the sky or at the own feet strikes nothing
-		return -1
+	var high := pos.y + float(data["player"]["eye_m"]) + tan(pitch) * most      # where the look is at that distance, in the world's height: asked of each plant by the ground it stands on
+	var tall := float(data["plant"]["height_m"])
 	var best := -1
 	for cz in range(field.column(from.y - most), field.column(from.y + most) + 1):
 		for cx in range(field.column(from.x - most), field.column(from.x + most) + 1):
@@ -582,6 +613,9 @@ func _in_the_way() -> int:
 				continue
 			var corner := Vector2(cx - field.grid / 2, cz - field.grid / 2) * field.cell
 			var to := from.clamp(corner, corner + Vector2.ONE * field.cell) - from
+			var over := high - base_of(cz * field.grid + cx)
+			if over < 0.0 or over > tall:              # who looks at the sky or at the own feet strikes nothing
+				continue
 			if to.length() < most and to.normalized().dot(ahead()) > 0.5 and open_land(cz * field.grid + cx):
 				most = to.length()
 				best = cz * field.grid + cx
@@ -596,6 +630,7 @@ func sighted(reach := 0.0) -> int:
 	var slope := tan(pitch)
 	var high := pos.y + float(data["player"]["eye_m"])
 	var tall := float(data["plant"]["height_m"])
+	var level: bool = plan == null or plan.flat
 	var cx := field.column(from.x)
 	var cz := field.column(from.y)
 	var sx := 1 if dir.x > 0.0 else -1
@@ -609,11 +644,12 @@ func sighted(reach := 0.0) -> int:
 		if cx < 0 or cz < 0 or cx >= field.grid or cz >= field.grid:
 			return -1
 		if field.hp[cz * field.grid + cx] > 0:
+			var base := base_of(cz * field.grid + cx)  # the plant stands on the ground there, and the look is in the world's height
 			var a := high + slope * into
 			var b := high + slope * leaves
-			if minf(a, b) <= tall and maxf(a, b) >= 0.0:
+			if minf(a, b) <= base + tall and maxf(a, b) >= base:
 				return cz * field.grid + cx if open_land(cz * field.grid + cx) else -1      # corn of a region that is locked is seen and not aimed at, and nothing behind it either
-		if high + slope * leaves < 0.0:            # the ground ends the line of sight
+		if high + slope * leaves < (0.0 if level else plan.height(from + dir * leaves)):      # the ground ends the line of sight: level ground, or a hill that stands in it
 			return -1
 		into = leaves
 		if tx < tz:
@@ -852,7 +888,7 @@ func _passes(was: Vector2, now: Vector2) -> bool:
 			_fence_up()
 			_tell("crossed", {"gate": gate["id"], "from": plan.regions[a]["id"], "to": plan.regions[b]["id"]})
 		return true
-	return gate_state(g) == CROSSED and pos.y >= plan.fence("low_m")
+	return gate_state(g) == CROSSED and pos.y - ground((was + now) * 0.5) >= plan.fence("low_m")
 
 ## The locked gate the player stands before and looks at: its place in plan.gates, or -1.
 func gate_faced() -> int:
@@ -915,11 +951,13 @@ func _reconcile() -> void:
 			crossed.append(id)
 	ledger = {"done": done, "opened": opened, "crossed": crossed}
 	_fence_up()
-	if plan != null and not unlocked(plan.region_at(field.at(place()))):      # the save has the player in a region that is locked, or outside the world: back before the door
+	if plan != null and (not unlocked(plan.region_at(field.at(place()))) or not plan.walkable(field.at(place()))):      # the save has the player in a region that is locked, outside the world, or on ground nobody walks on (rock, water): back before the door
 		pos = Vector3(float(data["spawn"]["x"]), 0.0, float(data["spawn"]["z"]))
 		yaw = deg_to_rad(float(data["spawn"].get("yaw_deg", 0.0)))
 		going = Vector2.ZERO
 		rising = 0.0
+	if plan != null:
+		pos.y = maxf(pos.y, ground(place()))       # a farm that was saved when the ground was level stands on the ground as it is now, and not in it
 	var late: Array = range(field.clusters.size()).filter(cleared)
 	late.sort_custom(func(a: int, b: int) -> bool:      # in the order in which they fell, as far as that is known
 		var at_a := int(cleared_at.get(field.clusters[a]["id"], 0))
@@ -995,7 +1033,8 @@ func _ends(from: Vector3, to: Vector3) -> bool:
 	var by := ""
 	for part: float in [0.0, 0.5, 1.0]:              # a tick is half a cell long: no plant is jumped over
 		var p := from.lerp(at, part)
-		if p.y < float(data["plant"]["height_m"]) and field.standing(field.at(Vector2(p.x, p.z))):
+		var cell := field.at(Vector2(p.x, p.z))
+		if field.standing(cell) and p.y - base_of(cell) < float(data["plant"]["height_m"]):
 			at = p
 			by = "corn"
 			break
@@ -1004,9 +1043,10 @@ func _ends(from: Vector3, to: Vector3) -> bool:
 		by = "wall" if dummy < 0 else "dummy"
 		if dummy >= 0:
 			_tell("bonk", {"id": data["dummies"][dummy]["id"], "at": [at.x, at.y, at.z], "yaw": atan2(from.x - to.x, from.z - to.z)})
-	if by == "" and to.y <= 0.0:
+	var floor := ground(Vector2(to.x, to.z))
+	if by == "" and to.y <= floor:
 		by = "ground"
-		at = from.lerp(to, clampf(from.y / maxf(from.y - to.y, 0.0001), 0.0, 1.0))
+		at = from.lerp(to, clampf((from.y - floor) / maxf(from.y - to.y, 0.0001), 0.0, 1.0))
 	if by == "":
 		return false
 	_tell("spent", {"at": [at.x, at.y, at.z], "by": by, "way": [to.x - from.x, to.y - from.y, to.z - from.z]})

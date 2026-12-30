@@ -9,6 +9,7 @@ var full := 100                            # what a plant that nobody touched ha
 var cluster_of := PackedByteArray()        # by plant id: 0 for none, else the cluster's number (its place in `clusters` plus one)
 var hp := PackedByteArray()                # by plant id: 0 where nothing stands
 var clusters: Array = []                   # {id, size, ring, x, z, box: [first column, first row, last column, last row]}: what was planted. Never changes in a run
+var land: RefCounted = null                # the plan of the world of regions, where the ground has a height (#261); null where it is level
 var _mark := 0                             # once it was asked for
 var cut := PackedInt32Array()              # by the cluster's place: how many of its plants are harvested
 
@@ -18,6 +19,7 @@ func plant(world: Dictionary, plant_hp: int, plan: RefCounted = null) -> void:
 	grid = int(world["grid"]) if plan == null else int(plan.grid)
 	cell = float(world["cell_m"]) if plan == null else float(plan.cell)
 	full = plant_hp
+	land = plan if plan != null and not plan.flat else null
 	cluster_of = PackedByteArray()
 	cluster_of.resize(grid * grid)
 	hp = PackedByteArray()
@@ -339,6 +341,13 @@ func centre(id: int) -> Vector2:
 
 func standing(id: int) -> bool:
 	return id >= 0 and id < hp.size() and hp[id] > 0
+
+## How high the ground is under a plant, and at any place: 0 where the world is level.
+func base(id: int) -> float:
+	return land.height(centre(id)) if land != null else 0.0
+
+func high(p: Vector2) -> float:
+	return land.height(p) if land != null else 0.0
 
 ## Whether nobody can walk there: a plant stands there, or the world ends. An empty cell is open whatever stood in it before.
 func blocked(cx: int, cz: int) -> bool:

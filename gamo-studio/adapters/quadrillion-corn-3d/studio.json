@@ -92,6 +92,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/play/ground_frames.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/play/hands.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -163,6 +168,11 @@
     },
     {
       "where": "tests/test_sideways.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/test_terrain.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
@@ -599,6 +609,16 @@
       "where": "src/field.gd:standing",
       "class": "rule",
       "note": "standing"
+    },
+    {
+      "where": "src/field.gd:base",
+      "class": "rule",
+      "note": "How high the ground is under a plant, and at any place"
+    },
+    {
+      "where": "src/field.gd:high",
+      "class": "rule",
+      "note": "high"
     },
     {
       "where": "src/field.gd:blocked",
@@ -1047,6 +1067,21 @@
       "where": "src/rules.gd:_turn",
       "class": "rule",
       "note": "turn"
+    },
+    {
+      "where": "src/rules.gd:ground",
+      "class": "rule",
+      "note": "How high what one stands on is at a place"
+    },
+    {
+      "where": "src/rules.gd:base_of",
+      "class": "rule",
+      "note": "How high the ground is under a plant"
+    },
+    {
+      "where": "src/rules.gd:_closed",
+      "class": "rule",
+      "note": "Whether nobody can walk in a cell"
     },
     {
       "where": "src/rules.gd:_walk",
@@ -2674,6 +2709,16 @@
       "note": "One plane with a texel a cell"
     },
     {
+      "where": "src/view/world_view.gd:_decks",
+      "class": "presentation",
+      "note": "A deck of planks where the plan has a bridge"
+    },
+    {
+      "where": "src/view/world_view.gd:_terrain",
+      "class": "presentation",
+      "note": "The ground of the world of regions, from the plan's lattice of heights"
+    },
+    {
       "where": "src/view/world_view.gd:ground_mesh",
       "class": "presentation",
       "note": "The ground"
@@ -2969,6 +3014,61 @@
       "note": "The middle of a gate, in metres, and the way through it from its `from` side"
     },
     {
+      "where": "src/world_plan.gd:ground_is",
+      "class": "presentation",
+      "note": "A number of the ground"
+    },
+    {
+      "where": "src/world_plan.gd:smooth",
+      "class": "presentation",
+      "note": "0 at 0 and below, 1 at 1 and above, and smooth between"
+    },
+    {
+      "where": "src/world_plan.gd:_raise",
+      "class": "presentation",
+      "note": "raise"
+    },
+    {
+      "where": "src/world_plan.gd:_height_of",
+      "class": "presentation",
+      "note": "The height of a corner of the lattice, at a column and a row of cells, from every piece of the terrain"
+    },
+    {
+      "where": "src/world_plan.gd:height",
+      "class": "presentation",
+      "note": "How high the ground itself is at a place, in metres"
+    },
+    {
+      "where": "src/world_plan.gd:floor_at",
+      "class": "presentation",
+      "note": "What one stands on at a place"
+    },
+    {
+      "where": "src/world_plan.gd:rise",
+      "class": "presentation",
+      "note": "How the ground rises at a place"
+    },
+    {
+      "where": "src/world_plan.gd:slope",
+      "class": "presentation",
+      "note": "How steep the ground is at a place"
+    },
+    {
+      "where": "src/world_plan.gd:normal",
+      "class": "presentation",
+      "note": "The way that is up from the ground at a place"
+    },
+    {
+      "where": "src/world_plan.gd:_ground_problems",
+      "class": "presentation",
+      "note": "What is wrong with the ground"
+    },
+    {
+      "where": "src/world_plan.gd:ground_mark",
+      "class": "presentation",
+      "note": "One number for the heights"
+    },
+    {
       "where": "src/world_plan.gd:fence",
       "class": "presentation",
       "note": "A number of the fences, in metres"
@@ -3177,6 +3277,14 @@
         ],
         "how": "cache",
         "why": "the language of the few words on the glass, asked of the device once: it is about the device and not about the run, and no rule reads it"
+      },
+      {
+        "in": "src/world_plan.gd",
+        "names": [
+          "_made"
+        ],
+        "how": "cache",
+        "why": "the heights of a plan's ground, worked out once for each plan and kept by the plan's own text: the same text gives the same heights, so it holds nothing of a run, and a checkpoint of the run has no need of it"
       }
     ]
   },

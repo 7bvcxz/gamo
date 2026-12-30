@@ -1,6 +1,6 @@
 # Quadrillion Corn (3D) 진행 기록
 
-지금: `0.1.10`(2026-12-29 공개, <https://7bvcxz.github.io/gamo/quadrillion-corn-3d/>). Step 27(#260)까지 마쳤다. Step 24–31(#257–#264)은 큰 구역의 세계를 만드는 일이고, 문과 열쇠가 될 때까지 공개된 게임에는 넣지 않는다. 정할 것 셋은 HeyDive의 `gamo-44`, `gamo-45`, `gamo-46`.
+지금: `0.1.10`(2026-12-29 공개, <https://7bvcxz.github.io/gamo/quadrillion-corn-3d/>). Step 28(#261)까지 마쳤다. Step 24–31(#257–#264)은 큰 구역의 세계를 만드는 일이고, 문과 열쇠가 될 때까지 공개된 게임에는 넣지 않는다. 정할 것 셋은 HeyDive의 `gamo-44`, `gamo-45`, `gamo-46`.
 
 ## Step 01 — 첫 90초 (#234, 2026-12-28)
 
@@ -273,4 +273,14 @@
 - 그림: 깃발 위의 물음표 배지(`assets/icons/unknown.svg`), 알게 될 때의 고리(`bonuses.gd`)와 배지의 까딱임(`world_view.gd`). 화면과 배지는 `shown_gift()`만 묻는다.
 - `tests/test_gifts.gd` 52가지. 규칙 여섯을 하나씩 고장 내면 2–8가지가 실패한다. 설계 16절. Studio 어댑터에 `clusters.*.known`, `shown`.
 - 다음: 진짜 높낮이(#261).
+
+## Step 28 — 땅의 높낮이: 진짜 언덕, 산등성이와 고개, 높이를 아는 규칙 (#261, 2026-12-30, 공개된 게임은 그대로 0.1.10)
+
+- **공개된 게임은 바뀌지 않았다.** 높이는 큰 구역의 세계에만 있다. 두 겹의 세계에서는 높이를 묻는 함수가 0을 돌려주고 셈이 그대로다.
+- 계획(`world_plan.gd`): 네 칸마다 높이가 있는 격자(145 × 145), `height / floor_at / rise / slope / normal`, 땅의 검사(`_ground_problems`). 덧셈·곱셈·제곱근만 쓰고 1/1024 m로 반올림한다.
+- 규칙(`rules.gd`): `pos.y`는 세계에서의 높이. 발이 땅을 따르고(`_walk`), 그 자리의 땅에서 뛰고 내린다(`_jump`). 바위와 물은 칸째로 막는다(`_closed`). 시선·조준·팝콘·울타리가 땅의 높이를 안다(`sighted`, `_in_the_way`, `_meets`, `_ends`, `_deepest`, `_passes`).
+- 그림: 같은 삼각형으로 된 땅(`world_view._terrain`, 38 m 조각, 평평한 것은 한 메시), 비탈의 햇빛(`ground.gdshader`), 땅을 따르는 옥수수·그루터기·깃발·배지·효과·울타리 판, 다리의 널판(`_decks`).
+- 계획의 바위를 구역의 가장자리까지 늘리고 다리를 둑까지 늘렸다(걸을 수 있던 가장자리 띠로 산등성이를 돌아갈 수 있었다). 옥수수의 자리(지도의 지문 `2975393486`)는 그대로다.
+- 시험: `test_terrain` 55가지, `tests/play.sh terrain`(실제 입력 11가지), `tests/play.sh ground_frames`. 규칙 여섯을 하나씩 고장 내면 2–4가지가 실패한다.
+- 다음: 바위·나무·물·다리의 그림(#262).
 

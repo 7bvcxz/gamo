@@ -1,0 +1,103 @@
+{
+  "gpu": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "ground_pieces": 144,
+  "ground_triangles_in_all": 15446,
+  "new_world_ms_heights": [
+    633,
+    639,
+    648
+  ],
+  "new_world_ms_level": [
+    561,
+    587,
+    573
+  ],
+  "note": "the same views with the ground's heights and on level ground, three rounds in turns, each in a world built anew; the middle of the rounds' middles. Software GL unless a card is named: not a phone.",
+  "rows": [
+    {
+      "cost_ms": 1.67,
+      "draw_calls_heights": 276.0,
+      "draw_calls_level": 221.0,
+      "heights_p50_ms": 23.08,
+      "heights_p95_ms": 24.55,
+      "level_p50_ms": 21.41,
+      "level_p95_ms": 22.46,
+      "triangles_heights": 84388.0,
+      "triangles_level": 75670.0,
+      "what": "before the door, as a game begins",
+      "worst_tick_ms_heights": 1.15,
+      "worst_tick_ms_level": 1.31
+    },
+    {
+      "cost_ms": 2.77,
+      "draw_calls_heights": 103.0,
+      "draw_calls_level": 84.0,
+      "heights_p50_ms": 16.19,
+      "heights_p95_ms": 23.41,
+      "level_p50_ms": 13.42,
+      "level_p95_ms": 21.94,
+      "triangles_heights": 28482.0,
+      "triangles_level": 40926.0,
+      "what": "on the lane over the hill's foot, turning",
+      "worst_tick_ms_heights": 2.57,
+      "worst_tick_ms_level": 2.68
+    },
+    {
+      "cost_ms": 1.95,
+      "draw_calls_heights": 116.0,
+      "draw_calls_level": 103.0,
+      "heights_p50_ms": 11.25,
+      "heights_p95_ms": 12.64,
+      "level_p50_ms": 9.3,
+      "level_p95_ms": 10.69,
+      "triangles_heights": 33518.0,
+      "triangles_level": 30942.0,
+      "what": "before the ridge, looking at it",
+      "worst_tick_ms_heights": 2.57,
+      "worst_tick_ms_level": 2.73
+    },
+    {
+      "cost_ms": 0.71,
+      "draw_calls_heights": 106.0,
+      "draw_calls_level": 99.0,
+      "heights_p50_ms": 14.83,
+      "heights_p95_ms": 16.52,
+      "level_p50_ms": 14.12,
+      "level_p95_ms": 15.26,
+      "triangles_heights": 46428.0,
+      "triangles_level": 45294.0,
+      "what": "in the pass",
+      "worst_tick_ms_heights": 2.53,
+      "worst_tick_ms_level": 2.44
+    },
+    {
+      "cost_ms": 1.48,
+      "draw_calls_heights": 204.0,
+      "draw_calls_level": 156.0,
+      "heights_p50_ms": 13.46,
+      "heights_p95_ms": 14.95,
+      "level_p50_ms": 11.98,
+      "level_p95_ms": 13.63,
+      "triangles_heights": 40338.0,
+      "triangles_level": 33358.0,
+      "what": "at the crossroads of the three gates, turning",
+      "worst_tick_ms_heights": 2.3,
+      "worst_tick_ms_level": 2.17
+    },
+    {
+      "cost_ms": 0.41,
+      "draw_calls_heights": 258.0,
+      "draw_calls_level": 209.0,
+      "heights_p50_ms": 15.65,
+      "heights_p95_ms": 20.9,
+      "level_p50_ms": 15.24,
+      "level_p95_ms": 20.52,
+      "triangles_heights": 82424.0,
+      "triangles_level": 74480.0,
+      "what": "by the creek, turning",
+      "worst_tick_ms_heights": 2.23,
+      "worst_tick_ms_level": 2.14
+    }
+  ],
+  "size": "(1280, 720)"
+}
