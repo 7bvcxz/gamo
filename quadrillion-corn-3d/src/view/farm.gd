@@ -1,5 +1,5 @@
 extends RefCounted
-## What stands in the yard and never moves, as shapes: the house, the popcorn maker, the stall, the fence, the flags; and where the paths are. Every number
+## What stands in the yard and never moves, as shapes: the house, the popcorn maker, the stall, the fence; and where the paths are. Every number
 ## of where a building is comes from data/rules.json. tools/build_ground.gd draws the yard's ground from the same functions.
 
 const Shapes := preload("res://src/view/shapes.gd")
@@ -432,7 +432,7 @@ static func bag(s: RefCounted, at: Vector3, wide: float, high: float) -> void:
 		var r := wide * 0.72 * sqrt(i / 9.0)
 		s.lump(at + Vector3(cos(a) * r, high + 0.05 * (1.0 - r / wide) + 0.02, sin(a) * r), Vector3.ONE * wide * 0.40, 5, 3, [Color("fffdf4"), Color("fff0d2"), Color("ffe39a")][i % 3])
 
-# ---- the edge of the world, and the flags --------------------------------------------------------------------------------------
+# ---- the edge of the world --------------------------------------------------------------------------------------
 
 static func fence(long: float) -> RefCounted:
 	var s := Shapes.new()
@@ -441,18 +441,3 @@ static func fence(long: float) -> RefCounted:
 		var y := 0.38 + i * 0.36
 		s.box(Vector3(long * 0.5, y + 0.02 * (i % 2), 0.03), Vector3(long, 0.13, 0.05), _aged(WOOD, 960 + i, 0.2), Basis(Vector3.BACK, 0.008 * (i - 1)))
 	return s
-
-static func flag(s: RefCounted, at: Vector3, high: float, big: float, cloth: Color) -> void:
-	s.pipe(at, at + Vector3(0, high, 0), 0.09, 0.055, 6, BEAM.lightened(0.30))
-	s.lump(at + Vector3(0, high + 0.06, 0), Vector3(0.13, 0.13, 0.13), 6, 4, GOLD)
-	var long := 2.8 * big
-	var tall := 1.8 * big
-	var was := [at + Vector3(0.05, high, 0), at + Vector3(0.05, high - tall, 0)]
-	for i in range(1, 6):                                    # it hangs in the wind: five pieces in a wave
-		var t := i / 5.0
-		var z := 0.22 * big * sin(t * 5.2) * t
-		var now := [at + Vector3(0.05 + long * t, high - tall * 0.5 * t, z), at + Vector3(0.05 + long * t, high - tall + tall * 0.5 * t, z)]
-		var c := cloth if i % 2 == 1 else cloth.lightened(0.18)
-		for side: float in [-1.0, 1.0]:
-			s.quad(was[1], now[1], now[0], was[0], c, Vector3(0.25 * cos(t * 5.2) * side, 0.1, side).normalized())
-		was = now

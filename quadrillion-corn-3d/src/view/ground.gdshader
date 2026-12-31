@@ -8,6 +8,7 @@ render_mode unshaded, fog_disabled;
 
 uniform sampler2D cells : source_color, filter_linear, repeat_disable;
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;      // r blades, g clods and furrows, b straw
+uniform sampler2D edges : filter_linear_mipmap, repeat_disable;     // how far it is to where a field ends (edges.gd)
 uniform sampler2D yard : source_color, filter_linear_mipmap, repeat_disable;      // the colour, and in the alpha the light that falls there
 uniform vec4 yard_box;               // x, z, its width and its depth
 uniform float wide = 281.6;          // of the world
@@ -40,6 +41,12 @@ void fragment() {
 	float on = edge.x * edge.y;
 	c = mix(here.rgb * (0.46 + 0.92 * much), c, on);
 	shade = mix(1.0, y.a, on);
+	// where a field ends: a furrow, and on its outer side the earth that came out of it. 2.4: metres from one end of the picture's scale to the other
+	float off = (texture(edges, (at + (broad.rg - 0.5) * 0.5) / wide + 0.5, -1.0).r - 0.5) * 2.4 + (fine.g - 0.5) * 0.30;
+	float furrow = 1.0 - smoothstep(0.17, 0.40, abs(off));
+	float bank = (1.0 - smoothstep(0.10, 0.34, abs(off + 0.56))) * (1.0 - furrow);
+	c = mix(c, vec3(0.205, 0.125, 0.070) * (0.7 + 0.6 * fine.g), 0.72 * furrow);
+	c = mix(c, vec3(0.56, 0.40, 0.23) * (0.7 + 0.6 * fine.g), 0.66 * bank);
 #endif
 	// the ground is flat: the sun falls on all of it alike, and where the yard's picture says there is shade, only the sky's light is left
 	vec3 lights = (AROUND * (0.60 + 0.40 * shade) + SUN * TO_SUN.y * lit) * 0.80;

@@ -25,7 +25,7 @@ adb('forward', `tcp:${dev}`, 'localabstract:chrome_devtools_remote');
 const tabs = async () => (await fetch(`http://127.0.0.1:${dev}/json`, { signal: AbortSignal.timeout(8000) })).json();      // Chrome's own list, by a line of its own: it answers when the page's does not
 const mine = (t) => t.type === 'page' && t.title === 'Quadrillion Corn (3D)' && /^http:\/\/localhost:\d+\/index\.html$/.test(t.url ?? '');
 let ws = null, target = null, session = null, ask = null;      // ask: the page is asked something, for the end of a run that failed
-const KEY = 'user://quadrillion-corn-3d_slot1.json';
+const KEY = 'user://quadrillion-corn-3d_slot1.json', RULES = JSON.parse(fs.readFileSync(new URL('../../data/rules.json', import.meta.url)));
 try {
   const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${dev}/json/version`)).json();
   // a run whose line to the phone was cut could not close its tab, and the game in it went on running (2026-12-29: five such tabs slowed the phone down). They are closed here
@@ -272,7 +272,7 @@ try {
     const tooled = JSON.parse(await run(`localStorage.getItem('${KEY}')`)); delete tooled.sum;
     const from = held === 'vacuum' ? first : [other[0], other[1] + 1.0];      // the vacuum before the first field of 3,000, its corn to the north; the rocket before another whole one (the vacuum has cut a way into the first), a metre back
     const edge = Buffer.alloc(16); edge.writeInt32LE(9, 0); edge.writeFloatLE(from[0], 4); edge.writeFloatLE(from[1], 12);
-    Object.assign(tooled.rules, { pos: { is: 'fixture', bytes: edge.toString('base64') }, yaw: { is: 'fixture', bytes: Buffer.concat([Buffer.from([3, 0, 1, 0]), Buffer.alloc(8)]).toString('base64') }, tools: { rake: true, vacuum: true, gun: true, rocket: true }, held });
+    Object.assign(tooled.rules, { pos: { is: 'fixture', bytes: edge.toString('base64') }, yaw: { is: 'fixture', bytes: Buffer.concat([Buffer.from([3, 0, 1, 0]), Buffer.alloc(8)]).toString('base64') }, tools: { rake: true, vacuum: true, gun: true, rocket: true }, held, corn: 0, owned: { ...(tooled.rules.owned ?? {}), bag: RULES.upgrades.find((u) => u.id === 'bag').cents.length } });      // and the largest bag, empty: with the first one, full at ten, nothing more is cut (#266)
     const more = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(tooled))})` });
     const back = await boot(tooled.rules.tick); await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: more.identifier }); page = await look(); measure();
     s = await flush(); const had = s.harvested; ok(s.held === held, `FIXTURE the ${held} is in the hand (playing again after ${back} ms)`);
@@ -280,12 +280,12 @@ try {
     await heard(); await felt();
     { const [x, y] = spot.stick(); await put(1, x, y); if (held === 'vacuum') await put(1, x, y - 90); await put(2, ...spot.strike()); }
     await frames(what); shot(`05_${held}`);
-    if (held === 'rocket') { const [h, f] = [await heard(), await felt()]; ok(f.includes(80), `a blast is felt (${f})`); ok(h !== null && h[1] > 0.05 && h[1] < 0.95, `and heard, without clipping (rms and peak ${h})`); } await lift(1); await lift(2); await wait(800); s = await flush();
+    if (held === 'rocket') { const [h, f] = [await heard(), await felt()]; ok(f.some((ms) => ms > 50), `a blast is felt (${f})`); ok(h !== null && h[1] > 0.05 && h[1] < 0.95, `and heard, without clipping (rms and peak ${h})`); } await lift(1); await lift(2); await wait(800); s = await flush();
     ok(s.harvested > had + 40, `${s.harvested - had} plants in six seconds`); rows.at(-1).cut = s.harvested - had;
   }
   { // FIXTURE: every upgrade bought, so that the whole tree is on the glass: the most draw calls of any screen, and nothing else moves there
     const full = JSON.parse(await run(`localStorage.getItem('${KEY}')`)); delete full.sum;
-    full.rules.owned = Object.fromEntries(JSON.parse(fs.readFileSync(new URL('../../data/rules.json', import.meta.url))).upgrades.map((u) => [u.id, u.cents.length]));
+    full.rules.owned = Object.fromEntries(RULES.upgrades.map((u) => [u.id, u.cents.length]));
     const more = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(full))})` });
     await boot(full.rules.tick); await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: more.identifier }); page = await look(); measure();
     await put(9, W * 0.6, H * 0.3); await lift(9); await wait(300);

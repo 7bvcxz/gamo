@@ -152,6 +152,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/test_edges.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/test_gates.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -2086,6 +2091,26 @@
       "note": "How many plants the picture stands for"
     },
     {
+      "where": "src/view/edges.gd:of",
+      "class": "presentation",
+      "note": "The edges of all fields"
+    },
+    {
+      "where": "src/view/edges.gd:picture",
+      "class": "presentation",
+      "note": "How far every half cell is from the nearest edge"
+    },
+    {
+      "where": "src/view/edges.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/edges.gd:near",
+      "class": "presentation",
+      "note": "Those near the player, chosen when they have walked on a little"
+    },
+    {
       "where": "src/view/farm.gd:to_sun",
       "class": "presentation",
       "note": "to sun"
@@ -2196,11 +2221,6 @@
       "note": "fence"
     },
     {
-      "where": "src/view/farm.gd:flag",
-      "class": "presentation",
-      "note": "flag"
-    },
-    {
       "where": "src/view/fences.gd:low_panel",
       "class": "presentation",
       "note": "The low part of a panel"
@@ -2234,6 +2254,11 @@
       "where": "src/view/fences.gd:_gate",
       "class": "presentation",
       "note": "One gate"
+    },
+    {
+      "where": "src/view/fences.gd:_mesh",
+      "class": "presentation",
+      "note": "mesh"
     },
     {
       "where": "src/view/fences.gd:resync",
@@ -2503,7 +2528,7 @@
     {
       "where": "src/view/hud.gd:_show_turn",
       "class": "presentation",
-      "note": "Before the enclosure's gate"
+      "note": "Before a gate that is locked, the enclosure's or a region's (#273)"
     },
     {
       "where": "src/view/hud.gd:_show_machine",
@@ -3531,19 +3556,9 @@
       "note": "The world ends at a fence, and the fence is where one is stopped"
     },
     {
-      "where": "src/view/world_view.gd:_flags",
+      "where": "src/view/world_view.gd:_at_place",
       "class": "presentation",
-      "note": "A flag in the middle of every field, over the corn"
-    },
-    {
-      "where": "src/view/world_view.gd:_edge",
-      "class": "presentation",
-      "note": "The starter field's edge"
-    },
-    {
-      "where": "src/view/world_view.gd:_show_badges",
-      "class": "presentation",
-      "note": "show badges"
+      "note": "A building's shapes, at its place"
     },
     {
       "where": "src/view/world_view.gd:_house",
@@ -3664,11 +3679,6 @@
       "where": "src/view/world_view.gd:gate_spot",
       "class": "presentation",
       "note": "Where the gate is that the key in the pocket opens, at the height of the eye; nothing without a key, or with no gate left"
-    },
-    {
-      "where": "src/view/world_view.gd:_show_key_sign",
-      "class": "presentation",
-      "note": "A key turns over that gate, high enough to be seen over the corn from far"
     },
     {
       "where": "src/view/world_view.gd:show_tick",

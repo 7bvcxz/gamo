@@ -47,6 +47,7 @@ var turn_icon: TextureRect = null
 var turn_hand: TextureRect = null
 var turn_text: Label = null
 var _own_key: Texture2D = preload("res://assets/icons/pen_key.svg")
+var _gold_key: Texture2D = preload("res://assets/icons/key.svg")
 var _lock: Texture2D = preload("res://assets/icons/lock.svg")
 var _corn: Texture2D = preload("res://assets/icons/corn.svg")
 var gain: Label = null                    # what the last sale brought
@@ -347,18 +348,27 @@ func _show_deal(rules: RefCounted) -> void:
 	deal.size = Vector2.ZERO
 	deal.position = size * 0.5 + Vector2(-deal.size.x * 0.5 + (9.0 * sin(since * 1.1) * (1.0 - since / 24.0) if since < 24 else 0.0), 26.0 - (5.0 * absf(sin(rules.tick * 0.09)) if can else 0.0))
 
-## Before the enclosure's gate: with the key, the key and a press; without it, a lock and how much of the field is cut. A press without the key shakes it.
+## Before a gate that is locked, the enclosure's or a region's (#273): with its key, the key and a press; without it, a lock and how far its key is, in corn
+## of the first field or in fields that are done. A press without the key shakes it. Only before the gate itself: from afar its lock is all there is.
 func _show_turn(rules: RefCounted, fingers: bool) -> void:
-	turn.visible = rules.pen_faced()
+	var own: bool = rules.pen_faced()
+	var g: int = -1 if own else rules.gate_faced()
+	turn.visible = own or g >= 0
 	if not turn.visible:
 		return
-	var has: bool = rules.pen_key()
-	var k: int = rules.pen_field()
-	turn_icon.texture = _own_key if has else _lock
-	turn_hand.texture = (_hand if fingers else _click) if has else _corn
-	turn_text.visible = not has
-	_say(turn_text, "%d/%d" % [rules.field.cut[k], int(rules.field.clusters[k]["size"])])
-	var since := _since(rules, "pen_locked")
+	var next: bool = own or g == rules.next_gate()          # the keys fit the gates in their order
+	var has: bool = rules.pen_key() if own else next and rules.keys_held() > 0
+	turn_icon.texture = (_own_key if own else _gold_key) if has else _lock
+	turn_hand.visible = next
+	turn_hand.texture = (_hand if fingers else _click) if has else (_corn if own else _gold_key)
+	turn_text.visible = next and not has
+	if own:
+		var k: int = rules.pen_field()
+		_say(turn_text, "%d/%d" % [rules.field.cut[k], int(rules.field.clusters[k]["size"])])
+	elif next:
+		var gauge: Dictionary = rules.gauge()
+		_say(turn_text, "%d/%d" % [gauge["have"], gauge["need"]])
+	var since := _since(rules, "pen_locked" if own else "locked")
 	turn.size = Vector2.ZERO
 	turn.position = size * 0.5 + Vector2(-turn.size.x * 0.5 + (9.0 * sin(since * 1.1) * (1.0 - since / 24.0) if since < 24 else 0.0), -130.0 - turn.size.y - (6.0 * absf(sin(rules.tick * 0.09)) if has else 0.0))      # above the lock: it is lower than the eyes, so that nothing it says is ever drawn over the keyhole
 

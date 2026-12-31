@@ -472,18 +472,42 @@ func in_the_scene() -> void:
 		if not piece["opening"]:
 			long += maxf((piece["rect"] as Rect2).size.x, (piece["rect"] as Rect2).size.y)
 	ok(absf(long - f.panels * 3.2) < f.panels * 3.2 * 0.02, "the panels are as long together as the fences of the rules: %.0f m" % long)
-	var lock: Node3D = f._gates[0]["lock"]
-	ok(lock.visible and f.open_part(0) == 0.0 and is_zero_approx((f._gates[0]["leaves"][0] as Node3D).rotation.y) and (f._uppers[0] as Node3D).visible, "the first gate is shut, with its lock on it")
-	earn(r, ["f00", "f01"])
+	var first: Dictionary = f._gates[0]                       # (#273) a timber across both leaves and a lock with a keyhole; nothing of a gate is a picture in the air
+	var spans := func() -> Array:                             # how far the timber reaches on either side of the seam, in the gate's own measures
+		var box: AABB = (first["bolt"] as MeshInstance3D).mesh.get_aabb()
+		var hinge: Node3D = first["leaves"][0]
+		return [hinge.position.x + first["bolt"].position.x + box.position.x, hinge.position.x + first["bolt"].position.x + box.end.x]
+	ok(f.find_children("*", "Sprite3D", true, false).is_empty() and f.find_children("*", "Label3D", true, false).is_empty(), "no picture hangs on or over a gate")
+	ok(not first["key"].visible and not first["glows"].visible and spans.call()[0] < -0.5 and spans.call()[1] > 0.5, "locked: the timber lies across both leaves (%.2f to %.2f m from the seam), no key is in the lock, and it does not shine without one in the pocket" % spans.call())
 	put(r, -46.0, -55.2, WEST)
 	await ticks(3)
+	var turn: Control = main.hud.turn
+	ok(turn.visible and main.hud.turn_icon.texture == main.hud._lock and main.hud.turn_text.text == "0/%d" % r.gauge()["need"] and main.hud.turn_text.visible, "who stands before it reads a lock and how far the key is: %s" % main.hud.turn_text.text)
+	Input.action_press("harvest")
+	await ticks(4)
+	Input.action_release("harvest")
+	var shakes := 0.0
+	for i in 12:
+		await ticks(1)
+		shakes = maxf(shakes, absf((first["leaves"][0] as Node3D).rotation.y))
+	ok(shakes > 0.004 and shakes < 0.03 and r.gate_state(0) == r.LOCKED, "a press without a key: the leaves are pulled at, and hold (%.3f rad)" % shakes)
+	put(r, -46.0, -40.0, WEST)
+	await ticks(40)
+	ok(not turn.visible, "away from it the glass says nothing of it")
+	ok(f.open_part(0) == 0.0 and is_zero_approx((f._gates[0]["leaves"][0] as Node3D).rotation.y) and (f._uppers[0] as Node3D).visible, "the first gate is shut")
+	earn(r, ["f00", "f01"])
+	await ticks(3)
+	ok(first["glows"].visible and not f._gates[1]["glows"].visible and not f._gates[2]["glows"].visible, "with the key in the pocket the lock that it fits shines, and no other")
+	put(r, -46.0, -55.2, WEST)
+	await ticks(3)
+	ok(turn.visible and main.hud.turn_icon.texture == main.hud._gold_key and not main.hud.turn_text.visible, "and before it the glass shows the key and a press")
 	Input.action_press("harvest")
 	await ticks(3)
 	Input.action_release("harvest")
 	await ticks(2)
-	ok(r.gate_state(0) == r.OPEN and f.open_part(0) > 0.0 and f.open_part(0) < 1.0 and lock.visible, "the button before it, with the key: open by the rules at once, and the leaves are on their way (%.2f)" % f.open_part(0))
+	ok(r.gate_state(0) == r.OPEN and f.open_part(0) > 0.0 and f.open_part(0) < 1.0 and first["key"].visible and not first["glows"].visible, "the button before it, with the key: open by the rules at once, the key is in the lock, and the timber is on its way (%.2f)" % f.open_part(0))
 	await ticks(f.SWING + 2)
-	ok(f.open_part(0) == 1.0 and not lock.visible and absf((f._gates[0]["leaves"][0] as Node3D).rotation.y) > 1.5 and (f._uppers[0] as Node3D).visible and (f._uppers[0] as Node3D).position.y == 0.0, "%d ticks later they stand open, the lock is gone, and the fence is as it was" % f.SWING)
+	ok(f.open_part(0) == 1.0 and first["key"].visible and first["key"] is MeshInstance3D and (first["key"] as MeshInstance3D).mesh.get_faces().size() > 60 and spans.call()[1] < 0.0 and not turn.visible and absf((f._gates[0]["leaves"][0] as Node3D).rotation.y) > 1.5 and (f._uppers[0] as Node3D).visible and (f._uppers[0] as Node3D).position.y == 0.0, "%d ticks later they stand open, the timber lies on one leaf alone, the key stays in the lock, and the fence is as it was" % f.SWING)
 	Input.action_press("move_forward")
 	for i in 200:
 		if r.gate_state(0) == r.CROSSED:
@@ -517,7 +541,7 @@ func in_the_scene() -> void:
 	main.new_game(false)
 	await ticks(3)
 	f = main.view.fences
-	ok(main.rules.gate_state(0) == main.rules.CROSSED and f.open_part(0) == 1.0 and f.sunk_part(0) == 1.0 and not (f._uppers[0] as Node3D).visible and main.hud.keys.over_box == Rect2() and not (f._gates[0]["lock"] as Node3D).visible, "the game saved and read again: the gate stands open and the fence low at once, and nothing is shown as if it had just happened")
+	ok(main.rules.gate_state(0) == main.rules.CROSSED and f.open_part(0) == 1.0 and f.sunk_part(0) == 1.0 and not (f._uppers[0] as Node3D).visible and main.hud.keys.over_box == Rect2() and (f._gates[0]["key"] as Node3D).visible and not (f._gates[0]["glows"] as Node3D).visible, "the game saved and read again: the gate stands open and the fence low at once, and nothing is shown as if it had just happened")
 	main.world_layout = "rings"
 	main.new_game(true)
 	await ticks(3)

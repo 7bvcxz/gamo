@@ -54,7 +54,9 @@ if (how === 'nokey') {
   s = await read();
   ok(JSON.stringify(s.ledger.crossed) === '["g1"]' && at(s)[0] < -48.0, `the thumb on the stick walks through: the gate is passed (x ${at(s)[0].toFixed(2)})`);
   // aside along the fence, then backwards at it with the jump button: over, into Homestead
-  await put(1, ...stick); await put(1, stick[0] - 90, stick[1]); await g.page.waitForTimeout(1700); await lift(1); await g.page.waitForTimeout(300);
+  await put(1, ...stick); await put(1, stick[0] - 90, stick[1]);
+  for (const from = Date.now(); Math.abs(at(s)[1] + 55.2) < 3.0 && Date.now() - from < 20000;) { await g.page.waitForTimeout(60); s = await read(); }      // by the way walked, not by the clock: a busy machine plays slower
+  await lift(1); await g.page.waitForTimeout(300);
   s = await read();
   const aside = at(s);
   ok(Math.abs(aside[1] + 55.2) > 2.8, `the thumb to the left walks along the fence, away from the gate (z ${aside[1].toFixed(2)})`);

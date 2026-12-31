@@ -13,6 +13,7 @@ const Words := preload("res://src/words.gd")
 const Flights := preload("res://src/view/flights.gd")
 const Fences := preload("res://src/view/fences.gd")
 const Pen := preload("res://src/view/pen.gd")
+const Edges := preload("res://src/view/edges.gd")
 const Landmarks := preload("res://src/view/landmarks.gd")
 const Water := preload("res://src/view/water.gd")
 const MOST_FALLING := 128                 # plants and cobs in the air at once, never more
@@ -73,8 +74,6 @@ var _lamps: MultiMesh = null
 var _maker: MeshInstance3D = null         # the popcorn maker: it shakes while it pops
 var _tray: MeshInstance3D = null
 var _goods: Node3D = null                 # goods.gd
-var _badged: Variant = null                # what was given for good when they were drawn last
-var _badges: MultiMesh = null             # what each field gives, over its flag
 var _flights: Node3D = null                 # flights.gd: what flies and what it is shot at
 var _arrow: MeshInstance3D = null
 var _day: Array[Node] = []                # the sky and the sun
@@ -92,14 +91,10 @@ var landmarks: Node3D = null              # landmarks.gd: the trees and large ro
 var water: MeshInstance3D = null          # water.gd: the sea and the creek
 var fences: Node3D = null                 # fences.gd: the fences and gates of the world of regions (#259); null in the world of two rings
 var pen: Node3D = null                    # pen.gd: the enclosure a new farm begins in (#265); null where there is none
-var _key_sign: Sprite3D = null            # a key over the gate that the key in the pocket opens (the world of regions, #258)
+var edges: MultiMeshInstance3D = null     # edges.gd: where every field ends, on the ground (#273)
 var decks := 0                            # triangles of the bridges' decks: for a test
 var ground_pieces := 0                    # of the ground of the world of regions: how many are drawn, and of how many triangles: for a test and the profile
 var ground_triangles := 0
-var badges_shown: Array = []              # which picture is over each flag, and whether on gold, as it was last sent to the card: for a test
-var flags_mark := 0                       # one number for every corner and colour of the flags, for the same test
-var flags_mesh: Mesh = null               # the flags of all fields (and the stall): for a test that asks whether anything of a gift is in them
-var _found_at: Dictionary = {}            # field -> the tick its gift became known, while the news has it: for the badge's nod
 var _seen := 0                            # the news already shown
 var _was := Vector3.ZERO                  # where the eye was a tick ago
 var _is := Vector3.ZERO
@@ -120,7 +115,7 @@ func build(rules: RefCounted) -> void:
 		_sky()                             # once: it knows nothing of the rules
 	_ground()
 	_fence(outside)
-	_flags(outside)
+	_piece(_at_place(Farm.stall(), "stall").mesh(outside))
 	_house(paint)
 	_machine(outside)
 	_shop(paint)
@@ -155,8 +150,6 @@ func build(rules: RefCounted) -> void:
 
 ## Everything anew from the rules: after a save or a checkpoint was read.
 func resync() -> void:
-	_badged = null
-	_found_at = {}
 	_stubbed = -1
 	corn.all_changed()
 	corn.near(_rules.place(), true)
@@ -254,6 +247,11 @@ func _ground() -> void:
 	var hub: Dictionary = _rules.data["world"]["hub"]
 	m.set_shader_parameter("yard_box", Vector4(float(hub["x0"]) - 0.8, float(hub["z0"]) - 0.8, float(hub["x1"]) - float(hub["x0"]) + 1.6, float(hub["z1"]) - float(hub["z0"]) + 1.6))
 	m.set_shader_parameter("wide", g * f.cell)
+	var ends := Edges.of(f)
+	m.set_shader_parameter("edges", ImageTexture.create_from_image(Edges.picture(f, ends)))
+	edges = Edges.new()
+	add_child(edges)
+	edges.build(_rules, ends, Shapes.paint(true))
 	m.render_priority = 100                           # after the corn that stands on it
 	var inner: ShaderMaterial = m.duplicate()         # well inside the yard nothing of the fields shows: a dot there costs less than half
 	inner.shader = Shader.new()
@@ -416,7 +414,6 @@ func _show_straw(now := false) -> void:
 func _fence(paint: Material) -> void:
 	fences = null
 	pen = null
-	_key_sign = null
 	if _rules.plan != null:                           # the world of regions: a fence on every boundary of a region, and the gates in them
 		fences = Fences.new()
 		add_child(fences)
@@ -443,91 +440,11 @@ func _fence(paint: Material) -> void:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
 
-## A flag in the middle of every field, over the corn: the larger the field, the higher and larger. It is what one steers by.
-func _flags(paint: Material) -> void:
-	var s := Shapes.new()                             # all of them in one mesh, and the stall with them
-	for k in _rules.field.clusters.size():
-		var c: Dictionary = _rules.field.clusters[k]
-		var big := sqrt(int(c["size"]) / 3000.0)
-		var at := Vector3(float(c["x"]), _rules.field.high(Vector2(float(c["x"]), float(c["z"]))), float(c["z"]))
-		if c.has("starter"):                              # small, so its flag is its own: as high as a large field's, a pennant in the colour of the door
-			Farm.flag(s, at, 4.6, 0.62, Color("ff7043"))
-			_edge(s, c)
-			continue
-		Farm.flag(s, at, 7.0 * big, big, {3000: Color("fff3d8"), 5000: Color("36a394"), 7000: Color("7a64c8"), 10000: Color("ffb32e")}.get(int(c["size"]), Color.WHITE))
-	s.join(Farm.stall(), _spot("stall"))
-	flags_mark = hash([s._at, s._colour])
-	flags_mesh = s.mesh(paint)
-	_piece(flags_mesh)
-	var quad := QuadMesh.new()                        # over each flag, what the field gives once that is known (#260), and a question mark until then; on gold when it was given
-	var badge := ShaderMaterial.new()
-	badge.shader = preload("res://src/view/badge.gdshader")
-	var icons: Array[Image] = []
-	for stat: String in Bonuses.ICONS:
-		var image := (load("res://assets/icons/%s.svg" % Bonuses.ICONS[stat]) as Texture2D).get_image()
-		image.convert(Image.FORMAT_RGBA8)
-		image.generate_mipmaps()
-		icons.append(image)
-	var unknown := (preload("res://assets/icons/unknown.svg") as Texture2D).get_image()      # the last picture: a field whose gift nobody has found yet. The same for all of them
-	unknown.convert(Image.FORMAT_RGBA8)
-	unknown.generate_mipmaps()
-	icons.append(unknown)
-	var layers := Texture2DArray.new()
-	layers.create_from_images(icons)
-	badge.set_shader_parameter("icons", layers)
-	quad.material = badge
-	_badges = MultiMesh.new()
-	_badges.transform_format = MultiMesh.TRANSFORM_3D
-	_badges.use_custom_data = true
-	_badges.mesh = quad
-	_badges.instance_count = _rules.field.clusters.size()
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = _badges
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
-
-## The starter field's edge: a pale line on the ground round it and a stake with a pennant at each corner. One sees where it ends when it stands
-## and where it stood when it is cut. Nothing of it is in the way.
-func _edge(s: RefCounted, c: Dictionary) -> void:
-	var f: RefCounted = _rules.field
-	var box: Array = c["box"]
-	var a: Vector2 = Vector2(int(box[0]) - f.grid / 2, int(box[1]) - f.grid / 2) * float(f.cell) - Vector2.ONE * 0.16
-	var b: Vector2 = Vector2(int(box[2]) + 1 - f.grid / 2, int(box[3]) + 1 - f.grid / 2) * float(f.cell) + Vector2.ONE * 0.16
-	var corners: Array[Vector3] = [Vector3(a.x, 0.035, a.y), Vector3(b.x, 0.035, a.y), Vector3(b.x, 0.035, b.y), Vector3(a.x, 0.035, b.y)]
-	for i in 4:
-		var p: Vector3 = corners[i]
-		var q: Vector3 = corners[(i + 1) % 4]
-		var out: Vector3 = (q - p).normalized().cross(Vector3.UP) * 0.14
-		s.quad(p + out, q + out, q - out, p - out, Color("fff3c4"), Vector3.UP)
-		s.bar(Vector3(p.x, 0.0, p.z), Vector3(p.x, 1.15, p.z), 0.05, 0.04, 6, Color("8a5a32"))
-		var to: Vector3 = (Vector3(float(c["x"]), 0, float(c["z"])) - p).normalized()
-		s.tri(Vector3(p.x, 1.12, p.z), Vector3(p.x, 0.86, p.z), Vector3(p.x, 0.99, p.z) - to * 0.42, Color("ff7043"), to.cross(Vector3.UP))
-		s.tri(Vector3(p.x, 0.86, p.z), Vector3(p.x, 1.12, p.z), Vector3(p.x, 0.99, p.z) - to * 0.42, Color("ff7043"), -to.cross(Vector3.UP))
-
-func _show_badges() -> void:
-	var newest := -1000                               # they change when a field is done, and stand still otherwise
-	for id in _rules.cleared_at:
-		newest = maxi(newest, int(_rules.cleared_at[id]))
-	for id in _found_at:
-		newest = maxi(newest, int(_found_at[id]))
-	var now := [_rules.lasting, _rules.found.size()]
-	if _badged == now and _rules.tick - newest > 41:
-		return
-	_badged = now.duplicate(true)
-	for k in _rules.field.clusters.size():
-		var c: Dictionary = _rules.field.clusters[k]
-		var big := sqrt(int(c["size"]) / 3000.0)
-		var given: bool = _rules.cleared(k)
-		var age: int = _rules.tick - int(_rules.cleared_at.get(c["id"], -1000))
-		var learnt: int = _rules.tick - int(_found_at.get(c["id"], -1000))      # the question mark turns into what it is, with a nod
-		var wide := 2.6 * big * (1.25 if given else 1.0) * (1.0 + (0.8 * sin(PI * age / 40.0) if given and age < 40 else (0.5 * sin(PI * learnt / 40.0) if learnt >= 0 and learnt < 40 else 0.0)))
-		_badges.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * wide), Vector3(float(c["x"]), 7.0 * big + 1.5 * big + _rules.field.high(Vector2(float(c["x"]), float(c["z"]))), float(c["z"]))))
-		var gift: String = _rules.shown_gift(k)["stat"]      # nothing of a gift that is not known reaches the picture: every such field has the same badge
-		var which: int = Bonuses.ICONS.keys().find(gift) if gift != "" else Bonuses.ICONS.size()
-		_badges.set_instance_custom_data(k, Color(which, 1.0 if given else 0.0, 0.0, 0.0))
-		if badges_shown.size() <= k:
-			badges_shown.resize(k + 1)
-		badges_shown[k] = [which, 1 if given else 0]
+## A building's shapes, at its place.
+func _at_place(what: RefCounted, id: String) -> RefCounted:
+	var s := Shapes.new()
+	s.join(what, _spot(id))
+	return s
 
 func _house(paint: Material) -> void:
 	var house: RefCounted = Farm.house(_rules.data)
@@ -842,7 +759,7 @@ func vista(delta: float) -> void:
 	camera.fov = 58.0 if shape.y > shape.x else 52.0
 	_roll()
 
-## Where to next: for a quarter of a minute after a field's feast, the flag of the nearest field that still stands. Else null.
+## Where to next: for a quarter of a minute after a field's feast, the middle of the nearest field that still stands. Else null.
 func next_field() -> Variant:
 	if _rules.shut_in():
 		return null                                # nobody can get to another field yet
@@ -857,7 +774,7 @@ func next_field() -> Variant:
 	for k in _rules.field.clusters.size():
 		var c: Dictionary = _rules.field.clusters[k]
 		var far: float = _rules.place().distance_to(Vector2(float(c["x"]), float(c["z"]))) - sqrt(int(c["size"]) / PI) * float(_rules.field.cell)
-		if not _rules.cleared(k) and far < least:
+		if not _rules.cleared(k) and far < least and _rules.open_land(_rules.field.at(Vector2(float(c["x"]), float(c["z"])))):      # and not one behind a gate that is locked
 			least = far
 			best = Vector3(float(c["x"]), 2.6 + _rules.field.high(Vector2(float(c["x"]), float(c["z"]))), float(c["z"]))
 	return best
@@ -887,29 +804,8 @@ func gate_spot() -> Variant:
 	var at: Vector2 = _rules.plan.gate_place(_rules.plan.gates[_rules.next_gate()])["at"]
 	return Vector3(at.x, 1.6, at.y)
 
-## A key turns over that gate, high enough to be seen over the corn from far.
-func _show_key_sign() -> void:
-	var at: Variant = gate_spot() if not _rules.shut_in() else null
-	if at == null:
-		if _key_sign != null:
-			_key_sign.visible = false
-		return
-	if _key_sign == null:
-		_key_sign = Sprite3D.new()
-		_key_sign.texture = preload("res://assets/icons/key.svg")
-		_key_sign.pixel_size = 3.4 / 128.0
-		_key_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_key_sign.shaded = false
-		_key_sign.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(_key_sign)
-	_key_sign.visible = true
-	_key_sign.position = (at as Vector3) + Vector3(0, 4.5 + 0.3 * sin(_rules.tick * 0.07), 0)      # over the gate's beam
-	_key_sign.scale = Vector3.ONE * (1.0 + 0.08 * sin(_rules.tick * 0.14))
-
 ## The picture of the tick that has just been.
 func show_tick() -> void:
-	if _rules.keyed():
-		_show_key_sign()
 	if fences != null:
 		fences.show_tick()
 	if pen != null:
@@ -922,11 +818,10 @@ func show_tick() -> void:
 			_straw.append(int(n["plant"]))
 		elif int(n["seq"]) > _seen and String(n["kind"]) == "hit":
 			corn.struck(int(n["plant"]), _rules.tick)
-		elif int(n["seq"]) > _seen and String(n["kind"]) == "found":
-			_found_at[n["field"]] = int(n["tick"])
 	_seen = _rules.news_count
 	_show_walled()
 	corn.near(_rules.place())
+	edges.near(_rules.place())
 	if landmarks != null:
 		landmarks.near(_rules.place())
 	corn.refresh(false, _rules.tick)
@@ -938,7 +833,6 @@ func show_tick() -> void:
 	_show_straw()
 	_show_stubble()
 	_show_hub()
-	_show_badges()
 	_flights.show_tick()
 	_show_mist()
 	_show_hand()
@@ -1308,8 +1202,8 @@ func _show_hub() -> void:
 	_goods.show_tick()
 	_show_shop()
 	var to := wanted()
-	_arrow.visible = to != ""
-	if to != "":
+	_arrow.visible = to != "" and _rules.stuck()          # nothing hangs over the world (#273) but for who has not got on for twenty seconds (#269)
+	if _arrow.visible:
 		var at := _spot(to) if to != "plant" else _over(_rules.nearest_left())
 		_arrow.position = at + Vector3(0, {"house": 4.1, "stall": 5.1, "plant": 3.2}.get(to, 4.2) + 0.18 * sin(_rules.tick / 60.0 * 5.0), 0)
 		_arrow.rotation.y = _rules.tick / 60.0 * 1.5

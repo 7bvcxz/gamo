@@ -288,7 +288,7 @@ func on_the_glass() -> void:
 	await ticks(k.LANDS)
 	s = k.state()
 	ok(not k.showing and s["held"] == 1 and k.held_box.size.x > 40.0, "and %d ticks after that it is in the pocket: one key, with nothing pressed for it" % k.LANDS)
-	ok(main.view.gate_spot() != null and main.view._key_sign != null and main.view._key_sign.visible and Vector2(main.view._key_sign.position.x, main.view._key_sign.position.z).distance_to(r.plan.gate_place(r.plan.gates[0])["at"]) < 0.01, "with the key in the pocket a key turns over the first gate, and the arrow at the rim knows the way")
+	ok(main.view.gate_spot() != null and Vector2(main.view.gate_spot().x, main.view.gate_spot().z).distance_to(r.plan.gate_place(r.plan.gates[0])["at"]) < 0.01 and main.view.fences._gates[0]["glows"].visible, "with the key in the pocket the lock of the first gate shines, and the arrow at the rim knows the way")
 	finish(r, "f03")                                   # three sums given for good
 	finish(r, "f02")
 	r.cents = 99999999999900
@@ -328,7 +328,7 @@ func on_the_glass() -> void:
 	await ticks(100)
 	r.open_gate("g1")
 	await ticks(3)
-	ok(k.held_box == Rect2() and k.box.size.x > 60.0 and k.state()["have"] == 2 and k.state()["need"] == 3 and not main.view._key_sign.visible, "the key spent on the first gate: no key on the glass, none over a gate, the gauge at 2/3")
+	ok(k.held_box == Rect2() and k.box.size.x > 60.0 and k.state()["have"] == 2 and k.state()["need"] == 3 and main.view.fences._gates.all(func(g: Dictionary) -> bool: return not g["glows"].visible), "the key spent on the first gate: no key on the glass, no lock that shines, the gauge at 2/3")
 	main.save()
 	main.new_game(false)
 	await ticks(3)

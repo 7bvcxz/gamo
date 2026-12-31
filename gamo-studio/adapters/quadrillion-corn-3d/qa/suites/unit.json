@@ -580,6 +580,28 @@
       "with": {
         "script": "res://tests/test_rocket.gd"
       }
+    },
+    {
+      "id": "edges",
+      "type": "godot-script",
+      "title": "Where a field ends is on the ground: 4,186 edges counted again, the furrow at 500 places, stones off the corn and out of the water, nothing that hangs, the arrow (tests/test_edges.gd)",
+      "requirements": [
+        "REQ-EDGES"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_edges.gd"
+      }
     }
   ]
 }

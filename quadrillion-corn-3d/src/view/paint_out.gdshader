@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled;
 #include "res://src/view/air.gdshaderinc"
-// The paint of what stands outside and is large in the picture (the machine, the stall, the flags, the fence): the same light as paint.gdshader gets, worked
+// The paint of what stands outside and is large in the picture (the machine, the stall, the gates, the fence): the same light as paint.gdshader gets, worked
 // out for a corner and not for a dot, as the corn's is. No lamp reaches it and it has no shine: what is held, and the house with its lamp, keep the other one.
 // The renderer adds the sun and the air to light and not to sRGB, and so does this (read off cards: tests/play/paints.gd).
 

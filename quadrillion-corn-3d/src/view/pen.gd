@@ -96,19 +96,19 @@ static func gate(wide: float, tall: float) -> RefCounted:
 	return s
 
 ## The key: a steel ring, a shaft, two teeth, and a red ribbon. It lies along +z from its ring at 0, its teeth down: another key than the regions' golden one.
-static func key() -> RefCounted:
+static func key(steel := STEEL, ribbon := Color("d8492f")) -> RefCounted:
 	var s := Shapes.new()
 	for i in 12:
 		var a := TAU * i / 12.0
 		var b := TAU * (i + 1) / 12.0
-		s.pipe(Vector3(cos(a), sin(a), 0) * 0.085, Vector3(cos(b), sin(b), 0) * 0.085, 0.020, 0.020, 6, STEEL)
-	s.bar(Vector3(0.085, 0, 0), Vector3(0.40, 0, 0), 0.020, 0.018, 8, STEEL)
-	s.block(Vector3(0.33, -0.055, 0), Vector3(0.036, 0.10, 0.026), STEEL, 0.005)
-	s.block(Vector3(0.385, -0.045, 0), Vector3(0.036, 0.08, 0.026), STEEL, 0.005)
-	s.lump(Vector3(0.115, 0, 0), Vector3(0.022, 0.032, 0.032), 8, 4, STEEL.darkened(0.2))
+		s.pipe(Vector3(cos(a), sin(a), 0) * 0.085, Vector3(cos(b), sin(b), 0) * 0.085, 0.020, 0.020, 6, steel)
+	s.bar(Vector3(0.085, 0, 0), Vector3(0.40, 0, 0), 0.020, 0.018, 8, steel)
+	s.block(Vector3(0.33, -0.055, 0), Vector3(0.036, 0.10, 0.026), steel, 0.005)
+	s.block(Vector3(0.385, -0.045, 0), Vector3(0.036, 0.08, 0.026), steel, 0.005)
+	s.lump(Vector3(0.115, 0, 0), Vector3(0.022, 0.032, 0.032), 8, 4, steel.darkened(0.2))
 	for side: float in [-1.0, 1.0]:
-		s.quad(Vector3(-0.08, 0.0, 0.012 * side), Vector3(-0.10, -0.03, 0.012 * side), Vector3(-0.17, -0.20 + 0.05 * side, 0.03 * side), Vector3(-0.12, -0.17 + 0.05 * side, 0.03 * side), Color("d8492f"))
-		s.quad(Vector3(-0.10, -0.03, 0.012 * side), Vector3(-0.08, 0.0, 0.012 * side), Vector3(-0.12, -0.17 + 0.05 * side, 0.03 * side), Vector3(-0.17, -0.20 + 0.05 * side, 0.03 * side), Color("d8492f"))
+		s.quad(Vector3(-0.08, 0.0, 0.012 * side), Vector3(-0.10, -0.03, 0.012 * side), Vector3(-0.17, -0.20 + 0.05 * side, 0.03 * side), Vector3(-0.12, -0.17 + 0.05 * side, 0.03 * side), ribbon)
+		s.quad(Vector3(-0.10, -0.03, 0.012 * side), Vector3(-0.08, 0.0, 0.012 * side), Vector3(-0.12, -0.17 + 0.05 * side, 0.03 * side), Vector3(-0.17, -0.20 + 0.05 * side, 0.03 * side), ribbon)
 	return s
 
 func build(rules: RefCounted, paint: Material) -> void:

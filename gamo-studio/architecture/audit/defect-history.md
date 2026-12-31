@@ -323,6 +323,9 @@ Each block: what happened → how detected → root cause → fix → evidence.
 - **H-078** · 2026-12-30 · quadrillion-corn-3d — One press did two things. The press that took a tool from its stand, or turned a key in a gate, stayed down and was read again in the next tick as "strike": a rocket went off in the house, or into the gate that was just falling. It had always been so; as long as a strike needed a plant in reach nothing came of it, and it showed only when a tool could be fired at nothing. The rule that uses a press now says so, and the press counts for nothing more until it is let go.
   Detected: by asking of the new tool what every other press does, before it was committed; the first gate's by a test that failed (a strike 180 ticks after the turn, the button still down).
   Evidence: #272; lessons/gameplay.md 2026-12-30; regressions `quadrillion-corn-3d/tests/test_rocket.gd` (screen) and `tests/test_pen.gd` (key), each of which fails when its line is taken out.
+- **H-079** · 2026-12-31 · quadrillion-corn-3d — The arrow at the rim of the screen led to a place that could not be reached. After a field was wholly cut it pointed at the nearest field with corn, and that could be one behind a gate that was still locked: the player was sent along a fence. The arrow asked where there is work, and not where there is work one can get to. It now asks the rule that opens the land (`open_land`).
+  Detected: while taking the floating markers out of the world, by asking of every marker that stayed what it says when a gate is locked.
+  Evidence: #273; lessons/gameplay.md 2026-12-31; regression `quadrillion-corn-3d/tests/test_gates.gd`, which fails when the question is taken out again.
 
 ---
 

@@ -1,22 +1,28 @@
 extends Node3D
 ## The fences and gates of the world of regions (#259), as the rules have them (rules.fences, rules.fence_high, rules.gate_state): nothing here
 ## decides anything. A fence is a low part, which always stands, and an upper part with pickets, which stands while nobody may jump it and goes
-## into the ground when its gate was passed: what is left is as high as the rules say can be jumped. A gate is two leaves with a lock on them
-## under a beam with a key on it; the leaves swing open when a key was turned, and the lock is gone.
+## into the ground when its gate was passed: what is left is as high as the rules say can be jumped. A gate is two red leaves under a beam, a timber
+## that lies across both of them, and a brass lock with a keyhole over it (#273: nothing hangs in the air). When a key was turned it stays in the
+## lock, the timber slides off one leaf, and the leaves swing open: a gate that is locked and one that is not are told by what they are.
 
 const Shapes := preload("res://src/view/shapes.gd")
 const Farm := preload("res://src/view/farm.gd")
+const Pen := preload("res://src/view/pen.gd")
 const LONG := 3.2                          # metres of one panel, before it is fitted to its piece
 const SWING := 26                          # ticks the leaves take to open
+const DRAWS := 0.38                        # the part of them in which the timber slides off, before anything swings
+const HOLE := 1.24                         # metres over the ground: the keyhole
+const GOLDEN := Color(1.0, 0.78, 0.22, 0.30)
+const BRASS := Color(0.86, 0.66, 0.26, 0.35)
 const SINKS := 70                          # ticks the upper part takes to go into the ground
 const CHUNK := 24                          # panels in one stretch that is drawn, or not, together: 77 m. A stretch is near or far by its middle, so it must be shorter than twice NEAR
 const NEAR := 70.0                         # metres up to which a stretch is drawn with its pickets
-const NO := 30                             # ticks the lock shakes when it was tried without a key
+const NO := 30                             # ticks the leaves shake when the gate was tried without a key
 
 var _rules: RefCounted = null
 var _uppers: Dictionary = {}               # the gate a fence belongs to (-1: none, it stands for ever) -> the node of its upper parts
 var stretches: Array = []                  # {nodes, box, top}: what of the fences is drawn, or not, together (world_view.gd: a wall may hide it)
-var _gates: Array = []                     # for each gate of the plan: {id, leaves: [Node3D, Node3D], lock: Sprite3D, way: float}
+var _gates: Array = []                     # for each gate of the plan: {id, leaves: [Node3D, Node3D], bolt: Node3D, slides: how far, key: Node3D, glows: Node3D}
 var _opened_at: Dictionary = {}            # gate id -> the tick it was opened, while the news has it
 var _crossed_at: Dictionary = {}
 var _tried_at: Dictionary = {}
@@ -142,7 +148,7 @@ func _many(mesh: Mesh, at: Array, parent: Node, from: float, to: float) -> Multi
 	parent.add_child(node)
 	return node
 
-## One gate: two posts and a beam, a plate with a key on the beam, two leaves on their hinges, and the lock.
+## One gate: two posts and a beam, two leaves on their hinges, the timber across them, and the lock on one of them with its keyhole on both faces.
 func _gate(g: int, paint: Material, tall: float) -> Dictionary:
 	var plan: RefCounted = _rules.plan
 	var where: Dictionary = plan.gate_place(plan.gates[g])
@@ -153,53 +159,74 @@ func _gate(g: int, paint: Material, tall: float) -> Dictionary:
 	var frame := Shapes.new()
 	for side: float in [-1.0, 1.0]:
 		frame.bar(Vector3(side * wide * 0.5, 0, 0), Vector3(side * wide * 0.5, tall + 1.25, 0), 0.19, 0.16, 8, Farm.BEAM, Farm.BEAM.lightened(0.16))
+		var up := Vector2(0.72, 0.72)                    # a brace under each end of the beam
+		frame.box(Vector3(side * (wide * 0.5 - 0.42), tall + 0.62, 0), Vector3(up.length(), 0.13, 0.12), Farm.BEAM.lightened(0.10), Basis(Vector3.BACK, -side * PI * 0.25))
 	frame.box(Vector3(0, tall + 1.02, 0), Vector3(wide + 0.7, 0.24, 0.26), Farm._aged(Farm.BEAM.lightened(0.08), 990, 0.1))
-	frame.box(Vector3(0, tall + 0.52, 0), Vector3(1.05, 0.86, 0.10), Farm._aged(Farm.WOOD.lightened(0.18), 991, 0.1))      # the plate the key is on
 	var node := Node3D.new()
 	node.transform = Transform3D(turn, mid)
 	add_child(node)
-	var body := MeshInstance3D.new()
-	body.mesh = frame.mesh(paint)
-	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.add_child(body)
-	for face: float in [1.0, -1.0]:                     # on both faces of the plate
-		var key := Sprite3D.new()
-		key.texture = preload("res://assets/icons/key.svg")
-		key.pixel_size = 0.74 / 128.0
-		key.shaded = false
-		key.double_sided = false
-		key.position = Vector3(0, tall + 0.52, 0.06 * face)
-		key.rotation.y = 0.0 if face > 0.0 else PI
-		node.add_child(key)
-	var leaves: Array = []
+	_mesh(frame, paint, node)
 	var half := wide * 0.5 - 0.19
-	for side: float in [-1.0, 1.0]:
+	var red := Farm.RED.lerp(Farm.WOOD, 0.22)
+	var leaves: Array = []
+	for side: float in [-1.0, 1.0]:                     # each leaf is its own hinge: it turns about the post it hangs on, and its free end is at -side * half
 		var leaf := Shapes.new()
-		var planks := 5
+		var planks := 6
 		for i in planks:
 			var x := -side * half * (i + 0.5) / planks
-			leaf.box(Vector3(x, tall * 0.5 + 0.04, 0), Vector3(half / planks - 0.03, tall - 0.12, 0.06), Farm._aged(Farm.WOOD, 1000 + i + int(side) * 7, 0.2))
-		for y: float in [0.32, tall - 0.3]:
-			leaf.box(Vector3(-side * half * 0.5, y, 0.0), Vector3(half, 0.16, 0.11), Farm.BEAM.lightened(0.1))
-		var hinge := MeshInstance3D.new()                  # the leaf is its own hinge: it turns about the post it hangs on
-		hinge.mesh = leaf.mesh(paint)
-		hinge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			leaf.box(Vector3(x, tall * 0.5 + 0.04, 0), Vector3(half / planks - 0.016, tall - 0.12, 0.06), Farm._aged(red, 1000 + i + int(side) * 7, 0.16))
+		for y: float in [0.34, tall - 0.32]:
+			leaf.box(Vector3(-side * half * 0.5, y, 0.0), Vector3(half - 0.02, 0.17, 0.12), Farm.CREAM.darkened(0.14))
+		var lean := Vector2(half - 0.16, tall - 0.80)
+		leaf.box(Vector3(-side * half * 0.5, tall * 0.5, 0.0), Vector3(lean.length(), 0.14, 0.10), Farm.CREAM.darkened(0.18), Basis(Vector3.BACK, side * lean.angle()))
+		for face: float in [1.0, -1.0]:                 # the irons the timber lies in: one near each end of the leaf
+			for far: float in [0.62, 0.90]:
+				leaf.box(Vector3(-side * half * far, HOLE - 0.36, 0.13 * face), Vector3(0.07, 0.28, 0.16), Farm.IRON.darkened(0.35))
+		if side > 0.0:                                  # the lock: a case over the seam, with a brass plate and a keyhole on either face
+			for face: float in [1.0, -1.0]:
+				var x := -half
+				leaf.block(Vector3(x, HOLE, 0.075 * face), Vector3(0.44, 0.52, 0.10), Farm.IRON.darkened(0.45), 0.02)
+				leaf.block(Vector3(x, HOLE, 0.135 * face), Vector3(0.33, 0.42, 0.03), BRASS, 0.012)
+				for p: Vector2 in [Vector2(-0.13, 0.17), Vector2(0.13, 0.17), Vector2(-0.13, -0.17), Vector2(0.13, -0.17)]:
+					leaf.lump(Vector3(x + p.x, HOLE + p.y, 0.152 * face), Vector3(0.018, 0.018, 0.012), 6, 4, Farm.BEAM)
+				var black := Color(0.05, 0.04, 0.04)
+				leaf.bar(Vector3(x, HOLE + 0.05, 0.150 * face), Vector3(x, HOLE + 0.05, 0.156 * face), 0.062, 0.062, 16, black)
+				leaf.quad(Vector3(x - 0.03, HOLE + 0.04, 0.156 * face), Vector3(x + 0.03, HOLE + 0.04, 0.156 * face), Vector3(x + 0.058, HOLE - 0.13, 0.156 * face), Vector3(x - 0.058, HOLE - 0.13, 0.156 * face), black, Vector3(0, 0, face))
+		var hinge := _mesh(leaf, paint, node)
 		hinge.position = Vector3(side * (wide * 0.5 - 0.19), 0, 0)
-		node.add_child(hinge)
 		leaves.append(hinge)
-	var lock := Node3D.new()
-	lock.position = Vector3(0, 1.08, 0)
-	node.add_child(lock)
-	for face: float in [1.0, -1.0]:                     # before the leaves on both sides
-		var one := Sprite3D.new()
-		one.texture = preload("res://assets/icons/lock.svg")
-		one.pixel_size = 0.82 / 128.0
-		one.shaded = false
-		one.double_sided = false
-		one.position = Vector3(0, 0, 0.09 * face)
-		one.rotation.y = 0.0 if face > 0.0 else PI
-		lock.add_child(one)
-	return {"id": plan.gates[g]["id"], "leaves": leaves, "lock": lock}
+	var timber := Shapes.new()                          # it hangs on the left leaf, and slides along it
+	for face: float in [1.0, -1.0]:
+		timber.block(Vector3(half, HOLE - 0.36, 0.14 * face), Vector3(half * 0.92, 0.15, 0.09), Farm._aged(Farm.WOOD.lightened(0.16), 1021, 0.1), 0.02)
+		for x: float in [-0.44, 0.44]:
+			timber.box(Vector3(half + x * half, HOLE - 0.36, 0.14 * face), Vector3(0.05, 0.17, 0.11), Farm.IRON.darkened(0.35))
+	var bolt := _mesh(timber, paint, leaves[0])
+	var glow := Shapes.new()                            # round the keyholes and on the ground before the gate, while the key that fits is in the pocket: one mesh, they come and go together
+	var key := _mesh(Pen.key(GOLDEN, Color("2f8f83")), paint, leaves[1])      # it stays where it was turned: on the side one comes from
+	key.transform = Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT).scaled(Vector3.ONE * 1.05), Vector3(-half, HOLE + 0.03, -0.46))
+	for face: float in [-1.0, 1.0]:
+		var rim := Shapes.new()
+		for i in 4:
+			var a := Vector2.from_angle(PI * 0.5 * i + PI * 0.25)
+			var b := Vector2.from_angle(PI * 0.5 * (i + 1) + PI * 0.25)
+			var at := func(v: Vector2, far: float) -> Vector3: return Vector3(v.x * far * 0.335 * -face, v.y * far * 0.40, 0)
+			rim.quad(at.call(b, 1.0), at.call(a, 1.0), at.call(a, 1.16), at.call(b, 1.16), Color("ffd23f"), Vector3(0, 0, face))
+		glow.join(rim, Vector3(0, HOLE, 0.158 * face))
+	var ring := Shapes.new()
+	for i in 32:
+		var a := Vector3(cos(TAU * i / 32.0), 0, sin(TAU * i / 32.0))
+		var b := Vector3(cos(TAU * (i + 1) / 32.0), 0, sin(TAU * (i + 1) / 32.0))
+		ring.quad(a * 0.86, b * 0.86, b, a, Color("ffd23f"), Vector3.UP)
+	glow.join(ring, Vector3(0, 0.03, -1.35))
+	var glows := _mesh(glow, Shapes.bright(), node)
+	return {"id": plan.gates[g]["id"], "leaves": leaves, "bolt": bolt, "slides": half * 0.50, "key": key, "glows": glows}
+
+func _mesh(s: RefCounted, paint: Material, parent: Node) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = s.mesh(paint)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(node)
+	return node
 
 ## After a save was read: everything stands as the rules have it, at once.
 func resync() -> void:
@@ -236,15 +263,18 @@ func show_tick() -> void:
 	for g in _gates.size():
 		var gate: Dictionary = _gates[g]
 		var open := open_part(g)
-		var eased := 1.0 - (1.0 - open) * (1.0 - open)
-		(gate["leaves"][0] as Node3D).rotation.y = -1.75 * eased
-		(gate["leaves"][1] as Node3D).rotation.y = 1.75 * eased
-		var lock: Node3D = gate["lock"]
-		lock.visible = open < 1.0
-		lock.scale = Vector3.ONE * (1.0 + 0.9 * open)
-		lock.position.y = 1.08 + 1.4 * open
 		var tried: int = _rules.tick - int(_tried_at.get(gate["id"], -100000))
-		lock.rotation.z = 0.42 * sin(tried * 0.85) * (1.0 - tried / float(NO)) if tried >= 0 and tried < NO else 0.0
+		var pulled := 0.016 * sin(tried * 1.1) * (1.0 - tried / float(NO)) if tried >= 0 and tried < NO else 0.0      # no key: the leaves are pulled at, and hold
+		var swings := clampf((open - DRAWS) / (1.0 - DRAWS), 0.0, 1.0)
+		var eased := 1.0 - (1.0 - swings) * (1.0 - swings)
+		(gate["leaves"][0] as Node3D).rotation.y = -1.75 * eased + pulled
+		(gate["leaves"][1] as Node3D).rotation.y = 1.75 * eased - pulled
+		(gate["bolt"] as Node3D).position.x = -float(gate["slides"]) * smoothstep(0.08, DRAWS, open)
+		(gate["key"] as Node3D).visible = open > 0.0
+		var fits: bool = open == 0.0 and _rules.keys_held() > 0 and _rules.next_gate() == g
+		(gate["glows"] as Node3D).visible = fits
+		if fits:
+			(gate["glows"] as Node3D).scale = Vector3(1.0 + 0.03 * sin(_rules.tick * 0.12), 1.0, 1.0)
 		if _uppers.has(g):
 			var upper: Node3D = _uppers[g]
 			var sunk := sunk_part(g)

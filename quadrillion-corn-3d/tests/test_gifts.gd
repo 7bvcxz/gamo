@@ -1,7 +1,7 @@
 extends "res://tests/kit.gd"
 ## Step 27 (#260): what a field gives is not known before one has been there. Known: by standing in the field or within a bare hand's reach of
 ## its corn; or, for a field that is cut from afar, when its last plant falls. Never by looking, aiming, flying a rocket at it, or standing at a
-## fence. What is not known is on no flag, no badge, no part of the glass. In the world of regions (DEVELOPMENT) the gifts are also dealt anew
+## fence. What is not known is in nothing that stands or lies in the world, and on no part of the glass. In the world of regions (DEVELOPMENT) the gifts are also dealt anew
 ## for every farm, so that a field's name says nothing.
 const WEST := PI * 0.5
 
@@ -301,6 +301,16 @@ func ticks(n: int) -> void:
 		await physics_frame
 
 ## The real scene: nothing of a gift that is not known is in what is drawn.
+## All that is drawn of the world, as numbers: how many meshes, the stones along the fields, the picture of the ground's edges, and every mesh's corners and colours.
+func all_drawn(v: Node3D) -> Array:
+	var meshes: Array = []
+	for node: Node in v.find_children("*", "GeometryInstance3D", true, false):
+		var mesh: Mesh = node.mesh if node is MeshInstance3D else (node.multimesh.mesh if node is MultiMeshInstance3D and node.multimesh != null else null)
+		if mesh != null and node != v._hand and not v._hand.is_ancestor_of(node):
+			for i in mesh.get_surface_count():
+				meshes.append(hash(mesh.surface_get_arrays(i)))
+	return [meshes.size(), v.edges.stones.hash(), hash(v.Edges.picture(v._rules.field, v.Edges.of(v._rules.field)).get_data()), meshes]
+
 func on_the_glass() -> void:
 	var pictures: Array = []
 	for luck_seed: int in [3, 4]:
@@ -315,23 +325,21 @@ func on_the_glass() -> void:
 		await ticks(4)
 		var r: RefCounted = main.rules
 		var v: Node3D = main.view
-		var layers: Array = v.badges_shown.duplicate(true)      # what was sent to the card: without a screen the card gives nothing back
-		pictures.append({"gives": r.gives.duplicate(), "badges": layers, "flags": v.flags_mark, "chip": main.hud.bonuses.here_box})
+		pictures.append({"gives": r.gives.duplicate(), "world": all_drawn(v), "chip": main.hud.bonuses.here_box})
 		if luck_seed == 3:
-			ok(layers.all(func(l: Array) -> bool: return l == [3, 0]), "a new game: over every flag the same badge, the question mark, and none on gold")
 			var first := front(r)
 			stand_before(r, first, 1.2)
 			await ticks(3)
 			var k: int = r.field.starter()
-			ok(r.found == ["f00"] and int(v.badges_shown[k][0]) == 0 and main.hud.bonuses.here_box.size.x > 100.0 and main.hud.bonuses._found_since() < main.hud.bonuses.REVEAL, "at the first field: the chip under the count says what it gives, with its ring, and the badge over its flag is the hand")
-			ok(range(r.field.clusters.size()).filter(func(i: int) -> bool: return i != k).all(func(i: int) -> bool: return int(v.badges_shown[i][0]) == 3), "the other thirteen are question marks still")
+			ok(r.found == ["f00"] and main.hud.bonuses.here_box.size.x > 100.0 and main.hud.bonuses._found_since() < main.hud.bonuses.REVEAL, "at the first field: the chip under the count says what it gives, with its ring")
+			ok(v.edges.stones.hash() == pictures[0]["world"][1], "and where the field ends looks as it did")
 			await ticks(main.hud.bonuses.REVEAL + 3)
 			ok(main.hud.bonuses._found_since() >= main.hud.bonuses.REVEAL and main.hud.bonuses.here_box.size.x > 100.0, "%d ticks on the ring is gone and the chip stays" % main.hud.bonuses.REVEAL)
 			main.save()
 			main.new_game(false)
 			await ticks(3)
-			ok(main.rules.found == ["f00"] and int(main.view.badges_shown[k][0]) == 0 and main.hud.bonuses._found_since() > 1000, "saved and read: the first field is known, and no ring comes as if it had just been found")
+			ok(main.rules.found == ["f00"] and main.hud.bonuses._found_since() > 1000, "saved and read: the first field is known, and no ring comes as if it had just been found")
 		main.queue_free()
 		await create_timer(0.3).timeout
-	ok(pictures[0]["gives"] != pictures[1]["gives"] and pictures[0]["badges"] == pictures[1]["badges"] and pictures[0]["badges"].size() == 14 and pictures[0]["flags"] == pictures[1]["flags"] and pictures[0]["flags"] != 0 and pictures[0]["chip"] == Rect2() and pictures[1]["chip"] == Rect2(), "two new farms with two different deals: their flags are the same mesh to the last corner and colour, their badges the same, and the glass says nothing: no player can tell them apart")
+	ok(pictures[0]["gives"] != pictures[1]["gives"] and pictures[0]["world"] == pictures[1]["world"] and pictures[0]["world"][0] > 40 and pictures[0]["chip"] == Rect2() and pictures[1]["chip"] == Rect2(), "two new farms with two different deals: %d meshes stand in the world and every one is the same to the last corner and colour, the fields' edges are the same picture and the same stones, and the glass says nothing: no player can tell them apart" % pictures[0]["world"][0])
 	part("on_the_glass")
