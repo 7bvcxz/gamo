@@ -1,0 +1,304 @@
+{
+ "format": "gamo-lane",
+ "kind": "step",
+ "game": "quadrillion-corn-3d",
+ "step": 57,
+ "issue": 290,
+ "role": "developer",
+ "result": "passed",
+ "budget_s": 540.0,
+ "began": "2026-12-31T23:24:00Z",
+ "ended": "2026-12-31T23:31:46Z",
+ "seconds": {
+  "wall": 466.4,
+  "waited_for_another_lane": 0.0,
+  "import": 4.9,
+  "until_the_checks_began": 17.8,
+  "checks_wall": 448.6,
+  "checks_added_up": 888.5,
+  "of_them_drawn_or_in_a_browser": 571.7,
+  "longest_check": 190.8
+ },
+ "import_kept_from_before": false,
+ "import_tries": 1,
+ "commit": null,
+ "base": "b99505047078d32f52460bcc968a56c4aa309bb3",
+ "of": [],
+ "tree": "bfcd912b7e4427b99d4c8aec98bfc32a9460be76",
+ "studio_tree": "1383b7b9ef10ae803acc6ead78f00f104ce8a92f",
+ "engine": "4.7.stable.official.5b4e0cb0f",
+ "host": {
+  "idle_cores": 1.2,
+  "load": 25.9,
+  "at_once": 2
+ },
+ "exception": null,
+ "changed": [
+  "PROGRESS.md",
+  "TESTS.md",
+  "assets/icons/broken.svg",
+  "assets/icons/broken.svg.import",
+  "assets/icons/down.svg",
+  "assets/icons/down.svg.import",
+  "assets/icons/hammer.svg",
+  "assets/icons/hammer.svg.import",
+  "assets/icons/listen.svg",
+  "assets/icons/listen.svg.import",
+  "assets/icons/retry.svg",
+  "assets/icons/retry.svg.import",
+  "assets/icons/theme.svg",
+  "assets/icons/theme.svg.import",
+  "assets/themes/golden_harvest.webp",
+  "assets/themes/golden_harvest.webp.import",
+  "data/icon_lines.json",
+  "data/theme_slots.json",
+  "data/themes.json",
+  "design/DESIGN.md",
+  "design/THEMES.md",
+  "evidence/step56/README.md",
+  "evidence/step57/README.md",
+  "evidence/step57/pc.jpg",
+  "evidence/step57/phone.jpg",
+  "evidence/step57/tablet.jpg",
+  "evidence/step57/upright.jpg",
+  "evidence/step57/web_phone.jpg",
+  "export_presets.cfg",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/lane.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/requirements.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/suites/unit.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/studio.json",
+  "packs/midnight_harvest-f282f911.hear",
+  "src/main.gd",
+  "src/theme/pack.gd",
+  "src/theme/wardrobe.gd",
+  "src/view/hotbar.gd",
+  "src/view/lab.gd",
+  "src/view/lab.gd.uid",
+  "src/view/music.gd",
+  "src/view/pause.gd",
+  "src/view/title.gd",
+  "tests/e2e/lab.mjs",
+  "tests/e2e/smoke.mjs",
+  "tests/play/lab_frames.gd",
+  "tests/play/lab_frames.gd.uid",
+  "tests/play/theme_preview.gd",
+  "tests/play/theme_preview.gd.uid",
+  "tests/test_lab.gd",
+  "tests/test_lab.gd.uid",
+  "tests/test_theme.gd",
+  "tests/test_title.gd",
+  "tests/web.sh",
+  "themes/midnight_harvest/pack/hear.ogg",
+  "tools/build_pack.py",
+  "tools/deploy.sh",
+  "tools/studio_inventory.py",
+  "tools/theme_preview.sh"
+ ],
+ "checks": {
+  "boot": {
+   "status": "passed",
+   "seconds": 5.4,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "compile": {
+   "status": "passed",
+   "seconds": 3.7,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "test_economy": {
+   "status": "passed",
+   "seconds": 2.0,
+   "checked": 66,
+   "chosen_because": "always"
+  },
+  "studio": {
+   "status": "passed",
+   "seconds": 1.9,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "test_tools": {
+   "status": "passed",
+   "seconds": 1.5,
+   "checked": 42,
+   "chosen_because": "always"
+  },
+  "test_loop": {
+   "status": "passed",
+   "seconds": 1.7,
+   "checked": 40,
+   "chosen_because": "always"
+  },
+  "test_rules": {
+   "status": "passed",
+   "seconds": 1.1,
+   "checked": 14,
+   "chosen_because": "always"
+  },
+  "web:themes": {
+   "status": "passed",
+   "seconds": 189.7,
+   "checked": 19,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "web:lab": {
+   "status": "passed",
+   "seconds": 190.8,
+   "checked": 19,
+   "chosen_because": "the page on which a theme is chosen, in each state one can be in, with a mouse, keys and fingers"
+  },
+  "test_feel": {
+   "status": "passed",
+   "seconds": 115.1,
+   "checked": 47,
+   "chosen_because": "what a player sets, and what it changes"
+  },
+  "test_theme": {
+   "status": "passed",
+   "seconds": 64.6,
+   "checked": 112,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "play:theme_frames": {
+   "status": "passed",
+   "seconds": 63.8,
+   "checked": 43,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "web:smoke": {
+   "status": "passed",
+   "seconds": 73.1,
+   "checked": 9,
+   "chosen_because": "a real browser, a mouse and a keyboard as far as the first corn, and a reload"
+  },
+  "test_lab": {
+   "status": "passed",
+   "seconds": 68.1,
+   "checked": 73,
+   "chosen_because": "the page on which a theme is chosen, in each state one can be in, with a mouse, keys and fingers"
+  },
+  "play:lab_frames": {
+   "status": "passed",
+   "seconds": 24.0,
+   "checked": 6,
+   "chosen_because": "the page on which a theme is chosen, in each state one can be in, with a mouse, keys and fingers"
+  },
+  "play:bag_frames": {
+   "status": "passed",
+   "seconds": 30.3,
+   "checked": 5,
+   "chosen_because": "the glass is drawn; who reviews the step looks at the pictures"
+  },
+  "test_music": {
+   "status": "passed",
+   "seconds": 30.1,
+   "checked": 36,
+   "chosen_because": "the music changed"
+  },
+  "test_controls": {
+   "status": "passed",
+   "seconds": 21.3,
+   "checked": 88,
+   "chosen_because": "what a player sets, and what it changes"
+  },
+  "packs": {
+   "status": "passed",
+   "seconds": 0.3,
+   "checked": null,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  }
+ },
+ "deferred": {
+  "play:theme_preview": "tests/play/theme_preview.gd changed; no time for it in the fast lane together with the others",
+  "test_title": "tests/test_title.gd changed; too long for the fast lane",
+  "test_robot_seen": "it speaks of \"play\", _pictures, icon, robot_button; NO TIME for it in the fast lane together with the others",
+  "test_upgrades": "it speaks of _font, taken_back, let_go, _big; NO TIME for it in the fast lane together with the others",
+  "test_shop": "it speaks of DEAF_AFTER_CATCH, _deaf_until, usable, \"empty\"; NO TIME for it in the fast lane together with the others",
+  "test_map": "it speaks of by_key, \"part\", Pause, go_back; NO TIME for it in the fast lane together with the others",
+  "test_workers": "it speaks of hush, listens, \"file\", \"files\"; NO TIME for it in the fast lane together with the others",
+  "test_art": "it speaks of Sound, smooth, _buzz, _sound; NO TIME for it in the fast lane together with the others",
+  "test_sideways": "it speaks of sideways, \"new\", _out, \"menu\"; NO TIME for it in the fast lane together with the others",
+  "test_save": "it speaks of Hud, \"broken\", \"good\", busy; NO TIME for it in the fast lane together with the others",
+  "test_gates": "it speaks of _lock, \"opening\", hears, wants; NO TIME for it in the fast lane together with the others",
+  "test_migration": "it speaks of \"good\", shut_in, _keep, files; NO TIME for it in the fast lane together with the others",
+  "test_keys": "it speaks of keyed, \"held\", wants, buttons; NO TIME for it in the fast lane together with the others",
+  "test_drops": "it speaks of \"again\", \"broken\", \"opening\", pick; NO TIME for it in the fast lane together with the others",
+  "test_whole": "a long check: it belongs to the batch checkpoint",
+  "test_pen": "it speaks of \"piece\", shut_in, stop, leave; NO TIME for it in the fast lane together with the others",
+  "test_looks": "it speaks of KINDS, \"open\", share, worn; NO TIME for it in the fast lane together with the others",
+  "test_gifts": "it speaks of _rules, colours, place_of, height; NO TIME for it in the fast lane together with the others",
+  "test_still": "it speaks of _show_page, let_go, show_now, grows; NO TIME for it in the fast lane together with the others",
+  "test_guide": "it speaks of map_button, shut_in, Words, owns; NO TIME for it in the fast lane together with the others",
+  "test_robot": "it speaks of \"opening\", \"ready\", \"name\", \"robot\"; NO TIME for it in the fast lane together with the others",
+  "test_glass": "it speaks of plate, _press, grows, share; NO TIME for it in the fast lane together with the others",
+  "test_tabs": "it speaks of TOOLS, slots, owns, \"tools\"; NO TIME for it in the fast lane together with the others",
+  "test_rocket": "it speaks of leave, owns, tried, height; NO TIME for it in the fast lane together with the others",
+  "test_hub": "it speaks of cash, plate, peak, gain; NO TIME for it in the fast lane together with the others",
+  "test_porter": "it speaks of \"got\", \"ready\", _place, grows; NO TIME for it in the fast lane together with the others",
+  "test_again": "it speaks of _again, _qa, set_qa, _kept; NO TIME for it in the fast lane together with the others",
+  "test_flow": "it speaks of cash, peak, leave, gain; NO TIME for it in the fast lane together with the others",
+  "test_hurt": "it speaks of \"again\", choose, leave, to_title; NO TIME for it in the fast lane together with the others",
+  "test_edges": "it speaks of MOST, set_qa, wanted, \"robot\"; NO TIME for it in the fast lane together with the others",
+  "test_field": "it speaks of little, leave, buttons, closed; NO TIME for it in the fast lane together with the others",
+  "test_far": "it speaks of _big, ROWS, chosen, parts; NO TIME for it in the fast lane together with the others",
+  "test_landmarks": "it speaks of entry, closed, tried, big; NO TIME for it in the fast lane together with the others",
+  "test_drawn": "it speaks of _big, plate, flat, parts; NO TIME for it in the fast lane together with the others",
+  "test_carry": "it speaks of put_on, worn, \"tick\", ready_at; NO TIME for it in the fast lane together with the others",
+  "test_range": "it speaks of \"empty\", show_tick, \"corn\", \"tick\"; NO TIME for it in the fast lane together with the others",
+  "test_terrain": "it speaks of flat, closed, place_of, height; NO TIME for it in the fast lane together with the others",
+  "test_walk": "it speaks of \"off\", changed, body, along; NO TIME for it in the fast lane together with the others",
+  "test_popcorn": "it speaks of bind, small, upgrade, close; NO TIME for it in the fast lane together with the others",
+  "test_pacing": "it speaks of \"tools\", \"robot\", path, take; NO TIME for it in the fast lane together with the others",
+  "test_world": "it speaks of closed, big, \"map\", join; NO TIME for it in the fast lane together with the others",
+  "test_ways": "it speaks of height, \"map\", since, grow; NO TIME for it in the fast lane together with the others",
+  "test_buffs": "it speaks of \"tick\", ready_at, small, since; NO TIME for it in the fast lane together with the others",
+  "test_reach": "it speaks of pick, body, wall; NO TIME for it in the fast lane together with the others",
+  "web:sound": "a long check: it belongs to the batch checkpoint",
+  "web:thumbs": "a long check: it belongs to the batch checkpoint",
+  "gate:all": "a long check: it belongs to the batch checkpoint",
+  "play:robot_sounds": "a long check: it belongs to the batch checkpoint",
+  "web (the others)": "25 of 30 are not of what changed",
+  "play (the others)": "35 of 40 are not of what changed"
+ },
+ "earlier": [
+  {
+   "result": "failed",
+   "ended": "2026-12-31T22:45:13Z",
+   "wall": 355.3,
+   "tree": "0df2b9f5c1c6bd5c961ba078ae08415d7bfb769b",
+   "not_passed": {
+    "test_theme": "exit 1; FAIL one that is not all here yet waits for the next time the world stands"
+   }
+  },
+  {
+   "result": "failed",
+   "ended": "2026-12-31T22:53:29Z",
+   "wall": 337.2,
+   "tree": "f6ad796ae6ad72cc70cfa917a6e7be2e79c05580",
+   "not_passed": {
+    "web:lab": "exit 1; ok no error but the browser's own about the line: [\"Failed to load resource: net::ERR_FAILED\",\"TypeError: Failed to fetch\\n    at Object.create (http://127.0.0.1:43041/index.js:1:201942)\\n    at _godo (with a build kept from before, which is thrown away: run it again)",
+    "web:smoke": "exit 1; FAIL the pointer is taken by the click that chose the save"
+   }
+  },
+  {
+   "result": "failed",
+   "ended": "2026-12-31T23:10:22Z",
+   "wall": 276.8,
+   "tree": "a4add81ce39ab7ce105763941ef06114ecdfc4b5",
+   "not_passed": {
+    "web:smoke": "exit 1; web FAILED: its browser held 5 GB and was stopped"
+   }
+  },
+  {
+   "result": "failed",
+   "ended": "2026-12-31T23:21:46Z",
+   "wall": 288.2,
+   "tree": "138ee8af069e63e8d24688ad82bbeecdff7d84b1",
+   "not_passed": {
+    "web:smoke": "exit 1; web FAILED: its browser held 5 GB and was stopped"
+   }
+  }
+ ]
+}
