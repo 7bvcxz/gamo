@@ -781,6 +781,28 @@
       }
     },
     {
+      "id": "drawn",
+      "type": "godot-script",
+      "title": "The title and the player each have before them what they look at, a tower one looks up at is there, a group with nothing in it is not sent, and neither a cob nor a chip of a rock is made as nobody meant it (tests/test_drawn.gd)",
+      "requirements": [
+        "REQ-LOOKS"
+      ],
+      "paths": [
+        "src/view/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_drawn.gd"
+      }
+    },
+    {
       "id": "glass",
       "type": "godot-script",
       "title": "One block for the field, nothing of what is given for good while one plays, and all of it on the page of upgrades (tests/test_glass.gd)",

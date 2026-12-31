@@ -63,6 +63,15 @@ static func built(data: Dictionary, at: Vector2, more := 0.0) -> bool:
 
 # ---- the house ---------------------------------------------------------------------------------------------------------------
 
+static func _inside(p: Vector3, out: Vector3, c: Color) -> Color:      # the sun does not come in, and it is darker towards the floor and the back
+	var in_room := absf(p.x) < 5.86 and p.z > 2.55 and p.z < 10.86
+	var faces := out.x * p.x < -0.1 or out.z * (p.z - 6.7) < -0.1
+	if out.y > 0.9 and p.y > 0.4 and p.y < 3.5 and p.z > 2.0 and p.z < 11.4 and absf(p.x) > 5.9 - 3.8 * float(p.z < 2.8):      # the tops of the planks: the sun on them shone through the joints as a row of white dots
+		return _dim(c, 0.42)
+	if in_room and faces:
+		return _dim(c, 0.50 + 0.07 * p.y)
+	return _dim(c, 0.80 + 0.20 * smoothstep(0.0, 1.4, p.y) - 0.22 * smoothstep(2.7, 3.5, p.y))      # near the ground, and under the eaves
+
 ## The house, as if its front wall stood at 2.4: whoever draws it puts it back by set_back().
 static func house(data: Dictionary) -> RefCounted:
 	var s := Shapes.new()
@@ -98,15 +107,7 @@ static func house(data: Dictionary) -> RefCounted:
 				put.call(x, to - (0.015 if to < long else 0.0), y, 0.385, 0.27 + 0.03 * some(n * 5), _aged(WOOD, n))
 				x = to
 				n += 1
-	var inside := func(p: Vector3, out: Vector3, c: Color) -> Color:      # the sun does not come in, and it is darker towards the floor and the back
-		var in_room := absf(p.x) < 5.86 and p.z > 2.55 and p.z < 10.86
-		var faces := out.x * p.x < -0.1 or out.z * (p.z - 6.7) < -0.1
-		if out.y > 0.9 and p.y > 0.4 and p.y < 3.5 and p.z > 2.0 and p.z < 11.4 and absf(p.x) > 5.9 - 3.8 * float(p.z < 2.8):      # the tops of the planks: the sun on them shone through the joints as a row of white dots
-			return _dim(c, 0.42)
-		if in_room and faces:
-			return _dim(c, 0.50 + 0.07 * p.y)
-		return _dim(c, 0.80 + 0.20 * smoothstep(0.0, 1.4, p.y) - 0.22 * smoothstep(2.7, 3.5, p.y))      # near the ground, and under the eaves
-	s.shade(0, inside)
+	s.shade(0, _inside)
 	var from: int = s.corners()
 	s.of("wood")
 	s.box(Vector3(0, 0.008, 6.7), Vector3(11.4, 0.016, 8.4), _dim(BEAM, 0.35), Basis.IDENTITY, 63 - 8)      # no grass between the boards of the floor
@@ -136,7 +137,7 @@ static func house(data: Dictionary) -> RefCounted:
 	return s
 
 ## The house as it is seen from the fields: the same walls, roof, windows and sign in the same places and colours, without a plank or a shingle of its own.
-## Eight thousand triangles stood in every picture that looked that way (#287).
+## The other is eight thousand triangles, and stood in every picture that looked that way (#287).
 static func house_from_afar(data: Dictionary) -> RefCounted:
 	var s := Shapes.new()
 	var back := Vector2(0, set_back(data))
@@ -147,9 +148,10 @@ static func house_from_afar(data: Dictionary) -> RefCounted:
 		var mid := (a + b) * 0.5
 		var long := b.x - a.x if along_x else b.y - a.y
 		s.of("stone")
-		s.box(Vector3(mid.x, 0.17, mid.y), Vector3(long, 0.34, 0.42) if along_x else Vector3(0.42, 0.34, long), Color("978e80"))
+		s.box(Vector3(mid.x, 0.17, mid.y), Vector3(long, 0.34, 0.42) if along_x else Vector3(0.42, 0.34, long), Color("b0a695"))
 		s.of("wood")
-		s.box(Vector3(mid.x, 1.95, mid.y), Vector3(long, 3.24, 0.30) if along_x else Vector3(0.30, 3.24, long), _dim(WOOD, 0.90))
+		s.box(Vector3(mid.x, 1.95, mid.y), Vector3(long, 3.24, 0.30) if along_x else Vector3(0.30, 3.24, long), _dim(WOOD, 1.14))      # (its eight corners are all by the ground or under the eaves, where _inside makes it dark)
+	s.shade(0, _inside)
 	s.box(Vector3(0, 0.03, 6.7), Vector3(11.4, 0.06, 8.4), _dim(Color("c4935c"), 0.55))
 	for x: float in [-6.0, -2.2, 2.2, 6.0]:
 		s.box(Vector3(x, 1.80, 2.5), Vector3(0.34, 3.6, 0.42), BEAM.lightened(0.05))
@@ -169,7 +171,15 @@ static func house_from_afar(data: Dictionary) -> RefCounted:
 	for side: float in [-1.0, 1.0]:
 		var out := Vector3(side * (ridge - eave), half, 0.0).normalized()
 		s.of("shingle")
-		s.quad(Vector3(side * half, eave, front) + out * 0.07, Vector3(side * half, eave, end) + out * 0.07, Vector3(0, ridge, end) + out * 0.07, Vector3(0, ridge, front) + out * 0.07, Color("b8523d").darkened(0.04), out)
+		for row in 9:                              # its rows of shingles: each a little other in colour, and dark where the row above lies over it
+			var low := lerpf(0.0, 1.0, row / 9.0)
+			var up := (row + 1) / 9.0
+			var at := func(z: float, part: float) -> Vector3: return Vector3(side * half * (1.0 - part), lerpf(eave, ridge, part), z) + out * 0.07
+			for i in 5:
+				var z0 := lerpf(front, end, i / 5.0)
+				var z1 := lerpf(front, end, (i + 1) / 5.0)
+				s.quad(at.call(z0, low), at.call(z1, low), at.call(z1, up - 0.022), at.call(z0, up - 0.022), _aged(Color("b8523d"), 300 + row * 11 + i, 0.24), out)
+			s.quad(at.call(front, up - 0.022), at.call(end, up - 0.022), at.call(end, up), at.call(front, up), Color("b8523d").darkened(0.42), out)
 		s.quad(Vector3(side * half, eave, front), Vector3(0, ridge, front), Vector3(0, ridge, end), Vector3(side * half, eave, end), _dim(BEAM, 0.62), -out)
 		s.of("painted")
 		for z: float in [front + 0.01, end - 0.01]:
@@ -292,21 +302,25 @@ static func _roof(s: RefCounted, data: Dictionary) -> void:
 	s.block(Vector3(3.3, 6.68, 8.7), Vector3(0.80, 0.14, 0.94), Color("8d8478"), 0.03)
 
 ## The triangle over the front: upright boards, and a corncob for whoever wonders what is done here.
+## The underside of the roof, `x` metres from the middle of the house.
+static func under(x: float) -> float:
+	return 6.37 - (6.4 - 3.3) / 7.05 * absf(x)
+
 static func _gable(s: RefCounted) -> void:
 	s.of("wood")
 	for i in 25:
 		var x := -6.0 + i * 0.5
-		var high := (6.30 - 3.30) * (1.0 - absf(x) / 6.7)
-		if high > 0.1:
+		if absf(x) < 6.2:
 			var c := _aged(WOOD.lightened(0.08), 800 + i, 0.14)
-			var left := (6.30 - 3.30) * (1.0 - absf(x - 0.24) / 6.7)
-			var right := (6.30 - 3.30) * (1.0 - absf(x + 0.24) / 6.7)
+			var left := under(x - 0.24) - 3.4          # as high as the roof: they ended a hand lower, and the sky was between them and the board of the eaves
+			var right := under(x + 0.24) - 3.4
 			for z: float in [2.30, 10.90]:
 				var out := Vector3(0, 0, -1 if z < 5.0 else 1)
 				s.quad(Vector3(x - 0.24, 3.4, z), Vector3(x + 0.24, 3.4, z), Vector3(x + 0.24, 3.4 + right, z), Vector3(x - 0.24, 3.4 + left, z), c, out)
 	for z: float in [2.42, 10.78]:                             # behind the boards, and seen from within
 		for side: float in [-1.0, 1.0]:
-			s.tri(Vector3(-6.2, 3.4, z), Vector3(6.2, 3.4, z), Vector3(0.0, 6.35, z), _dim(BEAM, 0.60), Vector3(0, 0, side))
+			for x: float in [-6.2, 6.2]:
+				s.quad(Vector3(x, 3.4, z), Vector3(0, 3.4, z), Vector3(0, under(0.0), z), Vector3(x, under(x), z), _dim(BEAM, 0.60), Vector3(0, 0, side))
 	var at := Vector3(0, 4.62, 2.22)
 	s.bar(at + Vector3(0, 0, 0.06), at - Vector3(0, 0, 0.03), 0.92, 0.92, 28, BEAM.lightened(0.05))
 	s.bar(at - Vector3(0, 0, 0.03), at - Vector3(0, 0, 0.05), 0.80, 0.80, 28, CREAM)

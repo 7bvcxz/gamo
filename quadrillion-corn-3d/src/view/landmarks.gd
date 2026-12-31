@@ -6,6 +6,7 @@ extends Node3D
 const Shapes := preload("res://src/view/shapes.gd")
 const Farm := preload("res://src/view/farm.gd")
 const NEAR := [24.0, 56.0]                 # metres up to which a landmark is drawn as it is, and up to which with most of what it has
+const TALL := {"windmill": 45.0, "lighthouse": 45.0}      # and of what is this tall one sees the top when one looks up, even standing with the back half to it
 const BESIDE := 14.0                       # one that is nearer than this is drawn even if it is behind the eye: a crown is wide
 const BARK := Color("6b4a2e")
 
@@ -67,7 +68,8 @@ static func great_oak(level := 0) -> RefCounted:
 			var a := TAU * i / 5.0 + 0.5
 			var joint := Vector3(cos(a) * 1.15, 4.1 + 0.3 * (i % 2), sin(a) * 1.15)
 			s.pipe(Vector3(0.1, 3.0 + 0.1 * i, 0), joint, 0.27, 0.18, [8, 4][level], bark.lightened(0.05))
-			s.pipe(joint, Vector3(cos(a + 0.2) * 2.5, 5.4, sin(a + 0.2) * 2.5), 0.18, 0.08, [7, 4][level], bark.lightened(0.05))
+			var tip := Vector3(cos(a + 0.2) * 2.5, 5.4, sin(a + 0.2) * 2.5)
+			s.pipe(joint - (tip - joint).normalized() * 0.11, tip, 0.182, 0.08, [7, 4][level], bark.lightened(0.05))
 	var from: int = s.corners()
 	var green := LEAF.darkened(0.06)
 	s.of("leaves")
@@ -140,6 +142,11 @@ static func palm(level := 0) -> RefCounted:
 			s.lump(at + Vector3(cos(i * 1.7) * 0.21, -0.20 - 0.05 * (i % 2), sin(i * 1.7) * 0.21), Vector3(0.15, 0.17, 0.15), [9, 5][level], [6, 3][level], Color("6f4e2c"))
 	return s
 
+## Where a chip of a rock lies and its half axes: deep enough that on a slope none hangs in the air.
+static func chip(i: int) -> Array:
+	var a := i * 2.4 + 0.5
+	return [Vector3(cos(a) * (1.38 + 0.12 * (i % 3)), -0.07, sin(a) * (1.28 + 0.10 * (i % 2))), Vector3(0.17, 0.21, 0.14) * (0.7 + 0.25 * (i % 3))]
+
 ## A rock as it broke off, a smaller one that leans on it, chips at their feet, moss where rain stays. Its solid is a square of 2 m: the rock covers it.
 static func boulder(level := 0) -> RefCounted:
 	var s := Shapes.new()
@@ -149,8 +156,8 @@ static func boulder(level := 0) -> RefCounted:
 		s.knob(Vector3(0.70, 0.16, 0.52), Vector3(0.66, 0.60, 0.62), [10, 6][level], [6, 4][level], Color("a09d95"), 0.26, 7, 0.60, Basis(Vector3.UP, 1.1))
 	if level == 0:
 		for i in 6:
-			var a := i * 2.4 + 0.5
-			s.knob(Vector3(cos(a) * (1.38 + 0.12 * (i % 3)), 0.02, sin(a) * (1.28 + 0.10 * (i % 2))), Vector3(0.17, 0.12, 0.14) * (0.7 + 0.25 * (i % 3)), 6, 4, Color("9b978e"), 0.25, i, 0.6)
+			var c := chip(i)
+			s.knob(c[0], c[1], 6, 4, Color("9b978e"), 0.25, i, 0.6)
 	s.shade(0, func(p: Vector3, out: Vector3, c: Color) -> Color:
 		var by := 0.60 + 0.42 * smoothstep(-0.1, 1.1, p.y)
 		var moss := smoothstep(0.62, 0.90, out.y + 0.22 * Shapes.uneven(p * 2.4, 5)) * smoothstep(0.35, 0.8, p.y)
@@ -298,7 +305,7 @@ func build(rules: RefCounted, paint: Material) -> void:
 		var at := Vector2(l["x"], l["z"])
 		var kind: String = l["kind"]
 		if not _kinds.has(kind):
-			_kinds[kind] = {"at": [], "where": PackedVector2Array(), "levels": []}
+			_kinds[kind] = {"at": [], "where": PackedVector2Array(), "levels": [], "nodes": []}
 		(_kinds[kind]["at"] as Array).append(Transform3D(Basis(Vector3.UP, float(l["turn"])).scaled(Vector3.ONE * float(l["size"])), Vector3(at.x, rules.ground(at) - 0.06, at.y)))
 		var where: PackedVector2Array = _kinds[kind]["where"]      # (a packed array out of a dictionary is a copy: it is put back)
 		where.append(at)
@@ -320,6 +327,7 @@ func build(rules: RefCounted, paint: Material) -> void:
 			node.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 80, 800))      # what it draws changes: its box is the world's
 			add_child(node)
 			(_kinds[kind]["levels"] as Array).append(m)
+			(_kinds[kind]["nodes"] as Array).append(node)
 	turning = []
 	for l: Dictionary in rules.landmarks:
 		if l["kind"] == "windmill":
@@ -349,13 +357,18 @@ func near(eye: Vector2, looks := Vector2.ZERO) -> void:
 	for kind: String in _kinds:
 		var where: PackedVector2Array = _kinds[kind]["where"]
 		var count := [0, 0, 0]
+		var beside: float = TALL.get(kind, BESIDE)
+		var seen := PackedInt32Array()              # for tests: a headless game does not know what its cards were given
 		for i in where.size():
 			var off := where[i].distance_to(eye)
-			if off > BESIDE and (where[i] - eye).dot(looks) < 0.0:
+			if off > beside and (where[i] - eye).dot(looks) < 0.0:
 				continue
 			var level := 0 if off < NEAR[0] * reach else (1 if off < NEAR[1] * reach else 2)
 			(_kinds[kind]["levels"][level] as MultiMesh).set_instance_transform(count[level], _kinds[kind]["at"][i])
 			count[level] += 1
+			seen.append(i)
+		_kinds[kind]["seen"] = seen
 		for level in 3:
 			(_kinds[kind]["levels"][level] as MultiMesh).visible_instance_count = count[level]
+			(_kinds[kind]["nodes"][level] as Node3D).visible = count[level] > 0      # (the card counts the corners of what is drawn no time)
 		drawn_near += count[0]

@@ -101,22 +101,27 @@ static func corn_mesh(paint: Material) -> ArrayMesh:
 	s.tri(Vector3(0.120, 1.35, 0.02), Vector3(0.175, 1.45, 0.035), Vector3(0.150, 1.40, -0.01), of(Color("b5763a"), COB), Vector3.UP)
 	return s.mesh(paint)
 
-## The same plant from a few steps away: four leaves in two pieces, the cob a diamond.
+## The same plant from a few steps away: five leaves in two pieces, the cob a diamond.
 static func plain_mesh(paint: Material) -> ArrayMesh:
 	var s := Shapes.new()
 	var joint := Vector3(0.0, BREAKS, 0.0)
 	s.quad(Vector3(0, 0, -0.040), Vector3(0, 0, 0.040), joint + Vector3(0, 0, 0.024), joint - Vector3(0, 0, 0.024), STEM, Vector3.RIGHT)      # a flat stem is one: the shader lights the side that is seen
 	s.quad(joint - Vector3(0, 0, 0.024), joint + Vector3(0, 0, 0.024), Vector3(0, 2.05, 0.018), Vector3(0, 2.05, -0.018), STEM, Vector3.RIGHT)
-	for i in 4:
+	s.tri(Vector3(0.0, 0.24, 0.0), Vector3(0.34, 0.50, 0.05), Vector3(0.68, 0.20, 0.0), of(DARK.lerp(LIGHT, 0.36), 0), Vector3(0.3, 0.95, 0.0))      # the lowest leaf, that the others stand before
+	for i in range(1, 5):
 		var a := i * 2.4
-		var up := i / 3.0
-		s.leaf(Vector3(0.0, 0.26 + 1.52 * up, 0.0), Vector3(cos(a), 0.0, sin(a)), 0.66, 0.115, 0.56, 0.62, 2, of(DARK, i), of(LIGHT, i))
-	for i in 2:
-		var side := Vector3(cos(i * 1.57 + 0.4), 0.0, sin(i * 1.57 + 0.4)) * 0.11
-		s.tri(Vector3(0.0, 1.95, 0.0), Vector3(0.0, 2.36, 0.0) + side, Vector3(0.0, 2.26, 0.0) - side, TASSEL, Vector3.UP)
-	for i in 2:
-		var side := Vector3(cos(i * 1.57), 0.0, sin(i * 1.57)) * 0.055
-		s.tri(Vector3(0.075, 1.40, 0.02), Vector3(0.075, 1.10, 0.02) + side, Vector3(0.075, 1.10, 0.02) - side, of(KERNEL, COB), Vector3(0.3, 0.8, 0.3).normalized())
+		var up := i / 4.0
+		s.leaf(Vector3(0.0, 0.24 + 1.56 * up, 0.0), Vector3(cos(a), 0.0, sin(a)), 0.66, 0.110 - 0.02 * up, 0.56, 0.62, 2, of(DARK, i), of(LIGHT, i))
+	for i in 3:                                       # a feather here too: two broad ones stood over the field as flags, right behind the fine plants (#287)
+		var a := i * TAU / 3.0 + 0.4
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var far := 0.05 + 0.045 * (i % 3)
+		s.tri(Vector3(0.0, 1.95, 0.0), Vector3(0.0, 2.38 - 0.05 * (i % 3), 0.0) + out * far, Vector3(0.0, 2.16, 0.0) + out * far * 0.7 + out.cross(Vector3.UP) * 0.030, TASSEL.lightened(0.05 * (i % 3)), Vector3.UP)
+	var cob := Vector3(0.080, 1.22, 0.02)
+	for i in 2:                                       # slender at both ends, as the fine one is
+		var side := Vector3(cos(i * 1.57 + 0.4), 0.0, sin(i * 1.57 + 0.4)) * 0.050
+		var tip := Vector3(0.045, 0.155, 0.0)
+		s.quad(cob - tip, cob + side - tip * 0.15, cob + tip, cob - side - tip * 0.15, of(KERNEL, COB), Vector3(0.3, 0.8, 0.3).normalized())
 	return s.mesh(paint)
 
 ## The same plant when it is a finger high: a stem of two blades, four leaves that rise and hang, the tassel and the cob, a triangle each.
@@ -364,7 +369,7 @@ func near(eye: Vector2, now := false) -> void:
 				if _small[n]["node"] != null:
 					(_small[n]["node"] as Node3D).visible = big["near"]
 					if _small[n]["fine"] != null:
-						(_small[n]["fine"] as Node3D).visible = big["near"]
+						(_small[n]["fine"] as Node3D).visible = big["near"] and (_small[n]["fine"] as MultiMeshInstance3D).multimesh.visible_instance_count > 0
 		if big["near"]:
 			for n in big["small"]:
 				var many: MultiMesh = _small[n]["node"].multimesh

@@ -158,6 +158,8 @@ func lump(centre: Vector3, size: Vector3, sides: int, rings: int, colour: Color,
 			var p := q.map(func(v: Vector3) -> Vector3: return centre + turn * (v * size))
 			var u0 := minf(b0, TAU - b0) * (size.x + size.z) * 0.5      # round it both ways from the back, as a bar's
 			var u1 := minf(b1, TAU - b1) * (size.x + size.z) * 0.5
+			if sides - 1 - s == s:                      # an odd number of them: the one in the middle, as in _round. One side of every cob had no kernels
+				u1 += TAU / sides * (size.x + size.z) * 0.5
 			var m := [Vector2(u0, a0 * size.y), Vector2(u1, a0 * size.y), Vector2(u1, a1 * size.y), Vector2(u0, a1 * size.y)]
 			if r > 0:
 				_corners([p[0], p[1], p[2]], [colour, colour, colour], [n[0], n[1], n[2]], [m[0], m[1], m[2]])

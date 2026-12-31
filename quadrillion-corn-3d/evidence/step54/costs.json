@@ -107,277 +107,287 @@
   {
    "view": "yard",
    "triangles_before": 103808,
-   "triangles_now": 120957,
+   "triangles_now": 102632,
    "draw_calls_before": 81,
    "draw_calls_now": 78
   },
   {
    "view": "house",
    "triangles_before": 108906,
-   "triangles_now": 123635,
+   "triangles_now": 103506,
    "draw_calls_before": 110,
    "draw_calls_now": 106
   },
   {
    "view": "machine",
    "triangles_before": 127624,
-   "triangles_now": 132622,
+   "triangles_now": 114815,
    "draw_calls_before": 101,
    "draw_calls_now": 100
   },
   {
    "view": "stall",
    "triangles_before": 101345,
-   "triangles_now": 101410,
+   "triangles_now": 82776,
    "draw_calls_before": 50,
    "draw_calls_now": 50
   },
   {
    "view": "oak",
    "triangles_before": 108979,
-   "triangles_now": 116633,
+   "triangles_now": 100400,
    "draw_calls_before": 94,
-   "draw_calls_now": 94
+   "draw_calls_now": 93
   },
   {
    "view": "great_oak",
    "triangles_before": 101801,
-   "triangles_now": 112995,
+   "triangles_now": 97438,
    "draw_calls_before": 106,
-   "draw_calls_now": 103
+   "draw_calls_now": 102
   },
   {
    "view": "pine",
    "triangles_before": 79591,
-   "triangles_now": 85920,
+   "triangles_now": 68969,
    "draw_calls_before": 59,
-   "draw_calls_now": 63
+   "draw_calls_now": 62
   },
   {
    "view": "palm",
    "triangles_before": 51663,
-   "triangles_now": 60022,
+   "triangles_now": 45495,
    "draw_calls_before": 40,
    "draw_calls_now": 37
   },
   {
    "view": "boulder",
    "triangles_before": 88877,
-   "triangles_now": 100273,
+   "triangles_now": 87556,
    "draw_calls_before": 81,
-   "draw_calls_now": 82
+   "draw_calls_now": 81
   },
   {
    "view": "windmill",
    "triangles_before": 127423,
-   "triangles_now": 127826,
+   "triangles_now": 113563,
    "draw_calls_before": 94,
-   "draw_calls_now": 93
+   "draw_calls_now": 92
   },
   {
    "view": "lighthouse",
    "triangles_before": 53781,
-   "triangles_now": 62018,
+   "triangles_now": 47403,
    "draw_calls_before": 41,
    "draw_calls_now": 38
   },
   {
    "view": "corn_near",
    "triangles_before": 158951,
-   "triangles_now": 149405,
+   "triangles_now": 131864,
    "draw_calls_before": 159,
-   "draw_calls_now": 143
+   "draw_calls_now": 116
   },
   {
    "view": "corn_row",
    "triangles_before": 195131,
-   "triangles_now": 163954,
+   "triangles_now": 147945,
    "draw_calls_before": 166,
-   "draw_calls_now": 152
+   "draw_calls_now": 125
   },
   {
    "view": "corn_hurt",
    "triangles_before": 160103,
-   "triangles_now": 149316,
+   "triangles_now": 131831,
    "draw_calls_before": 160,
-   "draw_calls_now": 144
+   "draw_calls_now": 117
   },
   {
    "view": "gate",
    "triangles_before": 109695,
-   "triangles_now": 118335,
+   "triangles_now": 104820,
    "draw_calls_before": 114,
-   "draw_calls_now": 113
+   "draw_calls_now": 112
   },
   {
    "view": "fence",
    "triangles_before": 99243,
-   "triangles_now": 109177,
+   "triangles_now": 93506,
    "draw_calls_before": 100,
-   "draw_calls_now": 98
+   "draw_calls_now": 97
   },
   {
    "view": "bridge",
    "triangles_before": 114830,
-   "triangles_now": 119656,
+   "triangles_now": 101959,
    "draw_calls_before": 94,
    "draw_calls_now": 90
   },
   {
    "view": "shore",
    "triangles_before": 117116,
-   "triangles_now": 117553,
+   "triangles_now": 100980,
    "draw_calls_before": 86,
    "draw_calls_now": 81
   },
   {
    "view": "shed",
    "triangles_before": 138559,
-   "triangles_now": 152245,
+   "triangles_now": 134832,
    "draw_calls_before": 126,
-   "draw_calls_now": 127
+   "draw_calls_now": 126
   },
   {
    "view": "robots",
    "triangles_before": 129555,
-   "triangles_now": 141819,
+   "triangles_now": 124727,
    "draw_calls_before": 138,
-   "draw_calls_now": 138
+   "draw_calls_now": 128
   },
   {
    "view": "harvest_robot",
    "triangles_before": 85928,
-   "triangles_now": 103645,
+   "triangles_now": 85986,
    "draw_calls_before": 82,
    "draw_calls_now": 82
   },
   {
    "view": "held_hand",
    "triangles_before": 159976,
-   "triangles_now": 153319,
+   "triangles_now": 138115,
    "draw_calls_before": 132,
-   "draw_calls_now": 133
+   "draw_calls_now": 125
   },
   {
    "view": "held_rake",
    "triangles_before": 160108,
-   "triangles_now": 153803,
+   "triangles_now": 138599,
    "draw_calls_before": 133,
-   "draw_calls_now": 134
+   "draw_calls_now": 126
   },
   {
    "view": "held_vacuum",
    "triangles_before": 160528,
-   "triangles_now": 154943,
+   "triangles_now": 139739,
    "draw_calls_before": 133,
-   "draw_calls_now": 134
+   "draw_calls_now": 126
   },
   {
    "view": "held_gun",
    "triangles_before": 160196,
-   "triangles_now": 154343,
+   "triangles_now": 139139,
    "draw_calls_before": 134,
-   "draw_calls_now": 135
+   "draw_calls_now": 127
   },
   {
    "view": "held_rocket",
    "triangles_before": 160918,
-   "triangles_now": 155089,
+   "triangles_now": 139885,
    "draw_calls_before": 133,
-   "draw_calls_now": 134
+   "draw_calls_now": 126
   }
  ],
  "dense_scenes": [
   {
    "scene": "in the first enclosure, turning",
    "triangles_before": 129703,
-   "triangles_now": 135059,
+   "triangles_now": 117388,
    "draw_calls_before": 130,
-   "draw_calls_now": 130,
+   "draw_calls_now": 127,
    "nodes_before": 688,
-   "nodes_now": 699
+   "nodes_now": 703
   },
   {
    "scene": "the enclosure falls",
    "triangles_before": 154153,
-   "triangles_now": 160273,
+   "triangles_now": 143558,
    "draw_calls_before": 185,
-   "draw_calls_now": 187,
+   "draw_calls_now": 177,
    "nodes_before": 688,
-   "nodes_now": 699
+   "nodes_now": 703
   },
   {
    "scene": "a new game, standing",
    "triangles_before": 153363,
-   "triangles_now": 159483,
+   "triangles_now": 142768,
    "draw_calls_before": 183,
-   "draw_calls_now": 185,
+   "draw_calls_now": 175,
    "nodes_before": 688,
-   "nodes_now": 699
+   "nodes_now": 703
   },
   {
    "scene": "through several fields with the vacuum on, 20 s",
    "triangles_before": 178556,
-   "triangles_now": 157518,
+   "triangles_now": 143544,
    "draw_calls_before": 188,
-   "draw_calls_now": 189,
+   "draw_calls_now": 186,
    "nodes_before": 699,
-   "nodes_now": 714
+   "nodes_now": 718
   },
   {
    "scene": "a rocket every two seconds",
    "triangles_before": 216219,
-   "triangles_now": 189098,
+   "triangles_now": 173958,
    "draw_calls_before": 214,
-   "draw_calls_now": 211,
+   "draw_calls_now": 200,
    "nodes_before": 733,
-   "nodes_now": 752
+   "nodes_now": 756
   },
   {
    "scene": "the largest rocket thrown high, as often as it goes, 12 s",
    "triangles_before": 162120,
-   "triangles_now": 155759,
+   "triangles_now": 140417,
    "draw_calls_before": 170,
-   "draw_calls_now": 171,
+   "draw_calls_now": 170,
    "nodes_before": 714,
-   "nodes_now": 729
+   "nodes_now": 733
   },
   {
    "scene": "in the middle of 10,000, turning",
    "triangles_before": 210204,
-   "triangles_now": 188405,
+   "triangles_now": 174011,
    "draw_calls_before": 206,
-   "draw_calls_now": 196,
+   "draw_calls_now": 185,
    "nodes_before": 740,
-   "nodes_now": 760
+   "nodes_now": 764
   },
   {
    "scene": "in the middle of 10,000 and all 62,000 of the world hurt, turning",
    "triangles_before": 158772,
-   "triangles_now": 166235,
+   "triangles_now": 149495,
    "draw_calls_before": 199,
-   "draw_calls_now": 199,
+   "draw_calls_now": 189,
    "nodes_before": 689,
-   "nodes_now": 700
+   "nodes_now": 704
   },
   {
    "scene": "a world full of holes, turning",
    "triangles_before": 151795,
-   "triangles_now": 160862,
+   "triangles_now": 143758,
    "draw_calls_before": 199,
-   "draw_calls_now": 199,
+   "draw_calls_now": 189,
    "nodes_before": 689,
-   "nodes_now": 700
+   "nodes_now": 704
   },
   {
    "scene": "all 62,000 cut, turning",
    "triangles_before": 96822,
-   "triangles_now": 107318,
+   "triangles_now": 89060,
    "draw_calls_before": 138,
-   "draw_calls_now": 136,
+   "draw_calls_now": 125,
    "nodes_before": 689,
-   "nodes_now": 700
+   "nodes_now": 704
+  },
+  {
+   "scene": "behind the house with both robots, turning",
+   "triangles_before": 231529,
+   "triangles_now": 185378,
+   "draw_calls_before": 255,
+   "draw_calls_now": 215,
+   "nodes_before": 714,
+   "nodes_now": 726
   }
  ],
- "dense_scenes_what": "the most in any frame of each scene of tests/play.sh profile; the limits are 200,000 triangles and 220 draw calls"
+ "dense_scenes_what": "the most in any frame of each scene of tests/play.sh profile; the limits are 200,000 triangles and 220 draw calls",
+ "measured_what": "cpu_ms: before what the review found was mended (cb518c2f). The triangles and draw calls called now are of the mended version."
 }

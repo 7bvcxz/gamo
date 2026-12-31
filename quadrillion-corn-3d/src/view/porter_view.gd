@@ -196,6 +196,7 @@ func show_tick() -> void:
 	if share != seen:
 		seen = share
 		_heap.visible_instance_count = share
+	_load.visible = share > 0 and not far
 
 ## Between two ticks. It stands on two wheels, so it leans into its way as it sets off and back when it brakes; it shakes its head when somebody is in its
 ## way, looks about while it waits, and hops when it wakes or its bucket is full.

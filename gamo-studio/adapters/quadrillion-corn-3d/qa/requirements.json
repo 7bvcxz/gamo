@@ -198,8 +198,8 @@
   {
    "id": "REQ-LOOKS",
    "risk": "medium",
-   "text": "Every part of a shape names what it is made of, and how that looks is one table of data; the grain makes a colour lighter and darker about its mean and never another colour. What is drawn of a tree, a rock or a tower is where the rules say it is solid, the same outline at each distance. No view of the tour costs more than 200,000 triangles or 220 draw calls",
-   "source": "#287; tests/test_looks.gd; tests/play/looks.gd"
+   "text": "Every part of a shape names what it is made of, and how that looks is one table of data; the grain makes a colour lighter and darker about its mean and never another colour. What is drawn of a tree, a rock or a tower is where the rules say it is solid, the same outline at each distance. No view of the tour and none of the dense scenes costs more than 200,000 triangles or 220 draw calls. What is sent to be drawn is what is before the eye that looks, the title's as well as the player's, and a group with nothing in it is not",
+   "source": "#287; tests/test_looks.gd; tests/test_drawn.gd; tests/play/looks.gd; tests/play/profile.gd"
   },
   {
    "id": "REQ-GLASS",

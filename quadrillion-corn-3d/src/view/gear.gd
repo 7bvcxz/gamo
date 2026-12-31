@@ -138,7 +138,7 @@ static func _rocket(s: RefCounted) -> void:
 	var green := Color(0.40, 0.53, 0.27, 0.65)
 	s.of("enamel")
 	s.pipe(Vector3(0, 0.08, 0.46), Vector3(0, 0.08, -0.40), 0.113, 0.113, 28, green)
-	s.pipe(Vector3(0, 0.08, -0.40), Vector3(0, 0.08, 0.46), 0.104, 0.104, 28, DARK.darkened(0.3), true)
+	s.pipe(Vector3(0, 0.08, -0.40), Vector3(0, 0.08, 0.471), 0.104, 0.104, 28, DARK.darkened(0.3), true)      # to the rim: a finger short of it one saw the field between the two
 	for z: float in [0.47, 0.10, -0.36]:              # bands, and the rim at either end
 		s.pipe(Vector3(0, 0.08, z), Vector3(0, 0.08, z - 0.055), 0.127, 0.127, 28, YELLOW if z > 0.4 else green.darkened(0.38))
 		s.pipe(Vector3(0, 0.08, z), Vector3(0, 0.08, z + 0.001), 0.127, 0.104, 28, green.darkened(0.38))

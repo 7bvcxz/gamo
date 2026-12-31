@@ -7,7 +7,7 @@ const Shapes := preload("res://src/view/shapes.gd")
 const Farm := preload("res://src/view/farm.gd")
 const Words := preload("res://src/words.gd")
 const Worker := preload("res://src/view/worker.gd")
-const NEAR := 60.0                         # metres up to which its wheels, eyes and corn are drawn; farther off it is one shape
+const NEAR := 30.0                         # metres up to which its wheels, eyes and corn are drawn; farther off it is one shape
 const WHEEL := 0.135                       # metres: a wheel's radius
 const WHEELS := [Vector3(0.31, WHEEL, -0.22), Vector3(-0.31, WHEEL, -0.22), Vector3(0.31, WHEEL, 0.27), Vector3(-0.31, WHEEL, 0.27)]
 const REEL := Vector3(0, 0.17, -0.44)
@@ -160,7 +160,7 @@ static func shed(half: Vector2) -> RefCounted:
 		s.of("wood")
 		for i in 5:
 			var z := -half.y + (i + 0.5) * half.y * 2.0 / 5.0
-			s.box(Vector3(side * (half.x - 0.05), tall * 0.5, z), Vector3(0.07, tall, half.y * 2.0 / 5.0 - 0.012), Farm._aged(wood, 200 + i + int(side) * 7, 0.20))
+			s.box(Vector3(side * (half.x - 0.05), under(half, half.x) * 0.5, z), Vector3(0.07, under(half, half.x), half.y * 2.0 / 5.0 - 0.012), Farm._aged(wood, 200 + i + int(side) * 7, 0.20))
 		s.box(Vector3(side * (half.x - 0.05), tall * 0.5, -half.y + 0.03), Vector3(0.13, tall, 0.10), Farm.CREAM.darkened(0.06))
 	for i in 6:                                                                                  # the back wall: each plank is sawn off along the roof
 		var x0 := -half.x + i * half.x / 3.0
@@ -228,7 +228,12 @@ func build(rules: RefCounted, paint: Material) -> void:
 	_reel = part(reel().mesh(paint), _body)
 	_reel.position = REEL
 	var cob := Shapes.new()
-	Farm.cob(cob, Vector3.ZERO, 0.034, 0.15)
+	cob.of("cob")                                     # (the one with every kernel is for the machine's sign: fourteen of those were as much as a small field)
+	cob.lump(Vector3.ZERO, Vector3(0.033, 0.147, 0.033), 8, 6, Color("ffcf3f"))
+	cob.of("leaf")
+	for i in 3:
+		var a := i * TAU / 3.0 + 0.4
+		cob.leaf(Vector3(cos(a) * 0.012, -0.140, sin(a) * 0.012), Vector3(cos(a), 5.0, sin(a)).normalized(), 0.125, 0.036, 0.0, 0.0, 2, Color("7fa945"), Color("a9c863"))
 	_cobs = MultiMesh.new()
 	_cobs.transform_format = MultiMesh.TRANSFORM_3D
 	_cobs.mesh = cob.mesh(paint)
@@ -353,6 +358,7 @@ func show_tick() -> void:
 	if share != _laden:
 		_laden = share
 		_cobs.visible_instance_count = share
+	_load.visible = share > 0 and not far
 	cobs_seen = share
 
 ## Between two ticks, and with a little spring in it: it shakes as it drives, sits back when it sets off and dips when it brakes, leans out of a turn, nods

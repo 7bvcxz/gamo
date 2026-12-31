@@ -22,6 +22,8 @@ const NO := 30                             # ticks the leaves shake when the gat
 
 var _rules: RefCounted = null
 var _uppers: Dictionary = {}               # the gate a fence belongs to (-1: none, it stands for ever) -> the node of its upper parts
+var _boards: Dictionary = {}               # and of the same as it is far away: {upper: the node of those boards, low: the stretches of the low ones}. While the fence stands
+var _far: Dictionary = {}                  # whole the low ones are drawn with their upper part in one, and only while it sinks are they two (#287: a draw call for each stretch)
 var stretches: Array = []                  # {nodes, box, top}: what of the fences is drawn, or not, together (world_view.gd: a wall may hide it)
 var _gates: Array = []                     # for each gate of the plan: {id, leaves: [Node3D, Node3D], bolt: Node3D, slides: how far, key: Node3D, glows: Node3D}
 var _opened_at: Dictionary = {}            # gate id -> the tick it was opened, while the news has it
@@ -91,7 +93,9 @@ func build(rules: RefCounted, paint: Material) -> void:
 	var far_whole := far_low(low)
 	far_whole.join(far_upper(low, tall), Vector3.ZERO)
 	var meshes := {"low": low_panel(low).mesh(paint), "upper": upper_panel(low, tall).mesh(paint), "far_low": far_low(low).mesh(paint), "far_upper": far_upper(low, tall).mesh(paint), "whole": whole.mesh(paint), "far_whole": far_whole.mesh(paint)}
+	_far = {"whole": meshes["far_whole"], "low": meshes["far_low"]}
 	_uppers = {}
+	_boards = {}
 	panels = 0
 	chunks = 0
 	stretches = []
@@ -102,6 +106,8 @@ func build(rules: RefCounted, paint: Material) -> void:
 		if g >= 0 and not _uppers.has(g):
 			_uppers[g] = Node3D.new()
 			add_child(_uppers[g])
+			_boards[g] = {"upper": Node3D.new(), "low": []}
+			_uppers[g].add_child(_boards[g]["upper"])
 		var r: Rect2 = f["rect"]
 		var along_z: bool = f["along"] == "z"
 		var long: float = r.size.y if along_z else r.size.x
@@ -123,7 +129,8 @@ func build(rules: RefCounted, paint: Material) -> void:
 					nodes = [_many(meshes["whole"], some, self, 0.0, NEAR), _many(meshes["far_whole"], some, self, NEAR, 0.0)]
 				else:
 					nodes = [_many(meshes["low"], some, self, 0.0, NEAR), _many(meshes["far_low"], some, self, NEAR, 0.0),
-						_many(meshes["upper"], some, _uppers[g], 0.0, NEAR), _many(meshes["far_upper"], some, _uppers[g], NEAR, 0.0)]
+						_many(meshes["upper"], some, _uppers[g], 0.0, NEAR), _many(meshes["far_upper"], some, _boards[g]["upper"], NEAR, 0.0)]
+					_boards[g]["low"].append(nodes[1].multimesh)
 				var box := Rect2(some[0].origin.x, some[0].origin.z, 0, 0)
 				var top := -INF
 				for t in some:
@@ -213,8 +220,10 @@ func _gate(g: int, paint: Material, tall: float) -> Dictionary:
 		for x: float in [-0.44, 0.44]:
 			timber.box(Vector3(half + x * half, HOLE - 0.36, 0.14 * face), Vector3(0.05, 0.17, 0.11), Farm.IRON.darkened(0.35))
 	var bolt := _mesh(timber, paint, leaves[0])
+	bolt.visibility_range_end = NEAR                    # a hand wide: from there it is a point high
 	var glow := Shapes.new()                            # round the keyholes and on the ground before the gate, while the key that fits is in the pocket: one mesh, they come and go together
 	var key := _mesh(Pen.key(GOLDEN, Color("2f8f83")), paint, leaves[1])      # it stays where it was turned: on the side one comes from
+	key.visibility_range_end = NEAR
 	key.transform = Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT).scaled(Vector3.ONE * 1.05), Vector3(-half, HOLE + 0.03, -0.46))
 	for face: float in [-1.0, 1.0]:
 		var rim := Shapes.new()
@@ -291,3 +300,8 @@ func show_tick() -> void:
 			var sunk := sunk_part(g)
 			upper.visible = sunk < 1.0
 			upper.position.y = -(tall - low + 0.2) * sunk * sunk * (3.0 - 2.0 * sunk)
+			(_boards[g]["upper"] as Node3D).visible = sunk > 0.0
+			var far: Mesh = _far["whole" if sunk == 0.0 else "low"]
+			for m: MultiMesh in _boards[g]["low"]:
+				if m.mesh != far:
+					m.mesh = far

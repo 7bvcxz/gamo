@@ -101,7 +101,7 @@ func build(rules: RefCounted, edges: Array, paint: Material) -> void:
 		stones.append(Transform3D(Basis(Vector3.UP, (dice >> 7) % 628 / 100.0).scaled(Vector3(size, size * (0.8 + 0.4 * ((dice >> 15) % 100) / 100.0), size)), Vector3(at.x, rules.ground(at) + 0.02, at.y)))
 	var s := Shapes.new()
 	s.of("stone")
-	s.knob(Vector3.ZERO, Vector3(0.21, 0.14, 0.16), 8, 5, Color("b9b0a0"), 0.26, 3, 0.45)
+	s.knob(Vector3.ZERO, Vector3(0.21, 0.14, 0.16), 7, 4, Color("b9b0a0"), 0.26, 3, 0.45)
 	s.shade(0, func(p: Vector3, _out: Vector3, c: Color) -> Color: return c.darkened(0.35 * (1.0 - smoothstep(0.0, 0.12, p.y))))
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D

@@ -2904,6 +2904,11 @@
       "note": "Whether something is built here"
     },
     {
+      "where": "src/view/farm.gd:_inside",
+      "class": "presentation",
+      "note": "inside"
+    },
+    {
       "where": "src/view/farm.gd:house",
       "class": "presentation",
       "note": "The house, as if its front wall stood at 2.4"
@@ -2934,9 +2939,14 @@
       "note": "Two slopes of shingles, each row a little over the one below it, no two of quite the same red"
     },
     {
-      "where": "src/view/farm.gd:_gable",
+      "where": "src/view/farm.gd:under",
       "class": "presentation",
       "note": "The triangle over the front"
+    },
+    {
+      "where": "src/view/farm.gd:_gable",
+      "class": "presentation",
+      "note": "gable"
     },
     {
       "where": "src/view/farm.gd:cob",
@@ -3517,6 +3527,11 @@
       "where": "src/view/landmarks.gd:palm",
       "class": "presentation",
       "note": "palm"
+    },
+    {
+      "where": "src/view/landmarks.gd:chip",
+      "class": "presentation",
+      "note": "Where a chip of a rock lies and its half axes"
     },
     {
       "where": "src/view/landmarks.gd:boulder",
@@ -5097,6 +5112,11 @@
       "where": "src/view/world_view.gd:show_tick",
       "class": "presentation",
       "note": "The picture of the tick that has just been"
+    },
+    {
+      "where": "src/view/world_view.gd:_only_what_is",
+      "class": "presentation",
+      "note": "Of what there is none of now, nothing is drawn; and yet the card is asked, and counts the corners of one (#287)"
     },
     {
       "where": "src/view/world_view.gd:_show_walled",

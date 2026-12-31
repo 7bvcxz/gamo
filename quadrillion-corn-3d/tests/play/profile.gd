@@ -51,6 +51,25 @@ func measure(what: String, seconds: float, each := Callable()) -> Dictionary:
 	print("PLAY %s" % JSON.stringify(row))
 	return row
 
+## The dearest place of the world that anyone stood in (#287's review): the field south of the yard, over which one sees the house, the stall, both robots, the
+## hills with their trees and all the first region's corn at once.
+func behind_the_house(seconds: float) -> void:
+	var r: RefCounted = main.rules
+	if r.plan == null:
+		return
+	r.own_robot()
+	r.own_porter()
+	r.tray = maxi(r.tray, 40)
+	var hp: PackedByteArray = r.field.hp.duplicate()       # (what the rest of this play cut has grown again)
+	for id in hp.size():
+		if r.field.cluster_of[id] > 0:
+			hp[id] = 100
+	r._regrow(hp)
+	r._count_up()
+	await place(Vector2(-22.0, 37.2), 0.0, 0.0)
+	await measure("behind the house with both robots, turning", seconds, func() -> void: r.yaw = wrapf(r.yaw + 0.03, -PI, PI))
+	await h.shot("6_behind_the_house")
+
 func saves(what: String) -> void:
 	var r: RefCounted = main.rules
 	var ms: Array = []
@@ -118,6 +137,7 @@ func run() -> void:
 		first = f.clusters.filter(func(c: Dictionary) -> bool: return int(c["size"]) == 10000)[0]
 		await place(Vector2(first["x"], first["z"]), 0.0)
 		await measure("in the middle of 10,000, turning", 4.0, func() -> void: r.yaw = wrapf(r.yaw + 0.03, -PI, PI))
+		await behind_the_house(4.0)
 		await limits()
 		return
 	saves("a new game's save")
@@ -185,6 +205,7 @@ func run() -> void:
 	await h.ticks(20)
 	await measure("all 62,000 cut, turning", 6.0, func() -> void: r.yaw = wrapf(r.yaw + 0.03, -PI, PI))
 	await h.shot("4_all_cut")
+	await behind_the_house(6.0)                 # the last: from here on there are two robots
 	await limits()
 
 func rockets(long: float) -> Dictionary:

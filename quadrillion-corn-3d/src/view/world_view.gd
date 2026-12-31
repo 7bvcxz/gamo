@@ -27,7 +27,8 @@ const PICK_TICKS := 16                    # that a corn takes from the ground in
 const FALLS: Array[String] = ["harvested", "mown"]      # what a plant that fell is called in the news: by the player, and by the robot (#275)
 const CROWD := 24                         # more than so many falling or flying at once are drawn coarser
 const MOST_LOOSE := 243                   # corn on its way to the ground or from it: what three rockets cut
-const HOUSE_TO := 66.0                     # and the house with every plank of its own
+const HOUSE_TO := 34.0                     # and the house with every plank of its own
+const GOODS_TO := 36.0                     # what lies on the machine and the stall
 const SMALL_TO := 45.0                     # metres up to which small things in the yard are drawn
 const LATE := 9.0                          # ticks at most that a plant falls after the blow: a burst and a rake reach one after the other (#272)
 const MOST_BITS := 160                    # leaf and kernel in the air at once
@@ -72,6 +73,7 @@ var _fuse: MultiMeshInstance3D = null     # what glows on the gun while it is th
 var _gears: Dictionary = {}               # tool -> its shape
 var _stands: Dictionary = {}              # tool -> what is seen of it in the house: {tool, shape, price, at}
 var _stand_ring: MeshInstance3D = null
+var _shelves: MeshInstance3D = null           # what the tools stand on
 var _done: Mesh = null                    # what is on a stand whose tool is the player's
 var _cobs: MultiMesh = null
 var _loose: MultiMesh = null              # corn that falls to the ground, and that goes from there into the bag (#279)
@@ -97,6 +99,7 @@ var _day: Array[Node] = []                # the sky and the sun
 var _upright := false                     # the glass is higher than wide
 var _mist: MultiMesh = null
 var _all_many: Array[MultiMesh] = []      # every mesh that is drawn many times
+var _many_nodes: Array[MultiMeshInstance3D] = []      # and what draws each
 var _warm := 0                            # frames of the warming up that are left
 var _copies: Array[Node3D] = []
 var _grass: ShaderMaterial = null
@@ -125,6 +128,7 @@ func build(rules: RefCounted) -> void:
 		if not c in _day:
 			c.queue_free()
 	_all_many = []
+	_many_nodes = []
 	_copies = []
 	_warm = WARM
 	var paint := Shapes.paint()
@@ -171,7 +175,10 @@ func build(rules: RefCounted) -> void:
 	drops.build(rules.field, paint)
 	_goods = Goods.new()
 	add_child(_goods)
+	var others := _many_nodes.size()
 	_goods.build(rules, paint, _many, _tray)
+	for i in range(others, _many_nodes.size()):      # popcorn on the counter, a corn on its way: from the first field on nobody can tell them (their box is the world's, so this goes by the middle of the yard)
+		_many_nodes[i].visibility_range_end = GOODS_TO
 	workers = []
 	if robot != null:
 		_goods.bags = {"robot": robot.crate, "porter": porter.bucket}
@@ -544,6 +551,7 @@ func _house(paint: Material) -> void:
 		node.layers |= INDOORS
 		node.position.z = back
 		if whole == shop:
+			_shelves = node
 			node.visibility_range_end = SMALL_TO
 		elif whole == house:
 			node.visibility_range_end = HOUSE_TO
@@ -648,7 +656,9 @@ func _shop(paint: Material) -> void:
 
 ## What can be paid is bright, what is looked at turns to the player and grows, what is owned is gone from its stand.
 func _show_shop() -> void:
-	var near: bool = _rules.place().y > -4.0
+	var behind: bool = _rules.place().y > float(_rules.data["house"]["z1"]) + 1.0      # the back wall has no window: from the south field nothing of the shop is seen
+	var near: bool = _rules.place().y > -4.0 and not behind
+	_shelves.visible = not behind
 	var before: String = _rules.offered()
 	_stand_ring.visible = before != "" and not _rules.owns(before)
 	if before != "":
@@ -660,6 +670,7 @@ func _show_shop() -> void:
 		var it: MeshInstance3D = p["tool"]
 		it.position = p["at"] + Vector3(0, 0.98 if mine else 1.30, 0)
 		it.mesh = _done if mine else p["shape"]
+		it.visible = not behind
 		(p["price"] as Label3D).visible = not mine and near and before != id      # from close by it is under the aim (hud.gd)
 		(p["free"] as Label3D).visible = (p["price"] as Label3D).visible and _rules.free_tools()
 		(p["board"] as MeshInstance3D).visible = (p["price"] as Label3D).visible
@@ -720,7 +731,9 @@ func _many(mesh: Mesh, most := MOST_FALLING, coloured := false, says := false) -
 	node.multimesh = m
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
+	node.visible = false                       # until there is one of it (_only_what_is)
 	_all_many.append(m)
+	_many_nodes.append(node)
 	return m
 
 ## Where so many of a kind grow: always the same places, none nearer to a path or a road than `gap` and none in a building.
@@ -858,6 +871,9 @@ func vista(delta: float) -> void:
 	camera.keep_aspect = Camera3D.KEEP_WIDTH if shape.y > shape.x else Camera3D.KEEP_HEIGHT
 	camera.fov = 58.0 if shape.y > shape.x else 52.0
 	_roll()
+	if landmarks != null:                      # what is behind an eye is not drawn, and this is not the player's: a new farm's title had no trees
+		var looks := -camera.basis.z
+		landmarks.near(Vector2(from.x, from.z), Vector2(looks.x, looks.z).normalized())
 
 ## Where to next: for a quarter of a minute after a field's feast, the middle of the nearest field that still stands. Else null.
 func next_field() -> Variant:
@@ -944,6 +960,12 @@ func show_tick() -> void:
 	_flights.show_tick()
 	_show_mist()
 	_show_hand()
+	_only_what_is()
+
+## Of what there is none of now, nothing is drawn; and yet the card is asked, and counts the corners of one (#287).
+func _only_what_is() -> void:
+	for i in _all_many.size():
+		_many_nodes[i].visible = _all_many[i].visible_instance_count != 0
 
 # While the enclosure stands its wall hides the fields and fences behind it, and to draw them all the same was a quarter of the first picture (#270:
 # 5.8 of 21.6 ms). What is certainly behind it is not drawn: for an eye that stands, over the lowest plank, at the wall's farthest corner. Who jumps
