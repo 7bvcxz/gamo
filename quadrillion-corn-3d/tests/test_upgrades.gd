@@ -33,6 +33,12 @@ func step(r: RefCounted, more := {}, times := 1) -> void:
 
 func money_rules() -> void:
 	var r := fresh()
+	var nameless: Array = []
+	for u: Dictionary in r.data["upgrades"]:              # its card says its name: three of the second robot had none, and their cards were errors (#284)
+		var said: Dictionary = preload("res://src/words.gd").WORDS.get("up_" + String(u["id"]), {})
+		if String(said.get("en", "")) == "" or String(said.get("ko", "")) == "":
+			nameless.append(u["id"])
+	ok(nameless.is_empty(), "every one of the %d upgrades has a name, in English and in Korean%s" % [r.data["upgrades"].size(), "" if nameless.is_empty() else ": not %s" % [nameless]])
 	ok(shown(r) == ["hand", "bag"] and r.price("hand") == 500 and r.price("bag") == 500, "a new game has two upgrades, $5 each: the hand and the bag (#266)")
 	r.cents = 499
 	step(r, {"buy": "hand"})
