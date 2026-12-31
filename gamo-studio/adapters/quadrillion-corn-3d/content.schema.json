@@ -64,6 +64,14 @@
        "x-role": "balance",
        "x-unit": "corn the bag holds"
       },
+      "popcorn": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000000000,
+       "x-role": "balance",
+       "x-unit": "popcorn the hands hold",
+       "description": "apart from the corn: neither takes a place of the other's (#280)"
+      },
       "pickup_cm": {
        "type": "integer",
        "minimum": 40,
@@ -712,6 +720,15 @@
          "minimum": 1,
          "maximum": 100
         }
+       },
+       "with": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "description": "tools: it is there only for who has one of them"
        },
        "cents": {
         "type": "array",

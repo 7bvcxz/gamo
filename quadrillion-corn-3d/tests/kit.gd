@@ -18,6 +18,7 @@ func rows() -> Dictionary:
 func fresh(luck_seed := 1, change := Callable()) -> RefCounted:
 	var r := Rules.new()
 	var data := rows()
+	data["player"]["popcorn"] = 1000000    # nor how many popcorn are carried (#280)
 	data["player"]["carry"] = 1000000      # a bag without a bound: these tests are about something else. What it holds (#266) is tests/test_carry.gd's
 	if change.is_valid():
 		change.call(data)

@@ -32,7 +32,7 @@ func put(path: String, text: String) -> void:
 func variables(r: RefCounted) -> String:
 	var out := {"hp": r.field.hp, "cut": r.field.cut, "lies": r.field.lies, "lying": [r.field.lying, r.field.lies_in, r.field._heaps], "luck": r.luck.state}
 	for p in r.get_property_list():
-		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and not p["name"] in ["data", "field", "luck", "news", "news_count", "solids", "heights", "extra", "guide_last", "moved_at", "_seen", "runs", "used", "over_fence", "slips", "_none_at", "_none_in", "_about_at", "_about_reach", "_about", "_near_at", "_near_solids", "_near_fences"]:      # (twenty seconds anew for who comes back, #269; a run and a slip are found anew, #270)
+		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and not p["name"] in ["data", "field", "luck", "news", "news_count", "solids", "heights", "extra", "guide_last", "moved_at", "_seen", "runs", "used", "over_fence", "slips", "_none_at", "_none_in", "_about_at", "_about_reach", "_about", "_about_rough", "_near_from", "_near_reach", "_near_lie", "_kept_when", "_kept", "_near_at", "_near_solids", "_near_fences"]:      # (twenty seconds anew for who comes back, #269; a run and a slip are found anew, #270)
 			out[p["name"]] = r.get(p["name"])
 	return var_to_str(out)
 

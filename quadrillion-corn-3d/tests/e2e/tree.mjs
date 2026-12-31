@@ -19,7 +19,7 @@ const tap = async ([x, y], ms = 60) => {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 };
 const { node, tab } = page(all, W, H);
-const ONE = ['hand'], TWO = ['bag', 'quick', 'kettle', 'purse'], MORE = [...TWO, 'yield', 'pots'];      // what the pages have, one after another
+const ONE = ['hand'], TWO = ['bag', 'sack', 'quick', 'kettle', 'purse'], MORE = [...TWO, 'yield', 'pots'];      // what the pages have, one after another
 const KEY = 'user://quadrillion-corn-3d_slot1.json';
 await flush(g.page);
 const save = JSON.parse(await g.page.evaluate((k) => localStorage.getItem(k), KEY)); save.rules.cents = 2000; delete save.sum;      // a changed save has no sum: one that is wrong is a broken save

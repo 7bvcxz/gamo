@@ -298,6 +298,12 @@
    "source": "#279; tests/test_drops.gd; tests/e2e/drops.mjs; tests/play/drop_frames.gd"
   },
   {
+   "id": "REQ-POPCORN",
+   "risk": "high",
+   "text": "A new farm carries three popcorn, apart from its ten corn, and neither takes a place of the other's; what the hands have no place for waits in the machine and is had on the next visit, and the machine goes on making it; the stall takes all that is brought; an older farm with more in the hands than they hold keeps and sells every one and takes none until it is below; the two bags and the reach from which corn is picked up are bought apart; at every tick every corn is in one place, whether the player or another carries the popcorn",
+   "source": "#280; tests/test_popcorn.gd; tests/play/popcorn_frames.gd; tests/play/session.gd"
+  },
+  {
    "id": "REQ-TABS",
    "risk": "high",
    "text": "What all tools share is on one page of upgrades and each tool's own on a page of its own; a tool's page opens for who has the tool and changes that tool and no other; turning a page spends nothing; a farm that had paid for the one strong grip has the strong hand, rake and vacuum it had, once, and keeps every other step; a page that is to come is seen nowhere",

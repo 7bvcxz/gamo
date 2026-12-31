@@ -18,6 +18,8 @@ var corn_text: Label = null
 var carry_text: Label = null               # beside it, smaller: how many the bag holds (#266)
 var popcorn_box: Control = null
 var popcorn_text: Label = null
+var popcorn_most: Label = null             # and beside it, smaller: how many can be carried (#280)
+var popcorn_icon: TextureRect = null
 var pips: Control = null                  # ten small squares: how much of a batch is in the bag
 var _full := -1
 var _had := -1                             # the corn in the bag a tick ago, and
@@ -122,8 +124,12 @@ func build() -> void:
 	popcorn_box = HBoxContainer.new()
 	popcorn_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bags.add_child(popcorn_box)
-	_icon("popcorn", 52, popcorn_box)
+	popcorn_icon = _icon("popcorn", 52, popcorn_box)
+	popcorn_icon.pivot_offset = Vector2(26, 26)
+	popcorn_box.add_theme_constant_override("separation", 3)
 	popcorn_text = _text(30, popcorn_box)
+	popcorn_most = _text(20, popcorn_box)
+	popcorn_most.size_flags_vertical = Control.SIZE_SHRINK_END
 	machine_box = HBoxContainer.new()
 	machine_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bags.add_child(machine_box)
@@ -295,6 +301,13 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	_say(carry_text, "/" + number(rules.carry()))
 	_show_full(rules)
 	_say(popcorn_text, number(rules.popcorn))
+	_say(popcorn_most, "/" + number(rules.popcorn_carry()))
+	var laden: bool = rules.popcorn_room() == 0
+	popcorn_text.modulate = Color("ffb45e") if laden else Color.WHITE
+	popcorn_most.modulate = Color("ffb45e") if laden else Color(1, 1, 1, 0.72)
+	var took := mini(_since(rules, "collected"), 12)      # it jumps when some come in, and twice when no more go in
+	var brim := _since(rules, "popcorn_full")
+	popcorn_icon.scale = Vector2.ONE * (1.0 + maxf(0.3 * (1.0 - took / 12.0), 0.3 * absf(sin(brim * PI / 14.0)) if brim < 28 else 0.0))
 	popcorn_box.visible = rules.made > 0          # from the first batch on, also when it is empty again
 	_show_machine(rules)
 	upgrade.pivot_offset = upgrade.size * 0.5

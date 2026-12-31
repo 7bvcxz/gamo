@@ -51,9 +51,12 @@ func money_rules() -> void:
 	step(r, {"buy": "hand"})
 	ok(shown(r) == ["hand", "wide", "fist", "bag"], "the hand opens two of its own, and nothing on another page: %s" % [shown(r)])
 	step(r, {"buy": "bag"})
-	ok(shown(r) == ["hand", "wide", "fist", "bag", "quick", "kettle", "purse"], "the bag opens three: %s" % [shown(r)])
+	ok(shown(r) == ["hand", "wide", "fist", "bag", "quick", "kettle", "sack", "purse"], "the bag opens four: %s" % [shown(r)])
 	step(r, {"buy": "quick"})
-	ok(shown(r).size() == 8 and r.shown("feet") and not r.shown("yield"), "the next one opens one more, and not what wants another one")
+	ok(shown(r).size() == 9 and r.shown("feet") and not r.shown("yield") and not r.shown("magnet"), "the next one opens one more, and not what wants another one, nor what is about corn on the ground: nothing here leaves any")
+	r.tools["rake"] = true
+	ok(shown(r).size() == 11 and r.shown("magnet") and r.shown("grip"), "with a rake there is that too, and the rake's own")
+	r.tools.erase("rake")
 	step(r, {"buy": "quick"})
 	var again := fresh()
 	again.from_save(r.to_save())
@@ -255,7 +258,7 @@ func page() -> void:
 	ok(r.pos.distance_to(place) < 0.01 and blows() == before, "and nothing that was pressed on the page happens there")
 	main._press("upgrades")
 	await ticks(1)
-	ok(on_page() == there and there.size() == 7 and there.all(func(id: String) -> bool: return main.tree._out(id) == 1.0), "opened again it is as it was, grown: %d" % there.size())
+	ok(on_page() == there and there.size() == 8 and there.all(func(id: String) -> bool: return main.tree._out(id) == 1.0), "opened again it is as it was, grown: %d" % there.size())
 	main._go_on()
 
 func card() -> Control:

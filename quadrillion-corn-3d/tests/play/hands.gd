@@ -302,6 +302,25 @@ func step_up_to(id: int) -> void:
 	var to: Vector2 = rules().field.centre(id) - rules().place()
 	key(KEY_W, to.length() > 1.3 and absf(wrapf(atan2(-to.x, -to.y) - rules().yaw, -PI, PI)) < 0.6)
 
+## To the nearest corn that lies (#279) within `far` metres: a step towards it. False when there is none, or none that can be had: then something else is done.
+var _in_vain := {}                     # corn it stood over and did not get: behind a fence, or the bag is full
+func step_to_lying(far: float) -> bool:
+	var r := rules()
+	if r.field.lying == 0 or r.room() == 0:
+		return false
+	for one: Array in r.field.lying_near(r.place(), far):
+		var id: int = one[1]
+		if one[0] <= r.pickup() * 0.8:
+			_in_vain[id] = int(_in_vain.get(id, 0)) + 1
+		if int(_in_vain.get(id, 0)) > 30:
+			continue
+		button(false)
+		turn_to(r.field.centre(id), 0.4)
+		var to: Vector2 = r.field.centre(id) - r.place()
+		key(KEY_W, to.length() > 0.5 and absf(wrapf(atan2(-to.x, -to.y) - r.yaw, -PI, PI)) < 0.6)
+		return true
+	return false
+
 ## Cut `more` plants, whatever happens to the bag meanwhile: near the machine it empties by itself.
 func cut_more(more: int, most := 900) -> bool:
 	var to: int = rules().harvested + more
@@ -332,6 +351,7 @@ func big_bag() -> void:
 	var fill := func() -> void:
 		if is_instance_valid(main) and not rules().data.is_empty():
 			rules().data["player"]["carry"] = 1000000
+			rules().data["player"]["popcorn"] = 1000000
 	fill.call()
 	tree.physics_frame.connect(fill)
 

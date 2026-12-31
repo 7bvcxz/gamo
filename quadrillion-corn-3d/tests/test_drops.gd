@@ -279,7 +279,7 @@ func fences() -> void:
 		r.data["player"]["pickup_cm"] = 300
 		steps(r, 30)
 		var fence: float = r.fence_high[r.fences.find(pieces[pieces.size() / 2])]
-		ok(String(g["id"]) == "g1" and r.open_land(there) == (state > 0) and r.field.lying == (0 if state == 3 else 1), ["behind the fence of a region that is locked it lies", "with the gate opened it lies still: the fence is between", "and over what is left of the fence (%.1f m) too" % fence, "until one is on its side of it"][state])
+		ok(String(g["id"]) == "g1" and r.open_land(there) == (state > 0) and r.field.lying == (0 if state >= 2 else 1), ["behind the fence of a region that is locked it lies", "with the gate opened it lies still: the fence is between", "over what is left of the fence (%.1f m), which one can jump over, one can reach" % fence, "and from its own side"][state])
 	part("fences")
 
 func walls() -> void:

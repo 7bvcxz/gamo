@@ -44,6 +44,8 @@ const WORDS := {
 	"up_kettle": {"en": "Popping Time", "ko": "튀기는 시간"},
 	"up_pots": {"en": "More Pots", "ko": "냄비 더하기"},
 	"up_yield": {"en": "Long Reach", "ko": "닿는 거리"},
+	"up_sack": {"en": "Popcorn Bag", "ko": "팝콘 봉지"},
+	"up_magnet": {"en": "Wide Pickup", "ko": "멀리 줍기"},
 	"up_purse": {"en": "Better Price", "ko": "좋은 값"},
 	"guide_hit": {"en": "Hit a corn plant", "ko": "옥수수를 치세요"},
 	"guide_one": {"en": "Harvest a corn", "ko": "옥수수 하나 거두기"},

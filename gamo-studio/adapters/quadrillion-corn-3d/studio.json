@@ -217,6 +217,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/test_popcorn.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/test_robot.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -710,6 +715,18 @@
     {
       "file": "src/rules.gd",
       "symbol": "room",
+      "purpose": "how many more go in",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "popcorn_carry",
+      "purpose": "how many popcorn are carried",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "popcorn_room",
       "purpose": "how many more go in",
       "query": true
     },
@@ -1793,9 +1810,14 @@
       "note": "What has come down lies, and what lies near enough goes into the bag"
     },
     {
+      "where": "src/rules.gd:_kept_off",
+      "class": "rule",
+      "note": "The same as _shut_off, remembered for as long as nobody moves"
+    },
+    {
       "where": "src/rules.gd:_shut_off",
       "class": "rule",
-      "note": "Whether a wall, a tree, a building or a fence of any height stands between two places on the ground"
+      "note": "Whether something stands between two places on the ground that no arm reaches over"
     },
     {
       "where": "src/rules.gd:_crosses",
@@ -2086,6 +2108,26 @@
       "where": "src/rules.gd:zone_of",
       "class": "rule",
       "note": "How near is near enough to a building"
+    },
+    {
+      "where": "src/rules.gd:popcorn_carry",
+      "class": "rule",
+      "note": "How many popcorn the player carries, and how many more go in (#280)"
+    },
+    {
+      "where": "src/rules.gd:popcorn_room",
+      "class": "rule",
+      "note": "popcorn room"
+    },
+    {
+      "where": "src/rules.gd:from_the_tray",
+      "class": "rule",
+      "note": "Popcorn out of the machine, for whoever has come for it with so many places"
+    },
+    {
+      "where": "src/rules.gd:over_the_counter",
+      "class": "rule",
+      "note": "Popcorn over the counter, whoever brings it"
     },
     {
       "where": "src/rules.gd:_pop",

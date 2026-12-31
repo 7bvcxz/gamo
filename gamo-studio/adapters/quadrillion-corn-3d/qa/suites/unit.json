@@ -516,6 +516,28 @@
       }
     },
     {
+      "id": "popcorn",
+      "type": "godot-script",
+      "title": "Popcorn in the hands: three at first, apart from the corn, the rest waits in the machine; more than they hold from an older farm; its upgrade and that of the reach; two who take from one machine (tests/test_popcorn.gd)",
+      "requirements": [
+        "REQ-POPCORN"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_popcorn.gd"
+      }
+    },
+    {
       "id": "tabs",
       "type": "godot-script",
       "title": "Each tool's own page of upgrades: an older farm keeps what it paid for, once; steps only for who has the tool; what each changes; the page that is to come (tests/test_tabs.gd)",

@@ -364,6 +364,8 @@ func shown(id: String) -> bool:
 		return true
 	if not tab_open(String(u["tab"])):
 		return false
+	if u.has("with") and not u["with"].any(usable):      # it is about what these tools leave: who has none of them has no use for it
+		return false
 	for n in u["needs"]:
 		if level(n) < int(u["needs"][n]):
 			return false
@@ -1101,7 +1103,7 @@ func pickup() -> float:
 const LOOK := 1.6                      # metres beyond that, for which is looked too
 
 ## What has come down lies, and what lies near enough goes into the bag: the nearest first, no more of it in one tick than a hand could take, and none that
-## a fence or a wall is before. It costs next to nothing where nothing lies, with a full bag, and as long as one is on the way to it.
+## a fence, a wall, water or rock is before. It costs next to nothing where nothing lies, with a full bag, and as long as one is on the way to it.
 func _gather() -> void:
 	var down: Array = []
 	while not falling.is_empty() and tick >= int(falling[0][1]):
@@ -1110,6 +1112,7 @@ func _gather() -> void:
 			down.append(id)
 	if not down.is_empty():
 		_none_at = Vector2.INF
+		_near_from = Vector2.INF
 		_tell("lies", {"plants": down})
 	if field.lying == 0 or room() == 0:
 		return
@@ -1117,24 +1120,52 @@ func _gather() -> void:
 	var reach := pickup()
 	if here.distance_to(_none_at) + reach < _none_in:
 		return
+	if here.distance_to(_near_from) > LOOK or _near_reach != reach:      # what lies about, with where it lies: looked up anew every few steps
+		_near_from = here
+		_near_reach = reach
+		_near_lie = field.lying_near(here, reach + LOOK).map(func(one: Array) -> Array: return [one[1], field.centre(one[1])])
 	var most := int(data["player"]["pickup_most"])
-	var left := false                                # whether something in reach is not taken: then it is asked again in the next tick
-	var next := reach + LOOK
-	for one: Array in field.lying_near(here, reach + LOOK):
-		if one[0] > reach:
-			next = float(one[0]) - 0.01              # the nearest after those: it can be had when one has come so much nearer
-			break
-		if most == 0 or room() == 0 or not open_land(one[1]) or _shut_off(here, field.centre(one[1])):
-			left = true
+	var next := reach + LOOK - here.distance_to(_near_from)      # the nearest that is out of reach: until one has come so much nearer there is nothing to do
+	var any := false
+	var best: Array = []                             # the nearest that can be had, `most` of them at the most
+	for one: Array in _near_lie:
+		if field.lies[one[0]] == 0:
 			continue
-		if field.pick(one[1]):
-			most -= 1
+		var d := here.distance_to(one[1])
+		if d > reach:
+			next = minf(next, d - 0.01)
+			continue
+		any = true
+		if (best.size() < most or [d, one[0]] < best[-1]) and open_land(one[0]) and not _kept_off(here, one[0], one[1]):
+			best.append([d, one[0]])
+			best.sort()
+			best.resize(mini(best.size(), most))
+	for one: Array in best:
+		if room() > 0 and field.pick(one[1]):
 			_tell("picked", {"plant": one[1]})
 			_into_the_bag()
 	_none_at = here
-	_none_in = 0.0 if left else next
+	_none_in = 0.0 if any else next
 
-## Whether a wall, a tree, a building or a fence of any height stands between two places on the ground.
+var _near_from := Vector2.INF          # where it was last looked what lies about, for which reach, and
+var _near_reach := 0.0
+var _near_lie: Array = []              # what did: [the plant's cell, its middle]. None of these is saved: they only spare the asking
+
+## The same as _shut_off, remembered for as long as nobody moves: what lies behind a fence is in reach in every tick, and is not had in any of them.
+func _kept_off(here: Vector2, id: int, at: Vector2) -> bool:
+	var now := hash([here, fence_high, tick if pen_at != PEN_GONE else 0])
+	if now != _kept_when:
+		_kept_when = now
+		_kept = {}
+	if not _kept.has(id):
+		_kept[id] = _shut_off(here, at)
+	return _kept[id]
+
+var _kept_when := 0
+var _kept := {}
+
+## Whether something stands between two places on the ground that no arm reaches over: a wall, a building, a tree, a fence that is shut, and ground nobody
+## can walk on (water, rock). A fence one can jump over is none.
 func _shut_off(from: Vector2, to: Vector2) -> bool:
 	if _about_at.distance_to(from) > LOOK or _about_reach != pickup():      # which there are about: found anew every few steps
 		_about_at = from
@@ -1146,9 +1177,22 @@ func _shut_off(from: Vector2, to: Vector2) -> bool:
 		for i in fences.size():
 			if (fences[i]["rect"] as Rect2).grow(LOOK + _about_reach).has_point(from):
 				_about.append([fences[i]["rect"], i])
+		_about_rough = false
+		if plan != null:
+			var far := ceili((LOOK + _about_reach) / field.cell)
+			var mid := field.at(from)
+			for dz in range(-far, far + 1):
+				for dx in range(-far, far + 1):
+					if not _about_rough and not plan.walkable(mid + dz * field.grid + dx):
+						_about_rough = true
 	for a: Array in _about:
-		if (int(a[1]) < 0 or fence_high[a[1]] > 0.0) and _crosses(from, to, a[0]):
+		if (int(a[1]) < 0 or fence_high[a[1]] > plan.fence("low_m") + 0.01) and _crosses(from, to, a[0]):
 			return true
+	if _about_rough:
+		var steps := ceili(from.distance_to(to) / (field.cell * 0.5))
+		for i in range(1, steps + 1):
+			if not plan.walkable(field.at(from.lerp(to, float(i) / steps))):
+				return true
 	if pen_at != PEN_GONE:
 		for piece: Dictionary in pen.get("pieces", []):
 			if _pen_stops(piece) and _crosses(from, to, piece["rect"]):
@@ -1157,7 +1201,8 @@ func _shut_off(from: Vector2, to: Vector2) -> bool:
 
 var _about_at := Vector2.INF           # where it was last asked what stands about, for which reach, and
 var _about_reach := 0.0
-var _about: Array = []                 # what does: [its ground, the piece of fence it is or -1]
+var _about: Array = []                 # what does: [its ground, the piece of fence it is or -1], and
+var _about_rough := false              # whether there is any ground about that nobody can walk on
 
 static func _crosses(from: Vector2, to: Vector2, box: Rect2) -> bool:
 	if box.has_point(to):
@@ -1776,6 +1821,28 @@ func at_building(id: String) -> bool:
 func zone_of(id: String) -> float:
 	return float(data[id]["zone_m"]) + value(id + ".reach_cm") / 100.0
 
+## How many popcorn the player carries, and how many more go in (#280). They have a place of their own: corn takes none of it, and they take none of the
+## corn's. What is over the number, in a farm from before there was one, stays in the hand until it is sold, and no more goes in until then.
+func popcorn_carry() -> int:
+	return value("player.popcorn")
+
+func popcorn_room() -> int:
+	return maxi(0, popcorn_carry() - popcorn)
+
+## Popcorn out of the machine, for whoever has come for it with so many places: how many they are. What there is no place for waits in the machine, however
+## much it is, and the machine goes on.
+func from_the_tray(room_for: int) -> int:
+	var takes := clampi(room_for, 0, tray)
+	tray -= takes
+	return takes
+
+## Popcorn over the counter, whoever brings it: it is paid there and then. The hundredths of a dollar it brought.
+func over_the_counter(count: int) -> int:
+	var paid := _pay(count * value("stall.cents"))
+	cents += paid
+	sold += count
+	return paid
+
 ## The machine works by itself, near or far: a batch at a time, from what waits in it. Whoever comes by puts in from the bag what makes whole
 ## batches with what waits there (what is over stays in the bag) and takes what is done.
 func _pop() -> void:
@@ -1788,10 +1855,12 @@ func _pop() -> void:
 		made += out
 		_tell("popped", {"count": out})
 	if at_building("machine"):
-		if tray > 0:
-			popcorn += tray
-			_tell("collected", {"count": tray})
-			tray = 0
+		var takes := from_the_tray(popcorn_room())
+		if takes > 0:
+			popcorn += takes
+			_tell("collected", {"count": takes, "left": tray})
+			if popcorn_room() == 0:
+				_tell("popcorn_full", {"carry": popcorn, "left": tray})
 		var lacks := posmod(-hopper, batch)           # less than a batch may wait in it, from the robot: the bag makes it whole
 		var whole := lacks + (corn - lacks) / batch * batch if corn >= lacks else 0
 		if whole > 0:
@@ -1807,11 +1876,9 @@ func _pop() -> void:
 func _sell() -> void:
 	if popcorn == 0 or not at_building("stall"):
 		return
-	var paid := _pay(popcorn * value("stall.cents"))
-	cents += paid
-	sold += popcorn
-	_tell("sold", {"count": popcorn, "cents": paid})
+	var count := popcorn
 	popcorn = 0
+	_tell("sold", {"count": count, "cents": over_the_counter(count)})
 
 ## Where the player is, for the count at the top: "hub", "field" (in one, or with a plant of one in reach) or "outside" (beyond the fields, or on ground
 ## between them that is nobody's). A field that is only near is not named.
