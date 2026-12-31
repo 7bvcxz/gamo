@@ -427,6 +427,7 @@ func _physics_process(_delta: float) -> void:
 	view.show_tick()
 	if smooth:
 		sound.buzz = settings.buzz and touch.visible
+		sound.workers = view.workers
 		sound.show_tick(rules)            # Studio runs many times faster than anyone could listen
 	hud.lit = view.lit()
 	hud.show_tick(rules, paused, touch.visible)

@@ -1,0 +1,121 @@
+{
+ "kind": "desktop Chromium; the right one with emulated touch",
+ "left": {
+  "at_work": {
+   "left": 0.0168,
+   "right": 0.0078,
+   "peak": 0.213,
+   "s": 3.8,
+   "began": 10,
+   "ticks": 224
+  },
+  "both_cut": {
+   "left": 0.0188,
+   "right": 0.0147,
+   "peak": 0.312,
+   "s": 5.2,
+   "began": 24,
+   "ticks": 312
+  },
+  "game_stands": {
+   "left": 0,
+   "right": 0,
+   "peak": 0,
+   "s": 0,
+   "began": 0,
+   "ticks": 0
+  },
+  "goes_on": {
+   "left": 0.0148,
+   "right": 0.0092,
+   "peak": 0.123,
+   "s": 2.8,
+   "began": 10,
+   "ticks": 208
+  },
+  "loaded_anew": {
+   "left": 0.0116,
+   "right": 0.02,
+   "peak": 0.068,
+   "s": 2.8,
+   "began": 0,
+   "ticks": 216
+  }
+ },
+ "right": {
+  "at_work": {
+   "left": 0.0079,
+   "right": 0.0175,
+   "peak": 0.048,
+   "s": 3.8,
+   "began": 10,
+   "ticks": 220
+  },
+  "nobody_looks": {
+   "left": 0,
+   "right": 0,
+   "peak": 0,
+   "s": 0,
+   "began": 0,
+   "ticks": 0
+  },
+  "goes_on": {
+   "left": 0.0084,
+   "right": 0.0148,
+   "peak": 0.042,
+   "s": 2.9,
+   "began": 13,
+   "ticks": 176
+  },
+  "loaded_anew": {
+   "left": 0.0093,
+   "right": 0.0139,
+   "peak": 0.051,
+   "s": 2.6,
+   "began": 9,
+   "ticks": 199
+  }
+ },
+ "off": {
+  "at_work": {
+   "left": 0,
+   "right": 0,
+   "peak": 0,
+   "s": 0,
+   "began": 0,
+   "ticks": 224
+  },
+  "both_cut": {
+   "left": 0,
+   "right": 0,
+   "peak": 0,
+   "s": 0,
+   "began": 0,
+   "ticks": 320
+  },
+  "game_stands": {
+   "left": 0,
+   "right": 0,
+   "peak": 0,
+   "s": 0,
+   "began": 0,
+   "ticks": 0
+  },
+  "goes_on": {
+   "left": 0,
+   "right": 0,
+   "peak": 0,
+   "s": 0,
+   "began": 0,
+   "ticks": 208
+  },
+  "loaded_anew": {
+   "left": 0,
+   "right": 0,
+   "peak": 0,
+   "s": 0,
+   "began": 0,
+   "ticks": 216
+  }
+ }
+}

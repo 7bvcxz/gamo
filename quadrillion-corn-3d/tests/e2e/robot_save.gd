@@ -1,7 +1,8 @@
 extends SceneTree
 ## FIXTURE for tests/e2e/robot.mjs: a farm after the first field, two metres before the robot's shed, looking at it, with $410 (none of it earned here).
 ## With `-- field`: the robot was bought and works in the second field, and the player stands in the third.
-## With `-- beside`: it cuts in the second field and the player stands three metres behind it. Written as the game writes a save.
+## With `-- beside`: it cuts in the second field and the player stands three metres behind it. With `-- beside left`: as near as there is an open place (who
+## stands among corn is set down in the yard when a farm is read), turned so that it is to the player's left; `-- beside right`: to the right. Written as the game writes a save.
 const Rules := preload("res://src/rules.gd")
 const Save := preload("res://src/save.gd")
 
@@ -49,6 +50,18 @@ func _initialize() -> void:
 		at = r.bot.at + Vector2(1.8, 2.9)
 		to = r.bot.at
 		r.pitch = -0.28
+		for side: String in ["left", "right"]:
+			if side in OS.get_cmdline_user_args():
+				var best := 1e9
+				for z in range(-6, 7):
+					for x in range(-6, 7):
+						var c: int = r.field.at(r.bot.at) + z * r.field.grid + x
+						var d: float = r.field.centre(c).distance_to(r.bot.at)
+						if d > 1.4 and d < best and r.field.hp[c] <= 0 and r.plan.walkable(c):
+							best = d
+							at = r.field.centre(c)
+				var way: Vector2 = r.bot.at - at
+				to = at + (Vector2(-way.y, way.x) if side == "left" else Vector2(way.y, -way.x))
 	r.pos = Vector3(at.x, r.ground(at), at.y)
 	r.yaw = atan2(at.x - to.x, at.y - to.y)
 	r.step()

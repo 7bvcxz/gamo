@@ -1,0 +1,114 @@
+{
+ "no_robot": {
+  "seconds": 3.0,
+  "rms": [
+   0.0,
+   0.0
+  ],
+  "peak": 0.0
+ },
+ "left_2m": {
+  "seconds": 4.0,
+  "rms": [
+   0.01802,
+   0.00466
+  ],
+  "peak": 0.184
+ },
+ "right_2m": {
+  "seconds": 4.0,
+  "rms": [
+   0.00464,
+   0.01811
+  ],
+  "peak": 0.183
+ },
+ "left_7m": {
+  "seconds": 4.0,
+  "rms": [
+   0.01053,
+   0.00264
+  ],
+  "peak": 0.113
+ },
+ "left_40m": {
+  "seconds": 4.0,
+  "rms": [
+   0.0,
+   0.0
+  ],
+  "peak": 0.0
+ },
+ "comes_and_pours": {
+  "seconds": 6.18,
+  "rms": [
+   0.02086,
+   0.02086
+  ],
+  "peak": 0.231
+ },
+ "at_work": {
+  "seconds": 4.33,
+  "rms": [
+   0.02118,
+   0.0213
+  ],
+  "peak": 0.186
+ },
+ "told_to_rest": {
+  "seconds": 1.5,
+  "rms": [
+   0.02221,
+   0.02221
+  ],
+  "peak": 0.13
+ },
+ "at_rest": {
+  "seconds": 2.0,
+  "rms": [
+   0.0038,
+   0.0038
+  ],
+  "peak": 0.016
+ },
+ "goes_on": {
+  "seconds": 1.67,
+  "rms": [
+   0.02402,
+   0.02404
+  ],
+  "peak": 0.154
+ },
+ "game_stands": {
+  "seconds": 1.5,
+  "rms": [
+   0.0,
+   0.0
+  ],
+  "peak": 0.0
+ },
+ "game_goes_on": {
+  "seconds": 1.5,
+  "rms": [
+   0.01383,
+   0.01387
+  ],
+  "peak": 0.097
+ },
+ "both_cut": {
+  "seconds": 5.0,
+  "rms": [
+   0.02602,
+   0.03038
+  ],
+  "peak": 0.343
+ },
+ "turned_off": {
+  "seconds": 2.0,
+  "rms": [
+   0.0,
+   0.0
+  ],
+  "peak": 0.0
+ }
+}

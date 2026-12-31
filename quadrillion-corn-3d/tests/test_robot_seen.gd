@@ -91,7 +91,7 @@ func as_it_is() -> void:
 	var v: Node3D = main.view.robot
 	var b: RefCounted = r.bot
 	await stand(Vector2(-2.0, 0.5), Vector2(-9, -5))
-	var rolled: float = v._rolled
+	var rolled: float = v.is_doing.rolled
 	var drove: float = b.driven
 	var worst := 0.0
 	var seen := 0
@@ -99,7 +99,7 @@ func as_it_is() -> void:
 		await ticks(1)
 		seen += 1
 		worst = maxf(worst, Vector2(v._is.origin.x, v._is.origin.z).distance_to(b.at))
-	ok(b.cut >= 2 and worst < 0.001 and b.driven > drove and v._rolled != rolled, "it drives out and cuts, and is drawn where the rules have it in every tick (%.4f m at the most), with its wheels turning" % worst)
+	ok(b.cut >= 2 and worst < 0.001 and b.driven > drove and v.is_doing.rolled != rolled, "it drives out and cuts, and is drawn where the rules have it in every tick (%.4f m at the most), with its wheels turning" % worst)
 	await ticks(2)
 	ok(v.cobs_seen == ceili(b.cargo * v.COBS / float(r.value("robot.carry"))) and v.cobs_seen >= 1 and v._cobs.visible_instance_count == v.cobs_seen, "in its crate lies as much as it carries: %d of %d corn, %d of %d cobs" % [b.cargo, r.value("robot.carry"), v.cobs_seen, v.COBS])
 	b.cargo = r.value("robot.carry")

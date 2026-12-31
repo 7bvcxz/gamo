@@ -9,13 +9,13 @@ const PEAK := 0.5
 const MOST := 0.85                         # of full scale, for all that sound at once
 const BRIM := 0.97                         # and with the music, which has its room first (#276): it cannot give way to every blow
 const VOICES := 12
+const AROUND := 4                          # more of them, for what is heard from where it is, left or right (#283)
 const FAR := 26.0                          # metres at which a building is hardly heard
 ## Kind of news -> [files, how loud (of the file's own level), the building it comes from or ""].
 const HEARD := {
 	"hit": [["blow_1", "blow_2", "blow_3"], 0.42, ""],
 	"harvested": [["cut_1", "cut_2"], 0.62, ""],
 	"picked": [["pop_1", "pop_2", "pop_3", "pop_4"], 0.34, ""],
-	"mown": [["cut_1", "cut_2"], 0.45, "robot"],
 	"called": [["free"], 0.45, ""],
 	"robot_rests": [["tap"], 0.5, ""],
 	"robot_goes": [["collect"], 0.45, ""],
@@ -65,12 +65,13 @@ const BIRD_EVERY := 420                    # ticks; in two of three such times o
 const POPS := ["pop_1", "pop_2", "pop_3", "pop_4"]
 const POP_EVERY := 5                       # ticks; about three of four are heard, so that it never ticks like a clock
 
+var workers: Array = []                    # what works by itself (worker.gd), told by who shows it: heard where it is, by data/voices.json (#283)
 var gain := 1.0                            # the player's own: 0 is silence
 var beside := 0.0                          # what the music can reach now, of full scale (music.gd peak)
 var buzz := false                          # whether there is a phone in the hand, and it may
 var felt := 0                              # how often it did: for tests
 var _files: Dictionary = {}
-var _voices: Array[AudioStreamPlayer] = []
+var _voices: Array[Node] = []              # VOICES that are heard in the head and AROUND that are heard from a place
 var _loud: PackedFloat32Array = []
 var _wind: AudioStreamPlayer = null
 var _breeze := 0.0                         # how loud the wind is now
@@ -79,6 +80,10 @@ var _felt_at := -1000                      # the tick of the last buzz
 var _heard := 0                            # the news already heard
 var _picked_at := -1000                    # the tick of the last corn that was heard going into the bag
 var _came_at: Dictionary = {}              # leg of the way through the hub -> the tick in which a piece of it was last heard
+var _table: Dictionary = {}                # data/voices.json
+var _loops: Dictionary = {}                # kind.loop -> {player, loud (now), on (it is told to play), since (the tick it was last wanted)}
+var _spoke_at: Dictionary = {}             # kind.event -> the tick it was last heard
+var begun := 0                             # how often a loop was begun: for tests. A browser copies all of a sound when it begins
 var played: Dictionary = {}                # file -> how often: for tests
 
 func build() -> void:
@@ -91,6 +96,19 @@ func build() -> void:
 		_files[TOOLS[id][0]] = load("res://assets/sounds/%s.wav" % TOOLS[id][0])
 	for id: String in BIRDS + ["step", "brush_1", "brush_2", "coin", "sale", "feed_1", "feed_2", "feed_3"]:
 		_files[id] = load("res://assets/sounds/%s.wav" % id)
+	_table = JSON.parse_string(FileAccess.get_file_as_string("res://data/voices.json"))
+	for kind: String in _table:
+		if not _table[kind] is Dictionary:
+			continue
+		for id: String in _table[kind]["loops"]:
+			var file: String = _table[kind]["loops"][id]["file"]
+			_files[file] = load("res://assets/sounds/%s.wav" % file)
+			var p := _placed()
+			p.stream = _files[file]
+			_loops[kind + "." + id] = {"player": p, "loud": 0.0, "on": false, "since": -1000}
+		for id: String in _table[kind]["events"]:
+			for file: String in _table[kind]["events"][id]["files"]:
+				_files[file] = load("res://assets/sounds/%s.wav" % file)
 	if OS.has_feature("web"):                 # a page has to unpack a sound before it can play it: now, and not in the middle of the first burst
 		for id: String in _files:
 			AudioServer.register_stream_as_sample(_files[id])
@@ -102,12 +120,25 @@ func build() -> void:
 		add_child(p)
 		_voices.append(p)
 		_loud.append(0.0)
+	for i in AROUND:
+		_voices.append(_placed())
+		_loud.append(0.0)
+
+## A voice that is heard from a place. How loud it is there is this file's to say (peak() has to know it), so the engine only turns it left and right.
+func _placed() -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+	p.attenuation_filter_cutoff_hz = 20500.0
+	p.panning_strength = 1.5                  # of the project's own half: beside the ear three quarters go to that side, and the other is never left with nothing
+	p.area_mask = 0
+	add_child(p)
+	return p
 
 func _exit_tree() -> void:
-	for p: AudioStreamPlayer in [_wind] + _voices:
+	for p: Node in [_wind] + _voices + _loops.values().map(func(l: Dictionary) -> Node: return l["player"]):
 		p.stop()                          # what still plays when the game ends is never given back, and the speakers' own thread needs a moment for it
 	if not OS.has_feature("web"):
-		OS.delay_msec(60)
+		OS.delay_msec(120)
 
 ## Nothing that has been is told again: after a save was read, or a new game begun.
 func forget(rules: RefCounted) -> void:
@@ -116,16 +147,24 @@ func forget(rules: RefCounted) -> void:
 	_felt_at = -1000
 	_picked_at = -1000
 	_came_at = {}
+	_spoke_at = {}
+	for id: String in _loops:
+		_end(_loops[id])
 
-## The world stands, or nobody looks at it: the wind stops with it.
+## The world stands, or nobody looks at it: the wind stops with it, and what works by itself.
 func hush() -> void:
 	_let_wind(false)
+	for id: String in _loops:
+		_let(_loops[id]["player"], false)
 
 ## Said only when it changes: a browser begins a sound anew, with a copy of all of it, each time it is told to go on, even when it does. Told in every tick,
 ## the wind took two gigabytes, and a phone closed the page and all that was open beside it.
 func _let_wind(blows: bool) -> void:
-	if _wind.stream_paused == blows:
-		_wind.stream_paused = not blows
+	_let(_wind, blows)
+
+func _let(p: Node, plays: bool) -> void:
+	if p.stream_paused == plays:
+		p.stream_paused = not plays
 
 func show_tick(rules: RefCounted) -> void:
 	if rules.news_count < _heard:
@@ -164,6 +203,7 @@ func show_tick(rules: RefCounted) -> void:
 		felt += 1
 		Input.vibrate_handheld(shakes)
 	_show_air(rules)
+	_show_workers(rules)
 	if rules.popping_until != 0 and rules.tick % POP_EVERY == 0:
 		var h := hash(int(rules.tick))
 		if h & 3 != 0:
@@ -187,6 +227,65 @@ func _show_way(rules: RefCounted) -> int:
 		var files: Array = row[0]
 		play(files[int(a[2]) % files.size()], float(row[1]) * near, pow(float(row[3]), float(a[2]) / maxf(1.0, float(a[3]) - 1.0)))
 	return shakes
+
+## What works by itself: a loop for as long as it goes or its tool runs, louder and higher the faster, and a sound for each thing it does. All of it from where
+## it is, and nothing of it from afar. A loop that is not wanted any more dies away and goes on in silence for a moment: a robot that stops at every plant
+## would else begin it anew each time.
+func _show_workers(rules: RefCounted) -> void:
+	for w: RefCounted in workers:
+		var table: Dictionary = _table[w.kind]
+		var far: float = w.at.distance_to(rules.eye())
+		for id: String in table["loops"]:
+			var row: Dictionary = table["loops"][id]
+			var share: float = w.get(id) if w.here else 0.0
+			_loop(_loops[w.kind + "." + id], float(row["loud"]) * sqrt(share) * _fades(far, float(row["far"])), lerpf(float(row["high"][0]), float(row["high"][1]), share), w.at, rules.tick)
+		for what: String in w.said:
+			var row: Dictionary = table["events"].get(what, {})
+			var key: String = w.kind + "." + what
+			if row.is_empty() or (rules.tick - int(_spoke_at.get(key, -100000)) < int(row["every"]) and rules.tick >= int(_spoke_at.get(key, -100000))):
+				continue
+			var loud := float(row["loud"]) * _fades(far, float(row["far"]))
+			if loud >= 0.02:
+				_spoke_at[key] = rules.tick
+				play(row["files"][hash(rules.tick) % (row["files"] as Array).size()], loud, 1.0, w.at)
+
+## All of it near by, and less with every metre, to nothing at `gone`: a quarter is left half way there.
+func _fades(far: float, gone: float) -> float:
+	var near := float(_table["near_m"])
+	return pow(clampf(1.0 - (far - near) / (gone - near), 0.0, 1.0), 2.0)
+
+func _loop(l: Dictionary, wanted: float, high: float, at: Vector3, tick: int) -> void:
+	var p: AudioStreamPlayer3D = l["player"]
+	if wanted > 0.004:
+		l["since"] = tick
+	wanted = minf(wanted, maxf(0.0, (minf(MOST, (BRIM - beside) / maxf(gain, 0.01)) - peak()) / PEAK + float(l["loud"])))      # it gives way to what the player does
+	var was: float = l["loud"]
+	l["loud"] = move_toward(was, wanted, float(_table["rises_per_tick"]))
+	if gain <= 0.0 or (float(l["loud"]) <= 0.0 and (tick - int(l["since"]) > int(_table["stops_after"]) or tick < int(l["since"]))):
+		_end(l)
+		return
+	if not l["on"]:
+		if wanted <= 0.004:
+			return
+		l["on"] = true
+		begun += 1
+		p.volume_db = linear_to_db(0.0001)
+		p.position = at
+		if DisplayServer.get_name() != "headless":      # (without a screen there are no speakers either, and a run that ends would leave it behind)
+			p.play()
+	_let(p, true)
+	p.position = at
+	if absf(float(l["loud"]) - was) > 0.0 or int(l["since"]) == tick:
+		p.volume_db = linear_to_db(maxf(0.0001, float(l["loud"]) * gain))
+		if absf(p.pitch_scale - high) > 0.004:
+			p.pitch_scale = high
+
+func _end(l: Dictionary) -> void:
+	if l["on"]:
+		l["player"].stop()
+	l["on"] = false
+	l["loud"] = 0.0
+	l["since"] = -1000
 
 ## The wind, louder among leaves; a footfall for every stride, which there is a brush of leaves; and now and then a bird.
 func _show_air(rules: RefCounted) -> void:
@@ -228,8 +327,6 @@ func _from_afar(rules: RefCounted, n: Dictionary, gone: float) -> float:
 func _near(rules: RefCounted, building: String) -> float:
 	if building == "":
 		return 1.0
-	if building == "robot":                     # it is where it is
-		return clampf(1.0 - rules.place().distance_to(rules.bot.at) / FAR, 0.0, 1.0) if rules.bot != null else 0.0
 	var b: Dictionary = rules.data[building]
 	return clampf(1.0 - rules.place().distance_to(Vector2(float(b["x"]), float(b["z"]))) / FAR, 0.0, 1.0)
 
@@ -238,18 +335,22 @@ func peak() -> float:
 	var sum := float(WIND[1]) * PEAK          # the wind always has its place
 	for i in _voices.size():
 		sum += _loud[i] * PEAK if _voices[i].playing else 0.0
+	for id: String in _loops:
+		sum += float(_loops[id]["loud"]) * PEAK
 	return sum
 
-## `high` is how many times as fast it is played, and so how much higher it is.
-func play(id: String, loud: float, high := 1.0) -> void:
+## `high` is how many times as fast it is played, and so how much higher it is; `at` the place it is heard from, when it has one.
+func play(id: String, loud: float, high := 1.0, at := Vector3.INF) -> void:
 	if gain <= 0.0 or loud < 0.02:
 		return
 	var room := (minf(MOST, (BRIM - beside) / gain) - peak()) / PEAK      # (peak is told before the player's own loudness)
 	loud = minf(loud, room)
 	if loud < 0.04:
 		return
-	for i in _voices.size():
+	for i in range(0, VOICES) if at == Vector3.INF else range(VOICES, _voices.size()):
 		if not _voices[i].playing:
+			if at != Vector3.INF:
+				_voices[i].position = at
 			_loud[i] = loud
 			_voices[i].stream = _files[id]
 			_voices[i].volume_db = linear_to_db(loud * gain)

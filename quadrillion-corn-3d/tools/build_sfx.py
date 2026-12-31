@@ -70,8 +70,57 @@ def wind():
         w.writeframes(b"".join(struct.pack("<h", int(v / top * PEAK * 32767)) for v in out))
     SR = full
 
+def round_and_round(name, long, rate, tones, noises, seed):
+    """A sound that closes: every tone and every swell has whole waves in it, and the noise runs into its own beginning. A browser does not go round by itself:
+    the engine begins the sound anew each time it has come to its end, some milliseconds late. So a round is several seconds long, and at its seam the tones
+    pass through nought and the noise is between two swells: nothing is torn there. At a low rate: it is played softly, as fast as the thing it belongs to goes. tones: (hertz, how much); noises: (from, to, how much, swells a second, how sharp the swells are)."""
+    global SR
+    full, SR = SR, rate
+    r = random.Random(seed); n, m = n_of(long), n_of(long * 0.25)
+    out = [sum(g * math.sin(2 * math.pi * f * i / SR) for f, g in tones) for i in range(n)]
+    for f, _ in tones: assert abs(f * long - round(f * long)) < 1e-6, (name, f)
+    for lo, hi, g, swells, sharp in noises:
+        assert abs(swells * long - round(swells * long)) < 1e-6, (name, swells)
+        x = band(noise(r, n + m), lo, hi); top = max(abs(v) for v in x)
+        for i in range(m): k = i / m; x[i] = x[i] * math.sqrt(k) + x[n + i] * math.sqrt(1 - k)
+        for i in range(n): out[i] += g * x[i] / top * (0.5 - 0.5 * math.cos(2 * math.pi * swells * i / SR)) ** sharp
+    top = max(abs(v) for v in out)
+    with wave.open(os.path.join(OUT, name + ".wav"), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes(b"".join(struct.pack("<h", int(v / top * PEAK * 32767)) for v in out))
+    SR = full
+
+def machines():
+    """What works by itself (#283): a small cart that hums, its reel, and what it says of itself in chirps of two or three notes. Which is heard when, how loud and
+    how far is data/voices.json's. Each has a moment of nothing before it: in a browser a sound that has a place is silent until the engine's next tick."""
+    late = lambda parts: [(at + 0.03, x) for at, x in parts]
+    round_and_round("motor", 6.0, 11025, [(75, 0.30), (150, 0.42), (225, 0.34), (300, 0.20), (450, 0.10)], [(500, 1900, 0.42, 10, 1.0), (1800, 4200, 0.14, 20, 3.0)], 1400)
+    round_and_round("reel", 4.8, 16000, [(330, 0.05), (660, 0.04)], [(1600, 5200, 0.85, 17.5, 2.2), (500, 1500, 0.30, 17.5, 1.0)], 1410)
+    for k in range(3):                       # its blades through a stalk: two small clicks close together, and a little husk
+        r = random.Random(1420 + k); s = n_of(0.022)
+        snap = lambda f, g: mul(band(noise(r, s), f, f * 3.2), fall(s, 0.0006, 0.005), g)
+        save(f"snip_{k + 1}", mix(0.23, *late([(0, snap(1500 + 180 * k, 1.8)), (0.034 + 0.004 * k, snap(1900 + 140 * k, 2.2)), (0.03, [0.55 * v for v in rustle(r, 0.16, 1300, 4600, 18)])])))
+    for k in range(3):                       # a cob on the others in a wooden crate
+        r = random.Random(1430 + k); n = n_of(0.09); f = 215 + 34 * k
+        save(f"crate_{k + 1}", mix(0.16, *late([(0, mul(tone(f, f * 0.66, n, 0.5), fall(n, 0.001, 0.018))), (0, mul(tone(f * 2.7, f * 2.5, n), fall(n, 0.0008, 0.010), 0.32)), (0, mul(band(noise(r, n), 600, 2600), fall(n, 0.0008, 0.007), 0.7))])))
+    r = random.Random(1440)                  # the crate tips: wood on wood, and it comes to rest again
+    save("tip", mix(0.62, (0, mul(tone(150, 235, n_of(0.17), 0.8), [math.sin(math.pi * i / n_of(0.17)) ** 2 * (0.6 + 0.4 * math.sin(2 * math.pi * 46 * i / SR)) for i in range(n_of(0.17))], 0.5)), (0.15, mul(tone(240, 150, n_of(0.09), 0.5), fall(n_of(0.09), 0.001, 0.02), 0.9)),
+        (0.50, mul(tone(190, 128, n_of(0.10), 0.5), fall(n_of(0.10), 0.001, 0.022), 1.0)), (0.10, [0.30 * v for v in rustle(r, 0.30, 700, 2600, 40)])))
+    def says(name, notes):                   # a round, small voice: each note slides a little and has its octave over it, softly
+        parts = []
+        for at, a, b, d in notes:
+            n = n_of(d); w = [math.sin(math.pi * min(1.0, i / n)) ** 0.8 for i in range(n)]
+            parts += [(at, mul(tone(a, b, n, 0.7), w)), (at, mul(tone(2 * a, 2 * b, n, 0.7), w, 0.22)), (at + 0.07, mul(tone(a, b, n, 0.7), w, 0.10))]
+        save(name, mix(max(at + d for at, _, _, d in notes) + 0.15, *late(parts)))
+    says("says_wakes", [(0.0, 494, 587, 0.09), (0.11, 659, 880, 0.13)])
+    says("says_rests", [(0.0, 659, 587, 0.10), (0.13, 494, 392, 0.17)])
+    says("says_full", [(0.0, 587, 622, 0.07), (0.085, 587, 622, 0.07), (0.17, 784, 830, 0.11)])
+    says("says_waits", [(0.0, 523, 494, 0.10), (0.17, 523, 640, 0.15)])
+    says("says_home", [(0.0, 784, 740, 0.09), (0.12, 587, 587, 0.09), (0.24, 494, 523, 0.14)])
+
 def main():
     os.makedirs(OUT, exist_ok=True)
+    machines()
     for k in range(3):                       # the hand on the stalk: a dull knock and leaves
         r = random.Random(100 + k); n = n_of(0.10)
         save(f"blow_{k + 1}", mix(0.24, (0, mul(tone(190 - 14 * k, 95, n, 0.5), fall(n, 0.002, 0.028), 0.9)), (0.0, [0.9 * v for v in rustle(r, 0.22, 1400, 5200, 34)])))

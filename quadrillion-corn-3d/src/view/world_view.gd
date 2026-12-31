@@ -101,6 +101,7 @@ var landmarks: Node3D = null              # landmarks.gd: the trees and large ro
 var water: MeshInstance3D = null          # water.gd: the sea and the creek
 var fences: Node3D = null                 # fences.gd: the fences and gates of the world of regions (#259); null in the world of two rings
 var robot: Node3D = null                  # robot_view.gd: the harvest robot and its shed (#275); null in the world of two rings
+var workers: Array = []                   # worker.gd: what each that works by itself does, for the ear (#283)
 var pen: Node3D = null                    # pen.gd: the enclosure a new farm begins in (#265); null where there is none
 var edges: MultiMeshInstance3D = null     # edges.gd: where every field ends, on the ground (#273)
 var decks := 0                            # triangles of the bridges' decks: for a test
@@ -159,8 +160,10 @@ func build(rules: RefCounted) -> void:
 	_goods = Goods.new()
 	add_child(_goods)
 	_goods.build(rules, paint, _many, _tray)
+	workers = []
 	if robot != null:
 		_goods.crate = robot.crate
+		workers.append(robot.is_doing)
 	_make_mist()
 	_flights = Flights.new()
 	add_child(_flights)

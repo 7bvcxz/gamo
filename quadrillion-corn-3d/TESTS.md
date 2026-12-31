@@ -66,6 +66,7 @@
 | QA 접근은 따로 저장되고 릴리스에는 없다 (#239) | `test_shop`, `RELEASE=1 web.sh qa` |
 | 갈퀴 3×3에 40씩, 청소기 1/3/5/7/9에 40씩, 0.5초마다 (#240) | `test_tools`, `play.sh mow` |
 | 팝콘 한 발에 옥수수 하나 (#282) | `test_range`, `play.sh range`, `web.sh gun` |
+| 로봇은 가까우면 들리고 멀거나 서 있으면 들리지 않는다. 듣는 것이 규칙을 바꾸지 않는다 (#283) | `test_workers`, `play.sh robot_sounds --movie`, `web.sh workers` |
 | 로켓은 떨어진 칸을 가운데로 지름 9칸의 원에 100씩, 많아야 69그루 (#272) | `test_rocket`, `play.sh range`, `play.sh rocket_frames` |
 | 밭마다 +0.3%, 안에 있는 동안만, 다 베면 영원히, 두 밭이면 +0.6% (#242) | `test_buffs`, `play.sh feast` |
 | 벤 자리와 반쯤 상한 옥수수까지 저장, 10^15까지 정확 (#243) | `test_save`, `test_again`, `web.sh save` |
@@ -165,6 +166,14 @@
 - 셈: `test_whole`의 농장 다섯이 쏜 옥수수를 틱마다 센다.
 - 그림: `tests/play.sh fuse_frames`(고정 상황: 해를 등지고, 해를 보고, 옥수수 앞, 집 안. 준비, 첫 발, 빈 총, 멈춘 틱). `SIZE=844x390`이면 폰 모양.
 - 브라우저: `tests/web.sh gun`(키와 엄지. 0.1.12가 쓴 꼴의 농장, 중간에 새로 고치기).
+
+## 로봇의 소리와 몸짓 (#283)
+
+- 말과 셈: `tests/run.sh workers`(38가지). 벤 것·담은 것·부은 것마다 한 번, 짐칸이 부은 틱에 올라가 있음, 거리마다 작아지고 40 m에서는 켜지도 않음, 한 틱에 크게 바뀌지 않음, 다 더해도 0.85, 끄면 켜지지 않음, 읽은 뒤 옛 소리가 이어지지 않음, 듣는 농장과 듣지 않는 농장의 저장이 3,000틱 뒤 한 글자도 다르지 않음. 스피커가 없어 켠 횟수만 센다.
+- 실제 소리: `SIZE=960x540 PLAY_OUT=<폴더> tests/play.sh robot_sounds --movie`, 이어서 `python3 -I tests/play/robot_heard.py <폴더>`. 필름에 담긴 소리에서 왼쪽·오른쪽·거리·침묵을 잰다. 잰 조각에는 바람, 새, 기계를 뺀다(고정 상황).
+- 브라우저: `tests/web.sh workers`(키와 엄지). 음성 스레드에서 재고, 새로 켜지는 소리를 센다. 가린 쪽은 시험이 프레임을 붙들어 흉내 낸다.
+- 농장을 만드는 `robot_save.gd -- beside left`는 **빈자리**에 사람을 세운다. 옥수수 속에 선 사람은 저장을 읽을 때 마당으로 옮겨져 아무것도 듣지 못한다.
+- 폰: `ROBOT=1 tests/web.sh handset`.
 
 ## 업그레이드를 누르기 (#278)
 

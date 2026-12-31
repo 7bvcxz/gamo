@@ -1,0 +1,38 @@
+{
+ "kind": "REAL PHONE: SM-S911N, Chrome; FIXTURE: a farm before the shed with $410",
+ "battery": "28.8 C at the start",
+ "rows": [
+  {
+   "what": "before the shed, without a robot, turning",
+   "fps": 65,
+   "p50_ms": 16.7,
+   "p95_ms": 16.8,
+   "max_ms": 25.1,
+   "sounds_begun": 5
+  },
+  {
+   "what": "the robot just bought: it drives out",
+   "fps": 67.3,
+   "p50_ms": 16.7,
+   "p95_ms": 16.8,
+   "max_ms": 33.5,
+   "sounds_begun": 12
+  },
+  {
+   "what": "the robot at work, turning",
+   "fps": 62.9,
+   "p50_ms": 16.7,
+   "p95_ms": 16.8,
+   "max_ms": 25.2,
+   "sounds_begun": 29
+  },
+  {
+   "what": "the robot cutting three metres off",
+   "fps": 59.9,
+   "p50_ms": 16.7,
+   "p95_ms": 16.8,
+   "max_ms": 16.8,
+   "sounds_begun": 27
+  }
+ ]
+}

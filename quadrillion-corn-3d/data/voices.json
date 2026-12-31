@@ -1,0 +1,22 @@
+{
+  "about": "What is heard of what works by itself (#283), by kind and by what it does (src/view/worker.gd says what these words mean). loops: heard as long as it does so, `high` from the first to the last speed; events: once each. `far` is in metres where nothing of it is left, `every` in ticks before it is heard again. All numbers [draft].",
+  "near_m": 2.5,
+  "rises_per_tick": 0.012,
+  "stops_after": 90,
+  "harvester": {
+    "loops": {
+      "goes": { "file": "motor", "loud": 0.20, "high": [0.80, 1.22], "far": 20 },
+      "works": { "file": "reel", "loud": 0.15, "high": [0.86, 1.10], "far": 18 }
+    },
+    "events": {
+      "cuts": { "files": ["snip_1", "snip_2", "snip_3"], "loud": 0.34, "far": 24, "every": 6 },
+      "loads": { "files": ["crate_1", "crate_2", "crate_3"], "loud": 0.24, "far": 16, "every": 6 },
+      "tips": { "files": ["tip"], "loud": 0.42, "far": 26, "every": 60 },
+      "wakes": { "files": ["says_wakes"], "loud": 0.32, "far": 18, "every": 240 },
+      "rests": { "files": ["says_rests"], "loud": 0.32, "far": 18, "every": 240 },
+      "full": { "files": ["says_full"], "loud": 0.22, "far": 14, "every": 600 },
+      "waits": { "files": ["says_waits"], "loud": 0.22, "far": 14, "every": 900 },
+      "home": { "files": ["says_home"], "loud": 0.24, "far": 14, "every": 600 }
+    }
+  }
+}

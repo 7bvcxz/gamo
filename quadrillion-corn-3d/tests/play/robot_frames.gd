@@ -107,6 +107,19 @@ func run() -> void:
 	ok(until(func() -> bool: return b.waits), "so much waits in the machine that it has to wait")
 	await look(b.at + Vector2(-1.9, 2.3), b.at + Vector2(0.4, 0), "07_it_waits_at_the_machine", -0.22, 20)
 	r.hopper = 0
+	main.view.resync()
+	var trips: int = b.trips
+	main.set_physics_process(true)
+	b.cargo = r.value("robot.carry")
+	b.ready = r.tick + 40
+	for i in 5:
+		var at_tick: int = b.ready - 12 if i == 0 else r.tick + 6
+		while r.tick < at_tick:
+			await physics_frame
+		await above(at3(b.at + Vector2(-1.9, 0.7), 1.0), at3(b.at, 0.6), "z4_it_pours_%d" % i)
+	while b.trips == trips:
+		await physics_frame
+	ok(b.cargo == 0, "with room in the machine it pours, and its crate tips")
 	r.found = ["f00", "f01", "f03"]
 	# called
 	var door: Vector2 = b.way(r, "f03")["at"].back()

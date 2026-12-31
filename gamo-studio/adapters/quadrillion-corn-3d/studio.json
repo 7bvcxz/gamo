@@ -147,6 +147,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/play/robot_sounds.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/play/views.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -278,6 +283,11 @@
     },
     {
       "where": "tests/test_whole.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/test_workers.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
     }
@@ -3615,6 +3625,11 @@
       "note": "The body"
     },
     {
+      "where": "src/view/robot_view.gd:box",
+      "class": "presentation",
+      "note": "The crate, of wood, open at the top"
+    },
+    {
       "where": "src/view/robot_view.gd:head",
       "class": "presentation",
       "note": "The head, on a short neck"
@@ -3672,7 +3687,7 @@
     {
       "where": "src/view/robot_view.gd:look",
       "class": "presentation",
-      "note": "Between two ticks, and a little spring in it while it drives"
+      "note": "Between two ticks, and with a little spring in it"
     },
     {
       "where": "src/view/robot_view.gd:crate",
@@ -3795,6 +3810,11 @@
       "note": "build"
     },
     {
+      "where": "src/view/sound.gd:_placed",
+      "class": "presentation",
+      "note": "A voice that is heard from a place"
+    },
+    {
       "where": "src/view/sound.gd:_exit_tree",
       "class": "presentation",
       "note": "exit tree"
@@ -3815,6 +3835,11 @@
       "note": "Said only when it changes"
     },
     {
+      "where": "src/view/sound.gd:_let",
+      "class": "presentation",
+      "note": "let"
+    },
+    {
       "where": "src/view/sound.gd:show_tick",
       "class": "presentation",
       "note": "show tick"
@@ -3823,6 +3848,26 @@
       "where": "src/view/sound.gd:_show_way",
       "class": "presentation",
       "note": "Each piece that comes, but not two within a few ticks"
+    },
+    {
+      "where": "src/view/sound.gd:_show_workers",
+      "class": "presentation",
+      "note": "What works by itself"
+    },
+    {
+      "where": "src/view/sound.gd:_fades",
+      "class": "presentation",
+      "note": "All of it near by, and less with every metre, to nothing at `gone`"
+    },
+    {
+      "where": "src/view/sound.gd:_loop",
+      "class": "presentation",
+      "note": "loop"
+    },
+    {
+      "where": "src/view/sound.gd:_end",
+      "class": "presentation",
+      "note": "end"
     },
     {
       "where": "src/view/sound.gd:_show_air",
@@ -3852,7 +3897,7 @@
     {
       "where": "src/view/sound.gd:play",
       "class": "presentation",
-      "note": "`high` is how many times as fast it is played, and so how much higher it is"
+      "note": "`high` is how many times as fast it is played, and so how much higher it is; `at` the place it is heard from, when it has one"
     },
     {
       "where": "src/view/title.gd:build",
@@ -4403,6 +4448,26 @@
       "where": "src/view/water.gd:show_tick",
       "class": "presentation",
       "note": "show tick"
+    },
+    {
+      "where": "src/view/worker.gd:resync",
+      "class": "presentation",
+      "note": "Everything as it is now, and nothing as if it had just been done"
+    },
+    {
+      "where": "src/view/worker.gd:ago",
+      "class": "presentation",
+      "note": "ago"
+    },
+    {
+      "where": "src/view/worker.gd:take",
+      "class": "presentation",
+      "note": "take"
+    },
+    {
+      "where": "src/view/worker.gd:_say",
+      "class": "presentation",
+      "note": "say"
     },
     {
       "where": "src/view/world_view.gd:build",

@@ -6,12 +6,15 @@ extends Node3D
 const Shapes := preload("res://src/view/shapes.gd")
 const Farm := preload("res://src/view/farm.gd")
 const Words := preload("res://src/words.gd")
+const Worker := preload("res://src/view/worker.gd")
 const NEAR := 60.0                         # metres up to which its wheels, eyes and corn are drawn; farther off it is one shape
 const WHEEL := 0.135                       # metres: a wheel's radius
 const WHEELS := [Vector3(0.31, WHEEL, -0.22), Vector3(-0.31, WHEEL, -0.22), Vector3(0.31, WHEEL, 0.27), Vector3(-0.31, WHEEL, 0.27)]
 const REEL := Vector3(0, 0.17, -0.44)
 const EYES := Vector3(0, 0.52, -0.262)
 const LAMP := Vector3(0.0, 0.90, -0.06)
+const HINGE := Vector3(0.0, 0.345, 0.05)  # the lower edge over which its crate tips: the one towards what it stands before
+const LIFTS := Vector3(0.0, 0.33, 0.05)    # how far it is lifted for that, on two posts: past its head
 const COBS := 14                           # that are seen in the crate when it is full
 const TEAL := Color("2fa394")
 const DARK := Color("2c3338")
@@ -31,11 +34,13 @@ var _reel: MeshInstance3D = null
 var cobs_lie: Array[Transform3D] = []      # where each of them lies in the crate: a multimesh of a headless game tells nothing
 var _cobs: MultiMesh = null
 var _load: MultiMeshInstance3D = null
+var _crate: Node3D = null                  # the crate with what is in it: it jumps at a cob, and tips
+var _posts: Node3D = null                  # what the crate is lifted on: as long as it is up
+var is_doing: RefCounted = null            # worker.gd: what it does, in the words the picture and the ear share (#283)
 var _tag: Node3D = null                    # the price before the shed
 var _price: Label3D = null
 var _was := Transform3D.IDENTITY
 var _is := Transform3D.IDENTITY
-var _rolled := 0.0
 var _laden := -1
 var cobs_seen := 0                         # for a test
 
@@ -47,7 +52,11 @@ static func hull() -> RefCounted:
 	s.block(Vector3(0, 0.30, -0.345), Vector3(0.52, 0.10, 0.06), Farm.CREAM, 0.025)              # a bumper
 	for side: float in [-1.0, 1.0]:                                                             # and the arms of the reel
 		s.box(Vector3(side * 0.27, 0.21, -0.40), Vector3(0.035, 0.07, 0.17), DARK, Basis(Vector3.RIGHT, 0.35))
-	# the crate, of wood, open at the top
+	return s
+
+## The crate, of wood, open at the top.
+static func box() -> RefCounted:
+	var s := Shapes.new()
 	var c := Vector3(0, 0.45, 0.24)
 	var wood: Color = Farm.WOOD.lightened(0.10)
 	s.box(c + Vector3(0, -0.085, 0), Vector3(0.46, 0.03, 0.36), wood.darkened(0.25))      # over the tub, not in it
@@ -155,7 +164,17 @@ func build(rules: RefCounted, paint: Material) -> void:
 	add_child(home)
 	_body = Node3D.new()
 	add_child(_body)
+	is_doing = Worker.new()
 	_hull = _part(hull().mesh(paint), _body)
+	_crate = Node3D.new()
+	_crate.position = HINGE
+	_body.add_child(_crate)
+	_part(box().mesh(paint), _crate).position = -HINGE
+	var two := Shapes.new()
+	for side: float in [-1.0, 1.0]:
+		two.pipe(Vector3(side * 0.13, 0, 0), Vector3(side * 0.13, 1, 0), 0.022, 0.022, 6, Color("c9c2b4"))
+	_posts = _part(two.mesh(paint), _body)
+	_posts.position = Vector3(0, 0.34, 0.27)
 	_head = Node3D.new()
 	_body.add_child(_head)
 	_part(head().mesh(paint), _head)
@@ -191,7 +210,8 @@ func build(rules: RefCounted, paint: Material) -> void:
 	_load = MultiMeshInstance3D.new()
 	_load.multimesh = _cobs
 	_load.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_body.add_child(_load)
+	_load.position = -HINGE
+	_crate.add_child(_load)
 	_tag = Node3D.new()
 	_tag.position = Vector3(at.x + 0.80, rules.ground(at), at.y - float(d["shed_half"][1]) - 0.22)
 	add_child(_tag)
@@ -220,6 +240,7 @@ func _part(mesh: Mesh, parent: Node) -> MeshInstance3D:
 	return m
 
 func resync() -> void:
+	is_doing.resync(_rules)
 	show_tick()
 	_was = _is
 	look(1.0)
@@ -241,6 +262,7 @@ func show_tick() -> void:
 	_is = _stands()
 	if _is.origin.distance_to(_was.origin) > 1.0:                  # a farm was read, or begun: it did not drive there
 		_was = _is
+	is_doing.take(_rules)
 	var b: RefCounted = _rules.bot
 	var far: bool = Vector2(_is.origin.x, _is.origin.z).distance_to(_rules.place()) > NEAR
 	for n: Node3D in [_eyes, _lids, _lamp, _reel, _load] + _wheels:
@@ -252,7 +274,7 @@ func show_tick() -> void:
 		_price.scale = Vector3.ONE * (1.0 + (0.05 * sin(_rules.tick * 0.09) if can else 0.0))
 	if far:
 		return
-	var doing: String = b.doing(_rules) if b != null else "asleep"
+	var doing: String = is_doing.doing
 	var tick: int = _rules.tick
 	var asleep: bool = doing in ["asleep", "rests"]
 	var blinks: bool = not asleep and tick % BLINK < 7
@@ -272,27 +294,35 @@ func show_tick() -> void:
 		"carries":
 			nods = 0.06
 	_head.basis = Basis(Vector3.UP, turned) * Basis(Vector3.RIGHT, nods)
-	var went: float = b.moved if b != null else 0.0
-	_rolled = fposmod(_rolled + went / WHEEL, TAU)
-	for i in _wheels.size():
-		_wheels[i].basis = Basis(Vector3.RIGHT, -_rolled)
-	var mows: bool = doing == "cuts" and b.aim >= 0
-	if mows:
-		_reel.rotate_object_local(Vector3.RIGHT, -0.42)
+	for i in _wheels.size():                                                                     # they roll as far as it goes, and the two in front turn where it turns
+		_wheels[i].basis = Basis(Vector3.UP, is_doing.steers * 0.42 if WHEELS[i].z < 0.0 else 0.0) * Basis(Vector3.RIGHT, -is_doing.rolled / WHEEL)
+	_reel.basis = Basis(Vector3.RIGHT, -is_doing.turned)
+	var dropped: int = is_doing.ago("loads")
+	var up := smoothstep(0.0, 0.75, is_doing.tips)
+	_crate.transform = Transform3D(Basis(Vector3.RIGHT, -0.42 * smoothstep(0.4, 1.0, is_doing.tips)), HINGE + LIFTS * up - Vector3(0, 0.016 * exp(-dropped / 3.0), 0))
+	_posts.visible = up > 0.0 and not far
+	_posts.scale.y = maxf(0.01, 0.42 * up)
 	var share: int = 0 if b == null or b.cargo == 0 else clampi(ceili(float(b.cargo) / _rules.value("robot.carry") * COBS), 1, COBS)
 	if share != _laden:
 		_laden = share
 		_cobs.visible_instance_count = share
 	cobs_seen = share
 
-## Between two ticks, and a little spring in it while it drives.
+## Between two ticks, and with a little spring in it: it shakes as it drives, sits back when it sets off and dips when it brakes, leans out of a turn, nods
+## when its blades go through a stalk and hops when it wakes or is full. A picture only: where it stands is the rules'.
 func look(part: float) -> void:
 	var t := _was.interpolate_with(_is, part)
-	var goes: bool = _rules.bot != null and _rules.bot.moved > 0.0
-	if goes:
-		t = t * Transform3D(Basis(Vector3.BACK, 0.012 * sin((_rules.tick + part) * 0.7)), Vector3(0, 0.008 * absf(sin((_rules.tick + part) * 0.45)), 0))
+	if is_doing.here:
+		var now: float = _rules.tick + part
+		var shakes := minf(1.0, is_doing.goes * 2.5)
+		var nods := exp(-(is_doing.ago("cuts") + part) / 5.0)
+		var hop := 0.0
+		for row: Array in [["wakes", 20.0, 0.06], ["full", 14.0, 0.035]]:
+			var h: float = (is_doing.ago(row[0]) + part) / float(row[1])
+			hop += float(row[2]) * sin(PI * h) if h < 1.0 else 0.0
+		t = t * Transform3D(Basis(Vector3.BACK, 0.012 * shakes * sin(now * 0.7) - 0.05 * is_doing.steers * shakes) * Basis(Vector3.RIGHT, 0.05 * is_doing.leans - 0.06 * nods), Vector3(0, 0.008 * shakes * absf(sin(now * 0.45)) + hop, 0))
 	_body.transform = t
 
 ## Where its corn goes: into the crate.
 func crate() -> Vector3:
-	return _is * Vector3(0, 0.62, 0.24)
+	return _is * (_crate.transform * (Vector3(0, 0.62, 0.24) - HINGE))

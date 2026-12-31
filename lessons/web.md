@@ -2,6 +2,10 @@
 
 Web export, 배포 로더, GitHub Pages, 캐시, 브라우저의 소리와 메모리, 로컬 서버를 다룰 때. 새 교훈은 맨 위에 적는다. 적는 법은 [README](README.md)에 있다.
 
+- 2026-12-31: **웹에서 도는 소리(loop)는 도는 것이 아니다. 엔진이 한 바퀴마다 끝난 것을 알고 새로 켠다.** quadrillion-corn-3d의 로봇 모터(#283)를 1.2초와 0.8초짜리 도는 소리로 만들었더니 PC에서는 매끈했고, 브라우저에서는 1초에 두 번 몇 ms씩 비었다(`index.js`의 `ended` → `restart`). 켤 때마다 소리를 통째로 베끼기도 한다.
+  - 막는 법: 도는 소리는 몇 초 길이로 만든다(높은 음이 없으면 낮은 표본율로). 이음매에서 음은 영을 지나고 바스락거림은 쉬게 하면 몇 ms의 빈틈이 들리지 않는다.
+  - 자리가 있는 소리(`AudioStreamPlayer3D`)는 웹에서 크기 0으로 켜지고 다음 물리 틱에야 제 크기가 된다. 첫머리가 짧고 날카로운 소리는 30 ms 비우고 시작한다.
+  - 켜진 횟수를 센다(`tests/e2e/lib.mjs`의 `TAP`이 `window.__begun`에 적는다). 왼쪽과 오른쪽은 따로 잰다.
 - 2026-12-31: **브라우저가 되가져간 터치를 Godot의 웹판은 "손가락을 뗐다"로 알려 준다.** `touchcancel`과 `touchend`가 같은 함수로 간다(`godot_js_input_touch_cb`의 두 번째 줄). `InputEventScreenTouch.canceled`는 웹에서 켜지지 않는다. quadrillion-corn-3d가 "짧게 두드리면 산다"로 바뀌자(#278) 알림 창을 내리는 손짓이 돈을 쓰게 될 뻔했다. 엔진의 취소 이벤트를 넣는 헤드리스 시험은 통과했다.
   - 막는 법: `window`에 `touchcancel`을 잡기 단계(capture)로 듣고 `JavaScriptBridge.create_callback`으로 게임에 먼저 알린다. 엔진의 이벤트는 다음 프레임에야 오므로 그 사이의 누름을 버릴 수 있다.
   - 떼는 때에 무언가를 하는 단추는 실제 브라우저에서 `touchCancel`로 시험한다(CDP `Input.dispatchTouchEvent`).

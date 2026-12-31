@@ -81,7 +81,7 @@ d = json.loads(manifest.read_text(encoding='utf-8'))
 domains = [c for c in d['clock_domains'] if not c['where'].startswith('tests/')]
 for f in sorted((here / 'tests').rglob('*.gd')):
     text = f.read_text(encoding='utf-8')
-    if re.search(r'Time\.get_|frame_post_draw|create_timer', text):
+    if re.search(r'Time\.get_|frame_post_draw|create_timer|AudioStreamPlayer3D|\.pitch_scale', text):
         domains.append({'where': f'{f.relative_to(here)}:*', 'domain': 'wall-operational', 'consumer': 'a test of the game: never shipped, the export leaves it out'})
 same = d['frame_loop_inventory'] == out and d['clock_domains'] == domains
 d['clock_domains'] = domains
