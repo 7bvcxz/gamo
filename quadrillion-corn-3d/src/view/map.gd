@@ -122,7 +122,7 @@ func _dots() -> void:
 				if region >= 0:
 					var paint: Color = GRASS[mini(region, 3)]
 					var kind := int(_plan.ground[c])
-					if kind != 0:
+					if kind != 0 and kind != _plan.LANE:       # (what is kept free for walking is grass; where people walk is drawn over it, #274)
 						paint = KINDS[names[kind]]
 					elif (col + row) % 7 == 0:
 						paint = paint.darkened(0.035)          # a little grain, as of a pencil
@@ -207,6 +207,14 @@ func _draw() -> void:
 			"outcrop":
 				var r: Array = t["rect"]
 				_peak(to_map(Vector2((float(r[0]) + float(r[2])) * 0.5, (float(r[1]) + float(r[3])) * 0.5) * _plan.cell), 9.0 * each, 9.0 * each)
+	# the roads and trails, as the rules' plan has them (#274)
+	for under: bool in [true, false]:
+		for w: Dictionary in _plan.ways:
+			var line := PackedVector2Array()
+			for p: Vector2 in w["line"]:
+				line.append(to_map(p))
+			var wide := maxf(2.0, 2.0 * float(w["half"]) / _plan.cell * each * (1.25 if w["kind"] == "gravel" else 1.0))
+			draw_polyline(line, Color("8d7449") if under else Color("f0e2bd") if w["kind"] == "gravel" else Color("d9bd86"), wide + (2.5 if under else 0.0), true)
 	# trees and rocks, each where it stands
 	for l: Dictionary in _rules.landmarks:
 		var at := to_map(Vector2(l["x"], l["z"]))
@@ -220,6 +228,10 @@ func _draw() -> void:
 				for a: float in [0.3, 1.5, 2.7, 3.9, 5.1]:
 					draw_line(at, at + Vector2.from_angle(a) * 3.0 * each, Color("3f8a45"), maxf(1.5, 0.9 * each), true)
 				draw_circle(at, 0.9 * each, Color("7a5a36"))
+			"windmill":
+				_mill(at, maxf(20.0, 9.0 * each))
+			"lighthouse":
+				_light(at, maxf(20.0, 9.0 * each))
 			_:
 				var big := 5.2 if l["kind"] == "great_oak" else 2.7
 				draw_circle(at, big * each, Color("3f7c36"))
@@ -314,6 +326,22 @@ func _draw_live() -> void:
 	var mark := PackedVector2Array([here + way * 15.0, here - way * 9.0 + side * 9.5, here - way * 4.0, here - way * 9.0 - side * 9.5])
 	_live.draw_colored_polygon(mark, Color("ff5a36"))
 	_live.draw_polyline(PackedVector2Array([mark[0], mark[1], mark[2], mark[3], mark[0]]), Color.WHITE, 2.5, true)
+
+## A windmill and a lighthouse, as one draws them on a map: larger than they are.
+func _mill(at: Vector2, side: float) -> void:
+	draw_colored_polygon(PackedVector2Array([at + Vector2(-0.24, 0.5) * side, at + Vector2(-0.15, -0.2) * side, at + Vector2(0.15, -0.2) * side, at + Vector2(0.24, 0.5) * side]), Color("fbf4e2"))
+	draw_colored_polygon(PackedVector2Array([at + Vector2(-0.19, -0.18) * side, at + Vector2(0, -0.46) * side, at + Vector2(0.19, -0.18) * side]), Color("b5402c"))
+	for i in 4:
+		draw_line(at + Vector2(0, -0.2) * side, at + Vector2(0, -0.2) * side + Vector2.from_angle(PI * 0.5 * i + 0.6) * 0.5 * side, INK, maxf(2.0, side * 0.08), true)
+	draw_polyline(PackedVector2Array([at + Vector2(-0.15, -0.2) * side, at + Vector2(-0.24, 0.5) * side, at + Vector2(0.24, 0.5) * side, at + Vector2(0.15, -0.2) * side]), INK, 1.5, true)
+
+func _light(at: Vector2, side: float) -> void:
+	for i in 3:
+		var low := 0.5 - i * 0.26
+		draw_colored_polygon(PackedVector2Array([at + Vector2(-0.22 + i * 0.03, low) * side, at + Vector2(-0.19 + i * 0.03, low - 0.26) * side, at + Vector2(0.19 - i * 0.03, low - 0.26) * side, at + Vector2(0.22 - i * 0.03, low) * side]), Color("b5402c") if i == 1 else Color("fbf4e2"))
+	draw_rect(Rect2(at + Vector2(-0.12, -0.42) * side, Vector2(0.24, 0.16) * side), Color("ffd860"))
+	draw_colored_polygon(PackedVector2Array([at + Vector2(-0.17, -0.42) * side, at + Vector2(0, -0.62) * side, at + Vector2(0.17, -0.42) * side]), Color("b5402c"))
+	draw_polyline(PackedVector2Array([at + Vector2(-0.13, -0.28) * side, at + Vector2(-0.22, 0.5) * side, at + Vector2(0.22, 0.5) * side, at + Vector2(0.13, -0.28) * side]), INK, 1.5, true)
 
 func _peak(at: Vector2, wide: float, high: float) -> void:
 	draw_colored_polygon(PackedVector2Array([at + Vector2(-wide * 0.5, high * 0.4), at + Vector2(0, -high * 0.6), at + Vector2(wide * 0.5, high * 0.4)]), Color("8f8b80"))

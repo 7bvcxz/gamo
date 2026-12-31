@@ -167,6 +167,13 @@ func others() -> void:
 	sweep()
 	var r := played()
 	Save.write(r.to_save(), FILE)
+	# what a build in between wrote (6: an enclosure, and no hills yet) is one of this game's too, and so is each before it
+	var now := Save._text(FILE)
+	var unread := range(5, Save.SCHEMA).filter(func(n: int) -> bool:
+		Save._keep(FILE, now.replace("{\"schema\":%d," % Save.SCHEMA, "{\"schema\":%d," % n))
+		return Save.peek(FILE)["is"] != "good")
+	Save._keep(FILE, now)
+	ok(unread.is_empty() and Save.READS == Array(range(2, Save.SCHEMA + 1), TYPE_INT, "", null), "every schema from 2 to %d is read%s" % [Save.SCHEMA, "" if unread.is_empty() else ": not %s" % [unread]])
 	var later := Save._text(FILE).replace("{\"schema\":%d," % Save.SCHEMA, "{\"schema\":%d," % (Save.SCHEMA + 1))
 	Save.write(r.to_save(), FILE)
 	put(FILE, later)

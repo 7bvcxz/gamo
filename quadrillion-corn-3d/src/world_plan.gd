@@ -32,6 +32,10 @@ var lattice := 4                           # cells between two corners at which 
 var rows := 0                              # corners along one side of the world
 var high := PackedFloat32Array()           # the height at each of them, in metres; empty where the plan has no terrain: flat ground
 var flat := true                           # no corner is anywhere but at 0
+var ways: Array = []                       # the roads and trails (#274): {id, kind: "gravel" or "dirt", half: metres from its middle to its edge, line: PackedVector2Array in metres}
+var trod := PackedByteArray()              # by cell: 1 where a way goes, or within WAY_CLEAR metres of one. Nothing is put there
+const WAY_CLEAR := 1.2
+const WAY_BENDS := 6                       # pieces of the curve from one point of a way to the next
 static var _made: Dictionary = {}          # a plan's terrain -> its heights: worked out once in a run of the game, whoever asks
 var _place: Dictionary = {}                # a region's id -> its place in `regions`
 var _gate_at: Dictionary = {}              # a crossing "a>b" of two cells of the table -> the gate's place in `gates`
@@ -66,6 +70,7 @@ func read(plan: Dictionary, hub: Dictionary = {}) -> void:
 			if r["kind"] == kind:
 				_fill(ground, r["rect"], NAMES.find(kind))
 	_raise()
+	_lay_ways()
 	_gate_at = {}
 	for g in gates.size():
 		var gate: Dictionary = gates[g]
@@ -132,6 +137,47 @@ func gate_place(g: Dictionary) -> Dictionary:
 	else:
 		inward = Vector2(0, -1) if int(from[1]) == int(g["at"]) else Vector2(0, 1)
 	return {"at": here, "through": inward, "wide_m": (float(g["after"]) - float(g["first"])) * cell}
+
+# ---- roads and trails (#274) ---------------------------------------------------------------------------------------------------------
+# Where people walk: a curve through the points of the plan. It changes nothing of the ground's kinds, so no plant stands elsewhere for it: it is drawn
+# on the ground and on the map, it keeps trees and rocks away, and it is where one gets along.
+
+func _lay_ways() -> void:
+	ways = []
+	trod = PackedByteArray()
+	trod.resize(grid * grid)
+	for w: Dictionary in (data.get("paths", {}) as Dictionary).get("list", []):
+		var points: Array = w["at"]
+		var line := PackedVector2Array()
+		for i in points.size() - 1:
+			var p: Array = []
+			for k: int in [i - 1, i, i + 1, i + 2]:
+				var of: Array = points[clampi(k, 0, points.size() - 1)]
+				p.append(Vector2(float(of[0]), float(of[1])))
+			for n in WAY_BENDS:
+				var t := float(n) / WAY_BENDS
+				line.append((p[1] * 2.0 + (p[2] - p[0]) * t + (p[0] * 2.0 - p[1] * 5.0 + p[2] * 4.0 - p[3]) * t * t + (p[1] * 3.0 - p[0] - p[2] * 3.0 + p[3]) * t * t * t) * 0.5 * cell)
+		line.append(Vector2(float(points[-1][0]), float(points[-1][1])) * cell)
+		var half_wide := float(w["wide_m"]) * 0.5
+		ways.append({"id": w["id"], "kind": w["kind"], "half": half_wide, "line": line})
+		var out := half_wide + WAY_CLEAR
+		for i in line.size() - 1:
+			var a := line[i]
+			var b := line[i + 1]
+			for row in range(floori((minf(a.y, b.y) - out) / cell), ceili((maxf(a.y, b.y) + out) / cell)):
+				for col in range(floori((minf(a.x, b.x) - out) / cell), ceili((maxf(a.x, b.x) + out) / cell)):
+					var at := Vector2((col + 0.5) * cell, (row + 0.5) * cell)
+					if absi(col) < half and absi(row) < half and at.distance_to(Geometry2D.get_closest_point_to_segment(at, a, b)) < out:
+						trod[id(col, row)] = 1
+
+## How far a place is inside the nearest way, in metres: below 0 beside it. All of them are asked: for a test, a picture that is made once, and a robot's plan, not for every tick.
+func in_way(p: Vector2) -> float:
+	var most := -INF
+	for w: Dictionary in ways:
+		var line: PackedVector2Array = w["line"]
+		for i in line.size() - 1:
+			most = maxf(most, float(w["half"]) - p.distance_to(Geometry2D.get_closest_point_to_segment(p, line[i], line[i + 1])))
+	return most
 
 # ---- the ground's height (#261) -----------------------------------------------------------------------------------------------------
 # The ground is a surface of flat triangles over a lattice of corners, every `lattice`-th corner of a cell. The rules ask this file how high the
@@ -314,18 +360,18 @@ func landmarks(field: RefCounted) -> Array:
 		return out
 	var clear := int(spec.get("clear", 3))
 	var taken := {}                                    # cells that a landmark keeps others away from
-	var put := func(kind: String, col: int, row: int, n: int) -> void:
+	var put := func(kind: String, col: int, row: int, n: int, turn := -1.0) -> void:
 		var k: Dictionary = spec["kinds"][kind]
-		var size := 0.85 + 0.3 * float(dice(col, row, n) % 1000) / 1000.0
+		var size := float(k.get("size", 0.85 + 0.3 * float(dice(col, row, n) % 1000) / 1000.0))      # (what people built is as large as it was built)
 		var at := Vector2((col + 0.5) * cell, (row + 0.5) * cell)
 		var side := float(k["solid_m"]) * size
-		out.append({"kind": kind, "x": at.x, "z": at.y, "size": size, "turn": float(dice(row, col, n + 7) % 628) / 100.0, "solid": Rect2(at - Vector2.ONE * side * 0.5, Vector2.ONE * side), "high": float(k["high_m"]) * size})
+		out.append({"kind": kind, "x": at.x, "z": at.y, "size": size, "turn": turn if turn >= 0.0 else float(dice(row, col, n + 7) % 628) / 100.0, "solid": Rect2(at - Vector2.ONE * side * 0.5, Vector2.ONE * side), "high": float(k["high_m"]) * size})
 		for dz in range(-clear - 1, clear + 2):
 			for dx in range(-clear - 1, clear + 2):
 				taken[id(col + dx, row + dz)] = true
 	var free := func(col: int, row: int, on: int) -> bool:
 		var c := id(col, row)
-		if c < 0 or c >= ground.size() or region_of[c] == 0 or ground[c] != on or taken.has(c):
+		if c < 0 or c >= ground.size() or region_of[c] == 0 or ground[c] != on or taken.has(c) or trod[c] != 0:
 			return false
 		for dz in range(-clear, clear + 1):               # nothing near it that it would be in the way of: corn, a lane, water, a bridge, the yard
 			for dx in range(-clear, clear + 1):
@@ -337,6 +383,9 @@ func landmarks(field: RefCounted) -> Array:
 				return false
 		return slope(Vector2((col + 0.5) * cell, (row + 0.5) * cell)) <= 0.4
 	for one: Dictionary in spec.get("one", []):
+		if one.has("at"):                                 # where the plan says, and turned as it says
+			put.call(one["kind"], int(one["at"][0]), int(one["at"][1]), 0, deg_to_rad(float(one["turn_deg"])) if one.has("turn_deg") else -1.0)
+			continue
 		for r: Dictionary in data["reserved"]:
 			if r["id"] == one["in"]:
 				put.call(one["kind"], (int(r["rect"][0]) + int(r["rect"][2])) / 2, (int(r["rect"][1]) + int(r["rect"][3])) / 2, 0)

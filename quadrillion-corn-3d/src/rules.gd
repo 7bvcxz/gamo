@@ -1343,6 +1343,21 @@ func _read_pen(s: Dictionary) -> void:
 	if penned() and (not in_pen(place()) or _deepest(place()) != Vector2.ZERO):
 		_to_spawn()
 
+## Beside the thing one stands in, by its nearest side; before the house if that is no place to stand either.
+func _out_of_it() -> void:
+	_near_at = Vector2.INF
+	for i in 8:
+		var out := _deepest(place())
+		if out.length() < 0.001:                       # (what is left of the last step's rounding)
+			break
+		pos.x += out.x
+		pos.z += out.y
+	pos.y = ground(place())
+	going = Vector2.ZERO
+	rising = 0.0
+	if _deepest(place()).length() >= 0.001 or not plan.walkable(field.at(place())):
+		_to_spawn()
+
 func _to_spawn() -> void:
 	pos = Vector3(float(data["spawn"]["x"]), 0.0, float(data["spawn"]["z"]))
 	yaw = deg_to_rad(float(data["spawn"].get("yaw_deg", 0.0)))
@@ -1399,6 +1414,8 @@ func _reconcile(s: Dictionary) -> void:
 	for k: int in late:
 		_done(k, true)
 	_read_pen(s)
+	if plan != null and landmarks.any(func(l: Dictionary) -> bool: return (l["solid"] as Rect2).has_point(place())):
+		_out_of_it()                                # a tree or a rock stands now where the player stood (#274): they stand beside it
 	if plan != null and solids.any(func(b: Rect2) -> bool: return b.has_point(place())):      # a building stands now where the player stood (the house was moved back, #265)
 		_to_spawn()
 

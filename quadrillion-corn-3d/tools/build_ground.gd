@@ -17,6 +17,7 @@ func _init() -> void:
 	_grain()
 	_yard()
 	_clouds()
+	_ways()
 	quit()
 
 ## Soft lumps on lumps, wide ones and three times smaller ones; what is over a certain height is cloud.
@@ -80,11 +81,63 @@ func _grain() -> void:
 		_blot(of[1], Vector2(dice.randf(), dice.randf()) * n, dice.randf_range(1.5, 6.5), dice.randf_range(-0.26, 0.30))
 	for i in 3400:                             # straw: long, thin, every way
 		_stroke(of[2], Vector2(dice.randf(), dice.randf()) * n, dice.randf() * TAU, dice.randf_range(16.0, 46.0), dice.randf_range(-0.34, 0.36), 1.25)
-	var out := Image.create(n, n, false, Image.FORMAT_RGB8)
+	var stones := _stones(n)
+	var out := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	for y in n:
 		for x in n:
-			out.set_pixel(x, y, Color(clampf(0.5 + of[0][y * n + x], 0, 1), clampf(0.5 + of[1][y * n + x], 0, 1), clampf(0.5 + of[2][y * n + x], 0, 1)))
+			out.set_pixel(x, y, Color(clampf(0.5 + of[0][y * n + x], 0, 1), clampf(0.5 + of[1][y * n + x], 0, 1), clampf(0.5 + of[2][y * n + x], 0, 1), stones[y * n + x]))
 	print("grain ", error_string(out.save_png("res://assets/ground/grain.png")))
+
+## The stones of a gravel road (#274), seen from above: each a rounded thing with a light side, small ones between large ones, and dark where there is none.
+## Its own dice: the other grains stay as they were.
+func _stones(n: int) -> PackedFloat32Array:
+	var own := RandomNumberGenerator.new()
+	own.seed = 41
+	var a := PackedFloat32Array()
+	a.resize(n * n)
+	a.fill(0.10)
+	for size: Array in [[5200, 2.5, 5.0], [1500, 5.0, 8.5], [240, 8.5, 13.0]]:
+		for i in int(size[0]):
+			var at := Vector2(own.randf(), own.randf()) * n
+			var r := own.randf_range(size[1], size[2])
+			var turn := own.randf() * PI
+			var flat := own.randf_range(0.62, 0.95)
+			var own_light := own.randf_range(0.42, 0.88)
+			for y in range(int(-r) - 1, int(r) + 2):
+				for x in range(int(-r) - 1, int(r) + 2):
+					var p := Vector2(x, y).rotated(turn)
+					var d := Vector2(p.x / r, p.y / (r * flat)).length()
+					if d < 1.0:
+						var k := posmod(int(at.y) + y, n) * n + posmod(int(at.x) + x, n)
+						a[k] = clampf(own_light * (1.0 - 0.55 * pow(d, 4.0)) - 0.14 * (x + y) / r, 0.05, 1.0)
+	return a
+
+## How far every half cell of the world is inside a road or a trail of the plan (world_plan.ways): 0 is 1.2 m beside one, 255 is 1.6 m inside.
+static func ways_from(plan: Dictionary) -> String:
+	return JSON.stringify([plan["paths"]["list"], plan["grid"], plan["cell_m"]]).md5_text()
+
+func _ways() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world_regions.json"))
+	var plan: RefCounted = preload("res://src/world_plan.gd").new()
+	plan.read(data)
+	var n: int = plan.grid * 2
+	var dot: float = plan.cell * 0.5
+	var out := PackedByteArray()
+	out.resize(n * n)
+	for w: Dictionary in plan.ways:
+		var line: PackedVector2Array = w["line"]
+		var reach: float = w["half"] + 1.2
+		for i in line.size() - 1:
+			for y in range(floori((minf(line[i].y, line[i + 1].y) - reach) / dot), ceili((maxf(line[i].y, line[i + 1].y) + reach) / dot) + 1):
+				for x in range(floori((minf(line[i].x, line[i + 1].x) - reach) / dot), ceili((maxf(line[i].x, line[i + 1].x) + reach) / dot) + 1):
+					var at := Vector2(x + 0.5, y + 0.5) * dot
+					var inside: float = w["half"] - at.distance_to(Geometry2D.get_closest_point_to_segment(at, line[i], line[i + 1]))
+					var k := (y + n / 2) * n + x + n / 2
+					if inside > -1.2 and k >= 0 and k < out.size():
+						out[k] = maxi(out[k], clampi(roundi((inside + 1.2) / 2.8 * 255.0), 0, 255))
+	print("ways ", error_string(Image.create_from_data(n, n, false, Image.FORMAT_L8, out).save_png("res://assets/ground/ways.png")))
+	var f := FileAccess.open("res://assets/ground/ways.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify({"note": "tools/build_ground.gd drew ways.png from the paths of data/world_regions.json", "drawn_from": ways_from(data)}) + "\n")
 
 func _stroke(a: PackedFloat32Array, at: Vector2, way: float, long: float, much: float, wide: float) -> void:
 	var n := GRAIN

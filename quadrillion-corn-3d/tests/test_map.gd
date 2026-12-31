@@ -135,7 +135,7 @@ func it_is_the_world() -> void:
 	await ticks(2)
 	await key(KEY_M)
 	me = m.player()
-	ok(r.pos.y > 3.0 and me["at"].distance_to(m.to_map(Vector2(-126.4, -160.0))) < 0.001 and (me["way"] as Vector2).distance_to(Vector2(-1, 0)) < 0.001 and near(dot.call(-126.4, -160.0), m.KINDS["lane"]), "on the pass, 3.5 m up, looking west: the mark is in the gap of the ridge and points left. Height moves nothing on a map")
+	ok(r.pos.y > 3.0 and me["at"].distance_to(m.to_map(Vector2(-126.4, -160.0))) < 0.001 and (me["way"] as Vector2).distance_to(Vector2(-1, 0)) < 0.001 and (near(dot.call(-126.4, -160.0), m.GRASS[2]) or near(dot.call(-126.4, -160.0), m.GRASS[2].darkened(0.035))), "on the pass, 3.5 m up, looking west: the mark is in the gap of the ridge and points left. Height moves nothing on a map")
 	await key(KEY_M)
 	main.new_game(true)
 	await ticks(4)

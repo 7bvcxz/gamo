@@ -30,7 +30,7 @@ func measure(what: String, seconds: float, each := Callable()) -> Dictionary:
 	var fields: Dictionary = {}
 	var from := Time.get_ticks_usec()
 	var last := from
-	while last - from < seconds * 1000000.0:
+	while last - from < seconds * 1000000.0 or (what.ends_with("turning") and ms.size() < 210):      # and once wholly round: a slow machine saw a quarter of it (#274)
 		if each.is_valid():
 			each.call()
 		await process_frame

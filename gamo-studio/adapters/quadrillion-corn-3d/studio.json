@@ -230,6 +230,11 @@
       "where": "tests/test_upgrades.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/test_ways.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
     }
   ],
   "time_exceptions": [
@@ -1606,6 +1611,11 @@
       "note": "After a save was read"
     },
     {
+      "where": "src/rules.gd:_out_of_it",
+      "class": "rule",
+      "note": "Beside the thing one stands in, by its nearest side; before the house if that is no place to stand either"
+    },
+    {
       "where": "src/rules.gd:_to_spawn",
       "class": "rule",
       "note": "to spawn"
@@ -2626,9 +2636,29 @@
       "note": "A rock of two lumps, wider than it is high, grey with a little moss on top"
     },
     {
+      "where": "src/view/landmarks.gd:windmill",
+      "class": "presentation",
+      "note": "A windmill (#274)"
+    },
+    {
+      "where": "src/view/landmarks.gd:sails",
+      "class": "presentation",
+      "note": "The four sails of a windmill, round the axle at (0, 0, 0)"
+    },
+    {
+      "where": "src/view/landmarks.gd:lighthouse",
+      "class": "presentation",
+      "note": "A lighthouse (#274)"
+    },
+    {
       "where": "src/view/landmarks.gd:build",
       "class": "presentation",
       "note": "build"
+    },
+    {
+      "where": "src/view/landmarks.gd:turn",
+      "class": "presentation",
+      "note": "The sails go round"
     },
     {
       "where": "src/view/landmarks.gd:near",
@@ -2704,6 +2734,16 @@
       "where": "src/view/map.gd:_draw_live",
       "class": "presentation",
       "note": "draw live"
+    },
+    {
+      "where": "src/view/map.gd:_mill",
+      "class": "presentation",
+      "note": "A windmill and a lighthouse, as one draws them on a map"
+    },
+    {
+      "where": "src/view/map.gd:_light",
+      "class": "presentation",
+      "note": "light"
     },
     {
       "where": "src/view/map.gd:_peak",
@@ -3854,6 +3894,16 @@
       "where": "src/world_plan.gd:gate_place",
       "class": "presentation",
       "note": "The middle of a gate, in metres, and the way through it from its `from` side"
+    },
+    {
+      "where": "src/world_plan.gd:_lay_ways",
+      "class": "presentation",
+      "note": "lay ways"
+    },
+    {
+      "where": "src/world_plan.gd:in_way",
+      "class": "presentation",
+      "note": "How far a place is inside the nearest way, in metres"
     },
     {
       "where": "src/world_plan.gd:ground_is",

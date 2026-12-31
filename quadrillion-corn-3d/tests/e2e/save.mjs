@@ -1,5 +1,6 @@
 // What a player has is there again, in a browser: after a reload, a broken save, a save of an older build and one of a newer.
 // Going to sleep and waking is tests/e2e/handset.mjs: headless, a page is never hidden and Page.setWebLifecycleState does nothing to it.
+import fs from 'node:fs';
 import { open, flush, saved, judge, KEY, slot } from './lib.mjs';
 const [folder, out] = process.argv.slice(2);
 const { ok, end } = judge();
@@ -24,7 +25,8 @@ ok(n.harvested === s.harvested && n.tick > s.tick, 'after a reload the game goes
 const good = rich(await text(), 111), rules = JSON.parse(good).rules;
 await next(put({ [KEY]: good.slice(0, good.length / 2), [KEY + '.before']: good })); n = await flush(g.page);
 ok(n.cents === 111 && n.harvested === rules.harvested && n.tick > rules.tick && await text(KEY + '.kept') === good.slice(0, good.length / 2), 'half a save: the one before it is read, and the half is kept');
-const newer = good.replace(/^\{"schema":\d+,/, '{"schema":9,');
+const SCHEMA = +fs.readFileSync(new URL('../../src/save.gd', import.meta.url), 'utf8').match(/const SCHEMA := (\d+)/)[1];      // the build's own: written here by hand it was a number behind (#274)
+const newer = good.replace(/^\{"schema":\d+,/, `{"schema":${SCHEMA + 2},`);
 await next(put({ [KEY]: newer })); n = await flush(g.page);
 const beside = async () => { const t = await text(slot(2)); return t ? JSON.parse(t).rules : null; }; const b = await beside();
 ok(b && b.cents === 0 && b.harvested === 0 && b.tick < 2000 && await text(KEY) === newer, 'a save of a newer build: it can not be gone on with and is not touched; the new game is in the next save');
@@ -32,7 +34,7 @@ const old = structuredClone(rules); delete old.corn_now; const hp = Buffer.alloc
 old.cents = 222; old.field_hp = { is: 'an old save', bytes: hp.toString('base64') };
 // the second save, in which the last step's new game is, goes: it was written last, and Enter would go on with it and not with the old one
 await next(put({ [KEY]: JSON.stringify({ schema: 2, rules: old }) }) + `localStorage.removeItem(${JSON.stringify(slot(2))}); localStorage.removeItem(${JSON.stringify(slot(2) + '.before')});`); n = await flush(g.page);
-ok(n.cents === 222 && n.harvested === rules.harvested && n.tick > rules.tick && JSON.parse(await text()).schema === 6, 'a save of schema 2 is read, and written as schema 6 (this build\'s) from then on');
+ok(n.cents === 222 && n.harvested === rules.harvested && n.tick > rules.tick && JSON.parse(await text()).schema === SCHEMA, `a save of schema 2 is read, and written as schema ${SCHEMA} (this build's) from then on`);
 await g.page.screenshot({ path: `${out}/01_from_schema_2.png` });
 ok(g.errors.length === 0, `no error in the console ${JSON.stringify(g.errors.slice(0, 3))}`);
 await g.close(); end();

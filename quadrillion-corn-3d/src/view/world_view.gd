@@ -244,6 +244,8 @@ func _ground() -> void:
 	m.set_shader_parameter("cells", _ground_of)
 	m.set_shader_parameter("grain", preload("res://assets/ground/grain.png"))
 	m.set_shader_parameter("yard", preload("res://assets/ground/yard.png"))
+	m.set_shader_parameter("ways", preload("res://assets/ground/ways.png") if plan != null and not plan.ways.is_empty() else null)
+	m.set_shader_parameter("ways_there", plan != null and not plan.ways.is_empty())
 	var hub: Dictionary = _rules.data["world"]["hub"]
 	m.set_shader_parameter("yard_box", Vector4(float(hub["x0"]) - 0.8, float(hub["z0"]) - 0.8, float(hub["x1"]) - float(hub["x0"]) + 1.6, float(hub["z1"]) - float(hub["z0"]) + 1.6))
 	m.set_shader_parameter("wide", g * f.cell)
@@ -623,8 +625,8 @@ func _many(mesh: Mesh, most := MOST_FALLING, coloured := false, says := false) -
 	_all_many.append(m)
 	return m
 
-## Where so many of a kind grow: always the same places, none nearer to a path than `gap` and none in a building.
-static func sown(data: Dictionary, count: int, gap: float) -> Array[Transform3D]:
+## Where so many of a kind grow: always the same places, none nearer to a path or a road than `gap` and none in a building.
+static func sown(data: Dictionary, count: int, gap: float, plan: RefCounted = null) -> Array[Transform3D]:
 	var hub: Dictionary = data["world"]["hub"]
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 21 + count
@@ -633,7 +635,7 @@ static func sown(data: Dictionary, count: int, gap: float) -> Array[Transform3D]
 		var at := Vector2(dice.randf_range(float(hub["x0"]) + 0.2, float(hub["x1"]) - 0.2), dice.randf_range(float(hub["z0"]) + 0.2, float(hub["z1"]) - 0.2))
 		var big := dice.randf_range(0.45, 1.05)
 		var turn := dice.randf() * TAU
-		if rows.size() < count and Farm.path(data, at) > gap and not Farm.built(data, at):
+		if rows.size() < count and Farm.path(data, at) > gap and not Farm.built(data, at) and (plan == null or plan.trod[plan.id(floori(at.x / plan.cell), floori(at.y / plan.cell))] == 0 or plan.in_way(at) < -gap):
 			rows.append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * big), Vector3(at.x, 0.0, at.y)))
 	return rows
 
@@ -657,7 +659,7 @@ func _make_grass() -> void:
 	flower.tri(Vector3(-0.014, 0.212, -0.010), Vector3(0.014, 0.212, -0.010), Vector3(0, 0.212, 0.016), Color("ffcf3f"), Vector3.UP)
 	var hub: Dictionary = _rules.data["world"]["hub"]
 	for kind: Array in [[tuft, TUFTS, 0.25], [flower, FLOWERS, 0.7]]:
-		var rows := sown(_rules.data, kind[1], kind[2])
+		var rows := sown(_rules.data, kind[1], kind[2], _rules.plan)
 		var many := _many((kind[0] as Shapes).mesh(_grass), rows.size())
 		for i in rows.size():
 			many.set_instance_transform(i, rows[i])
@@ -824,6 +826,7 @@ func show_tick() -> void:
 	edges.near(_rules.place())
 	if landmarks != null:
 		landmarks.near(_rules.place())
+		landmarks.turn(_rules.tick)
 	corn.refresh(false, _rules.tick)
 	_was = _is
 	_is = _rules.eye()

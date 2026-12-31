@@ -5,7 +5,7 @@ extends "res://tests/kit.gd"
 ## Places in metres. The Hills: hill c is 4 m high at (-89.6, -22.4), with the field f04 on it. The Ridge: a wall of rock at z -169.6..-150.4,
 ## 22 m high, with a pass at x -128..-124.8. The Coast: a creek at x 8..12.8 with a bridge at z -73.6..-70.4, and the sea from x 124.8 on.
 const Plan := preload("res://src/world_plan.gd")
-const GROUND_MARK := 381736673             # the heights of the plan regions-1 as they are drawn: it changes when the terrain does, and then on purpose
+const GROUND_MARK := 3958013041             # the heights of the plan regions-1 as they are drawn: it changes when the terrain does, and then on purpose
 const WEST := PI * 0.5
 const NORTH := 0.0
 const EAST := -PI * 0.5
@@ -68,7 +68,7 @@ func the_ground() -> void:
 	again.read(plan_data(), rows()["world"]["hub"])
 	ok(again.high == p.high and Array(p.high).all(func(h: float) -> bool: return is_equal_approx(h * 1024.0, roundf(h * 1024.0))), "worked out again they are the same to the last bit, and each is a whole number of 1/1024 m")
 	var at := func(x: float, z: float) -> float: return p.height(Vector2(x, z))
-	ok(at.call(0.4, 2.0) == 0.0 and at.call(-46.0, -55.2) == 0.0 and at.call(60.0, 40.0) == 0.0 and at.call(-48.0, 60.0) == 0.0, "Homestead is level: the door, the first gate, a field, its fence")
+	ok(at.call(0.4, 2.0) == 0.0 and at.call(-46.0, -55.2) == 0.0 and at.call(-14.0, -9.0) == 0.0 and at.call(14.0, 14.0) == 0.0, "the yard is level from corner to corner, and so is the first gate (the hills round them: tests/test_ways.gd)")
 	ok(absf(at.call(-89.6, -22.4) - 4.0) < 0.01 and absf(at.call(-92.8, 57.6) - 9.0) < 0.01 and absf(at.call(-164.8, 6.4) - 7.0) < 0.05, "the three hills of the Hills are 4, 9 and 7 m high at their tops")
 	var top := 0.0
 	var low := INF
@@ -89,11 +89,11 @@ func the_ground() -> void:
 	ok(worst < 0.02, "it is one surface: 12,000 steps of 2 mm anywhere on it change the height by %.4f m at most" % worst)
 	ok(p.problems().is_empty(), "the plan finds nothing wrong with its ground: level where it says so, nowhere too steep that may be walked or planted, every gate on level ground")
 	var bad := plan_data()
-	(bad["terrain"] as Array).append({"id": "mole", "kind": "hill", "at": [0, 40], "radius": 12, "height_m": 9.0})
+	(bad["terrain"] as Array).append({"id": "mole", "kind": "hill", "at": [0, 26], "radius": 12, "height_m": 9.0})
 	var q := Plan.new()
 	q.read(bad, rows()["world"]["hub"])
 	var said := "; ".join(q.problems())
-	ok(said.contains("home_flat is not level") and said.contains("may be walked on lie on ground steeper") and said.contains("may be planted lie on ground steeper"), "a plan with a hill of 9 m on 12 cells in Homestead is told: not level, too steep to walk, too steep to plant")
+	ok(said.contains("yard_flat is not level") and said.contains("may be walked on lie on ground steeper") and said.contains("may be planted lie on ground steeper"), "a plan with a hill of 9 m on 12 cells by the yard is told: not level, too steep to walk, too steep to plant")
 	var rings := fresh()
 	ok(rings.plan == null and rings.ground(Vector2(30, -40)) == 0.0 and rings.base_of(rings.field.hp.find(100)) == 0.0, "the published world of two rings is level")
 	part("the_ground")
@@ -124,7 +124,7 @@ func feet_on_it() -> void:
 func a_jump() -> void:
 	var r := opened(["f04"])
 	var air := {}
-	for way: Array in [["level", 30.0, 60.0, EAST], ["uphill", -112.0, -22.4, EAST], ["downhill", -86.0, -22.4, EAST]]:
+	for way: Array in [["level", -13.0, 12.0, EAST], ["uphill", -112.0, -22.4, EAST], ["downhill", -86.0, -22.4, EAST]]:
 		put(r, way[1], way[2], way[3])
 		steps(r, 20, {"move": Vector2(0, 1)})
 		var under := 0.0

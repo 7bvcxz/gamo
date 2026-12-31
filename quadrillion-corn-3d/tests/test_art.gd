@@ -113,7 +113,7 @@ func run() -> void:
 	ok(v._warm == 0 and v._copies.is_empty() and [v._cobs, v._stems, v._bits, v._mist].all(func(m: MultiMesh) -> bool: return m.visible_instance_count == 0), "what was drawn once to be ready is gone again")
 
 	var wrong := 0
-	var grass: Array = v.sown(r.data, v.TUFTS, 0.25)
+	var grass: Array = v.sown(r.data, v.TUFTS, 0.25, r.plan)
 	for t: Transform3D in grass:
 		wrong += 1 if Farm.path(r.data, Vector2(t.origin.x, t.origin.z)) < 0.2 or Farm.built(r.data, Vector2(t.origin.x, t.origin.z)) else 0
 	ok(grass.size() == v.TUFTS and wrong == 0, "%d tufts of grass, none on a path or in a building" % grass.size())

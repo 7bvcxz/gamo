@@ -51,7 +51,7 @@ func the_list() -> void:
 	var count := {}
 	for l: Dictionary in r.landmarks:
 		count[l["kind"]] = int(count.get(l["kind"], 0)) + 1
-	ok(count == {"great_oak": 2, "oak": 63, "boulder": 33, "pine": 22, "palm": 16} and r.landmarks.size() == 136, "136 landmarks: two great oaks, 63 oaks, 22 pines, 16 palms, 33 boulders (%s)" % [count])
+	ok(count == {"great_oak": 3, "windmill": 1, "lighthouse": 1, "oak": 66, "boulder": 37, "pine": 22, "palm": 16} and r.landmarks.size() == 146, "146 landmarks: a windmill, a lighthouse, three great oaks, 66 oaks, 22 pines, 16 palms, 37 boulders (%s)" % [count])
 	var again := regions()
 	var same: bool = again.landmarks.size() == r.landmarks.size()
 	for i in mini(again.landmarks.size(), r.landmarks.size()):
@@ -91,7 +91,7 @@ func the_list() -> void:
 		var id: String = p.regions[p.region_at(f.at(Vector2(l["x"], l["z"])))]["id"]
 		by_region[id] = (by_region.get(id, {}) as Dictionary).merged({l["kind"]: true})
 	ok((by_region["homestead"] as Dictionary).has("great_oak") and (by_region["hills"] as Dictionary).has("great_oak") and (by_region["ridge"] as Dictionary).keys() == ["pine", "boulder"] and (by_region["coast"] as Dictionary).has("palm") and not (by_region["coast"] as Dictionary).has("pine"), "each region has its own: oaks and a great oak in Homestead and the Hills, pines and boulders on the Ridge, palms at the Coast")
-	ok(fresh().landmarks.is_empty() and fresh().solids.size() == regions().solids.size() - 136, "the published world of two rings has none")
+	ok(fresh().landmarks.is_empty() and fresh().solids.size() == regions().solids.size() - 146, "the published world of two rings has none")
 	part("the_list")
 
 func they_are_solid() -> void:
@@ -101,12 +101,12 @@ func they_are_solid() -> void:
 		var i: int = r.solids.find(l["solid"])
 		if i >= 0 and is_equal_approx(r.heights[i], float(l["high"]) + r.ground((l["solid"] as Rect2).get_center())):
 			matched += 1
-	ok(matched == 136, "each is a solid of the rules, its own square of ground, as high as it stands over the ground there")
+	ok(matched == 146, "each is a solid of the rules, its own square of ground, as high as it stands over the ground there")
 	var dummies: Array = r.data["dummies"]
 	ok(r.solids.size() > dummies.size() and r.solids[-1].get_center().distance_to(Vector2(float(dummies[-1]["x"]), float(dummies[-1]["z"]))) < 0.01, "(the practice dummies are still the last of the solids, where a shot looks for them)")
 	var through := 0
 	var tried := 0
-	for kind: String in ["oak", "great_oak", "pine", "palm", "boulder"]:
+	for kind: String in ["oak", "great_oak", "pine", "palm", "boulder", "windmill", "lighthouse"]:
 		var some: Array = r.landmarks.filter(func(l: Dictionary) -> bool: return l["kind"] == kind).slice(0, 4)
 		for l: Dictionary in some:
 			var box: Rect2 = l["solid"]
@@ -117,7 +117,7 @@ func they_are_solid() -> void:
 					r.step(want({"move": Vector2(0, 1), "jump": i % 20 == 5}))
 					through += 1 if box.grow(0.27).has_point(r.place()) else 0
 				tried += 1
-	ok(through == 0 and tried == 72, "%d walks straight at a tree's trunk or a boulder, from four sides, jumping: the body is never inside one" % tried)
+	ok(through == 0 and tried == 84, "%d walks straight at a tree's trunk, a boulder, the windmill or the lighthouse, from four sides, jumping: the body is never inside one" % tried)
 	var rock: Dictionary = r.landmarks.filter(func(l: Dictionary) -> bool: return l["kind"] == "boulder")[0]
 	var at: Vector2 = (rock["solid"] as Rect2).get_center()
 	r.tools = {"gun": true}
@@ -261,17 +261,17 @@ func in_the_scene() -> void:
 	var same: bool = v.landmarks != null and v.landmarks.places.size() == r.landmarks.size()
 	for i in mini(r.landmarks.size(), v.landmarks.places.size() if v.landmarks != null else 0):
 		same = same and v.landmarks.places[i] == [r.landmarks[i]["kind"], r.landmarks[i]["x"], r.landmarks[i]["z"]]
-	ok(same and v.landmarks.shown == {"great_oak": 2, "oak": 63, "boulder": 33, "pine": 22, "palm": 16}, "what is drawn is the rules' own list: 136 things, each of its kind at its place. None is seen that is not solid, and none is solid that is not seen")
+	ok(same and v.landmarks.shown == {"great_oak": 3, "windmill": 1, "lighthouse": 1, "oak": 66, "boulder": 37, "pine": 22, "palm": 16}, "what is drawn is the rules' own list: 146 things, each of its kind at its place. None is seen that is not solid, and none is solid that is not seen")
 	var Marks: GDScript = load("res://src/view/landmarks.gd")
 	var faces := func(shape: RefCounted) -> int: return (shape.mesh() as ArrayMesh).get_faces().size() / 3
-	var near: Array = ["oak", "great_oak", "pine", "palm", "boulder"].map(func(k: String) -> int: return faces.call(Marks.call(k, false)))
-	var far: Array = ["oak", "great_oak", "pine", "palm", "boulder"].map(func(k: String) -> int: return faces.call(Marks.call(k, true)))
+	var near: Array = ["oak", "great_oak", "pine", "palm", "boulder", "windmill", "lighthouse"].map(func(k: String) -> int: return faces.call(Marks.call(k, false)))
+	var far: Array = ["oak", "great_oak", "pine", "palm", "boulder", "windmill", "lighthouse"].map(func(k: String) -> int: return faces.call(Marks.call(k, true)))
 	var close := 0
 	v.landmarks._eye = Vector2.INF
 	v.landmarks.near(r.place())
 	for l: Dictionary in r.landmarks:
 		close += int(Vector2(l["x"], l["z"]).distance_to(r.place()) < Marks.NEAR)
-	ok(near.max() <= 700 and far.max() <= 140 and v.landmarks.get_child_count() == 10 and v.landmarks.drawn_near == close and close > 0 and close < 60, "a landmark is at most %d triangles as it is and %d as a trunk and a crown (oak, great oak, pine, palm, boulder: %s, %s); all of them are ten meshes drawn many times, and the %d within %d m of the eye are the ones drawn as they are (%d are)" % [near.max(), far.max(), near, far, close, Marks.NEAR, v.landmarks.drawn_near])
+	ok(near.slice(0, 5).max() <= 700 and far.slice(0, 5).max() <= 140 and near.max() <= 1300 and far.max() <= 300 and v.landmarks.get_child_count() == 15 and v.landmarks.turning.size() == 1 and v.landmarks.drawn_near == close and close > 0 and close < 60, "a tree or a rock is at most %d triangles as it is and %d as a trunk and a crown, and the two buildings, of which there is one each, at most 1300 and 300 (oak, great oak, pine, palm, boulder, windmill, lighthouse: %s, %s); all of them are fourteen meshes drawn many times and the mill's sails, and the %d within %d m of the eye are the ones drawn as they are (%d are)" % [near.slice(0, 5).max(), far.slice(0, 5).max(), near, far, close, Marks.NEAR, v.landmarks.drawn_near])
 	var stood: Vector3 = r.pos
 	r.pos = Vector3(-120.0, 0.0, 40.0)
 	v.landmarks.near(r.place())

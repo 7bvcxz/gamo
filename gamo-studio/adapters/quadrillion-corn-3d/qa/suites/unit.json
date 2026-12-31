@@ -602,6 +602,29 @@
       "with": {
         "script": "res://tests/test_edges.gd"
       }
+    },
+    {
+      "id": "ways",
+      "type": "godot-script",
+      "title": "Roads and trails: fifteen, joined, open and walked from end to end and back; the mill over the fence; old farms on the new ground (tests/test_ways.gd)",
+      "requirements": [
+        "REQ-WAYS"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**",
+        "assets/ground/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_ways.gd"
+      }
     }
   ]
 }

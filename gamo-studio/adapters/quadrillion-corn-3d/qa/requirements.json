@@ -314,6 +314,12 @@
    "risk": "medium",
    "text": "Nothing hangs in the world to tell of it: no flag, no picture over a field, no turning key over a gate. Where a field ends is on the ground: a furrow with its bank and a row of fieldstones, exactly along the edge of the plants it was given, on any slope, between two fields that touch as well, and none in water. They follow from which plant belongs to which field and from nothing else, so what a field gives cannot be read from them. A gate shows by itself whether it is locked: a timber across both leaves and a lock with a keyhole, that has a light round it when the player carries its key; opened, the key stays in the lock and the timber on one leaf. The arrow at the edge of the glass leads only to a field one can walk to.",
    "source": "#273; tests/test_edges.gd; tests/test_gates.gd; tests/test_gifts.gd; tests/play/edge_frames.gd"
+  },
+  {
+   "id": "REQ-WAYS",
+   "risk": "medium",
+   "text": "From where a farm begins hills, trees, rocks and a windmill are in sight. Seven gravel roads and eight dirt trails join the yard, the house, the machine and the stall to every gate, crossing, bridge and field; one walks and runs along each from end to end and back. No corn, water, rock or tree is on one of them, none leads round a locked gate, and each is a colour of the ground itself on any slope. Every plant is where it was and has the number it had; a farm that was saved before the hills stands on the new ground, beside what is new and solid.",
+   "source": "#274; tests/test_ways.gd; tests/test_landmarks.gd; tests/test_terrain.gd; tests/test_migration.gd; tests/play/ways_frames.gd"
   }
  ]
 }
