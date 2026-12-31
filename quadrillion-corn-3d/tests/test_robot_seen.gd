@@ -55,14 +55,15 @@ func run() -> void:
 	await it_is_called()
 	await its_page()
 	await the_key()
+	await both()
 	main.queue_free()
 	await create_timer(0.3).timeout
-	done("robot_seen", ["the_shed", "it_is_bought", "as_it_is", "it_is_called", "its_page", "the_key"])
+	done("robot_seen", ["the_shed", "it_is_bought", "as_it_is", "it_is_called", "its_page", "the_key", "both"])
 
 func the_shed() -> void:
 	var v: Node3D = main.view.robot
 	var shed: Vector2 = r.shed_at()
-	ok(v != null and v._tag.visible and v._price.text == "$300" and v._lids.visible and not v._eyes.visible, "until it is bought it sleeps in its shed, and its price stands before it")
+	ok(v != null and v._tag.visible and v._tag.get_node("price").text == "$300" and v._lids.visible and not v._eyes.visible, "until it is bought it sleeps in its shed, and its price stands before it")
 	ok(Vector2(v._is.origin.x, v._is.origin.z).distance_to(shed) < 0.001, "in the middle of the shed")
 	await stand(Vector2(2.0, 2.0), Vector2(0, -10))
 	ok(not main.hud.deal.visible and not main.hud.robot_button.visible, "from the yard the glass says nothing of it")
@@ -195,3 +196,47 @@ func the_key() -> void:
 	var s := Settings.new()
 	ok(s.keys["robot"] == KEY_R and s.keys.values().count(KEY_R) == 1 and Pause.ROWS.any(func(row: Array) -> bool: return "robot" in row) and Pause.PICTURE.has("robot"), "the robot's key is R, no other action's, and the pause page lets one choose another")
 	part("the_key")
+
+## The delivery robot (#284): in the yard when the first one is the player's, bought by a press, and with a strip of its own on their page.
+func both() -> void:
+	var home: Vector2 = r.porter_at()
+	var v: Node3D = main.view.porter
+	r.cents = 80000
+	await stand(home + Vector2(0.2, 2.0), home)
+	ok(v.visible and v._tag.visible and v._tag.get_node("price").text == "$750" and v._lids.visible and not v._eyes.visible, "it sleeps beside the machine with its price next to it")
+	ok(main.hud.deal.visible and main.hud.deal_text.text == "$750", "and the glass says it too")
+	await key(KEY_F)
+	ok(r.porter and r.cents == 5000 and not main.hud.deal.visible, "a press buys it")
+	await ticks(60)
+	ok(not v._tag.visible and v._eyes.visible and main.view.workers.size() == 2 and v.is_doing.here, "the price is gone, it opens its eyes, and is heard as the other one is")
+	var b: RefCounted = r.porter_bot
+	r.tray = 40
+	r.made += 40
+	for i in 600:
+		if b.there and b.goal == "tray" and b.cargo > 0:
+			break
+		await physics_frame
+	await ticks(20)
+	ok(b.cargo == 5 and v.seen == v.PIECES, "its bucket is as full as it is")
+	ok(v.bucket().distance_to(Vector3(b.at.x, r.ground(b.at) + 1.45, b.at.y)) < 0.25, "it holds the bucket up to the tray (%s)" % v.bucket())
+	ok(absf(v._body.position.x - b.at.x) < 0.1 and absf(v._body.position.z - b.at.y) < 0.1, "and is drawn where it is")
+	await key(KEY_TAB)
+	main.tree.turn_to("robot")
+	var t: Control = main.tree
+	for s: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390), Vector2i(390, 844), Vector2i(800, 360)]:
+		root.size = s
+		await ticks(4)
+		var glass := root.get_visible_rect()
+		var strips: Array = [t.robot_box, t.porter_box]
+		ok(strips.all(func(q: Rect2) -> bool: return glass.encloses(q) and q.size.x > 200.0 and not q.intersects(t._room())) and not t.robot_box.intersects(t.porter_box) \
+			and t.robot_box.encloses(Rect2(t.robot_button.position, t.robot_button.size)) and t.porter_box.encloses(Rect2(t.porter_button.position, t.porter_button.size)), "%s: a strip for each on the glass, and the upgrades above them" % s)
+	root.size = Vector2i(1280, 720)
+	await ticks(3)
+	t.porter_button.pressed.emit()
+	await ticks(2)
+	ok(b.rests and not r.bot.rests and t.porter_button.icon == t._pictures["play"] and t.robot_button.icon == t._pictures["pause"], "each button is its own robot's")
+	t.porter_button.pressed.emit()
+	await ticks(2)
+	ok(not b.rests, "and lets it go on")
+	await key(KEY_TAB)
+	part("both")

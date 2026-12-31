@@ -28,7 +28,8 @@
     "buffs",
     "policy",
     "tabs",
-    "robot"
+    "robot",
+    "porter"
    ],
    "properties": {
     "format": {
@@ -730,6 +731,11 @@
         },
         "description": "tools: it is there only for who has one of them"
        },
+       "when": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$",
+        "description": "the variable of the run without which it is not there at all"
+       },
        "cents": {
         "type": "array",
         "minItems": 1,
@@ -1278,6 +1284,153 @@
         "paid"
        ],
        "x-role": "balance"
+      }
+     }
+    },
+    "porter": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "cents",
+      "carry",
+      "speed_cm",
+      "ticks",
+      "patience",
+      "turn_dps",
+      "half_m",
+      "polite_ticks",
+      "home",
+      "at_tray",
+      "at_stall",
+      "box",
+      "reach_m"
+     ],
+     "properties": {
+      "cents": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000000000,
+       "x-role": "balance",
+       "x-unit": "hundredths of a dollar",
+       "description": "its price, in the demo too"
+      },
+      "carry": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000000,
+       "x-role": "balance",
+       "x-unit": "popcorn its bucket holds"
+      },
+      "speed_cm": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 3000,
+       "x-role": "balance",
+       "x-unit": "cm/s"
+      },
+      "ticks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 600,
+       "x-role": "balance",
+       "x-unit": "ticks for each popcorn it takes or sells"
+      },
+      "patience": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 36000,
+       "x-role": "balance",
+       "x-unit": "ticks it waits at the tray with something in its bucket and nothing new"
+      },
+      "turn_dps": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 3600,
+       "x-role": "balance",
+       "x-unit": "deg/s"
+      },
+      "half_m": {
+       "type": "number",
+       "minimum": 0.1,
+       "maximum": 2,
+       "x-role": "area",
+       "x-unit": "m: half of its width"
+      },
+      "polite_ticks": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 3600,
+       "x-role": "balance",
+       "x-unit": "ticks for which it waits for somebody in its way"
+      },
+      "home": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2,
+       "items": {
+        "type": "number",
+        "minimum": -500,
+        "maximum": 500
+       },
+       "x-role": "area",
+       "x-unit": "m",
+       "description": "its place beside the machine"
+      },
+      "at_tray": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 12,
+       "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+         "type": "number",
+         "minimum": -500,
+         "maximum": 500
+        }
+       },
+       "x-role": "area",
+       "x-unit": "m",
+       "description": "where it stands to take, the best of them that is free"
+      },
+      "at_stall": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 12,
+       "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+         "type": "number",
+         "minimum": -500,
+         "maximum": 500
+        }
+       },
+       "x-role": "area",
+       "x-unit": "m",
+       "description": "where it stands to sell"
+      },
+      "box": {
+       "type": "array",
+       "minItems": 4,
+       "maxItems": 4,
+       "items": {
+        "type": "number",
+        "minimum": -500,
+        "maximum": 500
+       },
+       "x-role": "area",
+       "x-unit": "m",
+       "description": "x and z of the part of the yard it drives in"
+      },
+      "reach_m": {
+       "type": "number",
+       "minimum": 0.1,
+       "maximum": 20,
+       "x-role": "area",
+       "x-unit": "m from which it can be bought"
       }
      }
     },

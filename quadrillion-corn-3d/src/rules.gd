@@ -8,6 +8,7 @@ extends RefCounted
 const Field := preload("res://src/field.gd")
 const WorldPlan := preload("res://src/world_plan.gd")
 const Robot := preload("res://src/robot.gd")
+const Porter := preload("res://src/porter.gd")
 const TICKS_PER_SECOND := 60
 const DT := 1.0 / TICKS_PER_SECOND
 const MOST_NEWS := 640                 # three of the largest rockets, a plant each, and all that is picked up while they fall
@@ -16,7 +17,7 @@ const PARTS := 1000000000            # of a tick, in which what is left of a wai
 
 ## What a player can want in one tick. `move`: x to the right, y forward, at most 1 long. `look`: radians to the left and up.
 ## `buy`: the name of an upgrade, or "". `tool`: the name of the one to take into the hand, or "".
-const NOTHING := {"move": Vector2.ZERO, "look": Vector2.ZERO, "jump": false, "sprint": false, "harvest": false, "buy": "", "tool": "", "call": false, "rest": false}
+const NOTHING := {"move": Vector2.ZERO, "look": Vector2.ZERO, "jump": false, "sprint": false, "harvest": false, "buy": "", "tool": "", "call": false, "rest": false, "rest_porter": false}
 
 var data: Dictionary = {}            # data/rules.json
 var field := Field.new()             # the corn
@@ -88,6 +89,8 @@ var small := 0                       # ten-thousandths of a cent that were earne
 
 var robot := false                    # whether the player has the harvest robot (#275), and
 var bot: RefCounted = null           # the robot itself (robot.gd); null until then. Saved under its own name
+var porter := false                  # and the delivery robot (#284), and
+var porter_bot: RefCounted = null    # that one itself (porter.gd), in the same way
 var ledger: Dictionary = {"done": [], "opened": [], "crossed": []}      # keys and gates (#258, #259): the fields that were wholly cut, each once and in their order; the gates a key was spent on; the gates that were then walked through. All else of keys and fences follows from these
 var landmarks: Array = []            # the trees and large rocks of the world of regions (world_plan.landmarks), each a solid of `solids`. Not saved: they follow from the plan and the map
 var fences: Array = []               # the pieces of fence and the gates' openings (world_plan.fences), as the plan lays them. Not saved
@@ -171,6 +174,8 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	used = false
 	robot = false
 	bot = null
+	porter = false
+	porter_bot = null
 	owned = {}
 	extra = {}
 	cleared_at = {}
@@ -231,6 +236,9 @@ func step(want: Dictionary = NOTHING) -> void:
 		bot.step(self)
 	_pop()
 	_sell()
+	if porter_bot != null:                          # after the player: of what both could take in this tick the player has had theirs
+		_tell_porter(want)
+		porter_bot.step(self)
 	_guide()
 
 ## A number of the data as it is for this player now: "machine.ticks", "hand.damage", … Every rule that an upgrade may change asks here.
@@ -364,6 +372,8 @@ func shown(id: String) -> bool:
 	if level(id) > 0:
 		return true
 	if not tab_open(String(u["tab"])):
+		return false
+	if not _is_there(u):                                 # (it is about something this run has not got yet: the second robot)
 		return false
 	if u.has("with") and not u["with"].any(usable):      # it is about what these tools leave: who has none of them has no use for it
 		return false
@@ -1198,6 +1208,8 @@ func _fallen(id: int) -> void:
 	harvested += 1
 	if bot != null:
 		bot.fell(self, id)
+	if porter_bot != null:
+		porter_bot.fell(self, id)
 	var k := field.cluster_of[id] - 1
 	if cleared(k):                                 # that was its last plant: no other can be, so this is once
 		_find(k, "done")                               # cut from afar and never stood in: what it gave is known now, and not before
@@ -1219,20 +1231,31 @@ func shed_at() -> Vector2:
 func robot_offered() -> bool:
 	if plan == null or robot or penned():
 		return false
-	var to := shed_at() - place()
-	return to.length() <= float(data["robot"]["reach_m"]) and to.normalized().dot(ahead()) > 0.75
+	return _before(shed_at(), float(data["robot"]["reach_m"]))
+
+func _before(what: Vector2, reach_m: float) -> bool:
+	var to := what - place()
+	return to.length() <= reach_m and to.normalized().dot(ahead()) > 0.75
+
+## Which of the two robots a press would buy here: "robot", "porter", or "" for none.
+func robot_for_sale() -> String:
+	return "robot" if robot_offered() else ("porter" if porter_offered() else "")
 
 func _shed(pressed: bool) -> void:
-	if not pressed or not robot_offered():
+	var id := robot_for_sale() if pressed else ""
+	if id == "":
 		return
 	used = true
-	var cost := int(data["robot"]["cents"])
+	var cost := int(data[id]["cents"])
 	if cents < cost:
-		_tell("refused", {"id": "robot", "cents": cost})
+		_tell("refused", {"id": id, "cents": cost})
 		return
 	cents -= cost
-	own_robot()
-	_tell("got", {"id": "robot", "cents": cost})
+	if id == "robot":
+		own_robot()
+	else:
+		own_porter()
+	_tell("got", {"id": id, "cents": cost})
 
 ## The robot is the player's: it stands in its shed and looks about for work.
 func own_robot() -> void:
@@ -1268,6 +1291,46 @@ func robot_strikes(id: int) -> bool:
 func robot_pours(count: int) -> void:
 	hopper += count
 	_tell("loaded", {"corn": count, "who": "robot"})
+
+# ---- the delivery robot (#284) -------------------------------------------------------------------------------------------------------
+# The second one: it comes to its place beside the machine, with its price, when the first one is bought: by then the player has carried popcorn to the
+# stall by hand for long enough to know what it is for. What it does is in porter.gd; what it takes and what it sells goes through the same two
+# functions as the player's (from_the_tray, over_the_counter), so nothing is there twice and nothing is lost between them.
+
+func porter_at() -> Vector2:
+	return Vector2(float(data["porter"]["home"][0]), float(data["porter"]["home"][1]))
+
+## Whether it stands there at all, bought or not.
+func porter_here() -> bool:
+	return plan != null and robot
+
+func porter_offered() -> bool:
+	return porter_here() and not porter and not penned() and _before(porter_at(), float(data["porter"]["reach_m"]))
+
+func own_porter() -> void:
+	porter = true
+	porter_bot = Porter.new()
+	porter_bot.begin(self)
+
+func _tell_porter(want: Dictionary) -> void:
+	if want.get("rest_porter", false):
+		porter_bot.rests = not porter_bot.rests
+		_tell("robot_rests" if porter_bot.rests else "robot_goes", {})
+
+func porter_takes(room_for: int) -> int:
+	var takes := from_the_tray(room_for)
+	if takes > 0:
+		_tell("collected", {"count": takes, "left": tray, "who": "porter"})
+	return takes
+
+func porter_sells(count: int) -> int:
+	var paid := over_the_counter(count)
+	_tell("sold", {"count": count, "cents": paid, "who": "porter"})
+	return paid
+
+## Whether there is popcorn in the machine's tray, or will be without anybody bringing more corn.
+func machine_works() -> bool:
+	return tray > 0 or popping_until != 0 or hopper >= value("machine.corn")
 
 # ---- keys (#258) -------------------------------------------------------------------------------------------------------------
 # In the world of regions a gate is opened with a key, and a key is had for fields that are wholly cut. There is one ledger: the fields that were
@@ -1906,7 +1969,7 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "landed_at", "holding", "corn", "popcorn", "cents",
 	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "looked", "ammo", "clip", "shots", "flying", "falling",
-	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at", "ledger", "found", "gives", "pen_at", "robot"]
+	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at", "ledger", "found", "gives", "pen_at", "robot", "porter"]
 
 func to_save() -> Dictionary:
 	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "map": field.mark()}
@@ -1932,6 +1995,8 @@ func to_save() -> Dictionary:
 		out[k] = get(k)
 	if bot != null:
 		out["bot"] = bot.to_save(self)
+	if porter_bot != null:
+		out["porter_bot"] = porter_bot.to_save(self)
 	return out
 
 ## Called on a run that has just begun. What the save does not have, or has as another kind of value, stays as it began: it is never half read.
@@ -2027,6 +2092,12 @@ func from_save(s: Dictionary) -> void:
 		bot = Robot.new()
 		bot.begin(self)
 		bot.from_save(self, s["bot"] if s.get("bot") is Dictionary else {})
+	porter = porter and porter_here()
+	porter_bot = null
+	if porter:
+		porter_bot = Porter.new()
+		porter_bot.begin(self)
+		porter_bot.from_save(self, s["porter_bot"] if s.get("porter_bot") is Dictionary else {})
 	zone = clampi(zone, -1, field.clusters.size() - 1)       # as it was, though it may have changed since: the next tick sees that, in both games
 
 ## The corn as it was, and the counts from it: they are never read from a file, so they cannot disagree with the plants.

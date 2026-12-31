@@ -247,7 +247,7 @@ func _show_workers(rules: RefCounted) -> void:
 			var loud := float(row["loud"]) * _fades(far, float(row["far"]))
 			if loud >= 0.02:
 				_spoke_at[key] = rules.tick
-				play(row["files"][hash(rules.tick) % (row["files"] as Array).size()], loud, 1.0, w.at)
+				play(row["files"][hash(rules.tick) % (row["files"] as Array).size()], loud, float(row.get("high", 1.0)), w.at)
 
 ## All of it near by, and less with every metre, to nothing at `gone`: a quarter is left half way there.
 func _fades(far: float, gone: float) -> float:

@@ -351,12 +351,14 @@ func _show_money(rules: RefCounted) -> void:
 
 ## Before a stand with something on it: a coin under the aim, bright when there is the money for it. What was refused shakes it.
 func _show_deal(rules: RefCounted) -> void:
-	var id: String = "robot" if rules.robot_offered() else rules.offered()
-	deal.visible = id == "robot" or (id != "" and not rules.owns(id))
+	var id: String = rules.robot_for_sale()
+	var robot := id != ""
+	id = id if robot else String(rules.offered())
+	deal.visible = robot or (id != "" and not rules.owns(id))
 	if not deal.visible:
 		return
-	var free: bool = id != "robot" and rules.free_tools()      # the robot costs what it costs, in the demo too
-	var cost := int(rules.data["robot"]["cents"] if id == "robot" else rules.tool(id)["cents"])
+	var free: bool = not robot and rules.free_tools()      # a robot costs what it costs, in the demo too
+	var cost := int(rules.data[id]["cents"] if robot else rules.tool(id)["cents"])
 	var can: bool = free or rules.cents >= cost
 	var since := _since(rules, "refused")
 	_say(deal_text, money(cost))
@@ -365,7 +367,7 @@ func _show_deal(rules: RefCounted) -> void:
 	deal_text.modulate = Color("ffe680") if can else Color.WHITE
 	deal.modulate = Color.WHITE if can else Color(0.62, 0.64, 0.63, 0.9)
 	deal.size = Vector2.ZERO
-	deal.position = size * 0.5 + Vector2(-deal.size.x * 0.5 + (9.0 * sin(since * 1.1) * (1.0 - since / 24.0) if since < 24 else 0.0), (-150.0 if id == "robot" else 26.0) - (5.0 * absf(sin(rules.tick * 0.09)) if can else 0.0))      # over the robot's head, not on its face
+	deal.position = size * 0.5 + Vector2(-deal.size.x * 0.5 + (9.0 * sin(since * 1.1) * (1.0 - since / 24.0) if since < 24 else 0.0), (-150.0 if robot else 26.0) - (5.0 * absf(sin(rules.tick * 0.09)) if can else 0.0))      # over the robot's head, not on its face
 
 ## Before a gate that is locked, the enclosure's or a region's (#273): with its key, the key and a press; without it, a lock and how far its key is, in corn
 ## of the first field or in fields that are done. A press without the key shakes it. Only before the gate itself: from afar its lock is all there is.

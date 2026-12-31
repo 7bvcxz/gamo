@@ -16,6 +16,7 @@
     {"paths": ["src/view/upgrades.gd", "src/view/upgrade_card.gd"], "checks": ["play:card_frames"], "why": "the page of upgrades is looked at"},
     {"paths": ["src/view/drops.gd"], "checks": ["play:drop_frames"], "why": "corn on the ground is looked at"},
     {"paths": ["src/view/robot_view.gd", "src/view/worker.gd"], "checks": ["play:robot_frames"], "why": "the robots are looked at"},
+    {"paths": ["src/porter.gd", "src/wheels.gd", "src/view/porter_view.gd"], "checks": ["test_porter", "test_robot_seen", "play:porter_frames", "web:porter"], "why": "the delivery robot, its picture and its round in the browser"},
     {"paths": ["src/view/goods.gd", "src/view/flow.gd", "src/view/flights.gd"], "checks": ["play:goods_frames"], "why": "the goods on their way are looked at"},
     {"paths": ["src/view/fuse.gd", "src/view/gear.gd"], "checks": ["play:fuse_frames"], "why": "the tools in the hands are looked at"},
     {"paths": ["src/view/hud.gd", "src/view/bonuses.gd", "src/view/hotbar.gd", "src/view/told.gd"], "checks": ["play:bag_frames"], "why": "the glass is looked at"},
@@ -41,9 +42,9 @@
     "always_later": ["test_whole", "web:sound", "web:thumbs", "gate:all", "play:robot_sounds"],
     "runs": [
       {"id": "headless", "run": ["tests/run.sh"], "env": {"JOBS": "6"}, "pass": "^ok +test_whole", "count": "^ok ", "covers": ["test_*", "compile", "boot"], "limit_s": 3600},
-      {"id": "web", "each": ["smoke", "carry", "drops", "fields", "five", "flow", "gates", "guide", "gun", "hurt", "map", "mouse", "music", "pen", "phone", "qa", "ready", "robot", "rocket", "running", "save", "sideways", "slots", "sound", "thumbs", "tree", "workers"], "at_once": 2, "run": ["tests/web.sh", "{name}"], "pass": "^web OK", "count": "^ok ", "covers": ["web:*"], "limit_s": 1200},
+      {"id": "web", "each": ["smoke", "carry", "drops", "fields", "five", "flow", "gates", "guide", "gun", "hurt", "map", "mouse", "music", "pen", "phone", "porter", "qa", "ready", "robot", "rocket", "running", "save", "sideways", "slots", "sound", "thumbs", "tree", "workers"], "at_once": 2, "run": ["tests/web.sh", "{name}"], "pass": "^web OK", "count": "^ok ", "covers": ["web:*"], "limit_s": 1200},
       {"id": "release", "run": ["tests/web.sh", "smoke"], "env": {"RELEASE": "1"}, "pass": "^web OK", "count": "^ok ", "covers": [], "limit_s": 600},
-      {"id": "play", "each": ["first_sale", "behind_wall", "bag_frames", "card_frames", "drop_frames", "edge_frames", "feast", "feel", "fence_top", "fields", "force_frames", "fuse_frames", "gates", "goods_frames", "hub", "hurt_frames", "mission_frames", "mow", "paints", "pen", "pen_frames", "popcorn_frames", "range", "robot_frames", "robot_sounds", "rocket_frames", "session", "shop", "terrain", "upgrades", "views", "ways_frames"], "at_once": 2, "run": ["tests/play.sh", "{name}"], "pass": "^PLAY PASSED", "count": "^ok ", "covers": ["play:*"], "limit_s": 1200},
+      {"id": "play", "each": ["first_sale", "behind_wall", "bag_frames", "card_frames", "drop_frames", "edge_frames", "feast", "feel", "fence_top", "fields", "force_frames", "fuse_frames", "gates", "goods_frames", "hub", "hurt_frames", "mission_frames", "mow", "paints", "pen", "pen_frames", "popcorn_frames", "porter_frames", "range", "robot_frames", "robot_sounds", "rocket_frames", "session", "shop", "terrain", "upgrades", "views", "ways_frames"], "at_once": 2, "run": ["tests/play.sh", "{name}"], "pass": "^PLAY PASSED", "count": "^ok ", "covers": ["play:*"], "limit_s": 1200},
       {"id": "gate", "run": ["tools/gate.sh"], "pass": "^gate passed", "count": "^passed ", "covers": ["gate:*", "studio"], "limit_s": 7200}
     ]
   }

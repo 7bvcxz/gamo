@@ -434,6 +434,31 @@
         }
       ],
       "calls": "Rules.own_robot"
+    },
+    {
+      "id": "own_porter",
+      "level": "fixture",
+      "side_effect": "fixture",
+      "summary": "The delivery robot is the player's, without its price: for a session about it. It needs the harvest robot",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef"
+          }
+        }
+      ],
+      "calls": "Rules.own_porter"
     }
   ],
   "seams": [
@@ -832,6 +857,35 @@
       "file": "src/rules.gd",
       "symbol": "bot",
       "purpose": "the harvest robot, or null"
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "porter_here",
+      "purpose": "whether the delivery robot stands beside the machine, bought or not",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "porter_offered",
+      "purpose": "whether it can be bought here and now",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "porter_at",
+      "purpose": "where its place is",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "porter_bot",
+      "purpose": "the delivery robot, or null"
+    },
+    {
+      "file": "src/porter.gd",
+      "symbol": "doing",
+      "purpose": "what the delivery robot is about",
+      "query": true
     }
   ],
   "hold_reasons": [
@@ -1220,6 +1274,106 @@
       "note": "the hands leave the world: the pointer is free and nothing is held"
     },
     {
+      "where": "src/porter.gd:its",
+      "class": "presentation",
+      "note": "its"
+    },
+    {
+      "where": "src/porter.gd:begin",
+      "class": "presentation",
+      "note": "begin"
+    },
+    {
+      "where": "src/porter.gd:_home",
+      "class": "presentation",
+      "note": "home"
+    },
+    {
+      "where": "src/porter.gd:_spots",
+      "class": "presentation",
+      "note": "The places at a goal, each [x, z] in metres"
+    },
+    {
+      "where": "src/porter.gd:_place",
+      "class": "presentation",
+      "note": "place"
+    },
+    {
+      "where": "src/porter.gd:_room",
+      "class": "presentation",
+      "note": "room"
+    },
+    {
+      "where": "src/porter.gd:doing",
+      "class": "presentation",
+      "note": "What it is doing, in a word"
+    },
+    {
+      "where": "src/porter.gd:step",
+      "class": "presentation",
+      "note": "step"
+    },
+    {
+      "where": "src/porter.gd:_at_the_tray",
+      "class": "presentation",
+      "note": "It takes what is there, as much as goes in"
+    },
+    {
+      "where": "src/porter.gd:_looks_to",
+      "class": "presentation",
+      "note": "Which way it looks where it stands"
+    },
+    {
+      "where": "src/porter.gd:_look",
+      "class": "presentation",
+      "note": "Its part of the world"
+    },
+    {
+      "where": "src/porter.gd:_go",
+      "class": "presentation",
+      "note": "go"
+    },
+    {
+      "where": "src/porter.gd:_others",
+      "class": "presentation",
+      "note": "Who may stand in its way"
+    },
+    {
+      "where": "src/porter.gd:_plan",
+      "class": "presentation",
+      "note": "The place at its goal that is nearest by the way it has to go, and that way, round whoever is there"
+    },
+    {
+      "where": "src/porter.gd:_cell",
+      "class": "presentation",
+      "note": "The cell it is on, or the open one nearest to it"
+    },
+    {
+      "where": "src/porter.gd:_drives",
+      "class": "presentation",
+      "note": "drives"
+    },
+    {
+      "where": "src/porter.gd:_in_its_way",
+      "class": "presentation",
+      "note": "Somebody stands in the strip it is about to drive over, or in the place it goes to"
+    },
+    {
+      "where": "src/porter.gd:_free_again",
+      "class": "presentation",
+      "note": "free again"
+    },
+    {
+      "where": "src/porter.gd:to_save",
+      "class": "presentation",
+      "note": "to save"
+    },
+    {
+      "where": "src/porter.gd:from_save",
+      "class": "presentation",
+      "note": "Whatever is not as it can be is left as it began"
+    },
+    {
       "where": "src/robot.gd:begin",
       "class": "presentation",
       "note": "In its shed, new"
@@ -1300,29 +1454,9 @@
       "note": "in the field"
     },
     {
-      "where": "src/robot.gd:_point",
-      "class": "presentation",
-      "note": "point"
-    },
-    {
       "where": "src/robot.gd:_look_up",
       "class": "presentation",
       "note": "The table of the field it is in"
-    },
-    {
-      "where": "src/robot.gd:anew",
-      "class": "presentation",
-      "note": "The corn is not what it was when it looked (a checkpoint of Studio was read)"
-    },
-    {
-      "where": "src/robot.gd:fell",
-      "class": "presentation",
-      "note": "A plant fell, by whomever"
-    },
-    {
-      "where": "src/robot.gd:_open",
-      "class": "presentation",
-      "note": "Whether it can stand on a cell now"
     },
     {
       "where": "src/robot.gd:_next",
@@ -1340,39 +1474,14 @@
       "note": "The cells at which it turns on its way to another cell of the field, or [] where there is none (or it is there)"
     },
     {
-      "where": "src/robot.gd:_straight",
-      "class": "presentation",
-      "note": "Whether nothing stands in a straight line between two cells, as wide as it is"
-    },
-    {
       "where": "src/robot.gd:_on_the_path",
       "class": "presentation",
       "note": "on the path"
     },
     {
-      "where": "src/robot.gd:_faces",
-      "class": "presentation",
-      "note": "Turns to look one way"
-    },
-    {
-      "where": "src/robot.gd:_stride",
-      "class": "presentation",
-      "note": "How far it gets in this tick towards a place"
-    },
-    {
-      "where": "src/robot.gd:_to",
-      "class": "presentation",
-      "note": "Straight to a place"
-    },
-    {
       "where": "src/robot.gd:_along_to",
       "class": "presentation",
       "note": "Along the way it is on, to so many metres from the intake"
-    },
-    {
-      "where": "src/robot.gd:_went",
-      "class": "presentation",
-      "note": "went"
     },
     {
       "where": "src/robot.gd:to_save",
@@ -1855,6 +1964,16 @@
       "note": "Whether the player stands before the shed, looks at it, and the robot in it is not theirs yet"
     },
     {
+      "where": "src/rules.gd:_before",
+      "class": "rule",
+      "note": "before"
+    },
+    {
+      "where": "src/rules.gd:robot_for_sale",
+      "class": "rule",
+      "note": "Which of the two robots a press would buy here"
+    },
+    {
       "where": "src/rules.gd:_shed",
       "class": "rule",
       "note": "shed"
@@ -1883,6 +2002,46 @@
       "where": "src/rules.gd:robot_pours",
       "class": "rule",
       "note": "robot pours"
+    },
+    {
+      "where": "src/rules.gd:porter_at",
+      "class": "rule",
+      "note": "porter at"
+    },
+    {
+      "where": "src/rules.gd:porter_here",
+      "class": "rule",
+      "note": "Whether it stands there at all, bought or not"
+    },
+    {
+      "where": "src/rules.gd:porter_offered",
+      "class": "rule",
+      "note": "porter offered"
+    },
+    {
+      "where": "src/rules.gd:own_porter",
+      "class": "rule",
+      "note": "own porter"
+    },
+    {
+      "where": "src/rules.gd:_tell_porter",
+      "class": "rule",
+      "note": "tell porter"
+    },
+    {
+      "where": "src/rules.gd:porter_takes",
+      "class": "rule",
+      "note": "porter takes"
+    },
+    {
+      "where": "src/rules.gd:porter_sells",
+      "class": "rule",
+      "note": "porter sells"
+    },
+    {
+      "where": "src/rules.gd:machine_works",
+      "class": "rule",
+      "note": "Whether there is popcorn in the machine's tray, or will be without anybody bringing more corn"
     },
     {
       "where": "src/rules.gd:_read_gifts",
@@ -3620,6 +3779,51 @@
       "note": "The key"
     },
     {
+      "where": "src/view/porter_view.gd:body",
+      "class": "presentation",
+      "note": "body"
+    },
+    {
+      "where": "src/view/porter_view.gd:top",
+      "class": "presentation",
+      "note": "The head and the bucket on it"
+    },
+    {
+      "where": "src/view/porter_view.gd:wheels",
+      "class": "presentation",
+      "note": "wheels"
+    },
+    {
+      "where": "src/view/porter_view.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/porter_view.gd:resync",
+      "class": "presentation",
+      "note": "resync"
+    },
+    {
+      "where": "src/view/porter_view.gd:_stands",
+      "class": "presentation",
+      "note": "stands"
+    },
+    {
+      "where": "src/view/porter_view.gd:show_tick",
+      "class": "presentation",
+      "note": "show tick"
+    },
+    {
+      "where": "src/view/porter_view.gd:look",
+      "class": "presentation",
+      "note": "Between two ticks"
+    },
+    {
+      "where": "src/view/porter_view.gd:bucket",
+      "class": "presentation",
+      "note": "Where its popcorn goes in, and comes out"
+    },
+    {
       "where": "src/view/robot_view.gd:hull",
       "class": "presentation",
       "note": "The body"
@@ -3665,7 +3869,17 @@
       "note": "build"
     },
     {
-      "where": "src/view/robot_view.gd:_part",
+      "where": "src/view/robot_view.gd:tag",
+      "class": "presentation",
+      "note": "A wooden tag on a post with a price, looking north"
+    },
+    {
+      "where": "src/view/robot_view.gd:price",
+      "class": "presentation",
+      "note": "Bright, and breathing, when there is the money for it"
+    },
+    {
+      "where": "src/view/robot_view.gd:part",
       "class": "presentation",
       "note": "part"
     },
@@ -4310,9 +4524,34 @@
       "note": "A tab"
     },
     {
+      "where": "src/view/upgrades.gd:_stop_or_go",
+      "class": "presentation",
+      "note": "stop or go"
+    },
+    {
+      "where": "src/view/upgrades.gd:_stacked",
+      "class": "presentation",
+      "note": "Whether the two robots' boxes stand one over the other"
+    },
+    {
+      "where": "src/view/upgrades.gd:_foot",
+      "class": "presentation",
+      "note": "foot"
+    },
+    {
       "where": "src/view/upgrades.gd:_place_robot",
       "class": "presentation",
-      "note": "At the foot of the robot's page"
+      "note": "At the foot of the robots' page"
+    },
+    {
+      "where": "src/view/upgrades.gd:_seat",
+      "class": "presentation",
+      "note": "seat"
+    },
+    {
+      "where": "src/view/upgrades.gd:_draw_robots",
+      "class": "presentation",
+      "note": "draw robots"
     },
     {
       "where": "src/view/upgrades.gd:_draw_robot",
@@ -4768,6 +5007,86 @@
       "where": "src/view/world_view.gd:look",
       "class": "presentation",
       "note": "The eye between two ticks"
+    },
+    {
+      "where": "src/wheels.gd:its",
+      "class": "presentation",
+      "note": "its"
+    },
+    {
+      "where": "src/wheels.gd:_number",
+      "class": "presentation",
+      "note": "number"
+    },
+    {
+      "where": "src/wheels.gd:_point",
+      "class": "presentation",
+      "note": "point"
+    },
+    {
+      "where": "src/wheels.gd:_look_over",
+      "class": "presentation",
+      "note": "A table of these cells"
+    },
+    {
+      "where": "src/wheels.gd:_shut",
+      "class": "presentation",
+      "note": "shut"
+    },
+    {
+      "where": "src/wheels.gd:anew",
+      "class": "presentation",
+      "note": "The corn is not what it was when it looked (a checkpoint of Studio was read)"
+    },
+    {
+      "where": "src/wheels.gd:fell",
+      "class": "presentation",
+      "note": "A plant fell, by whomever"
+    },
+    {
+      "where": "src/wheels.gd:_open",
+      "class": "presentation",
+      "note": "Whether it can stand on a cell now"
+    },
+    {
+      "where": "src/wheels.gd:_between",
+      "class": "presentation",
+      "note": "The cells at which it turns on its way from one to another, or [] where there is no way (or it is there)"
+    },
+    {
+      "where": "src/wheels.gd:_straight",
+      "class": "presentation",
+      "note": "Whether nothing stands in a straight line between two cells, as wide as it is"
+    },
+    {
+      "where": "src/wheels.gd:_faces",
+      "class": "presentation",
+      "note": "Turns to look one way"
+    },
+    {
+      "where": "src/wheels.gd:_in_its_way",
+      "class": "presentation",
+      "note": "Whether somebody is in its way to a place"
+    },
+    {
+      "where": "src/wheels.gd:_free_again",
+      "class": "presentation",
+      "note": "Whether nobody is any more, and the next one who is will be waited for again"
+    },
+    {
+      "where": "src/wheels.gd:_stride",
+      "class": "presentation",
+      "note": "How far it gets in this tick towards a place"
+    },
+    {
+      "where": "src/wheels.gd:_to",
+      "class": "presentation",
+      "note": "Straight to a place"
+    },
+    {
+      "where": "src/wheels.gd:_went",
+      "class": "presentation",
+      "note": "went"
     },
     {
       "where": "src/words.gd:say",

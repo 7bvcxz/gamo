@@ -20,6 +20,7 @@ const Edges := preload("res://src/view/edges.gd")
 const Landmarks := preload("res://src/view/landmarks.gd")
 const Water := preload("res://src/view/water.gd")
 const RobotView := preload("res://src/view/robot_view.gd")
+const PorterView := preload("res://src/view/porter_view.gd")
 const MOST_FALLING := 128                 # plants and cobs in the air at once, never more
 const FALL_TICKS := 34
 const PICK_TICKS := 16                    # that a corn takes from the ground into the bag (#279)
@@ -101,6 +102,7 @@ var landmarks: Node3D = null              # landmarks.gd: the trees and large ro
 var water: MeshInstance3D = null          # water.gd: the sea and the creek
 var fences: Node3D = null                 # fences.gd: the fences and gates of the world of regions (#259); null in the world of two rings
 var robot: Node3D = null                  # robot_view.gd: the harvest robot and its shed (#275); null in the world of two rings
+var porter: Node3D = null                 # porter_view.gd: the delivery robot (#284); null there too
 var workers: Array = []                   # worker.gd: what each that works by itself does, for the ear (#283)
 var pen: Node3D = null                    # pen.gd: the enclosure a new farm begins in (#265); null where there is none
 var edges: MultiMeshInstance3D = null     # edges.gd: where every field ends, on the ground (#273)
@@ -132,10 +134,14 @@ func build(rules: RefCounted) -> void:
 	_machine(outside)
 	_shop(paint)
 	robot = null
+	porter = null
 	if rules.plan != null:
 		robot = RobotView.new()
 		add_child(robot)
 		robot.build(rules, paint)
+		porter = PorterView.new()
+		add_child(porter)
+		porter.build(rules, paint)
 	corn = CornView.new()
 	add_child(corn)
 	corn.grow(rules.field)
@@ -162,8 +168,8 @@ func build(rules: RefCounted) -> void:
 	_goods.build(rules, paint, _many, _tray)
 	workers = []
 	if robot != null:
-		_goods.crate = robot.crate
-		workers.append(robot.is_doing)
+		_goods.bags = {"robot": robot.crate, "porter": porter.bucket}
+		workers = [robot.is_doing, porter.is_doing]
 	_make_mist()
 	_flights = Flights.new()
 	add_child(_flights)
@@ -193,6 +199,7 @@ func resync() -> void:
 		pen.resync()
 	if robot != null:
 		robot.resync()
+		porter.resync()
 	show_tick()
 
 func _piece(mesh: Mesh, parent: Node = self) -> MeshInstance3D:
@@ -847,6 +854,7 @@ func show_tick() -> void:
 		water.show_tick(_rules.tick)
 	if robot != null:
 		robot.show_tick()
+		porter.show_tick()
 	for n: Dictionary in Told.fresh(_rules, _seen):
 		if String(n["kind"]) in FALLS:
 			corn.fell(int(n["plant"]))
@@ -1358,6 +1366,7 @@ func look(part: float, turn: Vector2) -> void:
 	camera.position = _was.lerp(_is, part)
 	if robot != null:
 		robot.look(part)
+		porter.look(part)
 	var shaken: float = _flights.shake + (pen.shake if pen != null else 0.0)                  # the picture only: where one aims stays where it was
 	camera.rotation = Vector3(clampf(_rules.pitch + turn.y - _kick + shaken * sin(_rules.tick * 1.9), -1.5, 1.5), _rules.yaw + turn.x, shaken * 0.8 * sin(_rules.tick * 2.3))
 	var shape := glass()                                    # upright, the width is what one needs to see

@@ -18,7 +18,7 @@ const LIFTS := Vector3(0.0, 0.33, 0.05)    # how far it is lifted for that, on t
 const COBS := 14                           # that are seen in the crate when it is full
 const TEAL := Color("2fa394")
 const DARK := Color("2c3338")
-const LAMPS := {"idle": Color("7f8f96"), "goes": Color("8ee06a"), "cuts": Color("8ee06a"), "carries": Color("ffd23f"), "home": Color("8ee06a"), "waits": Color("ff9a3d"), "rests": Color("e0574a")}
+const LAMPS := {"idle": Color("7f8f96"), "goes": Color("8ee06a"), "cuts": Color("8ee06a"), "carries": Color("ffd23f"), "home": Color("8ee06a"), "waits": Color("ff9a3d"), "takes": Color("8ee06a"), "sells": Color("8ee06a"), "blocked": Color("ff9a3d"), "rests": Color("e0574a")}
 const BLINK := 210                         # ticks from one blink to the next
 
 var _rules: RefCounted = null
@@ -38,7 +38,6 @@ var _crate: Node3D = null                  # the crate with what is in it: it ju
 var _posts: Node3D = null                  # what the crate is lifted on: as long as it is up
 var is_doing: RefCounted = null            # worker.gd: what it does, in the words the picture and the ear share (#283)
 var _tag: Node3D = null                    # the price before the shed
-var _price: Label3D = null
 var _was := Transform3D.IDENTITY
 var _is := Transform3D.IDENTITY
 var _laden := -1
@@ -165,33 +164,33 @@ func build(rules: RefCounted, paint: Material) -> void:
 	_body = Node3D.new()
 	add_child(_body)
 	is_doing = Worker.new()
-	_hull = _part(hull().mesh(paint), _body)
+	_hull = part(hull().mesh(paint), _body)
 	_crate = Node3D.new()
 	_crate.position = HINGE
 	_body.add_child(_crate)
-	_part(box().mesh(paint), _crate).position = -HINGE
+	part(box().mesh(paint), _crate).position = -HINGE
 	var two := Shapes.new()
 	for side: float in [-1.0, 1.0]:
 		two.pipe(Vector3(side * 0.13, 0, 0), Vector3(side * 0.13, 1, 0), 0.022, 0.022, 6, Color("c9c2b4"))
-	_posts = _part(two.mesh(paint), _body)
+	_posts = part(two.mesh(paint), _body)
 	_posts.position = Vector3(0, 0.34, 0.27)
 	_head = Node3D.new()
 	_body.add_child(_head)
-	_part(head().mesh(paint), _head)
-	_eyes = _part(eyes().mesh(paint), _head)
-	_lids = _part(lids().mesh(paint), _head)
+	part(head().mesh(paint), _head)
+	_eyes = part(eyes().mesh(paint), _head)
+	_lids = part(lids().mesh(paint), _head)
 	var light := Shapes.new()
 	light.lump(LAMP, Vector3(0.042, 0.042, 0.042), 8, 6, Color.WHITE)
 	_lamp_paint = StandardMaterial3D.new()
 	_lamp_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_lamp = _part(light.mesh(_lamp_paint), _head)
+	_lamp = part(light.mesh(_lamp_paint), _head)
 	_wheels = []
 	var round: Mesh = wheel().mesh(paint)
 	for w: Vector3 in WHEELS:
-		var m := _part(round, _body)
+		var m := part(round, _body)
 		m.position = w
 		_wheels.append(m)
-	_reel = _part(reel().mesh(paint), _body)
+	_reel = part(reel().mesh(paint), _body)
 	_reel.position = REEL
 	var cob := Shapes.new()
 	Farm.cob(cob, Vector3.ZERO, 0.034, 0.15)
@@ -212,27 +211,40 @@ func build(rules: RefCounted, paint: Material) -> void:
 	_load.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_load.position = -HINGE
 	_crate.add_child(_load)
-	_tag = Node3D.new()
+	_tag = tag(int(d["cents"]), paint)                                                            # beside the way in: on the left, where no hand covers it
 	_tag.position = Vector3(at.x + 0.80, rules.ground(at), at.y - float(d["shed_half"][1]) - 0.22)
 	add_child(_tag)
-	var post := Shapes.new()                                                                     # a wooden tag on a post, beside the way in: on the left, where no hand covers it
-	post.box(Vector3(0, 0.42, 0.05), Vector3(0.07, 0.84, 0.07), Farm.BEAM.lightened(0.10))
-	post.block(Vector3(0, 0.86, 0.02), Vector3(0.72, 0.34, 0.04), Color("d9b98a"), 0.02)
-	post.block(Vector3(0, 0.86, 0.035), Vector3(0.80, 0.42, 0.02), Color("8a5a32"), 0.02)
-	_part(post.mesh(paint), _tag)
-	_price = Label3D.new()
-	_price.text = preload("res://src/view/hud.gd").money(int(d["cents"]))
-	_price.font_size = 84
-	_price.outline_size = 26
-	_price.pixel_size = 0.0034
-	_price.outline_modulate = Color(0.12, 0.09, 0.05)
-	_price.rotation.y = PI
-	_price.position = Vector3(0, 0.86, -0.012)
-	_tag.add_child(_price)
 	_laden = -1
 	resync()
 
-func _part(mesh: Mesh, parent: Node) -> MeshInstance3D:
+## A wooden tag on a post with a price, looking north. The other robot has the same.
+static func tag(cents: int, paint: Material) -> Node3D:
+	var out := Node3D.new()
+	var post := Shapes.new()
+	post.box(Vector3(0, 0.42, 0.05), Vector3(0.07, 0.84, 0.07), Farm.BEAM.lightened(0.10))
+	post.block(Vector3(0, 0.86, 0.02), Vector3(0.72, 0.34, 0.04), Color("d9b98a"), 0.02)
+	post.block(Vector3(0, 0.86, 0.035), Vector3(0.80, 0.42, 0.02), Color("8a5a32"), 0.02)
+	part(post.mesh(paint), out)
+	var says := Label3D.new()
+	says.name = "price"
+	says.text = preload("res://src/view/hud.gd").money(cents)
+	says.font_size = 84
+	says.outline_size = 26
+	says.pixel_size = 0.0034
+	says.outline_modulate = Color(0.12, 0.09, 0.05)
+	says.rotation.y = PI
+	says.position = Vector3(0, 0.86, -0.012)
+	out.add_child(says)
+	return out
+
+## Bright, and breathing, when there is the money for it.
+static func price(on: Node3D, rules: RefCounted, id: String) -> void:
+	var can: bool = rules.cents >= int(rules.data[id]["cents"])
+	var says: Label3D = on.get_node("price")
+	says.modulate = Color("ffd23f") if can else Color(0.86, 0.86, 0.82)
+	says.scale = Vector3.ONE * (1.0 + (0.05 * sin(rules.tick * 0.09) if can else 0.0))
+
+static func part(mesh: Mesh, parent: Node) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = mesh
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -269,9 +281,7 @@ func show_tick() -> void:
 		n.visible = not far
 	_tag.visible = b == null
 	if b == null and not far:
-		var can: bool = _rules.cents >= int(_rules.data["robot"]["cents"])
-		_price.modulate = Color("ffd23f") if can else Color(0.86, 0.86, 0.82)
-		_price.scale = Vector3.ONE * (1.0 + (0.05 * sin(_rules.tick * 0.09) if can else 0.0))
+		price(_tag, _rules, "robot")
 	if far:
 		return
 	var doing: String = is_doing.doing

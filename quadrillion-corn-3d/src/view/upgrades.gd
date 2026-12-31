@@ -8,7 +8,7 @@ extends Control
 
 signal closed
 signal wanted(id: String)
-signal robot_told                         # to stand still, or to go on (#275)
+signal robot_told(which: String)          # "robot" or "porter": to stand still, or to go on (#275, #284)
 
 const Card := preload("res://src/view/upgrade_card.gd")
 
@@ -54,6 +54,9 @@ var _lock: Texture2D = load("res://assets/icons/lock.svg")
 var _font: Font = ThemeDB.fallback_font
 var robot_box := Rect2()                   # on the robot's page: how it is and what it carries, and
 var robot_button: Button = null            # the button that lets it rest or go on
+var porter_box := Rect2()                  # the same of the second robot (#284)
+var porter_button: Button = null
+const PORTER_DOES := {"idle": "home", "home": "home", "goes": "machine", "takes": "machine", "waits": "machine", "carries": "coin", "sells": "coin", "blocked": "walk", "rests": "pause"}
 const ROBOT_DOES := {"idle": "home", "home": "home", "goes": "field", "cuts": "corn", "carries": "machine", "waits": "machine", "rests": "pause"}      # what it is about, as a picture
 var _pictures := {}
 var _breath: Control = null                # what glows behind a node that can be bought: it moves in every tick, so it is drawn by itself; and
@@ -82,15 +85,9 @@ func build() -> void:
 	back.position += Vector2(-102, 14)
 	back.pressed.connect(func() -> void: closed.emit())
 	add_child(back)
-	robot_button = Button.new()
-	robot_button.expand_icon = true
-	robot_button.flat = true
-	robot_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	robot_button.size = Vector2(84, 84)
-	robot_button.visible = false
-	robot_button.pressed.connect(func() -> void: robot_told.emit())
-	add_child(robot_button)
-	for id: String in ROBOT_DOES.values() + ["play", "robot"]:
+	robot_button = _stop_or_go("robot")
+	porter_button = _stop_or_go("porter")
+	for id: String in ROBOT_DOES.values() + PORTER_DOES.values() + ["play", "robot", "porter"]:
 		_pictures[id] = load("res://assets/icons/%s.svg" % id)
 	_breath = Control.new()
 	_breath.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -308,7 +305,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _room() -> Rect2:
 	var top := 106.0 + (_side + 12.0 if _low else 0.0)      # under the money, the tabs and the way out
-	return Rect2(Vector2(16, top), size - Vector2(32, top + 16 + (ROBOT_HIGH + 12.0 if _tab == "robot" else 0.0)))
+	return Rect2(Vector2(16, top), size - Vector2(32, top + 16 + _foot()))
 
 ## The tabs lie between the money and the way out; where there is no room for that, under them.
 func _place_tabs() -> void:
@@ -348,39 +345,72 @@ func _draw_tabs() -> void:
 
 const ROBOT_HIGH := 104.0
 
-## At the foot of the robot's page: the robot and what it is about, how much is in its crate, and a button that lets it stand still or go on.
+func _stop_or_go(which: String) -> Button:
+	var b := Button.new()
+	b.expand_icon = true
+	b.flat = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.size = Vector2(84, 84)
+	b.visible = false
+	b.pressed.connect(func() -> void: robot_told.emit(which))
+	add_child(b)
+	return b
+
+## Whether the two robots' boxes stand one over the other: on a glass that is not wide enough for both.
+func _stacked() -> bool:
+	return _rules.porter_bot != null and size.x < 760.0
+
+func _foot() -> float:
+	return (ROBOT_HIGH + 12.0) * (2.0 if _stacked() else 1.0) if _tab == "robot" else 0.0
+
+## At the foot of the robots' page: each robot and what it is about, how much is in its crate or its bucket, and a button that lets it stand still or go
+## on. Each stands on the side of its own branch.
 func _place_robot() -> void:
 	var on: bool = _tab == "robot" and _rules.bot != null
+	var two: bool = on and _rules.porter_bot != null
 	robot_button.visible = on
+	porter_button.visible = two
 	robot_box = Rect2()
+	porter_box = Rect2()
 	if not on:
 		return
-	var wide := minf(520.0, size.x - 32.0)
-	robot_box = Rect2(Vector2((size.x - wide) * 0.5, size.y - ROBOT_HIGH - 14.0), Vector2(wide, ROBOT_HIGH))
-	robot_button.position = Vector2(robot_box.end.x - robot_button.size.x - 12.0, robot_box.get_center().y - robot_button.size.y * 0.5)
-	robot_button.icon = _pictures["play" if _rules.bot.rests else "pause"]
+	var beside := two and not _stacked()
+	var wide := minf(520.0, (size.x - 48.0) * 0.5 if beside else size.x - 32.0)
+	var left := size.x * 0.5 - wide - 8.0 if beside else (size.x - wide) * 0.5
+	robot_box = Rect2(Vector2(left, size.y - ROBOT_HIGH - 14.0 - (ROBOT_HIGH + 12.0 if two and not beside else 0.0)), Vector2(wide, ROBOT_HIGH))
+	_seat(robot_button, robot_box, _rules.bot)
+	if two:
+		porter_box = Rect2(Vector2(left + wide + 16.0 if beside else left, size.y - ROBOT_HIGH - 14.0), robot_box.size)
+		_seat(porter_button, porter_box, _rules.porter_bot)
 
-func _draw_robot() -> void:
-	if robot_box.size == Vector2.ZERO:
-		return
+func _seat(b: Button, box: Rect2, whose: RefCounted) -> void:
+	b.position = Vector2(box.end.x - b.size.x - 12.0, box.get_center().y - b.size.y * 0.5)
+	b.icon = _pictures["play" if whose.rests else "pause"]
+
+func _draw_robots() -> void:
+	if robot_box.size != Vector2.ZERO:
+		_draw_robot("robot", robot_box, _rules.bot, ROBOT_DOES)
+	if porter_box.size != Vector2.ZERO:
+		_draw_robot("porter", porter_box, _rules.porter_bot, PORTER_DOES)
+
+func _draw_robot(id: String, place: Rect2, b: RefCounted, does: Dictionary) -> void:
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.10, 0.18, 0.15, 0.95)
 	box.border_color = Color(0.45, 0.55, 0.47, 0.8)
 	box.set_border_width_all(2)
 	box.set_corner_radius_all(20)
-	draw_style_box(box, robot_box)
-	var b: RefCounted = _rules.bot
+	draw_style_box(box, place)
 	var doing: String = b.doing(_rules)
-	var mid := robot_box.get_center().y
-	var x := robot_box.position.x + 14.0
-	draw_texture_rect(_pictures["robot"], Rect2(x, mid - 38, 76, 76), false, Color(0.62, 0.66, 0.64) if b.rests else Color.WHITE)
+	var mid := place.get_center().y
+	var x := place.position.x + 14.0
+	draw_texture_rect(_pictures[id], Rect2(x, mid - 38, 76, 76), false, Color(0.62, 0.66, 0.64) if b.rests else Color.WHITE)
 	draw_circle(Vector2(x + 70, mid - 30), 11.0, Color("16261f"))
 	draw_circle(Vector2(x + 70, mid - 30), 7.5, preload("res://src/view/robot_view.gd").LAMPS[doing])
 	x += 92.0
-	draw_texture_rect(_pictures[ROBOT_DOES[doing]], Rect2(x, mid - 28, 56, 56), false)
+	draw_texture_rect(_pictures[does[doing]], Rect2(x, mid - 28, 56, 56), false)
 	x += 74.0
-	var most: int = _rules.value("robot.carry")
-	var bar := Rect2(x, mid + 12, maxf(60.0, robot_button.position.x - 18.0 - x), 14)
+	var most: int = _rules.value(id + ".carry")
+	var bar := Rect2(x, mid + 12, maxf(60.0, place.end.x - robot_button.size.x - 30.0 - x), 14)
 	_write(Vector2(bar.get_center().x, mid - 14), "%d/%d" % [b.cargo, most], roundi(30 / _big), Color.WHITE)
 	draw_rect(bar, Color(0, 0, 0, 0.45))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * b.cargo / float(most), bar.size.y)), Color("ff9a3d") if b.cargo >= most else Color("ffcf3f"))
@@ -466,6 +496,8 @@ func _looks() -> Array:
 		out.append_array(_what(u, _rules.level(id), _rules.price(id) < 0))
 	if robot_box.size != Vector2.ZERO:
 		out.append_array([robot_box, _rules.bot.doing(_rules), _rules.bot.cargo, _rules.bot.rests, _rules.value("robot.carry")])
+	if porter_box.size != Vector2.ZERO:
+		out.append_array([porter_box, _rules.porter_bot.doing(_rules), _rules.porter_bot.cargo, _rules.porter_bot.rests, _rules.value("porter.carry")])
 	return out
 
 ## What can be bought breathes: a glow behind its circle.
@@ -516,7 +548,7 @@ func _draw() -> void:
 	if _rules == null:
 		return
 	_draw_tabs()
-	_draw_robot()
+	_draw_robots()
 	for u: Dictionary in _on_page():
 		for need: String in u["needs"]:
 			var a := _place(_rules.upgrade(need))
@@ -624,9 +656,9 @@ func _say(key: String, n: int) -> String:
 			return "%.1fs" % (n / 60.0)
 		"rake.cooldown_ticks", "vacuum.cooldown_ticks", "gun.cooldown_ticks", "rocket.cooldown_ticks":
 			return "%.2fs" % (n / 60.0)
-		"robot.ticks":
+		"robot.ticks", "porter.ticks":
 			return "%.2fs" % (n / 60.0)
-		"robot.speed_cm":
+		"robot.speed_cm", "porter.speed_cm":
 			return "%.1fm/s" % (n / 100.0)
 		"player.pickup_cm":
 			return "%.1fm" % (n / 100.0)

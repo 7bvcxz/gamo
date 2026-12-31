@@ -346,6 +346,12 @@
    "source": "#275; tests/test_robot.gd; tests/test_robot_seen.gd; tests/play/robot_frames.gd; tests/play/session.gd (ROBOT); tests/e2e/robot.mjs"
   },
   {
+   "id": "REQ-PORTER",
+   "risk": "high",
+   "text": "When the harvest robot is the player's a second robot stands beside the machine, for its price in the demo as well. It takes popcorn that is made out of the machine's tray into a bucket of its own, drives it to the stall by a way there is, round corn, whatever is solid and whoever stands in its way, sells it there for the stall's price and comes back. What the player can take in a tick the player has first. Every popcorn is in the tray, in a hand, in the bucket or sold, in every tick and over every save, and none is sold twice or from afar. The player's own hand holds what it held. With nothing to bring it stands in its place; the player lets it rest and go on by itself, and its three upgrades are there only for who has it. A save from before it has none.",
+   "source": "#284; tests/test_porter.gd; tests/test_robot_seen.gd; tests/play/porter_frames.gd; tests/e2e/porter.mjs"
+  },
+  {
    "id": "REQ-STILL",
    "risk": "medium",
    "text": "A page that stands still is not drawn again. The page of upgrades and its card are drawn when something that is on them is another, and in no other tick; what glows round a node that can be bought is drawn by itself."

@@ -1,7 +1,7 @@
 extends Node3D
 ## Corn, popcorn and money on their way through the hub: one by one from the bag into the machine's trough, from the kettle into its tray, from the tray into
 ## the bag, quickly over the counter, and back as coins. The rules have counted everything already; when each piece is seen is flow.gd's, where is here.
-## What the robot brings comes out of its crate, what the player brings out of the player's bag (#281).
+## What the robots bring and take comes out of the one's crate and into the other's bucket, what the player brings out of the player's bag (#281, #284).
 
 const Shapes := preload("res://src/view/shapes.gd")
 const Flow := preload("res://src/view/flow.gd")
@@ -10,7 +10,7 @@ const PILE := 24                           # cobs seen in the trough
 const HEAP := 40                           # popcorn seen one by one in the tray: more of it is the heap, and the heap grows
 ## A leg of the way: what flies, from, to. "bag" is of whoever brings it.
 const WAYS := {"load": ["cob", "bag", "trough"], "drop": ["kernel", "kettle", "tray"], "take": ["kernel", "tray", "bag"], "sell": ["kernel", "bag", "counter"], "pay": ["coin", "counter", "bag"]}
-var crate := Callable()                    # where the robot's corn is, when there is a robot to be seen
+var bags: Dictionary = {}                  # whose bag is where, but for the player's: "robot" (its crate) and "porter" (its bucket) -> Callable
 var _rules: RefCounted = null
 var _air: Dictionary = {}                  # kind -> MultiMesh
 var _waiting: MultiMesh = null             # cobs in the machine's trough
@@ -42,8 +42,8 @@ func _of(building: String) -> Vector3:
 	return Vector3(float(_rules.data[building]["x"]), 0.0, float(_rules.data[building]["z"]))
 
 func _bag(who: String) -> Vector3:
-	if who == "robot" and crate.is_valid():
-		return crate.call()
+	if bags.has(who):
+		return bags[who].call()
 	var f: Vector2 = _rules.ahead()
 	return _rules.eye() + Vector3(f.x * 0.45 - f.y * 0.12, -0.55, f.y * 0.45 + f.x * 0.12)
 

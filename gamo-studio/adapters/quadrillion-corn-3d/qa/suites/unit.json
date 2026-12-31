@@ -715,11 +715,34 @@
       }
     },
     {
+      "id": "porter",
+      "type": "godot-script",
+      "title": "The delivery robot: when it comes and what it costs, whole rounds, every popcorn accounted for in every tick, who is first at the tray, in its way, corn in its way, the whole pipe without a player, saves whole and broken (tests/test_porter.gd)",
+      "requirements": [
+        "REQ-PORTER"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_porter.gd"
+      }
+    },
+    {
       "id": "robot-seen",
       "type": "godot-script",
-      "title": "The robot in the scene: its shed and price, the press, the key and the button that call it, its page, drawn where the rules have it (tests/test_robot_seen.gd)",
+      "title": "The robots in the scene: shed, place and prices, the press, the key and the button that call the first, their page, drawn where the rules have them (tests/test_robot_seen.gd)",
       "requirements": [
-        "REQ-ROBOT"
+        "REQ-ROBOT",
+        "REQ-PORTER"
       ],
       "paths": [
         "src/**",

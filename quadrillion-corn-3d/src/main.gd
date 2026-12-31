@@ -58,7 +58,7 @@ var _taps := false                        # and a blow: a button that went down 
 var _picks := ""                          # and a tool that was picked
 var _buys := ""                           # an upgrade was pressed since the last tick
 var _calls := false                       # the robot was called (#275), or
-var _rests := false                       # told on its page to stand still or go on
+var _rests: Array[String] = []            # told on their page to stand still or go on: "robot", "porter"
 var _deaf_until := 0                      # the tick from which the mouse turns the head again
 var _handheld := -1                        # 1: fingers are what this device is used with (asked once)
 var _caught := false                      # the mouse was taken: when it is free again without us, the player pressed Escape
@@ -119,7 +119,7 @@ func _ready() -> void:
 	map.build()
 	map.closed.connect(_go_on)
 	tree.wanted.connect(func(id: String) -> void: _buys = id)
-	tree.robot_told.connect(func() -> void: _rests = true)
+	tree.robot_told.connect(func(which: String) -> void: _rests.append(which))
 	sheet = Pause.new()
 	glass.add_child(sheet)
 	settings.read()
@@ -457,7 +457,8 @@ func _want() -> Dictionary:
 	if page != "":                        # hands on a page: they neither walk nor strike
 		var only := Rules.NOTHING.duplicate()
 		only["buy"] = _buys
-		only["rest"] = _rests
+		only["rest"] = "robot" in _rests
+		only["rest_porter"] = "porter" in _rests
 		_let_go()
 		return only
 	var keys := Input.get_vector("look_right", "look_left", "look_down", "look_up")
@@ -494,7 +495,7 @@ func _let_go() -> void:
 	_buys = ""
 	_picks = ""
 	_calls = false
-	_rests = false
+	_rests = []
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:

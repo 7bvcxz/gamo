@@ -3,6 +3,7 @@ extends SceneTree
 ## With `-- field`: the robot was bought and works in the second field, and the player stands in the third.
 ## With `-- beside`: it cuts in the second field and the player stands three metres behind it. With `-- beside left`: as near as there is an open place (who
 ## stands among corn is set down in the yard when a farm is read), turned so that it is to the player's left; `-- beside right`: to the right. Written as the game writes a save.
+## With `-- porter`: for tests/e2e/porter.mjs (#284). The robot rests, the second one is for sale before the player, and 12 popcorn wait in the tray.
 const Rules := preload("res://src/rules.gd")
 const Save := preload("res://src/save.gd")
 
@@ -38,6 +39,15 @@ func _initialize() -> void:
 		for c: int in cells:
 			middle += r.field.centre(c) / cells.size()
 		to = middle
+	if "porter" in OS.get_cmdline_user_args():
+		r.own_robot()
+		r.bot.rests = true
+		r.cents = 76000
+		r.made = 12
+		r.tray = 12
+		at = r.porter_at() + Vector2(0.3, 2.0)
+		to = r.porter_at()
+		r.pitch = -0.2
 	if "beside" in OS.get_cmdline_user_args():
 		r.found = ["f00", "f01"]
 		r.pos = Vector3(at.x, r.ground(at), at.y)

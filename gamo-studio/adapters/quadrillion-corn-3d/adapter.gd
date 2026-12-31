@@ -41,9 +41,9 @@ const LEFT := {
 	"main.gd:_calls": "the robot called by a press that no tick has seen yet",
 	"main.gd:_rests": "and told to rest or go on by one",
 	"robot.gd:_ways": "the ways it drives, with their lengths: from the data (robot_ways.json), worked out when first asked",
-	"robot.gd:_table": "which cells of the field it is in are open: from the corn, looked up anew after a restore",
+	"wheels.gd:_table": "which cells about a robot are open: from the corn, looked up anew after a restore",
+	"wheels.gd:_box": "and which cells these are",
 	"robot.gd:_of": "which field that table is of",
-	"robot.gd:_box": "and its cells",
 	"main.gd:sound": "what is heard: Studio listens to nothing",
 	"main.gd:music": "and the music, which no rule knows of",
 	# The map of the world: it follows from the data and the world's seed alone, the rebuilt scene has made the same one, and no tick changes it.
@@ -164,7 +164,7 @@ func project(select: String) -> Dictionary:
 		"tools": {"held": r.held, "owned": r.tools.keys(), "offered": r.offered(), "qa": r.qa, "ammo": r.ammo, "clip": r.clip, "in_the_air": r.shots.size() + r.flying.size(), "rockets": r.flying.map(func(f: Dictionary) -> Array: return _xyz(r.rocket_at(f, r.tick - int(f["fired"])))), "last_burst": _last_burst()},
 		"upgrades": {"page": game.page, "owned": r.owned.duplicate(), "shown": _shown()},
 		"keys": {"points": r.points(), "made": r.keys_made(), "spent": r.keys_spent(), "held": r.keys_held(), "have": int(r.gauge()["have"]), "need": int(r.gauge()["need"]), "done": (r.ledger["done"] as Array).duplicate(), "opened": (r.ledger["opened"] as Array).duplicate(), "crossed": (r.ledger["crossed"] as Array).duplicate(), "region": r.region(), "gate_faced": r.gate_faced(), "fences": r.fences.size()},
-		"enclosure": _enclosure(), "bag": {"holds": r.carry(), "room": r.room()}, "hands": {"hold": r.popcorn_carry(), "room": r.popcorn_room()}, "robot": _robot(),
+		"enclosure": _enclosure(), "bag": {"holds": r.carry(), "room": r.room()}, "hands": {"hold": r.popcorn_carry(), "room": r.popcorn_room()}, "robot": _robot(), "porter": _porter(),
 		"ground": {"lies": r.field.lying, "falls": r.falling.size(), "picked_up_from_m": r.pickup(), "digest": hash(r.field.lies)},
 		"clusters": _clusters(), "bonus": {"harvest": r.bonus("harvest"), "price": r.bonus("price"), "walk": r.bonus("walk"), "lasting": r.lasting.duplicate()}, "rest": {"rules": carry.rest(r, ["news", "data", "field", "bot"] + STILL_RULES), "field": carry.rest(r.field, STILL_FIELD), "plants": hash(r.field.hp), "luck": str(r.luck.state)}}
 	return all if select == "" or select == "all" else carry.pick(all, select)
@@ -195,6 +195,15 @@ func _robot() -> Dictionary:
 	return {"owned": true, "does": b.doing(r), "rests": b.rests, "works_in": b.work, "x": snappedf(b.at.x, 0.001), "z": snappedf(b.at.y, 0.001), "cargo": b.cargo, "holds": r.value("robot.carry"), "cut": b.cut, "brought": b.brought,
 		"trips": b.trips, "could_be_called_to": r.field.clusters[r.robot_wanted()]["id"] if r.robot_wanted() >= 0 else "", "rest": carry.rest(b, ["_ways", "_table", "_of", "_box"])}
 
+## The delivery robot (#284), in the same way.
+func _porter() -> Dictionary:
+	var r: Object = game.rules
+	if r.porter_bot == null:
+		return {"owned": false, "here": r.porter_here(), "offered": r.porter_offered()}
+	var b: Object = r.porter_bot
+	return {"owned": true, "does": b.doing(r), "rests": b.rests, "goal": b.goal, "x": snappedf(b.at.x, 0.001), "z": snappedf(b.at.y, 0.001), "cargo": b.cargo, "holds": r.value("porter.carry"), "carried": b.carried,
+		"earned": str(b.earned), "trips": b.trips, "rest": carry.rest(b, ["_table", "_box"])}
+
 func _clusters() -> Dictionary:
 	var out := {}
 	for i in game.rules.field.clusters.size():
@@ -224,6 +233,8 @@ func entities(kind: String, offset: int, limit: int) -> Dictionary:
 		ids.append("gate:enclosure")
 	if kind in ["", "robot"] and game.rules.plan != null:
 		ids.append("robot:harvest")          # in its shed until it is bought
+		if game.rules.porter_here():
+			ids.append("robot:porter")
 	if kind in ["", "stand"]:
 		for t in game.rules.data["tools"]:
 			if t.has("stand"):
@@ -257,6 +268,9 @@ func entity(id: String) -> Dictionary:
 	elif id == "robot:harvest" and game.rules.plan != null:
 		var there: Vector2 = game.rules.bot.at if game.rules.bot != null else game.rules.shed_at()
 		at = Vector3(there.x, game.rules.ground(there) + 0.5, there.y)
+	elif id == "robot:porter" and game.rules.porter_here():
+		var by: Vector2 = game.rules.porter_bot.at if game.rules.porter_bot != null else game.rules.porter_at()
+		at = Vector3(by.x, game.rules.ground(by) + 0.6, by.y)
 	elif id.begins_with("stand:") and game.rules.tool(name).has("stand"):
 		at = Vector3(game.rules.stand(game.rules.tool(name)).x, 1.2, game.rules.stand(game.rules.tool(name)).y)
 	elif id.begins_with("plant:") and name.is_valid_int() and game.rules.field.standing(name.to_int()):
@@ -323,6 +337,13 @@ func command(name: String, args: Dictionary) -> Dictionary:
 				game.rules.own_robot()
 			game.show_now()
 			return {"done": true, "robot": _robot()}
+		"own_porter":                        # FIXTURE: the delivery robot without its price; it needs the first one, as in a game
+			if not game.rules.porter_here():
+				return {"error": "E_PRECONDITION", "message": "the delivery robot comes when the harvest robot is owned: own_robot first"}
+			if game.rules.porter_bot == null:
+				game.rules.own_porter()
+			game.show_now()
+			return {"done": true, "porter": _porter()}
 		"new_game":
 			game.new_game(true)          # with the luck attach named
 			_said = 0

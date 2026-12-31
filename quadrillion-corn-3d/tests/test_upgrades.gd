@@ -72,6 +72,7 @@ func whole_tree() -> void:
 	var r := fresh()
 	r.tools = {"rake": true, "vacuum": true, "gun": true, "rocket": true}
 	r.robot = true
+	r.porter = true
 	var ids := {}
 	var places := {}
 	for u: Dictionary in r.data["upgrades"]:

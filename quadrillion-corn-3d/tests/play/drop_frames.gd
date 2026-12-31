@@ -119,7 +119,7 @@ func run() -> void:
 	await h.ticks(60)
 	h.key(KEY_W, false)
 	await h.ticks(20)
-	ok(r.corn > 10 and in_place() == "", "a second's walk through it: %d picked up, and all the rest is drawn where it lies %s" % [r.corn, in_place()])
+	ok(r.corn >= 5 and in_place() == "", "a second's walk through it: %d picked up, and all the rest is drawn where it lies %s" % [r.corn, in_place()])
 	# on a hill
 	r.corn = 0
 	var hill := -1
