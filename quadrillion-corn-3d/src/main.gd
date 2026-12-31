@@ -8,6 +8,7 @@ const WorldView := preload("res://src/view/world_view.gd")
 const Hud := preload("res://src/view/hud.gd")
 const Touch := preload("res://src/view/touch.gd")
 const Pause := preload("res://src/view/pause.gd")
+const Lab := preload("res://src/view/lab.gd")
 const Upgrades := preload("res://src/view/upgrades.gd")
 const WorldMap := preload("res://src/view/map.gd")
 const Sound := preload("res://src/view/sound.gd")
@@ -20,6 +21,7 @@ const Wardrobe := preload("res://src/theme/wardrobe.gd")
 const SAVE_EVERY := 600                   # ticks between two saves
 const TURN_PER_PIXEL := 0.0022            # radians for one pixel of the mouse
 const DEAF_AFTER_CATCH := 6               # ticks after the pointer is taken in which its motion is not the hand's
+const WAITS_FOR_THEME := 3.0              # seconds of its frames, of which none counts for more than a twentieth: a slow device reads and opens it in as many frames as a fast one
 const FADE := 0.45                        # seconds in which the picture before another theme goes
 const NO_HAND := 400.0                    # pixels in one event no hand makes: Chromium tells the way to the window's middle as one, some time after
 
@@ -48,6 +50,7 @@ var hud: Control = null                   # view/hud.gd
 var settings := Settings.new()            # the player's own: how fast the head turns, and the keys
 var touch: Control = null                 # view/touch.gd
 var sheet: Control = null                 # view/pause.gd
+var lab: Control = null                   # view/lab.gd: the nine themes, open from the pause page
 var tree: Control = null                  # view/upgrades.gd
 var map: Control = null                   # view/map.gd: the map of the whole world (the world of regions, #263)
 var sound: Node = null                    # view/sound.gd
@@ -68,6 +71,7 @@ var _calls := false                       # the robot was called (#275), or
 var _rests: Array[String] = []            # told on their page to stand still or go on: "robot", "porter"
 var _deaf_until := 0                      # the tick from which the mouse turns the head again
 var _handheld := -1                        # 1: fingers are what this device is used with (asked once)
+var _asked := false                       # the press on a save has asked for the mouse already, before the farm was made
 var _caught := false                      # the mouse was taken: when it is free again without us, the player pressed Escape
 
 var _on_leave: JavaScriptObject           # the page's own word that it is going away: kept, or it is never called
@@ -151,6 +155,18 @@ func _ready() -> void:
 	sheet.again_wanted.connect(_begin_again)
 	sheet.title_wanted.connect(to_title)
 	sheet.qa_wanted.connect(func() -> void: set_qa(not rules.qa))
+	lab = Lab.new()
+	glass.add_child(lab)
+	lab.room = touch.room
+	lab.own = func() -> StringName: return wardrobe.worn() if _asks_for_theme() != &"" else settings.theme
+	lab.hears_left = func() -> float: return music.try_left / music.TRY
+	lab.build(wardrobe)
+	lab.closed.connect(show_themes.bind(false))
+	lab.listens.connect(_try_music)
+	music.tried.connect(lab.stop_listening)
+	sheet.themes_wanted.connect(show_themes.bind(true))
+	lab.placed.connect(_tell_lab)
+	sheet.shows(Lab.little(wardrobe.entry(wardrobe.worn())))
 	view.calm = settings.calm
 	hud.guide.calm = settings.calm
 	sound.gain = settings.gain()
@@ -163,7 +179,7 @@ func _ready() -> void:
 	glass.add_child(title)
 	title.build()
 	title.visible = false
-	title.slot_wanted.connect(func(n: int, fresh: bool) -> void: choose(n, fresh))
+	title.slot_wanted.connect(_open_farm)
 	title.settings_wanted.connect(set_paused.bind(true))
 	title.exit_wanted.connect(leave)
 	title.changed.connect(_tell_title)
@@ -213,13 +229,45 @@ func _tell_title() -> void:
 	if OS.has_feature("web") and may_qa():
 		JavaScriptBridge.eval("window.__title = %s" % JSON.stringify(title.where()))
 
+## And where those of the page of themes are, or on the settings the one that opens it.
+func _tell_lab() -> void:
+	if OS.has_feature("web") and may_qa():
+		var it: Dictionary = lab.where()
+		if it.is_empty() and paused:
+			var mid: Vector2 = sheet.themes.get_global_rect().get_center() / glass.size
+			it = {"open": [snappedf(mid.x, 0.001), snappedf(mid.y, 0.001)]}
+		JavaScriptBridge.eval("window.__lab = %s" % JSON.stringify(it))
+
+## A save is pressed on the title. Who comes back presses it before their theme is out of the browser's store, and would play in the usual one until the next
+## pause: it is waited for, a moment and no longer (the browser still counts it as the press that may ask for the pointer).
+func _open_farm(n: int, fresh: bool) -> void:
+	if title.holds != 0:
+		return
+	title.holds = n
+	# what a browser only gives to the press itself is asked for now: it forgets the press after some seconds, and on a slow device making the world takes them
+	if title.by_touch:
+		if sideways:
+			_whole_glass()
+	elif not title.by_key and smooth:
+		_asked = true
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var waited := 0.0
+	while wardrobe.comes_soon() and waited < WAITS_FOR_THEME:
+		await get_tree().process_frame
+		waited += minf(get_process_delta_time(), 0.05)
+		if title.holds != n or not titled:
+			if titled and _asked:             # gone back a page meanwhile
+				_rest()
+			return
+	title.holds = 0
+	choose(n, fresh)
+
 ## A save was chosen on the title: to go on with, or to begin in. Beginning in one that is taken puts what was there beside it (Save.put_away), never away.
 func choose(n: int, fresh: bool, by_key := false) -> void:
 	if not titled or n < 1 or n > Save.SLOTS:
 		return
 	slot = n
-	if sideways and title.by_touch:
-		_whole_glass()                    # the finger that chose the save is the one a browser lets ask: the whole glass, lying
+	wardrobe.along(_begin_in)
 	new_game(fresh)
 	_into_the_game(by_key or title.by_key)
 	if fresh:
@@ -272,6 +320,8 @@ func _theme_changed(id: StringName) -> void:
 	if id == wardrobe.worn() and wardrobe.wanted == id and settings.theme != id and _asks_for_theme() == &"":
 		settings.theme = id
 		settings.write()
+	if sheet != null:
+		sheet.shows(Lab.little(wardrobe.entry(wardrobe.worn())))
 	_tell_theme()
 
 ## In a build under test the page says which theme is worn and how one is coming, and a test can ask for one (window.__wear).
@@ -298,11 +348,13 @@ func put_on(dress: RefCounted, still := Callable()) -> bool:
 	next.calm = view.calm
 	next.sideways = view.sideways
 	next.to_glass = view.to_glass
-	for part: Callable in next.parts(rules, view):
+	var parts: Array = next.parts(rules, view)
+	for i in parts.size():
 		Look.wear(dress, false)
-		part.call()
+		(parts[i] as Callable).call()
 		Look.wear(before, false)
 		if still.is_valid():
+			wardrobe.grows(float(i + 1) / parts.size())
 			await get_tree().process_frame
 			if not still.call():
 				next.free()
@@ -310,24 +362,66 @@ func put_on(dress: RefCounted, still := Callable()) -> bool:
 	if smooth and glides:
 		_fade_from(get_viewport().get_texture().get_image())
 	Look.wear(dress)
-	var was := view
-	next.take_over(was)
-	remove_child(was)
-	was.free()
-	view = next
-	add_child(view)
-	move_child(view, 0)
-	view.turn(sideways, over.transform.affine_inverse())
+	next.take_over(view)
+	_put_in_place(next)
 	if titled:
 		view.vista(0.0)
-	sound.dress()
-	music.dress()
-	get_tree().call_group("dressed", "dress")
-	_draw_anew(glass)
 	hud.lit = view.lit()
 	hud.show_tick(rules, paused, touch.visible)
 	map.begin(rules)
 	return true
+
+## The page of the themes, over the settings and instead of them: open or shut. What was on its way to be worn goes on coming when it is shut.
+func show_themes(yes: bool) -> void:
+	if yes == lab.visible or (yes and not paused):
+		return
+	if yes:
+		lab.silent = music.gain <= 0.0
+		lab.open()
+		_opens(lab)
+	else:
+		lab.shut()
+		if touch.visible or (titled and title.by_touch):
+			get_viewport().gui_release_focus()
+		else:
+			sheet.themes.grab_focus()      # who came by the keys is where they were
+	_show_page()
+
+## Some seconds of a theme's music, or no more of them. They may have to be fetched first: whoever has gone on by then hears nothing.
+func _try_music(id: StringName) -> void:
+	music.end_try()
+	if id == &"":
+		return
+	var still := func() -> bool: return lab.hears == id and paused
+	var got: Array = await wardrobe.some_music(id, still)
+	if not still.call():
+		return
+	if got.is_empty():
+		lab.stop_listening()
+		return
+	music.try_out(got[0], got[1], got[2])
+	lab.hears_now = true
+
+## A farm is about to be opened in another theme than the title had: new_game makes its world, in a view that has nothing of the other's.
+func _begin_in(dress: RefCounted) -> void:
+	var next := WorldView.new()
+	next.calm = view.calm
+	next.sideways = view.sideways
+	next.to_glass = view.to_glass
+	Look.wear(dress)
+	_put_in_place(next)
+
+func _put_in_place(next: Node3D) -> void:
+	remove_child(view)
+	view.free()
+	view = next
+	add_child(view)
+	move_child(view, 0)
+	view.turn(sideways, over.transform.affine_inverse())
+	sound.dress()
+	music.dress()
+	get_tree().call_group("dressed", "dress")
+	_draw_anew(glass)
 
 ## Whatever draws itself on the glass draws itself again.
 func _draw_anew(of: Node) -> void:
@@ -513,9 +607,11 @@ func show_now() -> void:
 
 ## What lies over the world: the pause screen, the tree, or nothing.
 func _show_page() -> void:
-	if paused and not sheet.visible:
+	if not paused and lab.visible:
+		lab.shut()
+	if paused and not sheet.visible and not lab.visible:
 		_opens(sheet)
-	sheet.visible = paused
+	sheet.visible = paused and not lab.visible
 	if page == "upgrades" and not paused:
 		if not tree.visible:
 			tree.open()
@@ -529,7 +625,9 @@ func _show_page() -> void:
 	else:
 		map.visible = false
 	hud.visible = not tree.visible and not map.visible and not titled
+	title.modulate.a = 0.0 if paused else 1.0            # its words shone through the settings that lie over it. (Not `visible`, either: it is still what one comes back to)
 	touch.modulate.a = 0.0 if tree.visible else 1.0      # not `visible`: that says whether there are fingers at all
+	_tell_lab.call_deferred()
 
 func _physics_process(_delta: float) -> void:
 	if titled:
@@ -637,7 +735,9 @@ func _notification(what: int) -> void:
 ## Android's Back: out of the tree, then to the pause screen, and only from there out of the game.
 func go_back() -> void:
 	if titled:
-		if paused:
+		if lab.visible:
+			show_themes(false)
+		elif paused:
 			_go_on()                      # out of the settings
 		elif not title.step_back():
 			get_tree().quit()              # nothing to save: no save is being played
@@ -646,6 +746,8 @@ func go_back() -> void:
 			_go_on()
 	elif not paused:
 		set_paused(true)
+	elif lab.visible:
+		show_themes(false)
 	else:
 		save()
 		get_tree().quit()
@@ -658,7 +760,13 @@ func _input(event: InputEvent) -> void:
 		if title.key(event):
 			get_viewport().set_input_as_handled()
 		return                            # the title's own buttons hear the rest: no finger and no key reaches the world
-	if paused:
+	if paused and lab.visible:
+		if event.is_action_pressed("pause"):
+			show_themes(false)            # one page back, on the title as in the game
+			get_viewport().set_input_as_handled()
+		elif lab.walk(event):
+			get_viewport().set_input_as_handled()
+	elif paused:
 		if sheet.take(event) or sheet.walk(event):
 			get_viewport().set_input_as_handled()
 	elif page != "":
@@ -720,7 +828,7 @@ func _tool_of(event: InputEvent) -> String:
 func _opens(page_of: Control) -> void:
 	if not smooth:
 		return
-	if page_of != sheet:                       # (behind the pause page the farm stands, and is still)
+	if page_of != sheet and page_of != lab:    # (behind the pause page the farm stands, and is still)
 		sound.says("page")
 	if not glides:
 		return
@@ -762,9 +870,11 @@ func _go_on() -> void:
 func catch_mouse() -> void:
 	if not smooth:
 		return                            # Studio's hands have no pointer to catch
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _asked:
 		return
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not _asked:                        # (a browser that is asked twice for one press may answer the second time that it knows of none)
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_asked = false
 	_deaf_until = rules.tick + DEAF_AFTER_CATCH
 	_caught = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
@@ -788,5 +898,6 @@ func _rest() -> void:
 	_let_go()
 	touch.let_go()
 	_caught = false
+	_asked = false
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

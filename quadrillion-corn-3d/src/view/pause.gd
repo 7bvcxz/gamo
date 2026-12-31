@@ -7,6 +7,7 @@ signal changed
 signal qa_wanted
 signal again_wanted
 signal title_wanted                         # out of the game, to the title: main.gd saves first
+signal themes_wanted                        # the page of the nine themes (lab.gd, #290)
 
 const AGAIN_AFTER := 3.0                    # seconds that the seedling is held down before the farm begins anew: nobody does that by mistake
 
@@ -17,6 +18,7 @@ var slider: HSlider = null                  # how fast the head turns
 var loud: HSlider = null                    # how loud the sounds are,
 var music_loud: HSlider = null              # and the music, each with its own button to silence it (#276)
 const WALKS := ["ui_up", "ui_down", "ui_left", "ui_right", "ui_focus_next", "ui_focus_prev"]
+var _shade: ColorRect = null
 var _play: Button = null
 var _keys: Dictionary = {}                  # action -> its button
 var _grid: Control = null
@@ -30,16 +32,19 @@ var _music: Button = null
 var _buzz: Button = null                    # a phone shakes at a blow, or it does not
 var _sway: Button = null                    # the picture shakes and dips with what happens, or it keeps still
 var _qa: Button = null                      # only in builds under test: into the QA run and back
+var themes: Button = null                   # how it all looks and sounds: the picture of what is worn, and into the page of the others
+var _draws := Callable()                    # (its button, the place on it): draws the theme that is worn (lab.gd)
+const FOR_FINGERS := 96.0                   # how large a button is on a phone, of 720 units: 48 of its own at the least. A pointer needs less
 
 func build(of: RefCounted) -> void:
 	settings = of
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var shade := ColorRect.new()
-	shade.color = Look.c(&"glass.pause", 0.62)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(shade)
+	add_to_group("dressed")
+	_shade = ColorRect.new()
+	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_shade)
 	var middle := CenterContainer.new()
 	middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -47,9 +52,20 @@ func build(of: RefCounted) -> void:
 	var all := VBoxContainer.new()
 	all.add_theme_constant_override("separation", 20)
 	middle.add_child(all)
+	var top := _line(all)
+	themes = Button.new()
+	themes.flat = true
+	themes.custom_minimum_size = Vector2(200, 112)
+	themes.draw.connect(_draw_themes)
+	themes.pressed.connect(func() -> void: themes_wanted.emit())
+	var other_side := Control.new()         # the button that goes on stays in the middle
+	other_side.custom_minimum_size = themes.custom_minimum_size
+	other_side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(other_side)
 	_play = _button("play", 112)
 	_play.pressed.connect(func() -> void: go_on.emit())
-	all.add_child(_play)
+	top.add_child(_play)
+	top.add_child(themes)
 	var line := _line(all)
 	_speed = _icon("look", 56, line)
 	slider = _slider(line, -1.0, _slide)    # as many times faster to the right as slower to the left
@@ -93,6 +109,11 @@ func build(of: RefCounted) -> void:
 		_grid.add_child(h)
 		for action: String in row:
 			_key_row(action, h)
+	dress()
+
+## Another theme is worn, perhaps while this page is open.
+func dress() -> void:
+	_shade.color = Look.c(&"glass.pause", 0.62)
 	show_now()
 
 func _line(parent: Node) -> HBoxContainer:
@@ -177,6 +198,19 @@ func _process(delta: float) -> void:
 	if _held >= AGAIN_AFTER:
 		_held = -INF                        # once for one press
 		again_wanted.emit()
+
+## What is worn, small, with the palette on it: another look is behind it.
+func _draw_themes() -> void:
+	var at := Rect2(Vector2(5, 5), themes.size - Vector2(10, 10))
+	var rim := Look.c(&"text.main") if themes.has_focus() or themes.is_hovered() else Look.c(&"title.rim")
+	if _draws.is_valid():
+		_draws.call(themes, at)
+	themes.draw_rect(at, rim, false, 5.0)
+	themes.draw_texture_rect(Look.icon("theme"), Rect2(at.end - Vector2(66, 66), Vector2(60, 60)), false)
+
+func shows(draws: Callable) -> void:
+	_draws = draws
+	themes.queue_redraw()
 
 func _draw_held() -> void:
 	if _held > 0.0:
@@ -281,4 +315,9 @@ func over_title(yes: bool) -> void:
 func for_fingers(yes: bool) -> void:
 	_grid.visible = not yes
 	_buzz.visible = yes
+	for b: Button in [_sway, _again, _out, _sound, _music, _buzz]:
+		b.custom_minimum_size = Vector2.ONE * (FOR_FINGERS if yes else 64.0)
+	for s: HSlider in [slider, loud, music_loud]:
+		s.custom_minimum_size.y = FOR_FINGERS if yes else 56.0
+	slider.custom_minimum_size.x = 200.0 if yes else 270.0      # the row still fits on an upright glass, 720 wide
 	_speed.texture = Look.icon(("eye" if yes else "look"))

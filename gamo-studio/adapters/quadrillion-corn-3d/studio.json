@@ -92,6 +92,16 @@
       "consumer": "another theme's picture is made behind the one that is seen, a part in each frame, while the game stands: no tick passes in it, and the rules are told nothing"
     },
     {
+      "where": "src/main.gd:_open_farm",
+      "domain": "presentation-free",
+      "consumer": "a save that is pressed on the title waits three seconds at the most for a theme that is being fetched or opened: no farm is open yet, and no tick passes. Studio's runs enter by enter(), which waits for nothing"
+    },
+    {
+      "where": "src/main.gd:_try_music",
+      "domain": "presentation-free",
+      "consumer": "the few seconds of music that are tried may have to be fetched first; the game stands meanwhile"
+    },
+    {
       "where": "src/main.gd:_fade_from",
       "domain": "presentation-free",
       "consumer": "the picture as it was goes away over the new one in half a second, while the game stands"
@@ -167,6 +177,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/play/lab_frames.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/play/looks.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -193,6 +208,11 @@
     },
     {
       "where": "tests/play/theme_frames.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/play/theme_preview.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
@@ -258,6 +278,11 @@
     },
     {
       "where": "tests/test_keys.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/test_lab.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
@@ -1167,6 +1192,19 @@
       "note": "a build under test tells the page where the title's buttons are, for a test's finger"
     },
     {
+      "where": "src/main.gd:_tell_lab",
+      "class": "environment",
+      "note": "a build under test tells the page where the buttons of the page of themes are, for a test's finger"
+    },
+    {
+      "where": "src/main.gd:_open_farm",
+      "class": "hold",
+      "note": "a save is pressed on the title: a theme that is all but here is waited for, a moment and no longer, and then it is chosen",
+      "hold_reasons": [
+        "paused"
+      ]
+    },
+    {
       "where": "src/main.gd:choose",
       "class": "hold",
       "note": "a save was chosen on the title, to go on with or to begin in: into the game, by the hand that pressed",
@@ -1219,6 +1257,29 @@
       "where": "src/main.gd:put_on",
       "class": "presentation",
       "note": "another theme (#289): a new picture of the same moment is made behind the one that is seen and takes its place; the rules are read and told nothing"
+    },
+    {
+      "where": "src/main.gd:show_themes",
+      "class": "hold",
+      "note": "the page of the nine themes (#290) is opened from the settings, or shut: the game stands all the while",
+      "hold_reasons": [
+        "paused"
+      ]
+    },
+    {
+      "where": "src/main.gd:_try_music",
+      "class": "presentation",
+      "note": "some seconds of the music of a theme that is looked at, or no more of them"
+    },
+    {
+      "where": "src/main.gd:_begin_in",
+      "class": "presentation",
+      "note": "a farm is about to be opened in a theme that came while the title was up: its picture is made in that one"
+    },
+    {
+      "where": "src/main.gd:_put_in_place",
+      "class": "presentation",
+      "note": "the new picture of the world takes the place of the one before, and what sounds and lies on the glass is dressed as it is"
     },
     {
       "where": "src/main.gd:_draw_anew",
@@ -2945,6 +3006,16 @@
       "note": "What is on its way does not come"
     },
     {
+      "where": "src/theme/wardrobe.gd:is_here",
+      "class": "presentation",
+      "note": "Whether all of it is here"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:some_music",
+      "class": "presentation",
+      "note": "Some seconds of a theme's music, for who wants to hear it before they put it on"
+    },
+    {
       "where": "src/theme/wardrobe.gd:busy",
       "class": "presentation",
       "note": "busy"
@@ -2955,9 +3026,29 @@
       "note": "say"
     },
     {
+      "where": "src/theme/wardrobe.gd:grows",
+      "class": "presentation",
+      "note": "main.gd's word, how much of the world is made in it"
+    },
+    {
       "where": "src/theme/wardrobe.gd:_run",
       "class": "presentation",
       "note": "run"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:_came",
+      "class": "presentation",
+      "note": "came"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:comes_soon",
+      "class": "presentation",
+      "note": "Whether what is on its way is fetched or opened just now"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:along",
+      "class": "presentation",
+      "note": "A farm is opened, and its world is made anew in any case"
     },
     {
       "where": "src/theme/wardrobe.gd:_fail",
@@ -2982,7 +3073,7 @@
     {
       "where": "src/theme/wardrobe.gd:_bytes",
       "class": "presentation",
-      "note": "A pack's bytes"
+      "note": "A file of a theme, {file, bytes}"
     },
     {
       "where": "src/view/body.gd:forget",
@@ -3990,6 +4081,176 @@
       "note": "draw"
     },
     {
+      "where": "src/view/lab.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/lab.gd:_make",
+      "class": "presentation",
+      "note": "Its buttons are there while it is open"
+    },
+    {
+      "where": "src/view/lab.gd:_button",
+      "class": "presentation",
+      "note": "button"
+    },
+    {
+      "where": "src/view/lab.gd:open",
+      "class": "presentation",
+      "note": "open"
+    },
+    {
+      "where": "src/view/lab.gd:shut",
+      "class": "presentation",
+      "note": "shut"
+    },
+    {
+      "where": "src/view/lab.gd:picture_of",
+      "class": "presentation",
+      "note": "picture of"
+    },
+    {
+      "where": "src/view/lab.gd:_picture",
+      "class": "presentation",
+      "note": "picture"
+    },
+    {
+      "where": "src/view/lab.gd:finished",
+      "class": "presentation",
+      "note": "A theme that a player can wear"
+    },
+    {
+      "where": "src/view/lab.gd:choose",
+      "class": "presentation",
+      "note": "choose"
+    },
+    {
+      "where": "src/view/lab.gd:_pressed",
+      "class": "presentation",
+      "note": "A finger or a mouse shows it large"
+    },
+    {
+      "where": "src/view/lab.gd:_put_on",
+      "class": "presentation",
+      "note": "put on"
+    },
+    {
+      "where": "src/view/lab.gd:_hear",
+      "class": "presentation",
+      "note": "hear"
+    },
+    {
+      "where": "src/view/lab.gd:stop_listening",
+      "class": "presentation",
+      "note": "stop listening"
+    },
+    {
+      "where": "src/view/lab.gd:dress",
+      "class": "presentation",
+      "note": "dress"
+    },
+    {
+      "where": "src/view/lab.gd:walk",
+      "class": "presentation",
+      "note": "Who has only keys"
+    },
+    {
+      "where": "src/view/lab.gd:settled",
+      "class": "presentation",
+      "note": "Worn, and theirs"
+    },
+    {
+      "where": "src/view/lab.gd:state",
+      "class": "presentation",
+      "note": "state"
+    },
+    {
+      "where": "src/view/lab.gd:busy",
+      "class": "presentation",
+      "note": "busy"
+    },
+    {
+      "where": "src/view/lab.gd:part",
+      "class": "presentation",
+      "note": "How far a theme on its way is"
+    },
+    {
+      "where": "src/view/lab.gd:_place",
+      "class": "presentation",
+      "note": "place"
+    },
+    {
+      "where": "src/view/lab.gd:_process",
+      "class": "presentation",
+      "note": "process"
+    },
+    {
+      "where": "src/view/lab.gd:_draw",
+      "class": "presentation",
+      "note": "draw"
+    },
+    {
+      "where": "src/view/lab.gd:_show",
+      "class": "presentation",
+      "note": "The picture of a theme"
+    },
+    {
+      "where": "src/view/lab.gd:little",
+      "class": "presentation",
+      "note": "Draws a theme small, for the button on the settings that leads here"
+    },
+    {
+      "where": "src/view/lab.gd:sketch",
+      "class": "presentation",
+      "note": "A farm in seven colours"
+    },
+    {
+      "where": "src/view/lab.gd:_draw_card",
+      "class": "presentation",
+      "note": "draw card"
+    },
+    {
+      "where": "src/view/lab.gd:_check",
+      "class": "presentation",
+      "note": "check"
+    },
+    {
+      "where": "src/view/lab.gd:_plate",
+      "class": "presentation",
+      "note": "plate"
+    },
+    {
+      "where": "src/view/lab.gd:_pic",
+      "class": "presentation",
+      "note": "pic"
+    },
+    {
+      "where": "src/view/lab.gd:_draw_on",
+      "class": "presentation",
+      "note": "draw on"
+    },
+    {
+      "where": "src/view/lab.gd:_draw_off",
+      "class": "presentation",
+      "note": "draw off"
+    },
+    {
+      "where": "src/view/lab.gd:_draw_hear",
+      "class": "presentation",
+      "note": "draw hear"
+    },
+    {
+      "where": "src/view/lab.gd:_draw_back",
+      "class": "presentation",
+      "note": "draw back"
+    },
+    {
+      "where": "src/view/lab.gd:where",
+      "class": "presentation",
+      "note": "Where everything is, in parts of the glass, for a test's finger"
+    },
+    {
       "where": "src/view/landmarks.gd:oak",
       "class": "presentation",
       "note": "Each kind is three meshes"
@@ -4200,6 +4461,21 @@
       "note": "free first"
     },
     {
+      "where": "src/view/music.gd:try_out",
+      "class": "presentation",
+      "note": "Some seconds of other music in the place of what sounds, by itself, whatever the volume is"
+    },
+    {
+      "where": "src/view/music.gd:end_try",
+      "class": "presentation",
+      "note": "No more of it"
+    },
+    {
+      "where": "src/view/music.gd:trying",
+      "class": "presentation",
+      "note": "trying"
+    },
+    {
       "where": "src/view/music.gd:_exit_tree",
       "class": "presentation",
       "note": "exit tree"
@@ -4235,6 +4511,11 @@
       "note": "build"
     },
     {
+      "where": "src/view/pause.gd:dress",
+      "class": "presentation",
+      "note": "Another theme is worn, perhaps while this page is open"
+    },
+    {
       "where": "src/view/pause.gd:_line",
       "class": "presentation",
       "note": "line"
@@ -4268,6 +4549,16 @@
       "where": "src/view/pause.gd:_process",
       "class": "presentation",
       "note": "process"
+    },
+    {
+      "where": "src/view/pause.gd:_draw_themes",
+      "class": "presentation",
+      "note": "What is worn, small, with the palette on it"
+    },
+    {
+      "where": "src/view/pause.gd:shows",
+      "class": "presentation",
+      "note": "shows"
     },
     {
       "where": "src/view/pause.gd:_draw_held",

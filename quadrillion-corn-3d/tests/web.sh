@@ -12,7 +12,7 @@ if [ "${REBUILD:-0}" = 1 ] || [ ! -f "$W/index.pck" ]; then
   ln -sfn "${GODOT_TEMPLATES:-$HOME/.local/share/godot/export_templates}" "$SCRATCH/web-home/godot/export_templates"
   XDG_CONFIG_HOME="$(tests/godot_cfg.sh)" XDG_DATA_HOME="$SCRATCH/web-home" timeout 300 godot --headless --path . "$how" Web "$W/index.html" >"$W/export.log" 2>&1      # godot_cfg.sh: an export must not stop the machine's adb server
   if [ ! -f "$W/index.pck" ] || grep -qE 'SCRIPT ERROR|^ERROR' "$W/export.log"; then grep -E 'ERROR' -A2 "$W/export.log" | head; echo "EXPORT FAILED"; exit 1; fi
-  mkdir -p "$W/packs"; cp packs/*.pack "$W/packs/" 2>/dev/null      # as tools/deploy.sh puts them beside the page (#289)
+  mkdir -p "$W/packs"; cp packs/* "$W/packs/" 2>/dev/null      # as tools/deploy.sh puts them beside the page (#289)
   echo "export: pack $(stat -c %s "$W/index.pck") bytes"
 fi
 OUT="${PLAY_OUT:-$SCRATCH/web-$spec}"; mkdir -p "$OUT"

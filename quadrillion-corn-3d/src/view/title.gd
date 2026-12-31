@@ -25,6 +25,7 @@ static var WARM: Color:
 
 var state := "menu"                        # "menu"; "new" and "continue": the three saves; "confirm": a yes is asked for `asked`; "stopped": the page may be closed
 var slots: Array = []                      # what Save.peek says of each of the three, in their order
+var holds := 0                              # this save was chosen and is opened in a moment: main.gd waits for the theme it is to be seen in
 var asked := 0                             # the save that would be begun anew
 var by_touch := false                      # the last button was pressed by a finger: main.gd shows the thumbs' buttons then
 var by_key := false                        # or the last choice was made by a key: no pointer is taken then
@@ -114,6 +115,7 @@ func begin(of_slots: Array) -> void:
 
 func _to(to: String) -> void:
 	state = to
+	holds = 0
 	if to != "confirm":
 		asked = 0
 	place()
@@ -132,6 +134,8 @@ func _menu(word: String) -> void:
 
 ## A save is pressed. To go on: only one that can be read. To begin: an empty one at once, one that is taken after a yes.
 func pick(n: int) -> void:
+	if holds != 0:
+		return
 	if state == "continue" and good(n):
 		slot_wanted.emit(n, false)
 	elif state == "new" and empty(n):
@@ -248,6 +252,8 @@ func _process(delta: float) -> void:
 	_since += delta
 	if state == "menu":
 		(buttons[menu()[0]] as Button).queue_redraw()      # it breathes
+	if holds != 0:
+		cards[holds - 1].queue_redraw()
 
 func _draw_wide(b: Button, word: String) -> void:
 	var first: bool = (state == "menu" and word == menu()[0]) or b == home
@@ -299,6 +305,8 @@ func _draw_card(i: int) -> void:
 	var flat := c.size.x > c.size.y * 1.6
 	var badge := Vector2(46, 46)
 	c.draw_circle(badge, 28, ink)
+	if holds == i + 1:
+		c.draw_arc(badge, 34, _since * 5.0, _since * 5.0 + TAU * 0.3, 24, WARM, 7.0, true)
 	var n := str(i + 1)
 	c.draw_string(_font, badge + Vector2(-_font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x * 0.5, 13), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Look.c(&"title.badge_ink") if is_empty else PALE)
 	if s["is"] != "good":

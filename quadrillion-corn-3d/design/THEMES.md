@@ -25,7 +25,8 @@
 6. 음악: `pack/music/title.ogg`, `rows.ogg`. 이음매 없이 닫히고, 가장 큰 소리를 `peaks`에 적는다.
 7. `python3 -I tools/build_pack.py <id>`가 묶음을 만들고 목록에 크기와 해시를 적는다. 소리나 그림을 바꿀 때마다 다시 부른다. 모르는 이름, 게임이 못 읽는 형식, 한도를 넘는 크기는 거절한다.
 8. 눈으로 본다: `THEME=res://themes/<id>/profile.tres tests/play.sh theme_frames`가 마흔세 자리의 그림을 남긴다. 개발 빌드는 `-- --theme=<id>`나 `?theme=<id>`로 바로 입고 연다.
-9. 다 되면 `state = "whole"`로 바꾼다. 스스로 가져야 하는 63가지 가운데 빠진 것을 `test_theme`이 이름으로 말한다. 그다음 목록의 `ready`를 참으로.
+9. 들어 볼 음악: `python3 -I tools/build_pack.py --hear <id> --from-second 40 [--piece title]`이 그 테마의 음악에서 10초를 잘라 `pack/hear.ogg`로 둔다. 7번을 다시 부르면 묶음 옆에 따로 놓인다.
+10. 다 되면 `state = "whole"`로 바꾼다. 스스로 가져야 하는 63가지 가운데 빠진 것을 `test_theme`이 이름으로 말한다. 그다음 목록의 `ready`를 참으로 하고, `tools/theme_preview.sh <id>`로 카드의 그림을 찍는다. `ready`인데 그림이 없거나 그림이 있는데 `ready`가 아니면 `test_lab`이 실패한다.
 
 ## 확인할 것
 

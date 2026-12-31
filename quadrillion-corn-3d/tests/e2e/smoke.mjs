@@ -5,14 +5,19 @@
 import { open, flush, judge, num } from './lib.mjs';
 const [folder, out] = process.argv.slice(2);
 const { ok, end } = judge();
-const g = await open(folder, { enter: 'none' });
+const g = await open(folder, { enter: 'none', init: `{ const ask = HTMLCanvasElement.prototype.requestPointerLock;
+  HTMLCanvasElement.prototype.requestPointerLock = function (...a) { (window.__asks ??= []).push(!!window.__title); return ask.apply(this, a); };
+  // the page itself gives it back the moment it has it: a question from outside comes late on a busy machine, and the browser grows all the while
+  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { window.__taken = true; document.exitPointerLock(); } }); }` });
 console.log(`started in ${g.started_ms} ms`);
 await g.page.screenshot({ path: `${out}/00_title.png` });
 await g.leave('click');      // the mouse on the title's New Game and on the first save, as a player with a mouse comes in
 let s = await flush(g.page);
-const taken = await g.page.evaluate(() => { const was = document.pointerLockElement !== null; document.exitPointerLock(); return was; });      // and given back at once: see above
+const taken = await g.page.waitForFunction(() => window.__taken === true, null, { timeout: 20000 }).then(() => true, () => false);      // and given back at once: see above
 ok(s && s.tick > 0 && s.harvested === 0, `clicks on the title's New Game and on the first save lead into a new game (tick ${s?.tick})`);
 ok(taken, 'the pointer is taken by the click that chose the save');
+const asks = await g.page.evaluate(() => window.__asks);
+ok(asks?.length === 1 && asks[0] === true, `and it is asked for once, before the farm is made: a browser forgets a click after five seconds, and a slow machine makes a farm for longer (${JSON.stringify(asks)})`);
 ok(Math.abs(num(s.pitch)) < 0.03 && Math.abs(num(s.yaw)) < 0.03, `taking the pointer does not turn the head (pitch ${num(s.pitch).toFixed(3)}, yaw ${num(s.yaw).toFixed(3)})`);
 // that a mouse's motion turns the head and that its button strikes is played where a pointer can be held: tests/play.sh first_sale and feel, on Linux
 await g.page.waitForTimeout(600);

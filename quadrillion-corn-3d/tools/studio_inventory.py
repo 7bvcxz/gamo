@@ -58,6 +58,12 @@ MAIN = {
     '_fade_from': ('presentation', 'the picture as it was lies over the new one for a moment and goes'),
     '_theme_changed': ('io', "a theme that is worn becomes the player's setting: into their file, never into a save"),
     '_tell_theme': ('environment', 'a build under test tells the page which theme is worn and how one is coming'),
+    '_tell_lab': ('environment', "a build under test tells the page where the buttons of the page of themes are, for a test's finger"),
+    '_open_farm': ('hold', "a save is pressed on the title: a theme that is all but here is waited for, a moment and no longer, and then it is chosen"),
+    'show_themes': ('hold', 'the page of the nine themes (#290) is opened from the settings, or shut: the game stands all the while'),
+    '_try_music': ('presentation', 'some seconds of the music of a theme that is looked at, or no more of them'),
+    '_begin_in': ('presentation', 'a farm is about to be opened in a theme that came while the title was up: its picture is made in that one'),
+    '_put_in_place': ('presentation', 'the new picture of the world takes the place of the one before, and what sounds and lies on the glass is dressed as it is'),
     '_asks_for_theme': ('environment', 'whether the command or the address of a build under test asks for a theme'),
 }
 out, unknown = [], []

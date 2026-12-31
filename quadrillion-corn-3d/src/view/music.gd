@@ -22,6 +22,13 @@ var _players := {}
 var _peaks := {}
 var _leaving := []                              # of the theme that was worn before: [its player, how far it is in, its peak], until it is silent
 var _far := 1.0                                 # follows `soft`
+const TRY := 10.0                               # seconds of another theme's music, for who wants to hear it first (#290)
+const TRY_CROSS := 0.6                          # and from what sounds to it, and back
+signal tried                                    # it is over by itself
+var try_left := 0.0                             # seconds that are still to come
+var _try: AudioStreamPlayer = null
+var _try_in := 0.0                              # how far it is in: what sounds otherwise is out as far
+var _try_peak := 0.0
 
 func build() -> void:
 	for id: String in PIECES:
@@ -60,7 +67,36 @@ func _free_first() -> void:
 	p.stop()
 	p.queue_free()
 
+## Some seconds of other music in the place of what sounds, by itself, whatever the volume is: nothing where the player has silenced it.
+func try_out(stream: AudioStream, at: float, peak_of: float) -> void:
+	end_try(true)
+	if gain <= 0.0:
+		return
+	_try = AudioStreamPlayer.new()
+	_try.stream = stream
+	_try.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+	_try.volume_db = -80.0
+	add_child(_try)
+	_try_peak = peak_of
+	try_left = TRY
+	if not mute_machine:
+		_try.play(at)
+
+## No more of it: softly, or at once.
+func end_try(at_once := false) -> void:
+	try_left = 0.0
+	if at_once and _try != null:
+		_try.stop()
+		_try.queue_free()
+		_try = null
+		_try_in = 0.0
+
+func trying() -> bool:
+	return try_left > 0.0
+
 func _exit_tree() -> void:
+	if _try != null:
+		_try.stop()
 	for id: String in _players:
 		_players[id].stop()                      # what still plays when the game ends is never given back
 	for l: Array in _leaving:
@@ -76,11 +112,22 @@ func hush(yes: bool) -> void:
 			_players[id].stream_paused = yes
 	for l: Array in _leaving:
 		l[0].stream_paused = yes
+	if _try != null:
+		_try.stream_paused = yes
 
 func _process(delta: float) -> void:
 	if hushed:
 		return
 	_far = move_toward(_far, SOFT if soft else 1.0, delta / 0.5)
+	if _try != null:
+		var went_on := try_left > 0.0
+		try_left = maxf(0.0, try_left - delta) if gain > 0.0 else 0.0
+		_try_in = move_toward(_try_in, 1.0 if try_left > TRY_CROSS else 0.0, delta / TRY_CROSS)
+		_try.volume_db = linear_to_db(maxf(0.0001, sin(_try_in * PI * 0.5) * gain))
+		if try_left == 0.0 and _try_in == 0.0:
+			end_try(true)
+		if went_on and try_left == 0.0:
+			tried.emit()
 	for l: Array in _leaving:
 		l[1] = move_toward(l[1], 0.0, delta / CROSS)
 		l[0].volume_db = linear_to_db(maxf(0.0001, _level(l[1])))
@@ -102,7 +149,7 @@ func level(id: String) -> float:
 	return _level(share[id])
 
 func _level(part: float) -> float:
-	return sin(part * PI * 0.5) * gain * _far
+	return sin(part * PI * 0.5) * gain * _far * cos(_try_in * PI * 0.5)
 
 ## What the music may reach together with nothing else, of full scale: the sounds leave it that room (sound.gd).
 func peak() -> float:
@@ -111,4 +158,4 @@ func peak() -> float:
 		sum += level(id) * float(_peaks[id])
 	for l: Array in _leaving:
 		sum += _level(l[1]) * float(l[2])
-	return sum
+	return sum + sin(_try_in * PI * 0.5) * gain * _try_peak

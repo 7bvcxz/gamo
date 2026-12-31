@@ -1,15 +1,15 @@
 {
- "note": "Step 56 (#289): the themes of the game, in the order in which they are shown. `ready` is whether a player can wear it: one that is not finished is shown as such and cannot be asked for. `pack` is written by tools/build_pack.py: the file with its music, sounds and pictures, fetched when it is first asked for.",
+ "note": "Step 56 (#289): the themes of the game, in the order in which they are shown. `ready` is whether a player can wear it: one that is not finished is shown as such and cannot be asked for. `sketch`: seven colours of a drawing that stands for one that is not made yet (sky above and below, hills, ground, corn, what shines, the house; src/view/lab.gd); a finished one has a picture out of the game, assets/themes/<id>.webp (tests/play/theme_preview.gd). `hear`: some seconds of its music, to try first (tools/build_pack.py --hear). `pack` is written by tools/build_pack.py: the file with its music, sounds and pictures, fetched when it is first asked for.",
  "format": 1,
  "themes": [
-  {"id": "golden_harvest", "name": "Golden Harvest", "ready": true, "profile": "res://themes/golden_harvest/profile.tres"},
-  {"id": "midnight_harvest", "name": "Midnight Harvest", "ready": false, "profile": "res://themes/midnight_harvest/profile.tres", "pack": {"file": "midnight_harvest-1b173455.pack", "bytes": 3224918, "sha256": "1b1734552524ee41a2f52d3353584122a450fc2dbe9423085d02cb779273a457"}},
-  {"id": "neon_corn", "name": "Neon Corn", "ready": false, "profile": "res://themes/neon_corn/profile.tres"},
-  {"id": "corn_laboratory", "name": "Corn Laboratory", "ready": false, "profile": "res://themes/corn_laboratory/profile.tres"},
-  {"id": "corn_odyssey", "name": "Corn Odyssey", "ready": false, "profile": "res://themes/corn_odyssey/profile.tres"},
-  {"id": "corn_sketchbook", "name": "Corn Sketchbook", "ready": false, "profile": "res://themes/corn_sketchbook/profile.tres"},
-  {"id": "pure_corn", "name": "Pure Corn", "ready": false, "profile": "res://themes/pure_corn/profile.tres"},
-  {"id": "monochrome", "name": "Monochrome", "ready": false, "profile": "res://themes/monochrome/profile.tres"},
-  {"id": "tiny_clay_farm", "name": "Tiny Clay Farm", "ready": false, "profile": "res://themes/tiny_clay_farm/profile.tres"}
+  {"id": "golden_harvest", "name": "Golden Harvest", "ready": true, "profile": "res://themes/golden_harvest/profile.tres", "hear": {"piece": "rows", "at": 24.0}},
+  {"id": "midnight_harvest", "name": "Midnight Harvest", "ready": false, "profile": "res://themes/midnight_harvest/profile.tres", "pack": {"file": "midnight_harvest-1b173455.pack", "bytes": 3224918, "sha256": "1b1734552524ee41a2f52d3353584122a450fc2dbe9423085d02cb779273a457"}, "hear": {"file": "midnight_harvest-f282f911.hear", "bytes": 84685, "sha256": "f282f91140c3b68dcd0ee937d1a42e72cffc22b9e40abc6f6a81bc8691b7fa61", "peak": 0.251}, "sketch": ["0a0f12", "1d2a22", "141d17", "241d16", "4f6b3a", "e0a030", "3a2c20"]},
+  {"id": "neon_corn", "name": "Neon Corn", "ready": false, "profile": "res://themes/neon_corn/profile.tres", "sketch": ["0b0820", "3a1050", "161040", "120c28", "18d8c8", "ff3fb4", "2b2560"]},
+  {"id": "corn_laboratory", "name": "Corn Laboratory", "ready": false, "profile": "res://themes/corn_laboratory/profile.tres", "sketch": ["dfeaf0", "ffffff", "c4d2da", "eef2f4", "7fb06a", "ffb03a", "ffffff"]},
+  {"id": "corn_odyssey", "name": "Corn Odyssey", "ready": false, "profile": "res://themes/corn_odyssey/profile.tres", "sketch": ["3aa0ff", "ffd890", "5fbf4a", "c8843a", "38a030", "ffd020", "e04a3a"]},
+  {"id": "corn_sketchbook", "name": "Corn Sketchbook", "ready": false, "profile": "res://themes/corn_sketchbook/profile.tres", "sketch": ["f6f0e0", "faf6ea", "d8dcc8", "e8dcc0", "6f8f5a", "e8b84a", "c89878"]},
+  {"id": "pure_corn", "name": "Pure Corn", "ready": false, "profile": "res://themes/pure_corn/profile.tres", "sketch": ["e4f4ee", "f8fbf8", "c2e2d4", "f0ece2", "8fcfb0", "e8c060", "fbfaf6"]},
+  {"id": "monochrome", "name": "Monochrome", "ready": false, "profile": "res://themes/monochrome/profile.tres", "sketch": ["f4f4f4", "d0d0d0", "8c8c8c", "5a5a5a", "1c1c1c", "ffffff", "2e2e2e"]},
+  {"id": "tiny_clay_farm", "name": "Tiny Clay Farm", "ready": false, "profile": "res://themes/tiny_clay_farm/profile.tres", "sketch": ["cfe6f2", "fbe6d8", "b8d8a8", "d8a888", "86b87a", "f6cc6a", "e89a90"]}
  ]
 }

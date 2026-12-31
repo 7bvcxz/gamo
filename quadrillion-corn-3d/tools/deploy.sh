@@ -14,9 +14,10 @@ python3 -I - "$GAME" "$OUT/packs" <<'P'
 import json, os, shutil, sys
 game, out = sys.argv[1:]
 for row in json.load(open(os.path.join(game, "data", "themes.json"), encoding="utf-8"))["themes"]:
-    file = (row.get("pack") or {}).get("file")
-    if row.get("ready") and file:
-        shutil.copyfile(os.path.join(game, "packs", file), os.path.join(out, file)); print("pack", file, os.path.getsize(os.path.join(out, file)))
+    for what in ("pack", "hear"):      # all of it, and the few seconds of its music that can be heard first (#290)
+        file = (row.get(what) or {}).get("file")
+        if row.get("ready") and file:
+            shutil.copyfile(os.path.join(game, "packs", file), os.path.join(out, file)); print(what, file, os.path.getsize(os.path.join(out, file)))
 P
 rmdir "$OUT/packs" 2>/dev/null || true      # (while there is none)
 for folder in design evidence tests tools packs; do

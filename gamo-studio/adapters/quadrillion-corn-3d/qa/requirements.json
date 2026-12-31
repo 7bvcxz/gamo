@@ -400,6 +400,12 @@
    "risk": "high",
    "text": "How the farm looks and sounds is a theme, and nothing of what it does is. The same inputs give the same farm to the letter in every theme, also when it is changed on the way. A theme is worn whole or not at all: a file that is missing, hurt, too late or called off leaves the one that is worn. It is changed while the game stands, never while it goes on, and what is in the air, on the ground, in a robot's hands and in the player's stays where it is. The player's theme is a setting beside the three saves; an unknown one is the usual one. Nothing of a theme that was not asked for is fetched.",
    "source": "#289; tests/test_theme.gd; tests/play/theme_frames.gd; tests/e2e/themes.mjs"
+  },
+  {
+   "id": "REQ-THEME-LAB",
+   "risk": "medium",
+   "text": "Nine themes are shown on one page, from the settings of the title and of a paused game, with a mouse, keys or fingers. Each says what it is: worn, can be put on, on its way and how far, did not come, not made yet. Looking at one puts nothing on, fetches nothing and plays nothing; one that is not made yet has no button that would do anything. One is put on by a button of its own, can be called off while it comes, and the usual one can be taken back at any time. Some seconds of music sound only when they are asked for, in the place of the music and never over it, and never where the player has silenced it. No press on the page reaches the farm or the title behind it, and nothing but the player's setting is written.",
+   "source": "#290; tests/test_lab.gd; tests/play/lab_frames.gd; tests/e2e/lab.mjs"
   }
  ]
 }

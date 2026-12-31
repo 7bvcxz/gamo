@@ -6,15 +6,19 @@
   python3 quadrillion-corn-3d/tools/build_pack.py --from DIR --id rough --version 0.1.0 --out FILE      a pack for a test, and nothing else is touched
   python3 quadrillion-corn-3d/tools/build_pack.py --icons              data/icon_lines.json from assets/icons/*.svg: an export keeps only the finished pictures of them,
                                                                        and a theme that has other colours draws them anew from their lines (src/theme/dress.gd)
+  python3 quadrillion-corn-3d/tools/build_pack.py --hear neon_corn --from-second 40 [--piece title]      ten seconds of its music into themes/neon_corn/pack/hear.ogg, for the page of
+                                                                       themes (#290); building the pack puts them beside it as a small file of their own, packs/neon_corn-<8>.hear
 The same folder gives the same file: no time and no name of a machine is in it. A thing that no slot is for (data/theme_slots.json), a sound louder than the
 game's own (half of full scale) or not of 16 bits, a pack larger than BUDGET: refused.
 """
-import argparse, array, glob, hashlib, io, json, os, re, struct, sys, wave, zlib
+import argparse, array, glob, hashlib, io, json, os, re, struct, subprocess, sys, wave, zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 KINDS = {"music": ["ogg"], "sounds": ["wav"], "pictures": ["png", "webp"], "icons": ["svg", "png"], "fonts": ["ttf"]}
 BUDGET = 5 * 1024 * 1024      # [draft] of one pack
 PEAK = 0.5                    # sound.gd
+HEAR = 10.5                   # seconds: music.gd plays TRY of them
+HEAR_MOST = 160 * 1024
 
 def things(folder):
     slots = json.load(open(os.path.join(ROOT, "data", "theme_slots.json"), encoding="utf-8"))["files"]
@@ -60,6 +64,26 @@ def say_in_profile(text, slots):
     if re.search(r"^from_pack = .*$", text, re.M): return re.sub(r"^from_pack = .*$", lambda m: line, text, flags=re.M)
     return text.rstrip("\n") + "\n" + line + "\n"
 
+def hear_file(id_): return os.path.join(ROOT, "themes", id_, "pack", "hear.ogg")
+
+def cut_hear(id_, at, piece):
+    """Ten seconds of the theme's own music. Needs ffmpeg."""
+    src = os.path.join(ROOT, "themes", id_, "pack", "music", piece + ".ogg")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-af", "atrim=start=%g:duration=%g,asetpts=PTS-STARTPTS,afade=t=in:d=0.05,afade=t=out:st=%g:d=0.5" % (at, HEAR, HEAR - 0.5), "-map_metadata", "-1", "-vn", "-c:a", "libvorbis", "-q:a", "2",
+                    "-fflags", "+bitexact", "-flags:a", "+bitexact", hear_file(id_)], check=True)
+    print("%s: %d bytes" % (os.path.relpath(hear_file(id_), ROOT), os.path.getsize(hear_file(id_))))
+
+def hear_entry(id_, peak=None):
+    """What the catalogue says of it, or None where a theme has none. Its peak is measured with ffmpeg when the pack is built, and only believed in a check."""
+    if not os.path.exists(hear_file(id_)): return None
+    data = open(hear_file(id_), "rb").read()
+    if len(data) > HEAR_MOST: sys.exit("%s: %d bytes, and it may have %d" % (hear_file(id_), len(data), HEAR_MOST))
+    if peak is None:
+        raw = array.array("h", subprocess.run(["ffmpeg", "-v", "error", "-i", hear_file(id_), "-f", "s16le", "-"], check=True, stdout=subprocess.PIPE).stdout)
+        peak = round(max(max(raw), -min(raw)) / 32768, 3)
+    sha = hashlib.sha256(data).hexdigest()
+    return {"file": "%s-%s.hear" % (id_, sha[:8]), "bytes": len(data), "sha256": sha, "peak": peak}
+
 def icon_lines():
     lines = {os.path.splitext(os.path.basename(p))[0]: open(p, encoding="utf-8").read().strip() for p in sorted(glob.glob(os.path.join(ROOT, "assets", "icons", "*.svg")))}
     return json.dumps(lines, ensure_ascii=False, indent=1) + "\n"
@@ -67,7 +91,9 @@ def icon_lines():
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("id_", nargs="?"); a.add_argument("--check", action="store_true"); a.add_argument("--icons", action="store_true"); a.add_argument("--from", dest="src"); a.add_argument("--id"); a.add_argument("--version", default="0.1.0"); a.add_argument("--out")
+    a.add_argument("--hear"); a.add_argument("--from-second", type=float, default=0.0); a.add_argument("--piece", default="rows")
     o = a.parse_args()
+    if o.hear: return cut_hear(o.hear, o.from_second, o.piece)
     if o.src:
         data, slots = pack(o.src, o.id, o.version)
         open(o.out, "wb").write(data)
@@ -89,10 +115,15 @@ def main():
             data, slots = of_theme(t["id"])
             same = os.path.exists(path) and open(path, "rb").read() == data and hashlib.sha256(data).hexdigest() == t["pack"]["sha256"] and len(data) == t["pack"]["bytes"]
             same = same and say_in_profile(profile(t["id"])[1], slots) == profile(t["id"])[1]
-            print("%s %-18s %7.2f MB, %d things" % ("ok  " if same else "FAIL", t["id"], len(data) / 1048576, len(slots)))
+            hear = hear_entry(t["id"], t.get("hear", {}).get("peak", 0.0))
+            if hear:
+                named.add(hear["file"])
+                beside = os.path.join(ROOT, "packs", hear["file"])
+                same = same and hear == t.get("hear") and os.path.exists(beside) and open(beside, "rb").read() == open(hear_file(t["id"]), "rb").read()
+            print("%s %-18s %7.2f MB, %d things%s" % ("ok  " if same else "FAIL", t["id"], len(data) / 1048576, len(slots), ", %d KB to hear first" % (hear["bytes"] // 1024) if hear else ""))
             bad += 0 if same else 1
         if open(os.path.join(ROOT, "data", "icon_lines.json"), encoding="utf-8").read() != icon_lines(): print("FAIL data/icon_lines.json is not what assets/icons has: --icons"); bad += 1
-        for path in glob.glob(os.path.join(ROOT, "packs", "*.pack")):
+        for path in glob.glob(os.path.join(ROOT, "packs", "*.*")):
             if os.path.basename(path) not in named: print("FAIL %s belongs to no theme" % os.path.basename(path)); bad += 1
         print("packs %s" % ("OK" if bad == 0 else "FAILED"))
         sys.exit(1 if bad else 0)
@@ -104,10 +135,16 @@ def main():
     for old in glob.glob(os.path.join(ROOT, "packs", o.id_ + "-*.pack")):
         if os.path.basename(old) != name: os.remove(old)
     open(os.path.join(ROOT, "packs", name), "wb").write(data)
+    hear = hear_entry(o.id_)
+    for old in glob.glob(os.path.join(ROOT, "packs", o.id_ + "-*.hear")):
+        if not hear or os.path.basename(old) != hear["file"]: os.remove(old)
+    if hear: open(os.path.join(ROOT, "packs", hear["file"]), "wb").write(open(hear_file(o.id_), "rb").read())
     line = re.search(r'^  \{"id": "%s".*$' % re.escape(o.id_), text, re.M)
     if not line: sys.exit("data/themes.json has no %s" % o.id_)
     entry = json.loads(line.group(0).strip().rstrip(","))
     entry["pack"] = {"file": name, "bytes": len(data), "sha256": sha}
+    entry.pop("hear", None)
+    if hear: entry["hear"] = hear
     open(book, "w", encoding="utf-8").write(text.replace(line.group(0), "  " + json.dumps(entry, ensure_ascii=False) + ("," if line.group(0).endswith(",") else "")))
     path, was = profile(o.id_)
     open(path, "w", encoding="utf-8").write(say_in_profile(was, slots))

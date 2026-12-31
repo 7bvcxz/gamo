@@ -69,34 +69,36 @@ func _since(kind: String, id: String) -> int:
 func _draw() -> void:
 	if _rules == null:
 		return
-	var n := 0
+	# plates, pictures, locks and letters, each for all of the slots: drawn slot by slot the renderer changed over four times for each (#290)
+	var at := {}
 	for id: String in slots:
-		var box := Rect2((slots[id] as Control).position, Vector2(_side, _side))
+		at[id] = Rect2((slots[id] as Control).position, Vector2(_side, _side))
 		var active: bool = _rules.held == id
 		var mine: bool = _rules.owns(id)
-		var up := 1.0 + 0.18 * maxf(0.0, 1.0 - _since("held", id) / 14.0) + 0.35 * maxf(0.0, 1.0 - _since("got", id) / 40.0)
 		draw_style_box(Look.plate(&"slot_held" if active else &"slot", Look.c(&"glass.slot", 0.78) if mine or active else Look.c(&"glass.slot_off", 0.45), 12, 4 if active else 2,
-			Look.c(&"gold.main") if active else (Look.c(&"good.slot", 0.9) if mine else Look.c(&"line.white", 0.18))), box)
+			Look.c(&"gold.main") if active else (Look.c(&"good.slot", 0.9) if mine else Look.c(&"line.white", 0.18))), at[id])
+	for id: String in slots:
+		var up := 1.0 + 0.18 * maxf(0.0, 1.0 - _since("held", id) / 14.0) + 0.35 * maxf(0.0, 1.0 - _since("got", id) / 40.0)
 		var side := _side * 0.70 * up
-		var place_of := Rect2(box.get_center() - Vector2.ONE * side * 0.5, Vector2.ONE * side)
-		var may: bool = _rules.usable(id)
-		draw_texture_rect(_icons[id], place_of, false, Color.WHITE if may else Look.c(&"glass.shade", 0.55))
-		if not may:
-			var small := _side * 0.36
-			draw_texture_rect(_lock, Rect2(box.end - Vector2.ONE * (small + 4.0), Vector2.ONE * small), false)
-		elif not mine:                                 # it can be held only because this is a QA run
-			draw_circle(box.end - Vector2(12, 12), 7.0, Look.c(&"warn.main"))
-		if not _fingers and n < keys.size():
-			draw_string_outline(_font, box.position + Vector2(6, 18), keys[n], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Look.c(&"edge.slot", 0.9))
-			draw_string(_font, box.position + Vector2(6, 18), keys[n], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Look.c(&"text.main"))
-		n += 1
+		draw_texture_rect(_icons[id], Rect2((at[id] as Rect2).get_center() - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, Color.WHITE if _rules.usable(id) else Look.c(&"glass.shade", 0.55))
+	for id: String in slots:
+		var small := _side * 0.36
+		if not _rules.usable(id):
+			draw_texture_rect(_lock, Rect2((at[id] as Rect2).end - Vector2.ONE * (small + 4.0), Vector2.ONE * small), false)
+		elif not _rules.owns(id):                      # it can be held only because this is a QA run
+			draw_circle((at[id] as Rect2).end - Vector2(12, 12), 7.0, Look.c(&"warn.main"))
+	if not _fingers:
+		for i in mini(slots.size(), keys.size()):
+			draw_string_outline(_font, (at.values()[i] as Rect2).position + Vector2(6, 18), keys[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Look.c(&"edge.slot", 0.9))
+		for i in mini(slots.size(), keys.size()):
+			draw_string(_font, (at.values()[i] as Rect2).position + Vector2(6, 18), keys[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Look.c(&"text.main"))
 	if _rules.held == "gun":                          # the shots until the next pause, over the slots: those there is a corn for are bright
 		var full: int = _rules.value("gun.shots")
 		var loads: bool = _rules.ready_at - _rules.tick > _rules.value("gun.cooldown_ticks")
 		var there: float = _can_fire(_rules) if not loads else floorf(_can_fire(_rules) * (1.0 - float(_rules.ready_at - _rules.tick) / _rules.value("gun.load_ticks")))
 		for i in full:
-			var at := Vector2(size.x * 0.5 + (i - (full - 1) * 0.5) * 30.0 - 13.0, -40.0)
-			draw_texture_rect(_pop, Rect2(at, Vector2(26, 26)), false, Color.WHITE if i < there else Look.c(&"glass.shade", 0.35))
+			var shot := Vector2(size.x * 0.5 + (i - (full - 1) * 0.5) * 30.0 - 13.0, -40.0)
+			draw_texture_rect(_pop, Rect2(shot, Vector2(26, 26)), false, Color.WHITE if i < there else Look.c(&"glass.shade", 0.35))
 	elif _rules.held == "rocket" and _rules.tick < _rules.ready_at:      # and how far the next rocket is
 		var part: float = 1.0 - float(_rules.ready_at - _rules.tick) / _rules.value("rocket.cooldown_ticks")
 		draw_rect(Rect2(size.x * 0.5 - 90, -26, 180, 10), Look.c(&"glass.shade", 0.4))

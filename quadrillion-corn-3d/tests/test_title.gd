@@ -484,7 +484,7 @@ func settings_and_back() -> void:
 	for i in 60:
 		found[root.gui_get_focus_owner()] = true
 		await tapped(KEY_TAB)
-	var all: Array = [sheet._play, sheet.slider, sheet._again, sheet._out, sheet._sound, sheet.loud, sheet._music, sheet.music_loud, sheet._sway, sheet._swap] + sheet._keys.values()
+	var all: Array = [sheet._play, sheet.themes, sheet.slider, sheet._again, sheet._out, sheet._sound, sheet.loud, sheet._music, sheet.music_loud, sheet._sway, sheet._swap] + sheet._keys.values()
 	if sheet._qa.visible:                      # only in a build under test, as this is
 		all.append(sheet._qa)
 	ok(all.all(func(c: Control) -> bool: return found.has(c)) and found.size() == all.size(), "Tab leads to all %d things of the page and to nothing behind it (%d)" % [all.size(), found.size()])

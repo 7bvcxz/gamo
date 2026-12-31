@@ -52,7 +52,7 @@ func names() -> void:
 	var models := RegEx.create_from_string("Look\\.(?:model|shape)\\(&\"(\\w+)\"")
 	var loose := []
 	var plain := RegEx.create_from_string("Color\\((\"[0-9a-f]{6}\"|[0-9.]+, [0-9.]+, [0-9.]+)")
-	const GLASS := ["hud", "hotbar", "keys", "guide", "upgrades", "upgrade_card", "map", "pause", "title", "touch", "bonuses", "sums", "sky", "water", "fuse"]
+	const GLASS := ["hud", "hotbar", "keys", "guide", "upgrades", "upgrade_card", "map", "pause", "lab", "title", "touch", "bonuses", "sums", "sky", "water", "fuse"]
 	for path: String in scripts():
 		var text := FileAccess.get_file_as_string(path)
 		for m in paints.search_all(text):
@@ -139,6 +139,16 @@ func packs() -> void:
 	other[0] = 0
 	for bad: Array in [[cut, "one that is cut off"], [hurt, "one with a byte that is another"], [other, "something that is no pack"], [PackedByteArray(), "nothing"], [bytes.slice(0, 40), "the first forty bytes"]]:
 		ok(Pack.of(bad[0], is_to_be).wrong != "", "%s is refused: %s" % [bad[1], Pack.of(bad[0], is_to_be).wrong])
+	# what no tool of ours makes, with the right sum of itself
+	var open_too_far: PackedByteArray = altered(bytes, func(list: Dictionary) -> void: list["files"][0]["open"] = Pack.MOST_OPEN + 1)
+	ok(Pack.of(open_too_far, {}).wrong.contains("larger"), "one that would be larger unpacked than a theme may be: %s" % Pack.of(open_too_far, {}).wrong)
+	for odd: Variant in [null, [], "7", {}]:
+		ok(Pack.of(altered(bytes, func(list: Dictionary) -> void: list["files"][1]["at"] = odd), {}).wrong != "", "%s for a number is refused" % [odd])
+	var wav := FileAccess.get_file_as_bytes("res://assets/sounds/pop_1.wav")
+	var large := Image.create_empty(Pack.LARGEST + 1, 2, false, Image.FORMAT_RGB8).save_png_to_buffer()
+	for f: Array in [["wav", wav.slice(0, 44), "the head of a sound"], ["wav", wav.slice(0, wav.size() / 2), "half a sound"], ["ttf", wav, "a font that is a sound"], ["png", large, "a picture no phone can hold"]]:
+		ok(Pack._made({"slot": "pictures/grain" if f[0] == "png" else "x/y", "kind": f[0]}, f[1]) == null, "%s cannot be opened" % f[2])
+	ok(Pack._made({"slot": "sounds/tap", "kind": "wav"}, wav) != null and Pack._made({"slot": "fonts/text", "kind": "ttf"}, FileAccess.get_file_as_bytes("res://assets/fonts/NotoSansKR-subset.ttf")) != null, "a whole one can")
 	# the same without the catalogue's word for it: the list inside is not believed either
 	var loose: RefCounted = Pack.of(cut, {})
 	ok(loose.wrong != "", "also when nobody says what it is to be: %s" % loose.wrong)
@@ -149,6 +159,16 @@ func packs() -> void:
 			seen = loose.wrong
 	ok(seen.contains("damaged"), "and the thing the wrong byte is in: %s" % seen)
 	ok(Pack.of(bytes, {"id": "grey"}).wrong != "" and Pack.of(bytes, {"id": "packed", "version": "0.2.0"}).wrong != "", "the pack of another theme or of another version is not taken for it")
+
+## The pack with something else in its list.
+func altered(bytes: PackedByteArray, how: Callable) -> PackedByteArray:
+	var long := bytes.decode_u32(4)
+	var list: Dictionary = JSON.parse_string(bytes.slice(8, 8 + long).get_string_from_utf8())
+	how.call(list)
+	var head := JSON.stringify(list).to_utf8_buffer()
+	var out := bytes.slice(0, 8)
+	out.encode_u32(4, head.size())
+	return out + head + bytes.slice(8 + long)
 
 ## The tap of the test's pack is the usual theme's first pop: its samples, as they are in the file.
 func as_packed(s: AudioStreamWAV) -> bool:
@@ -247,13 +267,18 @@ func on_and_off() -> void:
 	ok(main.view != first and not is_instance_valid(first) and main.view.get_index() == 0, "all of the old picture is gone, and the new one is in its place")
 	ok(letters() == before and r.tick == tick and main.paused, "nothing in the farm is another: not a tick, not a cent, and the game is paused as it was")
 	var c: Color = Look.c(&"gold.main")
+	ok(main.sheet._shade.color == Look.c(&"glass.pause", 0.62) and is_equal_approx(main.sheet._shade.color.r, main.sheet._shade.color.b), "and so is the page that is open while it changes")
 	ok(is_equal_approx(c.r, c.g) and main.hud.cash.get_theme_color("font_color") == Look.c(&"gold.money"), "what is written on the glass is in its colours")
 	ok(main.hud.corn_icon.texture == usual_corn and (usual_corn as AtlasTexture).atlas != usual_atlas, "and the picture on it is the same thing with another drawing in it")
+	var walls: String = var_to_str(r.solids)
+	var stands: String = var_to_str(main.view._stands.keys().map(func(id: String) -> Vector3: return main.view._stands[id]["at"]))
+	r.news = []
 	main.wardrobe.wear(&"rough")
 	await until(idle)
+	ok(r.news.is_empty(), "nobody is told anything of it: %s" % [r.news])
 	var house: Mesh = main.view._homes[0].mesh
 	ok(worn() == &"rough" and main.view.get_children().any(func(n: Node) -> bool: return n is MeshInstance3D and n.mesh != null and n.mesh.get_surface_count() > 0 and n.mesh.surface_get_material(0) is ShaderMaterial and (n.mesh.surface_get_material(0) as ShaderMaterial).shader.code.contains("#define INK")), "another over that one: its shaders draw otherwise")
-	ok(main.view._stands["gun"]["at"] == main.view._stands["gun"]["at"] and r.solids.size() == main.rules.solids.size() and letters() == before, "its shapes are others and the rules' walls the same")
+	ok(var_to_str(r.solids) == walls and walls.length() > 1000 and var_to_str(main.view._stands.keys().map(func(id: String) -> Vector3: return main.view._stands[id]["at"])) == stands and letters() == before, "its shapes are others and the rules' walls the same")
 	main.wardrobe.wear(&"packed")
 	await until(idle)
 	ok(worn() == &"packed" and as_packed(main.sound._files["tap"]), "one with a pack: a tap is heard by its own sound")
@@ -335,6 +360,17 @@ func called_off() -> void:
 	await ticks(20)
 	ok(worn() == &"golden_harvest" and main.wardrobe.states[&"grey"]["is"] == "waiting", "the game goes on before it is whole: nobody sees half of it, and it waits")
 	main.set_paused(true)
+	main.wardrobe.wear(&"golden_harvest")
+	main.wardrobe._kept = []
+	main.wardrobe.wear(&"packed")
+	await until(func() -> bool: return main.wardrobe.states[&"packed"]["is"] == "making", 60)
+	var opened: RefCounted = main.wardrobe._whole
+	main._go_on()
+	await ticks(10)
+	ok(main.wardrobe._whole == opened and opened != null and main.wardrobe.states[&"packed"]["is"] == "waiting", "what was opened for it is kept, and not fetched and opened once more")
+	main.wardrobe.wear(&"grey")
+	await ticks(3)
+	main.set_paused(true)
 	await until(idle)
 	ok(worn() == &"grey", "at the next pause it comes")
 	main.wardrobe.wear(&"rough")
@@ -359,8 +395,18 @@ func called_off() -> void:
 	await process_frame
 	main.enter(true)
 	await ticks(10)
-	ok(not main.titled and worn() == &"packed" and main.view.is_inside_tree(), "a game begun meanwhile begins in the theme that is worn")
+	ok(not main.titled and worn() == &"rough" and idle() and main.view.is_inside_tree() and main.settings.theme == &"rough", "a farm opened meanwhile opens in it: its world is made anew anyway")
+	ok(root.find_children("*", "Node3D", true, false).filter(func(n: Node) -> bool: return n.get_script() == main.WorldView).size() == 1, "and there still is one world")
+	main.wardrobe._kept = []
 	main.to_title()
+	main.wardrobe.wear(&"packed")             # its pack is not opened yet
+	main.enter(true)
+	await until(func() -> bool: return main.wardrobe.states[&"packed"]["is"] == "waiting", 300)
+	ok(worn() == &"rough" and main.wardrobe.wanted == &"packed" and main.wardrobe.states[&"packed"]["is"] == "waiting", "one that is not all here yet waits for the next time the world stands")
+	main.to_title()
+	await until(idle)
+	ok(worn() == &"packed", "and comes then")
+	main.wardrobe.wear(&"rough")
 	await until(idle)
 	ok(worn() == &"rough" and main.titled and main.view._still, "back on the title the other one comes, and the title's eye goes on round the farm")
 	await done()

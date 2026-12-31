@@ -977,6 +977,29 @@
       "with": {
         "script": "res://tests/test_theme.gd"
       }
+    },
+    {
+      "id": "lab",
+      "type": "godot-script",
+      "title": "The page of the nine themes: each state, a mouse, keys and fingers, the music that is tried, and no press that gets through (tests/test_lab.gd)",
+      "requirements": [
+        "REQ-THEME-LAB"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "themes/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_lab.gd"
+      }
     }
   ]
 }

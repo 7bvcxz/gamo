@@ -24,9 +24,10 @@ var puts_on := Callable()                   # (dress, still_wanted: Callable) ->
 var fetched := 0                            # how many packs were fetched: for tests
 var took_ms := 0                            # from asking to wearing, the last time
 var folder := ""                            # where the packs are: "" for where this build has them. A test says another
+var _whole: Dress = null                    # the one that is on its way, once all of it is here
 var _turn := 0                              # each asking has a number: whoever finds that it is not the last one ends
+var _heard: Dictionary = {}                 # id -> its few seconds of music, once they were fetched
 var _kept: Array = []                       # dresses, the one worn last at the end
-var _request: HTTPRequest = null
 var _unpacked: Dictionary = {}              # on a page: id -> {slot -> its sound}. A page keeps its own copy of every sound it was given for good, so each is made once and no more
 
 func _ready() -> void:
@@ -79,22 +80,39 @@ func wear(id: StringName) -> void:
 		return
 	cancel()
 	if id == worn():
+		changed.emit(id)                       # it is the player's own from now on, also where another one was on its way or had not come
 		return
 	wanted = id
 	_run(id, _turn)
 
 ## What is on its way does not come. What is worn stays.
 func cancel() -> void:
-	_turn += 1
-	if _request != null:
-		_request.cancel_request()
-		_request.queue_free()
-		_request = null
+	_turn += 1                                # (whoever fetches it looks each frame whether it is still wanted)
+	_whole = null
 	if wanted != worn():
 		var was := wanted
 		wanted = worn()
 		if states.has(was):
 			_say(was, "")
+
+## Whether all of it is here: to wear it nothing has to be fetched.
+func is_here(id: StringName) -> bool:
+	return not entry(id).has("pack") or _kept.any(func(d: Dress) -> bool: return d.id == id)
+
+## Some seconds of a theme's music, for who wants to hear it before they put it on: [the sound, the second it begins at, what it reaches of full scale],
+## or [] when it did not come. The usual one's is in the game; another's is a small file of its own and is fetched when it is asked for, not before.
+func some_music(id: StringName, still: Callable) -> Array:
+	var h: Dictionary = entry(id).get("hear", {})
+	if h.has("piece"):
+		return [_usual().music(h["piece"]), float(h["at"]), _usual().peak(h["piece"])]
+	if h.is_empty():
+		return []
+	if not _heard.has(id):
+		var bytes: PackedByteArray = await _bytes(h, still, func(_part: float) -> void: pass)
+		if bytes.is_empty() or bytes.size() != int(h["bytes"]) or Pack.hash_of(bytes) != String(h["sha256"]):
+			return []
+		_heard[id] = AudioStreamOggVorbis.load_from_buffer(bytes)
+	return [_heard[id], 0.0, float(h["peak"])] if _heard[id] != null else []
 
 func busy() -> bool:
 	return wanted != worn()
@@ -103,9 +121,13 @@ func _say(id: StringName, what: String, part := 0.0, why := "") -> void:
 	states[id] = {"is": what, "part": part, "why": why}
 	changed.emit(id)
 
-func _run(id: StringName, turn: int) -> void:
+## main.gd's word, how much of the world is made in it.
+func grows(part: float) -> void:
+	if busy():
+		_say(wanted, "making", part)
+
+func _run(id: StringName, turn: int, dress: Dress = null) -> void:
 	var since := Time.get_ticks_msec()
-	var dress: Dress = null
 	for d: Dress in _kept:
 		if d.id == id:
 			dress = d
@@ -118,25 +140,45 @@ func _run(id: StringName, turn: int) -> void:
 	if dress == null or not dress.wrong.is_empty():
 		_fail(id, "it cannot be worn" if dress == null else "; ".join(dress.wrong))
 		return
+	_whole = dress
 	if not stands.call():
 		_say(id, "waiting", 1.0)
 		while not stands.call():
 			await get_tree().process_frame
 			if turn != _turn:
 				return
-	_say(id, "making", 1.0)
+	_say(id, "making")
 	var still := func() -> bool: return turn == _turn and stands.call()
 	var on: bool = await puts_on.call(dress, still)
 	if turn != _turn:
 		return
-	if not on:                                # the world went on in the meantime: it comes the next time it stands
-		_run(id, turn)
+	if not on:                                # the world went on in the meantime: it comes the next time it stands, and what was opened is kept until then
+		_run(id, turn, dress)
 		return
-	_keep(dress)
 	took_ms = Time.get_ticks_msec() - since
-	_say(id, "")
+	_came(dress)
+
+func _came(dress: Dress) -> void:
+	_whole = null
+	_keep(dress)
+	_say(dress.id, "")
+
+## Whether what is on its way is fetched or opened just now: it is all here in a moment, most of the time.
+func comes_soon() -> bool:
+	return busy() and String(states[wanted]["is"]) in ["fetching", "opening"]
+
+## A farm is opened, and its world is made anew in any case: whatever is on its way and all here comes with it, instead of at the next pause. `wears` puts
+## it on, at once.
+func along(wears: Callable) -> void:
+	var dress := _whole
+	if dress == null or not busy():
+		return
+	_turn += 1                                # who was making it for the picture that is gone now ends
+	wears.call(dress)
+	_came(dress)
 
 func _fail(id: StringName, why: String) -> void:
+	_whole = null
 	wanted = worn()
 	print("theme: %s is not worn: %s" % [id, why])
 	_say(id, "failed", 0.0, why)
@@ -157,12 +199,12 @@ func _made(id: StringName, turn: int) -> Dress:
 	if not t.has("pack"):
 		return Dress.of(profile)
 	_say(id, "fetching")
-	var bytes := await _bytes(id, t["pack"], turn)
+	var bytes: PackedByteArray = await _bytes(t["pack"], func() -> bool: return turn == _turn, func(part: float) -> void: _say(id, "fetching", part))
 	if turn != _turn:
 		return null
 	if bytes.is_empty():
 		return _no_dress("its pack did not come")
-	var is_to_be := {"id": String(id), "sha256": t["pack"]["sha256"]}
+	var is_to_be := {"id": String(id), "version": profile.version, "sha256": t["pack"]["sha256"]}
 	var pack := Pack.of(bytes, is_to_be)
 	bytes = PackedByteArray()
 	var things := {}
@@ -193,35 +235,39 @@ static func _no_dress(why: String) -> Dress:
 	d.wrong.append(why)
 	return d
 
-## A pack's bytes: out of the build itself, where it is played from a disk; on a page from beside the page, where the browser keeps it for the next time.
-func _bytes(id: StringName, pack: Dictionary, turn: int) -> PackedByteArray:
+## A file of a theme, {file, bytes}: out of the build itself, where it is played from a disk; on a page from beside the page, where the browser keeps it for
+## the next time. `still` is asked in each frame whether it is wanted yet, `says` is told how much of it is here. Nothing at all when it did not come.
+func _bytes(pack: Dictionary, still: Callable, says: Callable) -> PackedByteArray:
 	var from := folder if folder != "" else ("res://packs/" if not OS.has_feature("web") else String(JavaScriptBridge.eval("new URL('packs/', location.href).href", true)))
 	if not from.begins_with("http"):
 		await get_tree().process_frame
 		return FileAccess.get_file_as_bytes(from + String(pack["file"]))
 	var request := HTTPRequest.new()
-	_request = request
 	add_child(request)
 	request.body_size_limit = Pack.MOST
+	request.download_chunk_size = 1 << 20       # what it reads in one frame. As it comes it is 64 KB: fifty frames for a pack that has been in the browser's store all along
 	var came := []                              # [result, code, body] when it is over
 	request.request_completed.connect(func(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void: came.append_array([result, code, body]))
 	if request.request(from + String(pack["file"])) != OK:
 		came = [HTTPRequest.RESULT_CANT_CONNECT, 0, PackedByteArray()]
 	var had := 0
-	var new_at := Time.get_ticks_msec()
+	var quiet := 0.0                        # seconds of the game's own frames, and not of the clock: a page nobody looks at has none, and nothing reads what came
 	while came.is_empty():
 		await get_tree().process_frame
-		if turn != _turn:
-			return PackedByteArray()            # cancel() has put the request away
-		var has := request.get_downloaded_bytes()
-		if has != had:
-			had = has
-			new_at = Time.get_ticks_msec()
-			_say(id, "fetching", clampf(float(has) / maxf(1.0, float(pack["bytes"])), 0.0, 1.0))
-		elif Time.get_ticks_msec() - new_at > PATIENCE * 1000.0:
+		if not still.call():
+			request.cancel_request()
+			request.queue_free()
+			return PackedByteArray()
+		var here := request.get_downloaded_bytes()
+		if here != had:
+			had = here
+			quiet = 0.0
+			says.call(clampf(float(here) / maxf(1.0, float(pack["bytes"])), 0.0, 1.0))
+			continue
+		quiet += minf(get_process_delta_time(), 1.0)
+		if quiet > PATIENCE:
 			request.cancel_request()
 			came = [HTTPRequest.RESULT_TIMEOUT, 0, PackedByteArray()]
 	request.queue_free()
-	_request = null
 	fetched += 1
 	return came[2] if came[0] == HTTPRequest.RESULT_SUCCESS and came[1] == 200 else PackedByteArray()

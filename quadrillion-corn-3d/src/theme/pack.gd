@@ -9,6 +9,7 @@ const FORMAT := 1
 const MOST := 8 * 1024 * 1024               # bytes of a pack, and
 const MOST_OPEN := 40 * 1024 * 1024         # of all in it when it is unpacked
 const KINDS := {"music": ["ogg"], "sounds": ["wav"], "pictures": ["png", "webp"], "icons": ["svg", "png"], "fonts": ["ttf"]}
+const LARGEST := 4096                       # points of a picture's side: phones have no larger ones
 const LAYERS := 8                          # that lie one under the other in the picture of the matters
 
 var id := ""
@@ -49,6 +50,8 @@ func _read(bytes: PackedByteArray, is_to_be: Dictionary) -> String:
 	for f: Variant in list["files"]:
 		if not f is Dictionary or not (f as Dictionary).has_all(["slot", "kind", "at", "bytes", "open", "squeezed", "sha256"]):
 			return "a line of its list says too little"
+		if not ["at", "bytes", "open"].all(func(n: String) -> bool: return f[n] is float or f[n] is int) or not ["slot", "kind", "sha256"].all(func(n: String) -> bool: return f[n] is String) or not f["squeezed"] is bool:
+			return "a line of its list is not of numbers and names"
 		var group := String(f["slot"]).get_slice("/", 0)
 		if not KINDS.has(group) or not String(f["kind"]) in KINDS[group]:
 			return "%s cannot be of kind %s" % [f["slot"], f["kind"]]
@@ -86,15 +89,20 @@ static func _made(f: Dictionary, bytes: PackedByteArray) -> Resource:
 		"ogg":
 			return AudioStreamOggVorbis.load_from_buffer(bytes)
 		"wav":
-			return AudioStreamWAV.load_from_buffer(bytes)
+			if bytes.size() < 48 or bytes.slice(0, 4).get_string_from_ascii() != "RIFF" or bytes.decode_u32(4) + 8 > bytes.size() + 1:
+				return null                    # no sound, or only the first part of one: the engine would play what there is
+			var sound := AudioStreamWAV.load_from_buffer(bytes)
+			return sound if sound != null and sound.get_length() > 0.0 else null
 		"ttf":
+			if bytes.size() < 1000 or not bytes.slice(0, 4).hex_encode() in ["00010000", "74727565", "4f54544f"]:
+				return null                    # nothing that begins as a font does
 			var font := FontFile.new()
 			font.data = bytes
 			font.fallbacks = [ThemeDB.fallback_font]      # what it has no letter for (the Korean ones)
 			return font
 	var i := Image.new()
 	var how: Error = {"png": i.load_png_from_buffer, "webp": i.load_webp_from_buffer, "svg": i.load_svg_from_buffer}[f["kind"]].call(bytes)
-	if how != OK or i.is_empty():
+	if how != OK or i.is_empty() or i.get_width() > LARGEST or i.get_height() > LARGEST * (LAYERS if f["slot"] == "pictures/matter" else 1):
 		return null
 	if f["slot"] == "pictures/matter":
 		var high := i.get_height() / LAYERS
