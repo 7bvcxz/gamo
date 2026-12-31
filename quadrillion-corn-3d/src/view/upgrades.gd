@@ -2,7 +2,9 @@ extends Control
 ## What money makes better: a tree that grows out of the hand. A node is a picture, what it does now and would do next, and its price. What is not
 ## reached yet is not there at all. The world goes on behind it and the machine works; only the player's hands rest.
 ## What all tools share and what is one tool's own are pages of their own, with a tab each (#268): data/rules.json, `tabs`.
-## A node never spends money (#267). A pointer over it shows its card; a click, a tap or Enter chooses it, and then the card has a button: that buys.
+## A click, a short tap or Enter on a node buys its next step, at once and once (#278, the owner: no second button). A pointer over it, or the keys on it,
+## show its card before that; a finger does not hover, so one that stays shows the card, and then buys nothing. A press that wanders off, that a second
+## finger joins or that the system takes back buys nothing either. The price stands under each node: it is read before it is paid.
 
 signal closed
 signal wanted(id: String)
@@ -13,6 +15,10 @@ const Card := preload("res://src/view/upgrade_card.gd")
 const NODE := 104.0                        # a node's circle at full size
 const UNIT := Vector2(172, 190)            # between two places of the data's `at`
 const GROW := 34                           # ticks a new branch takes
+const HOLD := 24                           # ticks after which a finger that stays has come to look, not to buy
+const SLOP := 24.0                         # how far a press may wander, in the canvas's units: about two millimetres on a phone
+const AGAIN := 14                          # ticks after a purchase, and after a page has come, in which no press buys: a finger that bounces, or lands twice
+const SHAKE := 20                          # ticks a node shakes its head
 const WARM := Color("ffd23f")
 const DONE := Color("9fdc7c")
 const COLD := Color(0.62, 0.68, 0.64)
@@ -21,8 +27,16 @@ var _rules: RefCounted = null
 var _nodes: Dictionary = {}                # id -> Button
 var _born: Dictionary = {}                 # id -> the tick at which it was first seen here
 var _money: Label = null
-var card: Control = null                   # upgrade_card.gd: of the node that is chosen, or of the one that is looked at
-var _chosen := ""                          # the node whose card stays
+var card: Control = null                   # upgrade_card.gd: of the node that is looked at
+var _pinned := ""                          # the node whose card a finger has brought: it stays until the next press
+var _pressed := ""                         # the node that is pressed now, and
+var _void := true                          # whether that press can still buy
+var _by_finger := false                    # what presses: a finger, or a mouse or a key; and
+var _touch := -1                           # which finger
+var _press_from := Vector2.ZERO            # where it came down, and
+var _press_tick := 0                       # when
+var _deaf := 0                             # until this tick no press buys
+var _refused := {}                         # node -> the tick at which it was pressed and could not be bought
 var _finger := false                       # what moved last was a finger: a finger does not hover
 var _slide := Vector2.INF                  # where the card is on its way to its place: the tree moves while it grows
 var _big := 1.0                            # the scale at which all that is shown fits
@@ -30,7 +44,6 @@ var _mid := Vector2.ZERO
 var _upright := false
 var _tab := ""                             # the page that is open
 var _tabs: Dictionary = {}                 # id -> Button, in the order of the data
-var _kept: Dictionary = {}                 # page -> the node that was chosen on it
 var _shaken := {}                          # page -> the tick at which it was pressed and could not be opened
 var _side := 88.0                          # a tab's side, and
 var _low := false                          # whether they have a row of their own, under the money: on a narrow glass
@@ -88,7 +101,6 @@ func build() -> void:
 	add_child(_front)
 	card = Card.new()
 	card.build()
-	card.buys.connect(func(id: String) -> void: wanted.emit(id))
 	add_child(card)
 	visible = false
 
@@ -102,8 +114,8 @@ func begin(rules: RefCounted) -> void:
 	_nodes = {}
 	_born = {}
 	_tabs = {}
-	_kept = {}
 	_shaken = {}
+	_refused = {}
 	let_go()
 	_tab = "hand" if rules.level("hand") == 0 else "common"      # the first thing there is to buy is the hand's
 	_mid = Vector2.ZERO
@@ -115,8 +127,8 @@ func begin(rules: RefCounted) -> void:
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())      # the ring is drawn round the circle (_draw_node)
 		b.add_theme_color_override("icon_disabled_color", Color.WHITE)    # bought out is finished, not switched off
-		b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS      # the tree moves while it grows: what is under the finger when it lands is meant
-		b.pressed.connect(choose.bind(String(u["id"])))
+		b.button_down.connect(_press.bind(String(u["id"])))      # what is under the finger when it lands is meant: the tree moves while it grows
+		b.button_up.connect(_release.bind(String(u["id"])))
 		b.set_meta("id", String(u["id"]))
 		add_child(b)
 		_nodes[u["id"]] = b
@@ -143,20 +155,18 @@ func _set_tabs() -> void:
 		_tabs[t["id"]] = b
 	move_child(card, -1)
 
-## Another page. Nothing is spent by it, whatever is pressed next: what was chosen there is chosen again, and its button waits a moment.
+## Another page. Nothing is spent by it, and for a moment nothing on it can be bought: what was pressed was the page before.
 func turn_to(tab: String) -> void:
 	if not _rules.tab_open(tab):
 		_shaken[tab] = _rules.tick             # a tool that is not the player's: its tab shakes its head
 		return
 	if tab == _tab:
 		return
-	_kept[_tab] = _chosen
 	let_go()
 	_tab = tab
-	_chosen = String(_kept.get(tab, ""))
 	_mid = Vector2.ZERO
+	_deaf = _rules.tick + AGAIN
 	show_tick()
-	card.hush()
 
 ## The next page that can be opened, or the one before it.
 func _turn_by(way: int) -> void:
@@ -172,7 +182,7 @@ func open() -> void:
 	visible = true
 	_mid = Vector2.ZERO
 	let_go()
-	_kept = {}
+	_deaf = _rules.tick + AGAIN                 # the finger that opened it, landing twice
 	if not _rules.tab_open(_tab):
 		_tab = "common"                          # (a tool that only a QA run had)
 	show_tick()
@@ -187,36 +197,96 @@ func _first_focus() -> void:
 	if not all.is_empty():
 		(_nodes[all[0]["id"]] as Button).grab_focus()
 
-## This one: its card stays, with the button. Nothing is spent.
-func choose(id: String) -> void:
-	_chosen = id
+## A node is pressed: by a mouse, by a finger (a mouse the engine makes of it) or by a key.
+func _press(id: String) -> void:
+	_pressed = id
+	_press_tick = _rules.tick
+
+## And let go. The one place where money is spent.
+func _release(id: String) -> void:
+	var meant: bool = _pressed == id and not _void and not (_by_finger and _rules.tick - _press_tick >= HOLD)
+	_pressed = ""
+	_void = true
+	if not meant or _rules.tick < _deaf:
+		return
+	if _pinned != id:
+		_pinned = ""
+	if _rules.can_buy(id):
+		_deaf = _rules.tick + AGAIN
+		wanted.emit(id)
+	else:
+		if _rules.price(id) >= 0:
+			_refused[id] = _rules.tick
+		if _by_finger:
+			pin(id)                            # what is missing is on its card
+
+## The system took a touch back: whatever comes of it now was not meant. (A browser's page says so before the engine does: main.gd.)
+func taken_back() -> void:
+	_void = true
+	if _rules != null:
+		_deaf = maxi(_deaf, _rules.tick + 6)      # (its landing may still be on its way here)
+
+## The card of this one stays.
+func pin(id: String) -> void:
+	_pinned = id
 	_slide = Vector2.INF
-	show_tick()
-	if _keys() and card.button.visible:
-		card.button.grab_focus()
+
+## What a press is made of. It comes here before the node hears it. Of the first finger the engine makes a mouse, and tells of the finger after that;
+## a second one reaches the nodes as a finger.
+func _watch(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		var made: bool = event.device == InputEvent.DEVICE_ID_EMULATION
+		if event.pressed:
+			_begin(event.position, made)
+		elif event.canceled or (not made and _strayed(event.position)):
+			_void = true
+	elif event is InputEventMouseMotion:
+		_void = _void or (not _by_finger and _strayed(event.position))
+	elif event is InputEventScreenDrag:
+		_void = _void or (event.index == _touch and _strayed(event.position))
+	elif event is InputEventScreenTouch:
+		if event.canceled:
+			_void = true
+		elif event.pressed and _by_finger and _touch == -1:
+			_touch = event.index
+		elif event.pressed and _pressed != "":
+			_void = true                       # a node is under one finger, and another one joins: that is no tap
+		elif event.pressed:
+			_begin(event.position, true)       # (a thumb may rest on the glass meanwhile)
+			_touch = event.index
+	elif event.is_action_pressed("ui_accept"):
+		_begin(Vector2.ZERO, false)
+
+func _strayed(to: Vector2) -> bool:
+	return to.distance_to(_press_from) > SLOP      # (what comes to _input is in the canvas's units already)
+
+func _begin(at: Vector2, by_finger: bool) -> void:
+	_void = false
+	_press_from = at
+	_by_finger = by_finger
+	_touch = -1
 
 ## The node under the mouse, or the one the keys have come to; "" under a finger, which does not hover.
 func _looked_at() -> String:
 	var on: Control = get_viewport().gui_get_focus_owner() if _keys() else (null if _finger else get_viewport().gui_get_hovered_control())
 	return String(on.get_meta("id")) if on != null and on.has_meta("id") else ""
 
-## No card.
+## No card, and what is pressed now buys nothing.
 func let_go() -> void:
-	_chosen = ""
+	_pinned = ""
+	_pressed = ""
+	_void = true
 	_slide = Vector2.INF
 	card.leave()
 
-## Back, once: from a chosen node to the tree. False when nothing is chosen: then it is the page that is left.
+## Back, once: from a card that stays to the tree. False when there is none: then it is the page that is left.
 func step_back() -> bool:
-	if _chosen == "":
+	if _pinned == "":
 		return false
-	var was := _chosen
 	let_go()
-	if _keys():
-		(_nodes[was] as Button).grab_focus()
 	return true
 
-## A press beside everything: nothing is chosen any more.
+## A press beside everything: the card goes.
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		let_go()
@@ -301,10 +371,10 @@ func _draw_robot() -> void:
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * b.cargo / float(most), bar.size.y)), Color("ff9a3d") if b.cargo >= most else Color("ffcf3f"))
 
 func _show_card() -> void:
+	if _pressed != "" and _by_finger and not _void and _rules.tick - _press_tick >= HOLD:
+		pin(_pressed)
 	var id := _looked_at()
-	if id != "" and _keys():
-		_chosen = _chosen if _chosen == id else ""      # the keys went on to another one
-	id = _chosen if id == "" else id
+	id = _pinned if id == "" else id
 	if id == "" or not _born.has(id) or _out(id) < 1.0:
 		card.leave()
 		_slide = Vector2.INF
@@ -312,10 +382,8 @@ func _show_card() -> void:
 	var u: Dictionary = _rules.upgrade(id)
 	if card.id != id:
 		_slide = Vector2.INF
-	card.show_for(_rules, u, id == _chosen, _what(u, _rules.level(id), _rules.price(id) < 0))
+	card.show_for(_rules, u, _what(u, _rules.level(id), _rules.price(id) < 0), id == _pinned or _keys())
 	var to: Vector2 = Card.beside(_place(u), Vector2(maxf(NODE * 0.5 * _big + 16.0, 92.0 * _big), NODE * 0.3 * _big), card.size, _room())
-	if card.button.is_pressed() and _slide != Vector2.INF:
-		to = _slide                              # it does not slip away from under a finger
 	_slide = to if _slide == Vector2.INF else _slide.lerp(to, 0.2)
 	card.position = _slide
 
@@ -329,7 +397,7 @@ func _fit() -> void:
 	var box := Rect2()
 	var first := true
 	for u: Dictionary in _on_page():
-		var r := Rect2(_at(u) - Vector2(80, 66), Vector2(160, 176))
+		var r := Rect2(_at(u) - Vector2(80, 66), Vector2(160, 190))
 		box = r if first else box.merge(r)
 		first = false
 	var room := _room()
@@ -358,7 +426,7 @@ func show_tick() -> void:
 		var out := _out(u["id"])
 		var side := NODE * _big * (out if out < 1.0 else 1.0 + 0.16 * _struck(u["id"]))
 		b.size = Vector2(side, side) * 0.74
-		b.position = _place(u) - b.size * 0.5
+		b.position = _place(u) + _shake(u["id"]) - b.size * 0.5
 		b.disabled = out < 1.0                                    # a branch that is still growing is under no finger on purpose
 		b.modulate = Color.WHITE if _rules.can_buy(u["id"]) or _rules.level(u["id"]) > 0 else Color(0.72, 0.74, 0.72)
 	_show_card()
@@ -374,12 +442,12 @@ func show_tick() -> void:
 ## Everything that _draw reads. What is drawn there and is not in here would be seen too late: tests/test_still.gd.
 func _looks() -> Array:
 	var on := get_viewport().gui_get_focus_owner()
-	var out := [size, _tab, _big, _mid, _chosen, _keys(), on.get_instance_id() if on != null else 0]
+	var out := [size, _tab, _big, _mid, _pinned, _pressed if not _void else "", _keys(), on.get_instance_id() if on != null else 0]
 	for t: String in _tabs:
 		out.append_array([_tabs[t].position, _tabs[t].size, _rules.tab_open(t), _rules.data["upgrades"].any(func(u: Dictionary) -> bool: return u["tab"] == t and _rules.can_buy(u["id"]))])
 	for u: Dictionary in _on_page():
 		var id: String = u["id"]
-		out.append_array([id, _rules.level(id), _rules.can_buy(id), _grown(id), _struck(id)])
+		out.append_array([id, _rules.level(id), _rules.can_buy(id), _grown(id), _struck(id), _shake(id)])
 		out.append_array(_what(u, _rules.level(id), _rules.price(id) < 0))
 	if robot_box.size != Vector2.ZERO:
 		out.append_array([robot_box, _rules.bot.doing(_rules), _rules.bot.cargo, _rules.bot.rests, _rules.value("robot.carry")])
@@ -404,7 +472,12 @@ func _draw_front() -> void:
 
 ## How large the circle of a node is now.
 func _round(id: String) -> float:
-	return NODE * 0.5 * _big * _out(id) * (1.0 + 0.16 * _struck(id))
+	return NODE * 0.5 * _big * _out(id) * (1.0 + 0.16 * _struck(id)) * (0.93 if _pressed == id and not _void else 1.0)
+
+## Pressed, and not to be had: it shakes its head.
+func _shake(id: String) -> Vector2:
+	var gone: int = _rules.tick - int(_refused.get(id, -1000))
+	return Vector2(sin(gone * 0.9) * 7.0 * _big * (1.0 - gone / float(SHAKE)), 0) if gone < SHAKE else Vector2.ZERO
 
 func _place(u: Dictionary) -> Vector2:
 	return _mid + _at(u) * _big
@@ -437,7 +510,7 @@ func _draw() -> void:
 
 func _draw_node(u: Dictionary) -> void:
 	var id: String = u["id"]
-	var at := _place(u)
+	var at := _place(u) + _shake(id)
 	var most: int = u["cents"].size()
 	var has: int = _rules.level(id)
 	var price: int = _rules.price(id)
@@ -448,7 +521,7 @@ func _draw_node(u: Dictionary) -> void:
 		_on.draw_arc(at, r + 70.0 * _big * (1.0 - _struck(id)), 0.0, TAU, 40, Color(WARM, _struck(id)), 6.0 * _big, true)
 	_on.draw_circle(at, r, Color("24483a") if can or has > 0 else Color("22302a"))
 	_on.draw_arc(at, r, 0.0, TAU, 48, rim, 5.0 * _big, true)
-	if id == _chosen or ((_nodes[id] as Button).has_focus() and _keys()):
+	if id == _pinned or ((_nodes[id] as Button).has_focus() and _keys()):
 		_on.draw_arc(at, r + 9.0 * _big, 0.0, TAU, 48, Color.WHITE, 3.0 * _big, true)
 	if _out(id) < 1.0:
 		return
@@ -460,7 +533,20 @@ func _draw_node(u: Dictionary) -> void:
 			_on.draw_circle(spot, 6.5 * _big, DONE if i < has else Color(0.40, 0.47, 0.42))
 	_write_change(at + Vector2(0, r + 28.0 * _big), _what(u, has, price < 0))
 	if price >= 0:
-		_write(at + Vector2(0, r + 60.0 * _big), preload("res://src/view/hud.gd").money(price), 28, WARM if can else COLD)
+		_write_price(at + Vector2(0, r + 57.0 * _big), preload("res://src/view/hud.gd").money(price), can)
+
+## The price on a tag of its own: yellow, when a press pays it; dull, when there is not enough.
+func _write_price(mid: Vector2, words: String, can: bool) -> void:
+	var px := maxi(8, roundi(28 * _big))
+	var wide := _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var tag := Rect2(mid - Vector2(wide * 0.5 + 13.0 * _big, 18.0 * _big), Vector2(wide + 26.0 * _big, 36.0 * _big))
+	var look := StyleBoxFlat.new()
+	look.bg_color = WARM if can else Color(0.17, 0.23, 0.21, 0.95)
+	look.set_corner_radius_all(roundi(12 * _big))
+	look.border_color = Color("fff0a8") if can else Color(0.40, 0.47, 0.42)
+	look.set_border_width_all(maxi(1, roundi(2 * _big)))
+	_on.draw_style_box(look, tag)
+	_on.draw_string(_font, Vector2(mid.x - wide * 0.5, mid.y + 10.0 * _big), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("2a2210") if can else COLD)
 
 ## The keys lead, not a pointer or a finger: then it is worth showing where they are.
 func _keys() -> bool:
@@ -537,6 +623,7 @@ func _say(key: String, n: int) -> String:
 
 func _input(event: InputEvent) -> void:
 	if visible:
+		_watch(event)
 		if event is InputEventKey:
 			_turn_by_key(event)
 			set_meta("keys", get_meta("keys", false) or not event.is_action("pause"))      # Escape alone does not take the lead from the mouse

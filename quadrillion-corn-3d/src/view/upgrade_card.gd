@@ -1,14 +1,10 @@
 extends Control
-## One upgrade, looked at: what it is, how far it is bought, what the next one changes, and what it costs. Looking costs nothing. The one thing on the
-## whole page that spends money is this card's button, and it is there only for the upgrade that was chosen (a click, a tap, Enter): not while a pointer
-## passes over a node.
-
-signal buys(id: String)
+## One upgrade, looked at: what it is, how far it is bought, what the next step changes, what that costs, what had to be there before it, and how much of
+## the price is saved already. Nothing on it can be pressed: the node itself is what buys (#278, upgrades.gd).
 
 const WIDE := 400.0
-const LOW := 138.0                         # as tall as it is with nothing to press
-const TALL := 236.0                        # and with the button
-const AGAIN := 14                          # ticks after a purchase in which the button does nothing: a finger that bounces buys one
+const LOW := 138.0                         # as tall as it is with nothing more to say
+const TALL := 190.0                        # and with a row for what it needed, what is saved and what it costs
 const Hud := preload("res://src/view/hud.gd")
 const Words := preload("res://src/words.gd")
 const DONE := Color("9fdc7c")
@@ -16,61 +12,44 @@ const WARM := Color("ffd23f")
 const COLD := Color(0.62, 0.68, 0.64)
 
 var id := ""                               # whose card it is; "" while there is none
-var chosen := false                        # with its button, or only a look
-var button: Button = null
 var _rules: RefCounted = null
 var _icon: Texture2D = null
+var _needs: Array = []                     # the pictures of what had to be bought before it, or of its tool
 var _what: Array = []                      # what it is now, and what the next one makes of it
-var _bought_at := -1000
 var _looked: Array = []                    # all that was on it when it was last drawn
 var _font: Font = ThemeDB.fallback_font
 
 func build() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
-	button = Button.new()
-	button.flat = true                       # it is drawn here, with what is saved towards the price
-	button.focus_mode = Control.FOCUS_ALL
-	button.position = Vector2(14, LOW - 2)
-	button.size = Vector2(WIDE - 28, TALL - LOW - 12)
-	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	button.pressed.connect(press)           # when it is let go over it: who slides off has changed their mind
-	add_child(button)
 
-## Exactly one purchase for one press, and none that cannot be paid.
-func press() -> void:
-	if id == "" or not chosen or not _rules.can_buy(id) or _rules.tick - _bought_at < AGAIN:
-		return
-	_bought_at = _rules.tick
-	buys.emit(id)
-
-func show_for(rules: RefCounted, u: Dictionary, with_button: bool, what: Array) -> void:
+## `solid`: what lies behind it cannot be pressed through it. Not under a mouse that only passes: there the next node behind it can be looked at.
+func show_for(rules: RefCounted, u: Dictionary, what: Array, solid: bool) -> void:
 	_rules = rules
 	if id != u["id"]:
 		_icon = load("res://assets/icons/%s.svg" % u["icon"])
-		_bought_at = -1000
+		var before: Array = u["needs"].keys().map(func(n: String) -> String: return rules.upgrade(n)["icon"])
+		if before.is_empty() and String(u["tab"]) not in ["common", "hand"]:
+			before = [rules.paged[u["tab"]]["icon"]]
+		_needs = before.map(func(name: String) -> Texture2D: return load("res://assets/icons/%s.svg" % name))
 	id = u["id"]
-	chosen = with_button
 	_what = what
-	button.visible = chosen and rules.price(id) >= 0
-	button.disabled = not rules.can_buy(id)
-	size = Vector2(WIDE, TALL if button.visible else LOW)
-	mouse_filter = Control.MOUSE_FILTER_STOP if chosen else Control.MOUSE_FILTER_IGNORE      # a look lies under no pointer: what is behind it can be looked at next
+	size = Vector2(WIDE, TALL if rules.price(id) >= 0 or not _needs.is_empty() else LOW)
+	mouse_filter = Control.MOUSE_FILTER_STOP if solid else Control.MOUSE_FILTER_IGNORE
 	visible = true
-	var looks := [id, chosen, size, rules.level(id), rules.price(id), rules.can_buy(id), what, button.visible, button.is_pressed(), button.is_hovered(), button.has_focus(), rules.tick - _bought_at < AGAIN]
-	if button.visible and button.disabled:
+	var looks := [id, size, rules.level(id), rules.price(id), rules.can_buy(id), what]
+	if short():
 		looks.append(rules.cents)               # what is saved towards it
 	if looks != _looked:
 		_looked = looks
 		queue_redraw()
 
-## The page under it was changed: the button does nothing for a moment. What was pressed was the other page.
-func hush() -> void:
-	_bought_at = _rules.tick if _rules != null else -1000
+## There is a next step, and not enough money for it.
+func short() -> bool:
+	return _rules.price(id) > _rules.cents
 
 func leave() -> void:
 	id = ""
-	chosen = false
 	visible = false
 
 ## Where it goes: beside the node, down and to the right of it; where there is no room for that, to the other side, or up. Always whole on the glass.
@@ -108,46 +87,39 @@ func _draw() -> void:
 		x += _wide(_what[0], 36) + 14.0
 		draw_colored_polygon(PackedVector2Array([Vector2(x + 16, 90), Vector2(x, 80), Vector2(x, 100)]), DONE)
 		_write(Vector2(x + 30, 102), _what[1], 36, DONE)
-	if not button.visible:
-		if price >= 0:
-			_write(Vector2(WIDE - 20 - _wide(Hud.money(price), 30), 102), Hud.money(price), 30, WARM if can else COLD)
-		else:
-			draw_polyline(PackedVector2Array([Vector2(WIDE - 58, 88), Vector2(WIDE - 45, 101), Vector2(WIDE - 22, 74)]), DONE, 7.0, true)      # all of it is bought
-		return
-	_draw_button(price, can)
+	if price < 0:
+		_check(Vector2(WIDE - 58, 88), 1.0)      # all of it is bought
+	x = 24.0
+	for need: Texture2D in _needs:             # what had to be there first, and is
+		draw_texture_rect(need, Rect2(x, 134, 42, 42), false, Color(0.86, 0.90, 0.87))
+		_check(Vector2(x + 26, 166), 0.62)
+		x += 72.0
+	if price >= 0:
+		var worth: String = Hud.money(price)
+		var wide := _wide(worth, 32) + 28.0
+		var tag := Rect2(WIDE - 20.0 - wide, 134, wide, 42)
+		var look := StyleBoxFlat.new()
+		look.bg_color = WARM if can else Color(0.17, 0.23, 0.21)
+		look.set_corner_radius_all(13)
+		draw_style_box(look, tag)
+		draw_string(_font, Vector2(tag.position.x + 14.0, 166), worth, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color("2a2210") if can else COLD)
+		if short():
+			_draw_saved(Rect2(x, 146, tag.position.x - 16.0 - x, 18), price)
 
-## The button: bright when it can be paid. When it cannot, it is dull and fills up with what is there already.
-func _draw_button(price: int, can: bool) -> void:
-	var at := Rect2(button.position, button.size)
-	var down := button.is_pressed() and can
+## How much of the price is there already.
+func _draw_saved(at: Rect2, price: int) -> void:
 	var look := StyleBoxFlat.new()
-	look.set_corner_radius_all(14)
-	look.bg_color = Color("ffd23f") if can else Color(0.22, 0.27, 0.25)
-	if can and (down or _rules.tick - _bought_at < AGAIN):
-		look.bg_color = Color("fff0a8")
-	elif can and button.is_hovered():
-		look.bg_color = Color("ffe071")
-	draw_style_box(look, at.grow(-3.0 if down else 0.0))
-	if not can and _rules.cents > 0:
-		var part := StyleBoxFlat.new()
-		part.set_corner_radius_all(14)
-		part.bg_color = Color(0.36, 0.42, 0.33)
-		var share: float = clampf(float(_rules.cents) / price, 0.0, 1.0)
-		draw_style_box(part, Rect2(at.position, Vector2(maxf(28.0, at.size.x * share), at.size.y)))
-	if button.has_focus():
-		var ring := StyleBoxFlat.new()
-		ring.set_corner_radius_all(17)
-		ring.draw_center = false
-		ring.border_color = Color.WHITE
-		ring.set_border_width_all(3)
-		draw_style_box(ring, at.grow(4.0))
-	var ink := Color("2a2210") if can else Color(0.80, 0.83, 0.80)
-	var y := at.position.y + at.size.y * 0.5 + 12.0
-	var word: String = Words.say("buy")
-	var worth: String = Hud.money(price)
-	var left := at.position.x + (at.size.x - _wide(word, 32) - 18.0 - _wide(worth, 36)) * 0.5
-	draw_string(_font, Vector2(left, y), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, ink)
-	draw_string(_font, Vector2(left + _wide(word, 32) + 18.0, y + 1.0), worth, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, ink if can else Color("ffb45e"))
+	look.set_corner_radius_all(9)
+	look.bg_color = Color(0, 0, 0, 0.45)
+	draw_style_box(look, at)
+	var share: float = clampf(float(_rules.cents) / price, 0.0, 1.0)
+	if share > 0.0:
+		var part := look.duplicate() as StyleBoxFlat
+		part.bg_color = Color("ffb45e")
+		draw_style_box(part, Rect2(at.position, Vector2(maxf(18.0, at.size.x * share), at.size.y)))
+
+func _check(at: Vector2, big: float) -> void:
+	draw_polyline(PackedVector2Array([at, at + Vector2(13, 13) * big, at + Vector2(36, -14) * big]), DONE, 7.0 * big, true)
 
 func _wide(words: String, px: int) -> float:
 	return _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x

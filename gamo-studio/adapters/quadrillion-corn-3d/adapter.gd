@@ -213,7 +213,7 @@ func state_hash() -> String:
 
 ## The two buildings, the plant in reach and, while the tree is open, its nodes: where they are on the screen.
 func entities(kind: String, offset: int, limit: int) -> Dictionary:
-	if not kind in ["", "building", "gate", "plant", "upgrade", "buy", "tab", "stand", "robot"]:        # no kind asks for every kind
+	if not kind in ["", "building", "gate", "plant", "upgrade", "tab", "stand", "robot"]:        # no kind asks for every kind
 		return {"error": "no kind %s" % kind}
 	var ids: Array = []
 	if kind in ["", "building"]:
@@ -230,8 +230,6 @@ func entities(kind: String, offset: int, limit: int) -> Dictionary:
 		ids.append_array(_shown().keys().filter(func(n: String) -> bool: return game.rules.upgrade(n)["tab"] == game.tree._tab).map(func(n: String) -> String: return "upgrade:" + n))      # of the open page
 	if kind in ["", "tab"] and game.page == "upgrades":
 		ids.append_array(game.tree._tabs.keys().map(func(t: String) -> String: return "tab:" + t))      # the pages (#268)
-	if kind in ["", "buy"] and game.page == "upgrades" and game.tree.card.button.is_visible_in_tree():
-		ids.append("buy:" + String(game.tree.card.id))      # a node only chooses (#267): this is what buys
 	if kind in ["", "plant"] and game.rules.aimed() >= 0:
 		ids.append("plant:%d" % game.rules.aimed())
 	return {"items": ids.slice(offset, offset + limit).map(entity), "total": ids.size()}
@@ -243,18 +241,12 @@ func entity(id: String) -> Dictionary:
 		if game.page != "upgrades" or node == null or not node.is_visible_in_tree():
 			return {}
 		var mid := node.get_global_rect().get_center()
-		return {"id": id, "kind": "upgrade", "x": mid.x, "y": mid.y, "r": node.size.x * 0.5, "level": game.rules.level(name), "price": game.rules.price(name)}
+		return {"id": id, "kind": "upgrade", "x": mid.x, "y": mid.y, "r": node.size.x * 0.5, "level": game.rules.level(name), "price": game.rules.price(name)}      # a tap on it buys (#278)
 	if id.begins_with("tab:"):
 		if game.page != "upgrades" or not game.tree._tabs.has(name):
 			return {}
 		var on_tab: Vector2 = game.tree._tabs[name].get_global_rect().get_center()
 		return {"id": id, "kind": "tab", "x": on_tab.x, "y": on_tab.y, "r": game.tree._side * 0.5, "open": game.rules.tab_open(name), "chosen": game.tree._tab == name}
-	if id.begins_with("buy:"):
-		var press: Button = game.tree.card.button
-		if game.page != "upgrades" or not press.is_visible_in_tree() or game.tree.card.id != name:
-			return {}
-		var on_it := press.get_global_rect().get_center()
-		return {"id": id, "kind": "buy", "x": on_it.x, "y": on_it.y, "r": press.size.y * 0.5, "level": game.rules.level(name), "price": game.rules.price(name)}
 	var at := Vector3.ZERO
 	if id.begins_with("building:") and name in ["machine", "stall"]:
 		at = Vector3(game.rules.data[name]["x"], 1.2, game.rules.data[name]["z"])

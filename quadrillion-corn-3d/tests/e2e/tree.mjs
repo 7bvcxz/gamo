@@ -18,7 +18,7 @@ const tap = async ([x, y], ms = 60) => {
   await g.page.waitForTimeout(ms);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 };
-const { node, button, tab } = page(all, W, H);
+const { node, tab } = page(all, W, H);
 const ONE = ['hand'], TWO = ['bag', 'quick', 'kettle', 'purse'], MORE = [...TWO, 'yield', 'pots'];      // what the pages have, one after another
 const KEY = 'user://quadrillion-corn-3d_slot1.json';
 await flush(g.page);
@@ -31,27 +31,38 @@ const opens = [W - 14 - 46, 72 + 46], out_of_it = [W - 58, 58], struck = s.struc
 await tap([W * 0.4, H * 0.3]); await g.page.waitForTimeout(300);               // the first finger brings the thumbs' buttons
 await tap(opens); await g.page.waitForTimeout(900);
 await g.page.screenshot({ path: `${out}/01_the_hand_alone.png` });
-for (let i = 0; i < 3; i++) { await tap(node('hand', ONE)); await g.page.waitForTimeout(350); }
+await tap(node('hand', ONE), 1500); await g.page.waitForTimeout(350);
 s = await flush(g.page);
-ok(!s.owned.hand && num(s.cents) === 2000, `three taps on the hand buy nothing (${num(s.cents)}, ${JSON.stringify(s.owned)})`);
-await g.page.screenshot({ path: `${out}/02_the_hand_is_chosen.png` });
-await tap(button('hand', ONE)); await g.page.waitForTimeout(2500);
+ok(!s.owned.hand && num(s.cents) === 2000, `a finger that stays on the hand looks at it and buys nothing (${num(s.cents)}, ${JSON.stringify(s.owned)})`);
+await g.page.screenshot({ path: `${out}/02_looked_at.png` });
+{ const [x, y] = node('hand', ONE);                                                 // one that lands on it and goes away
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, ...spot([x, y]) }] });
+  for (let i = 1; i <= 6; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ id: 1, ...spot([x + 14 * i, y]) }] }); await g.page.waitForTimeout(16); }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await g.page.waitForTimeout(250);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, ...spot([x, y]) }] }); await g.page.waitForTimeout(60);      // and one the system takes back
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); await g.page.waitForTimeout(250);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, ...spot([x, y]) }] });      // and two that pinch
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, ...spot([x, y]) }, { id: 2, ...spot([x + 60, y]) }] }); await g.page.waitForTimeout(60);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ id: 1, ...spot([x, y]) }] }); await g.page.waitForTimeout(30);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await g.page.waitForTimeout(350); }
 s = await flush(g.page);
-ok(s.owned.hand === 1 && num(s.cents) === 1500, `its button buys the hand for $5 once (${num(s.cents)}, ${JSON.stringify(s.owned)})`);
+ok(!s.owned.hand && num(s.cents) === 2000, `nor do one that slides away, one the browser takes back, and two that pinch (${num(s.cents)}, ${JSON.stringify(s.owned)})`);
+await tap(node('hand', ONE)); await g.page.waitForTimeout(2500);
+s = await flush(g.page);
+ok(s.owned.hand === 1 && num(s.cents) === 1500, `one short tap buys the hand for $5, once (${num(s.cents)}, ${JSON.stringify(s.owned)})`);
 await g.page.screenshot({ path: `${out}/02_four_branches.png` });
 await tap(tab('rake')); await g.page.waitForTimeout(500); await g.page.screenshot({ path: `${out}/02_no_rake_no_page.png` });
-await tap(tab('common')); await g.page.waitForTimeout(700); await tap(node('bag', ['bag'])); await g.page.waitForTimeout(600); await tap(button('bag', ['bag'])); await g.page.waitForTimeout(1800);
+await tap(tab('common')); await g.page.waitForTimeout(700); await tap(node('bag', ['bag'])); await g.page.waitForTimeout(1800);
 s = await flush(g.page);
 ok(s.owned.bag === 1 && num(s.cents) === 1000, `the tabs cost nothing, that of the rake does not open, and the shared page sells the bag (${num(s.cents)}, ${JSON.stringify(s.owned)})`);
-await tap(node('kettle', TWO)); await g.page.waitForTimeout(700); await g.page.screenshot({ path: `${out}/03_the_kettle_is_chosen.png` });
-const twice = button('kettle', TWO);
+await g.page.screenshot({ path: `${out}/03_three_more.png` });
+const twice = node('kettle', TWO);
 await tap(twice); await g.page.waitForTimeout(40); await tap(twice); await g.page.waitForTimeout(3000);      // a finger that bounces
 s = await flush(g.page);
 ok(s.owned.kettle === 1 && num(s.cents) === 200, `and the kettle for $8, once (${num(s.cents)}, ${JSON.stringify(s.owned)})`);
 await tap(node('yield', MORE)); await g.page.waitForTimeout(700); await g.page.screenshot({ path: `${out}/03_too_dear.png` });
-await tap(button('yield', MORE)); await g.page.waitForTimeout(600);
 s = await flush(g.page);
-ok(!s.owned.yield && num(s.cents) === 200, 'what costs more than there is stays, though its button was pressed');
+ok(!s.owned.yield && num(s.cents) === 200, 'what costs more than there is stays, though it was tapped');
 await tap([W / 2, 60]); await g.page.waitForTimeout(500);                    // beside everything
 await g.page.screenshot({ path: `${out}/03_more_behind.png` });
 const tick = s.tick;

@@ -48,7 +48,7 @@ await g.page.waitForTimeout(1500); await g.page.screenshot({ path: `${out}/05_up
 const tap = async (x, y) => { const f = id++; await put(f, x, y); await g.page.waitForTimeout(70); await lift(f); };
 await tap(W - 14 - 46, 72 + 46); await g.page.waitForTimeout(900); s = await flush(g.page);
 ok(s.guide === 5, 'the upgrade page is open: that alone is not the sixth');
-{ const p = page(data, W, H), two = ['hand']; await tap(...p.node('hand', two)); await g.page.waitForTimeout(700); await g.page.screenshot({ path: `${out}/06_the_hand_is_chosen.png` }); await tap(...p.button('hand', two)); }
+{ const p = page(data, W, H), two = ['hand']; await g.page.screenshot({ path: `${out}/06_the_hand_can_be_bought.png` }); await tap(...p.node('hand', two)); }
 await g.page.waitForTimeout(1200); s = await flush(g.page);      // chosen by one touch, bought by another
 note('hand bought'); ok(s.owned.hand === 1 && num(s.cents) === 500 && s.guide === 6, `a thumb buys the hand for $5: all six (${JSON.stringify(s.owned)}, step ${s.guide})`);
 await g.page.screenshot({ path: `${out}/06_all_six.png` });

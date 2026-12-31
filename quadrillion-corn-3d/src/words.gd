@@ -20,7 +20,6 @@ const WORDS := {
 	"cancel": {"en": "Cancel", "ko": "취소"},
 	"stopped": {"en": "Saved. You can close this page.", "ko": "저장했습니다. 이 페이지를 닫아도 됩니다."},
 	"to_title": {"en": "Title", "ko": "처음 화면"},
-	"buy": {"en": "Upgrade", "ko": "업그레이드"},
 	"up_hand": {"en": "Strong Hand", "ko": "센 손"},
 	"up_bag": {"en": "Corn Bag", "ko": "옥수수 가방"},
 	"up_quick": {"en": "Quick Hands", "ko": "빠른 손"},

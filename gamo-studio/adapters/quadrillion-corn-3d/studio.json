@@ -3782,19 +3782,14 @@
       "note": "build"
     },
     {
-      "where": "src/view/upgrade_card.gd:press",
-      "class": "presentation",
-      "note": "Exactly one purchase for one press, and none that cannot be paid"
-    },
-    {
       "where": "src/view/upgrade_card.gd:show_for",
       "class": "presentation",
-      "note": "show for"
+      "note": "`solid`"
     },
     {
-      "where": "src/view/upgrade_card.gd:hush",
+      "where": "src/view/upgrade_card.gd:short",
       "class": "presentation",
-      "note": "The page under it was changed"
+      "note": "There is a next step, and not enough money for it"
     },
     {
       "where": "src/view/upgrade_card.gd:leave",
@@ -3812,9 +3807,14 @@
       "note": "draw"
     },
     {
-      "where": "src/view/upgrade_card.gd:_draw_button",
+      "where": "src/view/upgrade_card.gd:_draw_saved",
       "class": "presentation",
-      "note": "The button"
+      "note": "How much of the price is there already"
+    },
+    {
+      "where": "src/view/upgrade_card.gd:_check",
+      "class": "presentation",
+      "note": "check"
     },
     {
       "where": "src/view/upgrade_card.gd:_wide",
@@ -3867,9 +3867,39 @@
       "note": "first focus"
     },
     {
-      "where": "src/view/upgrades.gd:choose",
+      "where": "src/view/upgrades.gd:_press",
       "class": "presentation",
-      "note": "This one"
+      "note": "A node is pressed"
+    },
+    {
+      "where": "src/view/upgrades.gd:_release",
+      "class": "presentation",
+      "note": "And let go"
+    },
+    {
+      "where": "src/view/upgrades.gd:taken_back",
+      "class": "presentation",
+      "note": "The system took a touch back"
+    },
+    {
+      "where": "src/view/upgrades.gd:pin",
+      "class": "presentation",
+      "note": "The card of this one stays"
+    },
+    {
+      "where": "src/view/upgrades.gd:_watch",
+      "class": "presentation",
+      "note": "What a press is made of"
+    },
+    {
+      "where": "src/view/upgrades.gd:_strayed",
+      "class": "presentation",
+      "note": "strayed"
+    },
+    {
+      "where": "src/view/upgrades.gd:_begin",
+      "class": "presentation",
+      "note": "begin"
     },
     {
       "where": "src/view/upgrades.gd:_looked_at",
@@ -3879,7 +3909,7 @@
     {
       "where": "src/view/upgrades.gd:let_go",
       "class": "presentation",
-      "note": "No card"
+      "note": "No card, and what is pressed now buys nothing"
     },
     {
       "where": "src/view/upgrades.gd:step_back",
@@ -3957,6 +3987,11 @@
       "note": "How large the circle of a node is now"
     },
     {
+      "where": "src/view/upgrades.gd:_shake",
+      "class": "presentation",
+      "note": "Pressed, and not to be had"
+    },
+    {
       "where": "src/view/upgrades.gd:_place",
       "class": "presentation",
       "note": "place"
@@ -3985,6 +4020,11 @@
       "where": "src/view/upgrades.gd:_draw_node",
       "class": "presentation",
       "note": "draw node"
+    },
+    {
+      "where": "src/view/upgrades.gd:_write_price",
+      "class": "presentation",
+      "note": "The price on a tag of its own"
     },
     {
       "where": "src/view/upgrades.gd:_keys",
@@ -4674,10 +4714,6 @@
       {
         "kind": "upgrade",
         "id_pattern": "^upgrade:[a-z][a-z0-9_]*$"
-      },
-      {
-        "kind": "buy",
-        "id_pattern": "^buy:[a-z][a-z0-9_]*$"
       },
       {
         "kind": "tab",

@@ -1,5 +1,5 @@
 extends SceneTree
-## Step 34 (#267): the card of an upgrade: looked at with the mouse, chosen, too dear, bought out, at the edges of the tree. Rendered:
+## Step 45 (#278): the page of upgrades: a node looked at with the mouse, bought by a click, too dear, bought out, at the edges of the tree. Rendered:
 ##   [SIZE=1600x720] tests/play.sh card_frames
 ## FIXTURE: the money and what is owned are set here; tests/play/pen.gd and session.gd buy with what they earned.
 const Hands := preload("res://tests/play/hands.gd")
@@ -14,14 +14,6 @@ func ok(condition: bool, what: String) -> void:
 
 func _initialize() -> void:
 	run.call_deferred()
-
-func over(id: String) -> void:
-	var e := InputEventMouseMotion.new()
-	e.position = root.get_final_transform() * main.tree._nodes[id].get_global_rect().get_center()
-	e.global_position = e.position
-	e.relative = Vector2(2, 0)
-	Input.parse_input_event(e)
-	await h.ticks(4)
 
 func whole(id: String) -> void:
 	var c: Rect2 = main.tree.card.get_global_rect()
@@ -40,15 +32,11 @@ func run() -> void:
 	h.key(KEY_TAB, false)
 	await h.ticks(30)
 	await h.shot("01_the_page")
-	await over("hand")
+	await h.look_at_node("hand")
 	whole("hand")
-	ok(not main.tree.card.chosen and r.cents == 1000, "looked at")
+	ok(r.cents == 1000, "looked at")
 	await h.shot("02_the_mouse_over_the_hand")
-	await h.choose("hand")
-	whole("hand")
-	ok(main.tree.card.chosen and r.cents == 1000, "chosen, and nothing is spent")
-	await h.shot("03_the_hand_is_chosen")
-	ok(await h.buy("hand") and r.cents == 500, "bought by its button")
+	ok(await h.buy("hand") and r.cents == 500, "bought by one click")
 	await h.ticks(4)
 	await h.shot("04_bought")
 	await h.ticks(50)
@@ -58,11 +46,11 @@ func run() -> void:
 	await h.ticks(90)
 	r.tools = {"rake": true, "vacuum": true, "rocket": true}
 	for id: String in ["quick", "purse", "yield", "pots", "feet", "bag", "wide", "grip", "nozzle", "reload"]:
-		await h.choose(id)
+		await h.look_at_node(id)
 		await h.ticks(20)
 		whole(id)
 		await h.shot("05_%s" % id)
-		ok(r.cents == 6200, "ten of them were chosen on five pages, and $62 are still there")
+		ok(r.cents == 6200, "ten of them were looked at on five pages, and $62 are still there")
 	for t: String in ["rake", "vacuum", "gun", "rocket"]:
 		r.tools[t] = true
 	for u: Dictionary in r.data["upgrades"]:

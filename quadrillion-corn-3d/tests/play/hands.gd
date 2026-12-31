@@ -113,12 +113,11 @@ func buy(id: String) -> bool:
 		if main.tree._born.has(id) and main.tree._out(id) >= 1.0:
 			break
 		await ticks(1)
+	while rules().tick < main.tree._deaf:             # and nobody buys two within a quarter of a second
+		await ticks(1)
 	var had: int = rules().level(id)
-	await choose(id)
-	if not main.tree.card.button.is_visible_in_tree():
-		return false
-	await click(main.tree.card.button.get_global_rect().get_center())
-	await ticks(2)
+	await click(main.tree._nodes[id].get_global_rect().get_center())
+	await ticks(3)
 	return rules().level(id) == had + 1
 
 ## A click on a tab, if another page is open (#268).
@@ -127,13 +126,17 @@ func turn_page(tab: String) -> void:
 		await click(main.tree._tabs[tab].get_global_rect().get_center())
 		await ticks(20)
 
-## A click on a node: its card comes, and nothing is bought.
-func choose(id: String) -> void:
+## The mouse over a node: its card comes, and nothing is bought.
+func look_at_node(id: String) -> void:
 	await turn_page(String(rules().upgrade(id)["tab"]))
-	await click(main.tree._nodes[id].get_global_rect().get_center())
-	await ticks(3)
+	var e := InputEventMouseMotion.new()
+	e.position = main.get_tree().root.get_final_transform() * main.tree._nodes[id].get_global_rect().get_center()
+	e.global_position = e.position
+	e.relative = Vector2(2, 0)
+	Input.parse_input_event(e)
+	await ticks(4)
 
-## Escape leads out of a chosen node first, and then out of the page (#267).
+## Escape takes a card away that a finger brought (#278), and then leads out of the page.
 func close_page() -> void:
 	for i in 2:
 		if main.page != "":

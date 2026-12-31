@@ -135,17 +135,18 @@
 - 그림: `tests/play.sh bag_frames`(고정 상황. 아홉, 찬 순간, 헛손질, 자리 셋에 떨어진 로켓). 처음부터 채우는 것은 `tests/play.sh pen`과 `tests/web.sh pen`.
 - 견주기: `BAG=off`는 한도가 없던 때, `SKIP=bag`은 가방을 끝까지 사지 않는 사람(`tests/play.sh session`).
 
-## 업그레이드 카드 (#267)
+## 업그레이드를 누르기 (#278)
 
-- 노드는 고르고 카드의 단추가 산다. 장면 연기: `h.choose(id)`는 고르기만, `h.buy(id)`는 단추까지. `h.close_page()`는 Esc를 두 번까지 누른다.
-- 브라우저의 엄지: `tests/e2e/page.mjs`의 `page(data, W, H)`가 노드와 단추의 자리를 준다(`node(id, 보이는 것들)`, `button(id, 보이는 것들)`). `src/view/upgrades.gd`의 `_fit`·`_show_card`나 카드의 크기를 바꾸면 함께 고친다.
-- `tests/run.sh upgrades`(84가지): 노드를 여섯 번 눌러도 돈이 그대로, 올리기·고르기·바깥·Esc, 밀어 나간 누름, 세 번 연달아, 두 손가락, 키, 다섯 가지 화면에서 모든 노드의 카드가 화면 안. 노드를 눌러 사지는 옛 동작으로 되돌리면 여섯 가지가 실패한다.
+- 노드를 한 번 누르면 산다. 장면 연기: `h.buy(id)`(누르기까지), `h.look_at_node(id)`(마우스를 올려 카드만).
+- `tests/run.sh upgrades`(119가지): 한 번 누르기, 짧은 두드림, 길게 누르기, 밀어 나갔다 오기, 떨림, 두 손가락, 쉬는 엄지, 시스템이 가져간 터치, 장을 넘기는 중, 연달아, 누르고 있는 Enter, 모자란 것, 다 산 것, 카드 뒤의 노드, 다섯 가지 화면의 카드. #267의 코드로는 첫 누름부터 실패한다.
+- 브라우저의 엄지: `tests/e2e/page.mjs`의 `page(data, W, H)`가 노드와 탭의 자리를 준다. `src/view/upgrades.gd`의 `_fit`·`_place_tabs`를 바꾸면 함께 고친다.
+- `tests/web.sh tree`가 실제 `touchcancel`을 보낸다. **헤드리스 엔진 시험만으로는 모른다**: 웹판의 엔진은 가져간 터치를 뗀 것으로 알려 준다(H-083). `src/main.gd`의 `_on_taken`을 빼면 이 시험이 실패한다.
 - `SIZE=1600x720 tests/play.sh card_frames`(고정 상황의 그림), `SIZE=1024x768 VIDEO=<폴더> tests/web.sh tree`(터치와 녹화).
 
 ## 업그레이드의 장 (#268)
 
 - `tests/run.sh tabs`(규칙): 0.1.11의 농장이 산 것은 한 번만 옮겨진다, 없는 도구의 것은 사지지 않는다, 장마다 그 도구만 바꾼다, 로봇의 장은 보이지 않는다. `tests/run.sh upgrades`의 `turning`과 `fits`(화면): 탭, 키, 장을 넘긴 순간의 쉼, 다섯 가지 화면에서 여섯 탭과 모든 노드와 카드.
-- 장면 연기: `h.buy(id)`와 `h.choose(id)`가 제 장을 스스로 연다. `h.turn_page("rake")`.
+- 장면 연기: `h.buy(id)`와 `h.look_at_node(id)`가 제 장을 스스로 연다. `h.turn_page("rake")`.
 - 브라우저의 엄지: `page.mjs`의 `tab(id)`. 노드의 자리는 **그 장에 지금 보이는 것들**로 정해진다: `node('kettle', ['bag', 'quick', 'kettle', 'purse'])`.
 - 앉은 판(`session`)은 공통의 것과 지금 쓰는 도구의 것만 산다.
 - 고정 저장을 만들 때: 0.1.11과 그 전의 저장은 `econ`이 2다. 지금 규칙의 `to_save()`는 3을 쓰므로 옛 저장을 흉내 내려면 2로 바꿔 적는다. 안 그러면 옮기는 일이 일어나지 않은 채 통과한다.

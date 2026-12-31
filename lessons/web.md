@@ -2,6 +2,9 @@
 
 Web export, 배포 로더, GitHub Pages, 캐시, 브라우저의 소리와 메모리, 로컬 서버를 다룰 때. 새 교훈은 맨 위에 적는다. 적는 법은 [README](README.md)에 있다.
 
+- 2026-12-31: **브라우저가 되가져간 터치를 Godot의 웹판은 "손가락을 뗐다"로 알려 준다.** `touchcancel`과 `touchend`가 같은 함수로 간다(`godot_js_input_touch_cb`의 두 번째 줄). `InputEventScreenTouch.canceled`는 웹에서 켜지지 않는다. quadrillion-corn-3d가 "짧게 두드리면 산다"로 바뀌자(#278) 알림 창을 내리는 손짓이 돈을 쓰게 될 뻔했다. 엔진의 취소 이벤트를 넣는 헤드리스 시험은 통과했다.
+  - 막는 법: `window`에 `touchcancel`을 잡기 단계(capture)로 듣고 `JavaScriptBridge.create_callback`으로 게임에 먼저 알린다. 엔진의 이벤트는 다음 프레임에야 오므로 그 사이의 누름을 버릴 수 있다.
+  - 떼는 때에 무언가를 하는 단추는 실제 브라우저에서 `touchCancel`로 시험한다(CDP `Input.dispatchTouchEvent`).
 - 2026-12-31: **커밋하기 전에 두 번 배포하면 공개된 앞 빌드가 지워진다.** `deploy-web.sh`는 `docs/<게임>/`에 가장 새 빌드 둘을 남긴다. 고치고 다시 배포하니 "앞 빌드" 자리에 한 번도 공개되지 않은 중간 빌드가 들어가고, 지금 플레이어가 받아 가는 빌드가 지워졌다. Pages의 캐시가 10분이라 그동안 옛 페이지를 가진 사람은 없는 파일을 찾는다. 두 번째 배포 뒤에는 `git status docs`를 보고, 지워진 앞 빌드는 `git checkout -- <파일>`로 되살리고 중간 빌드는 밖으로 옮긴다.
 - 2026-12-31: **"첫 손짓 전에는 소리가 없다"는 시험이 시험 도구 때문에 아무것도 증명하지 못하고 있었다.** Playwright의 `page.evaluate`는 사람의 손짓으로 쳐서, 소리의 상태를 묻는 것만으로 브라우저가 소리를 풀어 준다. 게다가 손짓으로 누른 Shift는 크로뮴이 손짓으로 치지 않는 키였다(Escape도 그렇다). 둘이 서로를 가려 시험은 통과했다.
   - 막는 법: 첫 키나 손가락까지는 밖에서 페이지에 아무것도 묻지 않는다. 페이지가 스스로 적게 하고(`addInitScript`), 손짓 뒤에 읽는다. 키는 글자 키를 쓴다. `quadrillion-corn-3d/tests/e2e/music.mjs`의 `FIRST`.

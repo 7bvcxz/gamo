@@ -64,6 +64,7 @@ var _handheld := -1                        # 1: fingers are what this device is 
 var _caught := false                      # the mouse was taken: when it is free again without us, the player pressed Escape
 
 var _on_leave: JavaScriptObject           # the page's own word that it is going away: kept, or it is never called
+var _on_taken: JavaScriptObject = null    # (kept: a callback nobody holds is gone)
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
@@ -76,6 +77,8 @@ func _ready() -> void:
 				JavaScriptBridge.eval("window.__touch_traced = %d; window.__touch_trace = %s" % [touch.traced, touch.trace_text()])
 			save())
 		JavaScriptBridge.get_interface("window").addEventListener("pagehide", _on_leave)
+		_on_taken = JavaScriptBridge.create_callback(func(_args: Array) -> void: tree.taken_back())
+		JavaScriptBridge.get_interface("window").addEventListener("touchcancel", _on_taken, true)      # the engine hands a touch that the browser took back on as one that was let go
 		JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", _on_leave)
 	Words.add_font()
 	view = WorldView.new()

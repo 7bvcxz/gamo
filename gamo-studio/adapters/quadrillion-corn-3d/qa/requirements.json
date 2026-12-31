@@ -120,8 +120,8 @@
   {
    "id": "REQ-BUY",
    "risk": "high",
-   "text": "A node of the tree never spends money: a pointer over it, a click, a tap, an arrow key or Enter only shows and chooses it (#267). The button on its card buys, exactly at its price and once for a press; what is not shown, not affordable or bought out is not sold",
-   "source": "#238; tests/test_upgrades.gd money_rules, page"
+   "text": "A click, a short tap or Enter on a node of the tree buys its next step at once, exactly at its price and once for a press (#278). A pointer over it, an arrow key and a finger that stays only show its card; a press that wanders, is taken back, is joined by a second finger or lands in the moment in which the page has come buys nothing; what is not shown, not affordable or bought out is not sold",
+   "source": "#238; tests/test_upgrades.gd money_rules, page, looking, gestures, fast, keys"
   },
   {
    "id": "REQ-TREE",

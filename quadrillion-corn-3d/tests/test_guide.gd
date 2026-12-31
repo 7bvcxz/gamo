@@ -288,14 +288,12 @@ func by_hand() -> void:
 	await ticks(20)
 	ok(main.page == "upgrades" and r.guide == 5, "opening the page is not buying")
 	(main.tree._nodes["hand"] as Button).grab_focus()
-	for i in 2:                                            # it is chosen, and bought
-		key(KEY_ENTER, true)
-		key(KEY_ENTER, false)
-		await ticks(3)
-	for i in 2:                                            # back to the tree, and to the corn
-		key(KEY_ESCAPE, true)
-		key(KEY_ESCAPE, false)
-		await ticks(3)
+	key(KEY_ENTER, true)
+	key(KEY_ENTER, false)
+	await ticks(3)
+	key(KEY_ESCAPE, true)                                  # back to the corn
+	key(KEY_ESCAPE, false)
+	await ticks(3)
 	ok(r.level("hand") == 1 and r.cents == 500 and r.guide == 6 and g.visible and r.tick < 90 * 60 + 400, "the hand is bought for $5: all six, and the panel says so once more")
 	await ticks(g.SAYS + 5)
 	ok(g.words == "Get a bigger bag" and g.more == "Carry more. You may skip it." and r.guide == 6, "with $5 left the first bag is offered, and is no step")

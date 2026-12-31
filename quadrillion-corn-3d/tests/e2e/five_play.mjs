@@ -91,7 +91,7 @@ export async function five(io, { seconds = 300, tool = 'rocket', until = '' } = 
     }
     return false;
   };
-  const tap = async (x, y) => { const f = id++; await put(f, x, y); await wait(70); await lift(f); };
+  const tap = async (x, y, ms = 70) => { const f = id++; await put(f, x, y); await wait(ms); await lift(f); };
   const bag = data.upgrades.find((u) => u.id === 'bag');
   const holds = () => data.player.carry + bag.adds['player.carry'].slice(0, s.owned?.bag || 0).reduce((a, n) => a + n, 0);      // rules.gd carry()
   const lanes = { yard: 0.9, west: -5.5, east: 4.4 };
@@ -108,10 +108,10 @@ export async function five(io, { seconds = 300, tool = 'rocket', until = '' } = 
   { const off = await to_stall(); ok(off < 1.6, `and round to the stall (${off.toFixed(1)} m off)`); }
   await tick(); note('sale'); ok(num(s.cents) === 1000 && s.guide === 5 && s.sold === 1, `one popcorn sold for exactly $10 (${num(s.cents) / 100})`);
   await wait(1200); await tap(W - 14 - 46, 72 + 46); await wait(900);
-  // the bag on the shared page, the hand on its own (#268). A touch chooses, another one on the card's button buys (#267)
-  { const p = page(data, W, H), two = ['bag'], one = ['hand']; await tap(...p.tab('common')); await wait(500); await tap(...p.node('bag', two)); await wait(600); await tick(); ok(!s.owned.bag && num(s.cents) === 1000, 'a touch on the bag buys nothing'); await shot('five_02a_the_bag_is_chosen');
-    await tap(...p.button('bag', two)); await wait(700); await tick(); ok(s.owned.bag === 1 && num(s.cents) === 500 && holds() === 25, `its button buys it for $5: it holds ${holds()} (${JSON.stringify(s.owned)})`);
-    await tap(...p.tab('hand')); await wait(500); await tap(...p.node('hand', one)); await wait(600); await tap(...p.button('hand', one)); await wait(1200); await tick(); }
+  // the bag on the shared page, the hand on its own (#268). A finger that stays looks, a short tap buys (#278)
+  { const p = page(data, W, H), two = ['bag'], one = ['hand']; await tap(...p.tab('common')); await wait(500); await tap(...p.node('bag', two), 1200); await wait(300); await tick(); ok(!s.owned.bag && num(s.cents) === 1000, 'a finger that stays on the bag buys nothing'); await shot('five_02a_the_bag_is_looked_at');
+    await tap(...p.node('bag', two)); await wait(700); await tick(); ok(s.owned.bag === 1 && num(s.cents) === 500 && holds() === 25, `a tap buys it for $5: it holds ${holds()} (${JSON.stringify(s.owned)})`);
+    await tap(...p.tab('hand')); await wait(500); await tap(...p.node('hand', one)); await wait(1200); await tick(); }
   note('hand'); ok(s.owned.hand === 1 && num(s.cents) === 0 && s.guide === (s.pen_at === -1 ? 6 : 8), `the hand is bought with the other $5: all six of the first run are done (${JSON.stringify(s.owned)})`);
   await shot('five_02_hand_bought'); await tap(W - 58, 58); await wait(700);
 
