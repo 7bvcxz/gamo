@@ -242,6 +242,7 @@ func page() -> void:
 	r.cents = costs[2] + 300
 	await ticks(20)
 	await gestures(r)
+	await by_itself(r)
 	await fast(r)
 	await keys(r)
 	await ticks(50)
@@ -437,6 +438,103 @@ func fast(r: RefCounted) -> void:
 func strike(code: Key) -> void:
 	key(code, true)
 	key(code, false)
+	await ticks(3)
+
+## A button that is hidden or loses the focus is let go by the engine, and nobody has let anything go; a finger that comes back beside a pressed node does
+## not begin that press anew; and what was held when the page went does not eat the next tap. Found by random hands (#278).
+func by_itself(r: RefCounted) -> void:
+	var beside := Vector2(60, 400)
+	var tab: Vector2 = main.tree._tabs["common"].get_global_rect().get_center()
+	var had := [r.owned.duplicate(), r.cents, r.pen_at]
+	r.pen_at = r.PEN_GONE                                    # FIXTURE: out of the first enclosure, where there is a map
+	for c: Array in [
+		["a mouse button held on it, and M opens the map", 0, func(at: Vector2) -> void:
+			await click_down(at)
+			await strike(KEY_M)
+			ok(main.page == "map", "(the map is open)")
+			mouse(false, root.get_final_transform() * beside)],
+		["a finger on it, and M", 0, func(at: Vector2) -> void:
+			finger(0, at, true)
+			await ticks(3)
+			await strike(KEY_M)
+			finger(0, beside, false)],
+		["a finger that lets go somewhere else, though nobody told of its way there", 0, func(at: Vector2) -> void:
+			finger(0, at, true)
+			await ticks(3)
+			finger(0, beside, false)],
+		["a mouse button held on it, and an arrow key", 0, func(at: Vector2) -> void:
+			await click_down(at)
+			await strike(KEY_RIGHT)
+			mouse(false, root.get_final_transform() * beside)],
+		["a mouse button held on it, and a finger on another", 0, func(at: Vector2) -> void:
+			await click_down(at)
+			finger(0, node_at("bag"), true)
+			await ticks(3)
+			mouse(false, root.get_final_transform() * beside)
+			finger(0, node_at("bag"), false)],
+		["a second finger on it that wandered off, while the first comes back on the open tab", 0, func(at: Vector2) -> void:
+			finger(0, beside, true)
+			await ticks(3)
+			finger(1, at, true)
+			await ticks(2)
+			drag(1, at + Vector2(200, 60), Vector2(200, 60))
+			finger(0, beside, false)
+			await ticks(3)
+			finger(0, tab, true)
+			await ticks(3)
+			finger(1, at + Vector2(200, 60), false)
+			await ticks(3)
+			finger(0, tab, false)],
+		["Enter on it, and the mouse is nudged meanwhile", 1, func(_at: Vector2) -> void:
+			(main.tree._nodes["quick"] as Button).grab_focus()
+			key(KEY_ENTER, true)
+			await ticks(2)
+			await move(Vector2(700, 600))
+			key(KEY_ENTER, false)],
+		["a second finger held it while the page went; then one tap", 1, func(at: Vector2) -> void:
+			(main.tree._nodes["bag"] as Button).grab_focus()
+			await ticks(2)
+			finger(0, beside, true)
+			await ticks(3)
+			finger(1, at, true)
+			await ticks(3)
+			await strike(KEY_ESCAPE)
+			finger(0, beside, false)
+			finger(1, at, false)
+			await ticks(5)
+			main._press("upgrades")
+			await ticks(60)
+			await tap("quick")],
+	]:
+		await back_on_the_page()
+		r.owned = {"hand": 1, "bag": 1}
+		r._add_up()
+		r.cents = 1000000
+		await ticks(40)
+		await (c[2] as Callable).call(node_at("quick"))
+		await ticks(6)
+		var bought: int = r.level("quick") + r.level("bag") - 1
+		ok(bought == c[1] and (c[1] == 1 or r.cents == 1000000), "%s: %s (%s)" % [c[0], ["nothing is bought", "one is bought"][c[1]], r.owned])
+	await back_on_the_page()
+	r.owned = had[0]
+	r.cents = had[1]
+	r.pen_at = had[2]
+	r._add_up()
+	await ticks(40)
+
+func back_on_the_page() -> void:
+	if main.page == "map":
+		await strike(KEY_M)
+	if main.page != "upgrades":
+		main._press("upgrades")
+	await ticks(2)
+	main.tree.let_go()
+	(main.tree._nodes["bag"] as Button).grab_focus()
+	await ticks(2)
+
+func click_down(at: Vector2) -> void:
+	await move(at)
+	mouse(true, root.get_final_transform() * at)
 	await ticks(3)
 
 func keys(r: RefCounted) -> void:

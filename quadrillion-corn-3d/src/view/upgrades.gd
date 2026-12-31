@@ -31,6 +31,7 @@ var card: Control = null                   # upgrade_card.gd: of the node that i
 var _pinned := ""                          # the node whose card a finger has brought: it stays until the next press
 var _pressed := ""                         # the node that is pressed now, and
 var _void := true                          # whether that press can still buy
+var _lifted := false                       # whether what is heard now lets something go: a button that is hidden, or that loses the focus, is let go by the engine as well
 var _by_finger := false                    # what presses: a finger, or a mouse or a key; and
 var _touch := -1                           # which finger
 var _press_from := Vector2.ZERO            # where it came down, and
@@ -204,7 +205,7 @@ func _press(id: String) -> void:
 
 ## And let go. The one place where money is spent.
 func _release(id: String) -> void:
-	var meant: bool = _pressed == id and not _void and not (_by_finger and _rules.tick - _press_tick >= HOLD)
+	var meant: bool = _lifted and _pressed == id and not _void and not (_by_finger and _rules.tick - _press_tick >= HOLD)
 	_pressed = ""
 	_void = true
 	if not meant or _rules.tick < _deaf:
@@ -234,14 +235,17 @@ func pin(id: String) -> void:
 ## What a press is made of. It comes here before the node hears it. Of the first finger the engine makes a mouse, and tells of the finger after that;
 ## a second one reaches the nodes as a finger.
 func _watch(event: InputEvent) -> void:
+	_lifted = event.is_action_released("ui_accept") or ((event is InputEventMouseButton or event is InputEventScreenTouch) and not event.is_pressed())
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var made: bool = event.device == InputEvent.DEVICE_ID_EMULATION
-		if event.pressed:
+		if event.pressed and _pressed != "":
+			_void = true                       # (the first finger, back while a second one is on a node)
+		elif event.pressed:
 			_begin(event.position, made)
-		elif event.canceled or (not made and _strayed(event.position)):
+		elif event.canceled or _strayed(event.position):
 			_void = true
 	elif event is InputEventMouseMotion:
-		_void = _void or (not _by_finger and _strayed(event.position))
+		_void = _void or (not _by_finger and event.button_mask & MOUSE_BUTTON_MASK_LEFT != 0 and _strayed(event.position))
 	elif event is InputEventScreenDrag:
 		_void = _void or (event.index == _touch and _strayed(event.position))
 	elif event is InputEventScreenTouch:
@@ -273,9 +277,12 @@ func _looked_at() -> String:
 
 ## No card, and what is pressed now buys nothing.
 func let_go() -> void:
+	var held := _pressed
 	_pinned = ""
 	_pressed = ""
 	_void = true
+	if _nodes.has(held):
+		(_nodes[held] as Button).disabled = true      # the engine's button forgets that it is held (a second finger's press outlives a page that goes); show_tick gives it back
 	_slide = Vector2.INF
 	card.leave()
 
