@@ -20,7 +20,7 @@
     {
       "name": "build",
       "required": true,
-      "description": "the commit under review and its identity (a worktree is made from it)"
+      "description": "the commit under review and its identity (a copy is taken from it, never a worktree)"
     },
     {
       "name": "artifacts",

@@ -9,11 +9,11 @@ const doc = (id) => JSON.parse(JSON.stringify(roles.find((r) => r.id === id).doc
 const author = { kind: 'agent', id: 'builder-1', context: 'ctx-builder' };
 const qa = { kind: 'agent', id: 'qa-1', context: 'ctx-qa' };
 
-test('T-TEAM-ROLES: the 19 contracts are valid — leads, builders, independent QA and a release manager; a QA role that sees the author, writes, or is not independent is refused', () => {
-  assert.equal(roles.length, 19); assert.deepEqual(roles.filter((r) => r.problems.length).map((r) => r.id), []);
+test('T-TEAM-ROLES: the 20 contracts are valid — leads, builders, independent QA and a release manager; a QA role that sees the author, writes, or is not independent is refused', () => {
+  assert.equal(roles.length, 20); assert.deepEqual(roles.filter((r) => r.problems.length).map((r) => r.id), []);
   const kinds = roles.reduce((m, r) => ({ ...m, [r.doc.kind]: (m[r.doc.kind] ?? 0) + 1 }), {});
-  assert.deepEqual(kinds, { lead: 2, builder: 7, qa: 9, release: 1 });
-  for (const need of ['technical-director', 'designer', 'engine-engineer', 'gameplay-engineer', 'tools-engineer', 'graphics-engineer', 'animation-engineer', 'audio-engineer', 'performance-engineer',
+  assert.deepEqual(kinds, { lead: 2, builder: 8, qa: 9, release: 1 });
+  for (const need of ['technical-director', 'designer', 'engine-engineer', 'gameplay-engineer', 'tools-engineer', 'graphics-engineer', 'animation-engineer', 'audio-engineer', 'performance-engineer', 'documentation-writer',
     'functional-qa', 'visual-qa', 'gameplay-qa', 'balance-qa', 'performance-qa', 'time-qa', 'save-qa', 'regression-qa', 'release-qa', 'release-manager']) assert.ok(roles.some((r) => r.id === need), need);
   for (const r of roles.filter((x) => x.doc.kind === 'qa')) { assert.equal(r.doc.independent, true); assert.ok(!r.doc.sees.includes('author_notes')); assert.deepEqual(r.doc.permissions.writes, []); }
   const bad = doc('time-qa'); bad.sees.push('author_notes'); bad.permissions.capabilities.push('authoring'); bad.independent = false;

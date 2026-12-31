@@ -1,0 +1,24 @@
+{
+  "format": "gamo-lane-manifest",
+  "_why": "Which checks a change of this game asks for in the fast lane, and what its batch checkpoint runs (AGENTS.md, 검증의 박자; tools/lane/README.md)",
+  "warnings_fail": true,
+  "tests": {"glob": "tests/unit/test_*.gd", "pass": "^PASS ", "env": {"QC_NO_SAVE": "1", "QC_LOCALE": "en"}},
+  "always": ["boot", "studio", "test_project"],
+  "impact": [
+    {"paths": ["data/*"], "checks": ["test_economy", "test_progression"], "why": "the numbers of the game changed"},
+    {"paths": ["scripts/*save*"], "checks": ["test_save"], "why": "what is kept for the player changed"},
+    {"paths": ["scripts/*", "assets/*", "scenes/*"], "checks": ["test_main_scene"], "why": "the real scene is played"}
+  ],
+  "checks": {
+    "studio": {"run": ["node", "../gamo-studio/bin/gstudio", "adapter.conformance", "--project", "quadrillion-corn"], "pass": "\"ok\": ?true", "s": 2}
+  },
+  "batch": {
+    "every": 18,
+    "latest": 20,
+    "always_later": ["web:all", "gate:all"],
+    "runs": [
+      {"id": "headless", "run": ["tests/run.sh"], "pass": "^---- (\\d+)/\\1 passed", "covers": ["test_*", "boot"], "limit_s": 3600},
+      {"id": "gate", "run": ["node", "../gamo-studio/bin/gstudio", "qa.run", "--project", "quadrillion-corn", "--allow", "capture,input,control,fixture"], "pass": "\"status\": ?\"passed\"", "covers": ["gate:*", "studio"], "limit_s": 14400}
+    ]
+  }
+}

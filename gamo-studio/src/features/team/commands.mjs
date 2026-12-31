@@ -524,7 +524,7 @@ export function register(reg) {
       o.assignments[inp.role] = [...(o.assignments[inp.role] ?? []), { token, at: new Date().toISOString(), commit: o.change.build.commit, used: false }];
       return o;
     });
-    const packet = { ...packetFor(role, r), build: role.sees.includes('build') ? { ...r.change.build, worktree: `git worktree add --detach <dir> ${r.change.build.commit}` } : undefined, assignment: token,
+    const packet = { ...packetFor(role, r), build: role.sees.includes('build') ? { ...r.change.build, copy: `mkdir <dir> && git archive ${r.change.build.commit} | tar -x -C <dir>` } : undefined, assignment: token,
       record_with: `gstudio team.review.record --run ${r.id} --role ${inp.role} --json '{"assignment":"${token}","reviewer":{...},"commit":"${r.change.build.commit}","verdict":"pass|fail|blocked","findings":[...],"commands_run":[...]}'` };
     const file = path.join(homeOf(ctx), 'team', 'runs', r.id, 'packets', `${inp.role}-${token}.json`); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(packet, null, 2));
     return { packet, file: path.relative(homeOf(ctx), file) };

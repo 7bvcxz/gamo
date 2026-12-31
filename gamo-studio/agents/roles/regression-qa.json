@@ -4,7 +4,7 @@
   "id": "regression-qa",
   "title": "Regression QA",
   "kind": "qa",
-  "mission": "Runs the whole suites of everything the change could reach, once each, on the commit to be pushed, and reports every failure with the load at that time; a rerun never replaces the first result.",
+  "mission": "At a batch checkpoint and before a release (AGENTS.md, the cadence of verification) runs the whole suites of everything the steps since the last one could reach, once each, on that commit; of an ordinary step it runs what the fast lane chooses and names what waits. It reports every failure with the load at that time; a rerun never replaces the first result.",
   "independent": true,
   "sees": [
     "requirements",
@@ -20,7 +20,7 @@
     {
       "name": "build",
       "required": true,
-      "description": "the commit under review and its identity (a worktree is made from it)"
+      "description": "the commit under review and its identity (a copy is taken from it, never a worktree)"
     },
     {
       "name": "artifacts",

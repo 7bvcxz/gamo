@@ -1,0 +1,180 @@
+{
+ "format": "gamo-lane",
+ "kind": "step",
+ "game": "quadrillion-corn-3d",
+ "step": 45,
+ "issue": 278,
+ "role": "developer",
+ "result": "passed",
+ "budget_s": 120.0,
+ "began": "2026-12-31T14:28:32Z",
+ "ended": "2026-12-31T14:29:16Z",
+ "seconds": {
+  "wall": 44.1,
+  "waited_for_another_lane": 0.0,
+  "import": 0,
+  "until_the_checks_began": 1.5,
+  "checks_wall": 42.6,
+  "checks_added_up": 79.8,
+  "of_them_drawn_or_in_a_browser": 66.7,
+  "longest_check": 41.6
+ },
+ "import_kept_from_before": true,
+ "import_tries": 0,
+ "commit": "b52fd875ee301952e8f499014ab9e00abb168cb7",
+ "base": null,
+ "of": [
+  "0e998fdd5c0db786d4a97337546404e7e90908a9",
+  "602750eeee624a5ef53992d6b6833ceba3c42a4f"
+ ],
+ "tree": "91cc55dc9536cc4c4c2a8751ede7423237a8253c",
+ "studio_tree": "82d38746d18e487cf3380f12c2d94ad127dba6b6",
+ "engine": "4.7.stable.official.5b4e0cb0f",
+ "host": {
+  "idle_cores": 15.3,
+  "load": 5.3,
+  "at_once": 8
+ },
+ "exception": null,
+ "changed": [
+  "PLAYTEST.md",
+  "PROGRESS.md",
+  "TESTS.md",
+  "design/DESIGN.md",
+  "evidence/step45/README.md",
+  "evidence/step45/pc_look_buy_short_of_money.jpg",
+  "evidence/step45/web_touch_long_press_tap_too_dear.jpg",
+  "gamo-studio/adapters/quadrillion-corn-3d/adapter.gd",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/requirements.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/studio.json",
+  "src/main.gd",
+  "src/view/upgrade_card.gd",
+  "src/view/upgrades.gd",
+  "src/words.gd",
+  "tests/e2e/five_play.mjs",
+  "tests/e2e/guide.mjs",
+  "tests/e2e/page.mjs",
+  "tests/e2e/tree.mjs",
+  "tests/play/card_frames.gd",
+  "tests/play/hands.gd",
+  "tests/test_guide.gd",
+  "tests/test_still.gd",
+  "tests/test_upgrades.gd",
+  "tests/web.sh"
+ ],
+ "checks": {
+  "boot": {
+   "status": "passed",
+   "seconds": 4.4,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "compile": {
+   "status": "passed",
+   "seconds": 2.3,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "test_economy": {
+   "status": "passed",
+   "seconds": 1.7,
+   "checked": 63,
+   "chosen_because": "always"
+  },
+  "studio": {
+   "status": "passed",
+   "seconds": 1.5,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "test_loop": {
+   "status": "passed",
+   "seconds": 1.2,
+   "checked": 40,
+   "chosen_because": "always"
+  },
+  "test_tools": {
+   "status": "passed",
+   "seconds": 1.2,
+   "checked": 42,
+   "chosen_because": "always"
+  },
+  "test_rules": {
+   "status": "passed",
+   "seconds": 0.8,
+   "checked": 14,
+   "chosen_because": "always"
+  },
+  "play:card_frames": {
+   "status": "passed",
+   "seconds": 25.1,
+   "checked": 23,
+   "chosen_because": "the page of upgrades is looked at"
+  },
+  "web:smoke": {
+   "status": "passed",
+   "seconds": 41.6,
+   "checked": 8,
+   "chosen_because": "a real browser, a mouse and a keyboard as far as the first corn, and a reload"
+  }
+ },
+ "deferred": {
+  "web:guide": "tests/e2e/guide.mjs changed; too long for the fast lane",
+  "web:tree": "tests/e2e/tree.mjs changed; no time for it in the fast lane together with the others",
+  "test_guide": "tests/test_guide.gd changed; no time for it in the fast lane together with the others",
+  "test_still": "tests/test_still.gd changed; no time for it in the fast lane together with the others",
+  "test_upgrades": "tests/test_upgrades.gd changed; no time for it in the fast lane together with the others",
+  "test_controls": "it speaks of chosen, _keys, _press, _wide, but others are nearer to the change",
+  "test_title": "it speaks of _keys, _out, Words, _kept; too long for the fast lane",
+  "test_workers": "it speaks of hush, show_tick, leave, words, but others are nearer to the change",
+  "test_robot_seen": "it speaks of _tab, turn_to, choose, show_tick, but others are nearer to the change",
+  "test_save": "it speaks of Hud, _kept, words, build, but others are nearer to the change",
+  "test_gifts": "it speaks of _rules, grow, price, but others are nearer to the change",
+  "test_whole": "a long check: it belongs to the batch checkpoint",
+  "test_map": "it speaks of _press, bind, choose, grow, but others are nearer to the change",
+  "test_music": "it speaks of share, wanted, words, begin, but others are nearer to the change",
+  "test_rocket": "it speaks of card, show_tick, wanted, leave, but others are nearer to the change",
+  "test_hurt": "it speaks of choose, show_tick, leave, big, but others are nearer to the change",
+  "test_sideways": "it speaks of _out, Words, say, tree, but others are nearer to the change",
+  "test_shop": "it speaks of Words, buys, price, say, but others are nearer to the change",
+  "test_robot": "it speaks of short, grow, say, begin, but others are nearer to the change",
+  "test_popcorn": "it speaks of bind, price, begin, upgrade, but others are nearer to the change",
+  "test_art": "it speaks of flat, big, words, but others are nearer to the change",
+  "test_migration": "it speaks of _kept, choose, build, level, but others are nearer to the change",
+  "test_field": "it speaks of leave, big, build, grow, but others are nearer to the change",
+  "test_edges": "it speaks of wanted, words, build, but others are nearer to the change",
+  "test_drops": "it speaks of short, begin, but others are nearer to the change",
+  "test_range": "it speaks of show_tick, build, say, but others are nearer to the change",
+  "test_terrain": "it speaks of flat, level, but others are nearer to the change",
+  "test_landmarks": "it speaks of big, grow, tree, level, but others are nearer to the change",
+  "test_again": "it speaks of _kept, grow, begin, but others are nearer to the change",
+  "test_pen": "it speaks of leave, grow, level, but others are nearer to the change",
+  "test_carry": "it speaks of buys, price, level, but others are nearer to the change",
+  "test_tabs": "it speaks of buys, upgrade, level, but others are nearer to the change",
+  "test_flow": "it speaks of leave, say, but others are nearer to the change",
+  "test_ways": "it speaks of grow, tree, level, but others are nearer to the change",
+  "test_keys": "it speaks of price, upgrade, but others are nearer to the change",
+  "test_hub": "it speaks of tree, upgrade, but others are nearer to the change",
+  "test_world": "it speaks of big, but others are nearer to the change",
+  "test_buffs": "it speaks of price, but others are nearer to the change",
+  "test_gates": "it speaks of upgrade, but others are nearer to the change",
+  "test_pacing": "it speaks of tree, but others are nearer to the change",
+  "test_reach": "nothing in it speaks of what changed",
+  "test_walk": "nothing in it speaks of what changed",
+  "web:sound": "a long check: it belongs to the batch checkpoint",
+  "web:thumbs": "a long check: it belongs to the batch checkpoint",
+  "gate:all": "a long check: it belongs to the batch checkpoint",
+  "play:robot_sounds": "a long check: it belongs to the batch checkpoint"
+ },
+ "earlier": [
+  {
+   "result": "failed",
+   "ended": "2026-12-31T14:18:10Z",
+   "wall": 80.4,
+   "tree": "91cc55dc9536cc4c4c2a8751ede7423237a8253c",
+   "not_passed": {
+    "web:page": "it ended without saying that it passed"
+   }
+  }
+ ]
+}

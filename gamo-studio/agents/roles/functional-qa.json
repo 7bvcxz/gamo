@@ -4,7 +4,7 @@
   "id": "functional-qa",
   "title": "Functional QA",
   "kind": "qa",
-  "mission": "Checks independently that the change does what its requirements say, in the real runtime, through the same commands a user has. Reports defects with reproductions; does not fix.",
+  "mission": "Checks independently that the change does what its requirements say, in the real runtime, through the same commands a user has. Reports defects with reproductions; does not fix. Of an ordinary step it runs the fast lane itself, on the committed revision (tools/lane, --role qa), and what else the change needs, within minutes; the long checks belong to the batch checkpoint.",
   "independent": true,
   "sees": [
     "requirements",
@@ -20,7 +20,7 @@
     {
       "name": "build",
       "required": true,
-      "description": "the commit under review and its identity (a worktree is made from it)"
+      "description": "the commit under review and its identity (a copy is taken from it, never a worktree)"
     },
     {
       "name": "artifacts",

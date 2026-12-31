@@ -1,0 +1,24 @@
+{
+  "format": "gamo-lane-manifest",
+  "_why": "Which checks a change of this game asks for in the fast lane, and what its batch checkpoint runs (AGENTS.md, 검증의 박자; tools/lane/README.md)",
+  "leave_out": ["experiments"],
+  "tests": {"glob": "tests/[iu]*/test_*.gd", "run": ["godot", "--headless", "--path", ".", "--script", "res://tests/framework/runner.gd", "--", "--suite", "all", "--filter", "/{name}.gd"], "pass": "^\\d+ passed, 0 failed", "count": "(\\d+) checks"},
+  "always": ["boot", "studio", "test_project", "test_scripts_load", "test_architecture"],
+  "impact": [
+    {"paths": ["src/*", "assets/*", "scenes/*"], "checks": ["look"], "why": "the picture is drawn"},
+    {"paths": ["src/persistence/*"], "checks": ["test_persistence_main"], "why": "what is kept for the player changed"}
+  ],
+  "checks": {
+    "studio": {"run": ["node", "../gamo-studio/bin/gstudio", "adapter.conformance", "--project", "momonium"], "pass": "\"ok\": ?true", "s": 2},
+    "look": {"run": ["sh", "-c", "xvfb-run -a -s '-screen 0 1280x1600x24' godot --path . --audio-driver Dummy --rendering-driver opengl3 --script res://tools/capture.gd -- --out \"$PLAY_OUT/shot.png\" --size 720x1280 --seconds 1.0 && test -s \"$PLAY_OUT/shot.png\" && echo LOOK OK"], "pass": "^LOOK OK", "screen": true, "s": 10}
+  },
+  "batch": {
+    "every": 18,
+    "latest": 20,
+    "always_later": ["web:all", "gate:all"],
+    "runs": [
+      {"id": "check", "run": ["tools/check.sh"], "pass": "check.sh.*OK|^── .*OK", "covers": ["test_*", "look", "boot"], "limit_s": 7200},
+      {"id": "gate", "run": ["node", "../gamo-studio/bin/gstudio", "qa.run", "--project", "momonium", "--allow", "capture,input,control,fixture"], "pass": "\"status\": ?\"passed\"", "covers": ["gate:*", "studio"], "limit_s": 14400}
+    ]
+  }
+}

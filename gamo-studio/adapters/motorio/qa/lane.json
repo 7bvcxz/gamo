@@ -1,0 +1,21 @@
+{
+  "format": "gamo-lane-manifest",
+  "_why": "Which checks a change of this game asks for in the fast lane, and what its batch checkpoint runs (AGENTS.md, 검증의 박자; tools/lane/README.md)",
+  "leave_out": ["graphic", "test-results", "design", "tools/sprite", "tools/art", "tools/*.ttc", "tools/*.ttc.import"],
+  "tests": {"glob": "tests/test_*.gd", "run": ["godot", "--headless", "--path", ".", "--script", "res://{file}"], "pass": "\\bPASS\\b"},
+  "always": ["boot", "studio"],
+  "impact": [
+    {"paths": ["scripts/SaveMigration.gd"], "checks": ["test_save", "test_save_keeps_what_was_carried"], "why": "what is kept for the player changed"}
+  ],
+  "checks": {
+    "studio": {"run": ["node", "../gamo-studio/bin/gstudio", "adapter.conformance", "--project", "motorio"], "pass": "\\\"ok\\\": ?true", "s": 2}
+  },
+  "batch": {
+    "every": 18,
+    "latest": 20,
+    "always_later": ["gate:all"],
+    "runs": [
+      {"id": "gate", "run": ["node", "../gamo-studio/bin/gstudio", "qa.run", "--project", "motorio", "--allow", "capture,input,control,fixture"], "pass": "\\\"status\\\": ?\\\"passed\\\"", "covers": ["gate:*", "test_*", "studio"], "limit_s": 14400}
+    ]
+  }
+}

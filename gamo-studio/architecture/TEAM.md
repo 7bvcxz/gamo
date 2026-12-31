@@ -90,7 +90,7 @@ Examples (T-TEAM-SELECT):
 ## 4. Packets: what a role is handed
 
 `team.packet` gives a role its packet: its contract's mission, evidence and permissions, plus only what it sees.
-- **An independent role** gets the requirements, the build (the commit, and the worktree command) and the artifacts.
+- **An independent role** gets the requirements, the build (the commit, and the command that takes a copy of it: no worktree is made, the owner, 2026-12-27) and the artifacts.
   It never gets the author's notes: the packet lists them as `withheld`. QA judges the work, not the author's account
   of it.
 - **Each packet issues an assignment token** for that role and the commit then under review. An independent review
