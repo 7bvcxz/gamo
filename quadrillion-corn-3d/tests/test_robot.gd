@@ -57,7 +57,7 @@ func with_robot(known: Array, gates := 0) -> RefCounted:
 
 ## Corn is made by nobody and lost by nobody: every plant that fell since `from` is in the bag, the crate, the machine, or was popped.
 func corn_of(r: RefCounted) -> int:
-	return r.corn + (r.bot.cargo if r.bot != null else 0) + r.hopper + r.popping * r.value("machine.corn") + r.made * r.value("machine.corn") / r.value("machine.popcorn")
+	return r.corn + r.falling.size() + r.field.lying + (r.bot.cargo if r.bot != null else 0) + r.hopper + r.popping * r.value("machine.corn") + r.made * r.value("machine.corn") / r.value("machine.popcorn")
 
 ## What must hold in every tick: it went no farther than its wheels go, it stands in no corn and in nothing solid, and in no region that is locked.
 class Watch:
@@ -275,7 +275,7 @@ func two_at_once() -> void:
 	var sum := 0
 	for k in r.field.clusters.size():
 		sum += r.field.cut[k] if r.field.clusters[k]["id"] != "f00" else 0
-	ok(same > 20 and wrong == 0 and sum == r.harvested and r.corn == same and b.cut == r.harvested - same, "%d times the player was quicker at the plant it was going for: each plant is counted once, for whoever felled it, and the robot takes another" % same)
+	ok(same > 20 and wrong == 0 and sum == r.harvested and r.corn + r.falling.size() + r.field.lying == same and b.cut == r.harvested - same, "%d times the player was quicker at the plant it was going for: each plant is counted once, for whoever felled it, and the robot takes another" % same)
 	part("two_at_once")
 
 func the_last_plant() -> void:

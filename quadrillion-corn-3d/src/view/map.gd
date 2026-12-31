@@ -14,6 +14,7 @@ const GRASS := [Color("b9cf7c"), Color("a6cf86"), Color("c2c489"), Color("c9d68a
 const KINDS := {"lane": Color("dcd39a"), "trees": Color("8fbf73"), "rock": Color("a9a49a"), "water": Color("7fc4d6"), "bridge": Color("b9814c"), "sand": Color("ead9a6"), "hub": Color("e3cf9c")}
 const CORN := Color("5f9a3a")
 const CUT := Color("e2c56f")
+const LYING := Color("f2921d")             # where corn lies that nobody has picked up (#279)
 
 var _rules: RefCounted = null
 var _plan: RefCounted = null
@@ -21,7 +22,8 @@ var _first := Vector2i.ZERO                # the world's first column and row, o
 var _cells := Vector2i.ZERO                # and how many it is wide and deep
 var image: Image = null                    # a dot for every cell: the ground and the corn. Made when the map is first opened, and kept
 var _picture: ImageTexture = null
-var _cut_then: PackedInt32Array = []       # how much of each field was cut when its dots were last drawn
+var _cut_then: PackedInt32Array = []       # how much of each field was cut when its dots were last drawn, and
+var _lay_then: PackedInt32Array = []       # how much corn lay in it
 var _robot: Texture2D = preload("res://assets/icons/robot.svg")
 var _icons: Dictionary = {}
 var _font: Font = ThemeDB.fallback_font
@@ -105,7 +107,7 @@ func show_tick() -> void:
 		queue_redraw()
 
 func _state() -> int:
-	return hash([fields(), gates().map(func(g: Dictionary) -> Array: return [g["state"], g["next"]]), _rules.gauge(), _rules.keys_held()])
+	return hash([fields(), _rules.field.lying, gates().map(func(g: Dictionary) -> Array: return [g["state"], g["next"]]), _rules.gauge(), _rules.keys_held()])
 
 ## The dots: one for every cell of the world. All of them the first time; after that only the fields in which something was cut since.
 func _dots() -> void:
@@ -136,15 +138,17 @@ func _dots() -> void:
 		image.set_data(_cells.x, _cells.y, false, Image.FORMAT_RGBA8, out)
 		_cut_then.resize(f.clusters.size())
 		_cut_then.fill(-1)
+		_lay_then.resize(f.clusters.size())
 		drawn_ms = 0
 	for k in f.clusters.size():
-		if _cut_then[k] == f.cut[k]:
+		if _cut_then[k] == f.cut[k] and _lay_then[k] == f.lies_in[k]:
 			continue
 		_cut_then[k] = f.cut[k]
+		_lay_then[k] = f.lies_in[k]
 		for c in f.cells_of(k):
 			var col: int = c % f.grid - _plan.half - _first.x
 			var row: int = c / f.grid - _plan.half - _first.y
-			image.set_pixel(col, row, (CORN if (col + row) % 2 == 0 else CORN.lightened(0.10)) if f.hp[c] > 0 else CUT)
+			image.set_pixel(col, row, (CORN if (col + row) % 2 == 0 else CORN.lightened(0.10)) if f.hp[c] > 0 else (LYING if f.lies[c] != 0 else CUT))
 	if drawn_ms == 0:
 		drawn_ms = maxi(1, Time.get_ticks_msec() - from)
 	if _picture == null:

@@ -240,6 +240,26 @@ try {
     s = await flush(); ok(num(s.bot.cargo) >= 9, `FIXTURE: it cuts three metres before the player (${num(s.bot.cargo)} in its crate)`); await frames('the robot cutting three metres off'); shot('robot_06_beside');
     fs.writeFileSync(`${out}/robot.json`, JSON.stringify({ kind: `REAL PHONE: ${adb('shell', 'getprop', 'ro.product.model')}, Chrome; FIXTURE: a farm before the shed with $410`, page, rows }, null, 1));
   }
+  if (process.env.DROPS) {      // Step 46 (#279): what 8,000 corn on the ground cost the phone: the same place and the same turning head with them and without, a walk that takes them up, and a rocket. FIXTURE farms (tests/e2e/drops_save.gd)
+    const farm = (how) => {
+      const home = path.join(out, 'made'); fs.mkdirSync(home, { recursive: true });
+      const made = spawnSync('godot', ['--headless', '--path', process.cwd(), '--script', 'res://tests/e2e/drops_save.gd', '--', how], { env: { ...process.env, XDG_DATA_HOME: home }, encoding: 'utf8' });
+      const line = (made.stdout ?? '').split('\n').find((l) => l.startsWith('FIXTURE\t'));
+      if (!line) throw new Error('the fixture was not made');
+      return fs.readFileSync(line.split('\t')[1], 'utf8');
+    };
+    for (const how of ['none', 'much', 'none', 'much']) {
+      const fix = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('${KEY}', ${JSON.stringify(farm(how))})` });
+      await boot(60000); await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: fix.identifier }); page = await look(); measure(); await wait(1500);
+      const says = how === 'much' ? '8,000 corn on the ground' : 'the same place, bare';
+      await frames(`${says}, turning`, turning); await lift(9); shot(`drops_${how}_1`);
+      const had = num((await flush()).corn); { const [x, y] = spot.stick(); await put(1, x, y); await put(1, x, y - 90); }
+      await frames(`${says}, walking`); await lift(1); s = await flush();
+      if (how === 'much') ok(num(s.corn) - had > 20, `the walk took up ${num(s.corn) - had} corn`); shot(`drops_${how}_2`);
+      await put(2, ...spot.strike()); await wait(130); await lift(2); await frames(`${says}, a rocket that leaves and lands`);
+    }
+    fs.writeFileSync(`${out}/drops.json`, JSON.stringify({ kind: `REAL PHONE: ${adb('shell', 'getprop', 'ro.product.model')}, Chrome; scripted thumbs; FIXTURE farms`, page, rows }, null, 1));
+  }
   if (process.env.UP) {      // the upgrade page alone, on a phone that has done nothing before it: the farm as it stands behind it, then the page, then the farm again. FIXTURE: every upgrade bought
     const full = JSON.parse(await run(`localStorage.getItem('${KEY}')`)); delete full.sum;
     const fixture = JSON.parse(process.env.UP === '1' ? 'null' : fs.readFileSync(process.env.UP, 'utf8')) ?? RULES;
@@ -276,7 +296,7 @@ try {
     await frames('with music, turning', turning); await lift(9);
     fs.writeFileSync(`${out}/music.json`, JSON.stringify({ kind: `REAL PHONE: ${adb('shell', 'getprop', 'ro.product.model')}, Chrome; the page's own signal, the phone silent`, page, rows }, null, 1));
   }
-  if (!process.env.UP && !process.env.MUSIC && !process.env.FIVE && !process.env.PEN && !process.env.LOCK && !process.env.HELD && !process.env.WORLD && !process.env.ROBOT) {
+  if (!process.env.UP && !process.env.MUSIC && !process.env.FIVE && !process.env.PEN && !process.env.LOCK && !process.env.HELD && !process.env.WORLD && !process.env.ROBOT && !process.env.DROPS) {
   await frames('hub, the first seconds, turning', turning); await lift(9);
   shot('01_hub');
   // where the page is on the glass: one touch from Android tells. The glass is as large as Android says, turned with the page

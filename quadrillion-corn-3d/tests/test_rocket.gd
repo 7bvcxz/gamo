@@ -139,7 +139,7 @@ func patch() -> void:
 		r.pitch = [-1.3, -0.5, -0.1, 0.0, 0.4, 1.0, 1.35][n % 7]
 		var hp: PackedByteArray = f.hp.duplicate()
 		var cut: PackedInt32Array = f.cut.duplicate()
-		var had: int = r.corn
+		var had: int = r.harvested
 		var got := throw_one(r, {"tool": ["rocket", "hand", "vacuum"][n % 3]})
 		r.held = "rocket"
 		if got.size() < 3:
@@ -162,8 +162,8 @@ func patch() -> void:
 				fell += 1
 		most = maxi(most, fell)
 		partial += int(fell < (69 if n < 80 else 97))
-		if f.hp != hp or f.cut != cut or r.corn != had + fell or int(got["of"]) != fell:
-			wrong = "%d: %d fell, the reckoning says %d, at %s" % [n, r.corn - had, fell, at]
+		if f.hp != hp or f.cut != cut or r.harvested != had + fell or int(got["of"]) != fell:
+			wrong = "%d: %d fell, the reckoning says %d, at %s" % [n, r.harvested - had, fell, at]
 	ok(wrong == "" and in_corn > 120, "%d seeded rockets out of the middle of the corn, each compared over the whole world: the circle of cells about the one it came down on, and nothing else %s" % [in_corn, wrong])
 	ok(most == 97 and partial > 30, "up to %d at once with the larger one, and %d on ground with less" % [most, partial])
 	r = with_rocket()
@@ -457,23 +457,18 @@ func bag() -> void:
 	var mid: Vector2i = Vector2i(f.column(at_of(got).x), f.column(at_of(got).z))
 	var near: Array = r.patch(mid, r.rows("rocket"))
 	near.sort_custom(func(a: int, b: int) -> bool: return [(r.cell_of(a) - mid).length_squared(), a] < [(r.cell_of(b) - mid).length_squared(), b])
-	near = near.slice(0, 3)
 	near.sort()
-	ok(got["of"] == 3 and gone == near and r.corn == 10 and r.harvested == 3, "with three places left it takes the three nearest to where it came down, and the other 78 keep all they had")
+	ok(got["of"] == 69 and gone == near and r.harvested == 69 and r.corn >= 7, "with three places left in the bag it fells all 69 (#279): what falls to the ground needs no place")
+	var lands := int(r.data["plant"]["land_ticks"])
+	steps(r, lands + 40)
+	ok(r.corn == 10 and r.field.lying == 66 and r.falling.is_empty(), "three of them go into the bag of the one who stands there, 66 lie")
 	var since: int = r.news_count
 	r.ready_at = 0
 	steps(r, 1)
 	steps(r, 30, {"harvest": true})
-	ok(r.flying.is_empty() and not told(r, since).has("fired") and told(r, since).count("no_room") == 1, "with a full bag none leaves, and it is said once")
-	r.corn = 9                                              # it is thrown with room, and lands without
-	r.pitch = 1.2
-	r.ready_at = 0
-	before = f.hp.duplicate()
-	steps(r, 1)
-	steps(r, 1, {"harvest": true})
-	r.corn = 10
+	ok(told(r, since).count("fired") == 1 and not told(r, since).has("no_room"), "with a full bag it leaves as it always does, and nothing is said of the bag")
 	steps(r, 300)
-	ok(f.hp == before and r.corn == 10 and blasts(r)[-1]["of"] == 0, "one that lands when the bag has become full harms nothing, and nothing is lost")
+	ok(r.corn == 10 and r.field.lying == r.harvested - 3 and r.falling.is_empty(), "and what it cuts lies: %d" % r.field.lying)
 	part("bag")
 
 ## A farm put away with rockets in the air goes on as if it had not been; and it gains nothing by that.

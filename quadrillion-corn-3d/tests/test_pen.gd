@@ -346,7 +346,7 @@ func saves() -> void:
 	a = farm()
 	a.from_save(s)
 	ok(not a.shut_in(), "nor one in which a plant outside is cut: who has been out is never shut in")
-	ok(Save.SCHEMA == 7 and Save.READS == [2, 3, 4, 5, 6, 7], "the saves are of schema 7, and all before it are read")
+	ok(Save.SCHEMA == 8 and Save.READS == [2, 3, 4, 5, 6, 7, 8], "the saves are of schema 8, and all before it are read")
 	part("saves")
 
 func old() -> void:

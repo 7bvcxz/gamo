@@ -64,6 +64,21 @@
        "x-role": "balance",
        "x-unit": "corn the bag holds"
       },
+      "pickup_cm": {
+       "type": "integer",
+       "minimum": 40,
+       "maximum": 3000,
+       "x-role": "balance",
+       "x-unit": "cm",
+       "description": "from how far corn that lies on the ground is picked up"
+      },
+      "pickup_most": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "x-role": "balance",
+       "x-unit": "corn picked up in one tick at the most"
+      },
       "walk_mps": {
        "type": "number",
        "minimum": 0.5,
@@ -196,6 +211,14 @@
        "maximum": 5,
        "x-role": "balance",
        "x-unit": "m"
+      },
+      "land_ticks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 600,
+       "x-role": "pace",
+       "x-unit": "ticks",
+       "description": "from the cut until its corn lies on the ground"
       }
      }
     },
@@ -763,6 +786,12 @@
          "shoot",
          "blast"
         ]
+       },
+       "corn": {
+        "enum": [
+         "ground"
+        ],
+        "description": "where the corn goes that this tool cuts: to the ground; without it, into the bag"
        },
        "stand": {
         "type": "array",

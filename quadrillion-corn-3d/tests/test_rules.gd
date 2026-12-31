@@ -6,7 +6,7 @@ const NOT_SAVED := {"bot": "saved by itself (robot.gd to_save): tests/test_robot
 	"extra": "follows from what is owned", "qa": "how the game was opened: a QA run has a file of its own", "news": "what the screen has shown already", "news_count": "the count of it",
 	"used": "whether the press that is down has done its work: a farm is read with the hands off", "full_told": "whether the player was told that the bag is full: a farm that is read says it once more",
 	"asks": "what the first run asks for: follows from the plan", "pen": "the enclosure's pieces, from the plan: made in begin()", "before_pen": "whether the save was older than the enclosure: read, never written",
-	"_near_at": "where it was last asked what stands near the body: asked anew", "_near_solids": "and the answer", "_near_fences": "and the answer", "runs": "whether the last step was a run: what the hands ask for now", "over_fence": "whether the body is over a low fence: from where it is", "slips": "which way one slips off its top: found anew", "guide_last": "what of the first run was done last: for the screen, for a second", "moved_at": "the tick of the last move towards what is asked; a save that is read starts it anew", "_seen": "and what it was known by", "named": "the upgrades of the data by their name: made in begin(), never saved", "paged": "and their pages", "old_land": "whether the save was of the map before the starter field: read, never written", "landmarks": "the trees and large rocks, from the plan and the map: made in begin(), never saved; tests/test_landmarks.gd", "fences": "the pieces of fence, from the plan: made in begin(), never saved; tests/test_gates.gd", "fence_high": "how high each piece stands now: it follows from the ledger; tests/test_gates.gd", "gifts_now": "what each field gives, by its place: it follows from `gives` and the data; tests/test_gifts.gd", "plan": "the world of regions, where the data asks for it (#257): made in begin() from the data, never saved; tests/test_world.gd", "carried": "whether the save was of another world and carried over field by field: read, never written; tests/test_world.gd", "came_from": "which rules of money the save was written under: read, never written", "econ": "saved, and always the newest in a running game: tests/test_save.gd reads a save from before it"}
+	"_none_at": "where it was last asked what lies about", "_none_in": "and how far one can go from there before anything is in reach: asked anew", "_about_at": "where it was last asked what stands about, for the corn that lies", "_about_reach": "and for which reach", "_about": "and the answer", "_near_at": "where it was last asked what stands near the body: asked anew", "_near_solids": "and the answer", "_near_fences": "and the answer", "runs": "whether the last step was a run: what the hands ask for now", "over_fence": "whether the body is over a low fence: from where it is", "slips": "which way one slips off its top: found anew", "guide_last": "what of the first run was done last: for the screen, for a second", "moved_at": "the tick of the last move towards what is asked; a save that is read starts it anew", "_seen": "and what it was known by", "named": "the upgrades of the data by their name: made in begin(), never saved", "paged": "and their pages", "old_land": "whether the save was of the map before the starter field: read, never written", "landmarks": "the trees and large rocks, from the plan and the map: made in begin(), never saved; tests/test_landmarks.gd", "fences": "the pieces of fence, from the plan: made in begin(), never saved; tests/test_gates.gd", "fence_high": "how high each piece stands now: it follows from the ledger; tests/test_gates.gd", "gifts_now": "what each field gives, by its place: it follows from `gives` and the data; tests/test_gifts.gd", "plan": "the world of regions, where the data asks for it (#257): made in begin() from the data, never saved; tests/test_world.gd", "carried": "whether the save was of another world and carried over field by field: read, never written; tests/test_world.gd", "came_from": "which rules of money the save was written under: read, never written", "econ": "saved, and always the newest in a running game: tests/test_save.gd reads a save from before it"}
 
 func _init() -> void:
 	_confirmed()
@@ -31,7 +31,7 @@ func _confirmed() -> void:
 	part("confirmed")
 
 func variables(r: RefCounted) -> Dictionary:
-	var out := {"luck.state": str(r.luck.state), "field.hp": var_to_str(r.field.hp).sha256_text(), "field.cut": var_to_str(r.field.cut)}
+	var out := {"luck.state": str(r.luck.state), "field.hp": var_to_str(r.field.hp).sha256_text(), "field.cut": var_to_str(r.field.cut), "field.lies": var_to_str(r.field.lies).sha256_text(), "field.lies_in": var_to_str([r.field.lying, r.field.lies_in, r.field._heaps])}
 	for p in r.get_property_list():
 		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and not NOT_SAVED.has(p["name"]):
 			out[p["name"]] = var_to_str(r.get(p["name"]))
@@ -70,6 +70,9 @@ func _save_and_back() -> void:
 	r.flying = [{"from": [0.5, 1.5, 0.25], "way": [0.25, 18.0, -3.5], "drop": 14.0, "fired": r.tick}]
 	steps(r, 9, {"move": Vector2(0.4, -0.9)})
 	r.tray = 3
+	for id: int in r.field.cells_of(1).slice(50, 60):                   # and corn on the ground, some of it still falling (#279)
+		r.field.lay(id)
+	r.falling = [[r.field.cells_of(1)[70], r.tick + 30], [r.field.cells_of(1)[71], r.tick + 31]]
 	steps(r, 1, {"jump": true, "harvest": true})
 	r.tray = 3
 	r.zone = 1

@@ -180,7 +180,7 @@
   {
    "id": "REQ-ROCKET",
    "risk": "high",
-   "text": "A rocket goes where the eye looked when it left and falls as the data says, whatever is done meanwhile; it bursts once, where the ground, water or something solid stops it: a hundred to each standing plant of the round patch nine cells across about that cell, never more than 69, and nothing else in the world, no plant of a region that is locked, and none the bag has no room for",
+   "text": "A rocket goes where the eye looked when it left and falls as the data says, whatever is done meanwhile; it bursts once, where the ground, water or something solid stops it: a hundred to each standing plant of the round patch nine cells across about that cell, never more than 69, and nothing else in the world, and no plant of a region that is locked; how full the bag is does not matter to it (#279)",
    "source": "#272 (before it #241); tests/test_rocket.gd"
   },
   {
@@ -288,8 +288,14 @@
   {
    "id": "REQ-CARRY",
    "risk": "high",
-   "text": "The bag holds corn up to its number and never more by any tool: a plant whose corn has no place is not struck and keeps the health it had, the plants nearest to where a tool lands come first and of two as near the one with the smaller number, a full bag says so once and again only for a new press, the machine takes whole batches of ten and leaves the rest, the first ten dollars buy the hand and the bag, and an older farm with more than its bag is for keeps all of it",
+   "text": "The bag holds corn up to its number and never more by any tool: a plant that a hand or a vacuum would fell and whose corn has no place is not struck and keeps the health it had, the plants nearest to where the tool is held come first and of two as near the one with the smaller number, a full bag says so once and again only for a new press, the machine takes whole batches of ten and leaves the rest, the first ten dollars buy the hand and the bag, and an older farm with more than its bag is for keeps all of it",
    "source": "#266; tests/test_carry.gd; tests/play/pen.gd"
+  },
+  {
+   "id": "REQ-GROUND",
+   "risk": "high",
+   "text": "What a rake and a rocket cut falls where its plant stood, one corn to a cell, and lies there until the player comes within reach with a place in the bag: the nearest first, three in a tick, never over a fence, through a wall or out of a locked region, and never lost to time, distance or a save; the plant counts for its field, its gift and its key when it falls and not again when its corn is picked up; what a hand, a vacuum and the robot cut is in the bag or the crate at once; at every tick every corn that was cut is in one place",
+   "source": "#279; tests/test_drops.gd; tests/e2e/drops.mjs; tests/play/drop_frames.gd"
   },
   {
    "id": "REQ-TABS",

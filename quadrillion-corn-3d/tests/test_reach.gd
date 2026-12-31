@@ -106,6 +106,12 @@ func run() -> void:
 			left[r.field.clusters[k]["id"]] = int(r.field.clusters[k]["size"]) - r.field.cut[k]
 	ok(fell == all and all == 62100 and left.is_empty(), "every one of the %d plants could be got at by hand (%d; after the enclosure and each gate %s) %s" % [all, fell, counts, left])
 	ok(range(r.plan.gates.size()).all(func(g: int) -> bool: return r.gate_state(g) == r.CROSSED), "through three gates %s" % [r.ledger["crossed"]])
+	var far := 0                                        # and the corn that a rake or a rocket lets fall there (#279): somewhere one can stand it is in reach, with no wall between
+	for k in r.field.clusters.size():
+		for id: int in r.field.cells_of(k):
+			var to: Vector2 = r.field.centre(id)
+			far += int(not (around(id, 1) + ([id] as Array[int])).any(func(q: int) -> bool: return been[q] == 1 and to.distance_to(r.field.centre(q)) <= r.pickup() and not r._shut_off(r.field.centre(q), to)))
+	ok(far == 0, "and wherever corn can lie, one can come near enough to pick it up (%d where not)" % far)
 	var ground := 0
 	var dry := 0
 	for id in been.size():

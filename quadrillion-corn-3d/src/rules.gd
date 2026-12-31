@@ -10,7 +10,7 @@ const WorldPlan := preload("res://src/world_plan.gd")
 const Robot := preload("res://src/robot.gd")
 const TICKS_PER_SECOND := 60
 const DT := 1.0 / TICKS_PER_SECOND
-const MOST_NEWS := 384                 # three of the largest rockets, a plant each
+const MOST_NEWS := 640                 # three of the largest rockets, a plant each, and all that is picked up while they fall
 const WHOLE := 10000                 # a bonus is counted in basis points, ten-thousandths: 0.3% is 30
 const PARTS := 1000000000            # of a tick, in which what is left of a wait is counted
 
@@ -40,6 +40,9 @@ var holding := false                 # whether the player wants to strike in thi
 
 var corn := 0                        # in the bag
 var popcorn := 0                     # in the other bag
+var falling: Array = []              # corn on its way to the ground (#279), the oldest first: [plant, the tick from which it lies there]. What lies is in `field`
+var _none_at := Vector2.INF          # where it was last asked what lies about, and
+var _none_in := 0.0                  # how far one can go from there before anything can be in reach: so it is not asked in every tick. Not saved
 const ECON := 3                      # 3: each tool has upgrades of its own (#268). 2: ten corn are one popcorn (0.1.2). 1: they were ten, and "yield" added to them
 var econ := ECON                     # the rules of money this run was last saved under
 var came_from := ECON                # and those of the save it was read from: not saved. main.gd keeps a copy of an older one
@@ -161,6 +164,9 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	ammo = 0
 	shots = []
 	flying = []
+	falling = []
+	_none_at = Vector2.INF
+	_about_at = Vector2.INF
 	used = false
 	robot = false
 	bot = null
@@ -218,6 +224,7 @@ func step(want: Dictionary = NOTHING) -> void:
 		strike(pressed)
 	_pen_falls()
 	_fly()
+	_gather()
 	if bot != null:
 		_tell_robot(want)
 		bot.step(self)
@@ -990,9 +997,9 @@ func strike(pressed := true) -> bool:
 		"blast":
 			return _launch(pressed)
 	var all := targets()
-	if all.is_empty() or _no_room(pressed):
+	if all.is_empty() or (not to_ground(held) and _no_room(pressed)):
 		return false
-	all = fitting(all, cell_of(all[0]), value(held + ".damage"))
+	all = fitting(all, cell_of(all[0]), value(held + ".damage"), to_ground(held))
 	_wait(value(held + ".cooldown_ticks"))
 	struck_at = tick
 	for id: int in all:
@@ -1023,7 +1030,8 @@ func _older_bag() -> void:
 func room() -> int:
 	return maxi(0, carry() - corn)
 
-## With a full bag no tool strikes: no plant loses anything, nothing is wasted, and the tool stays ready. The player is told once, and again only for a new press.
+## With a full bag no tool strikes that puts its corn into the bag: no plant loses anything, nothing is wasted, and the tool stays ready. The player is
+## told once, and again only for a new press. (A tool that lets it fall to the ground has no such bound: to_ground.)
 func _no_room(pressed: bool) -> bool:
 	if room() > 0:
 		full_told = false
@@ -1039,14 +1047,14 @@ func cell_of(id: int) -> Vector2i:
 
 ## Which of the plants in reach one use of a tool may strike, nearest to where it lands first (whole cells, and of two as near the one with the
 ## smaller number: the same everywhere). A plant that would fall needs a place in the bag. One for which there is none is not struck at all: it stands
-## with the health it had, and what is seen is what happened.
-func fitting(all: Array, middle: Vector2i, damage: int) -> Array:
+## with the health it had, and what is seen is what happened. `ground`: the corn falls to the ground, where there is a place for all of it.
+func fitting(all: Array, middle: Vector2i, damage: int, ground := false) -> Array:
 	var order := all.map(func(id: int) -> Array: return [(cell_of(id) - middle).length_squared(), id])
 	order.sort()
 	var left := room()
 	var out: Array = []
 	for o: Array in order:
-		if field.hp[o[1]] <= damage:
+		if field.hp[o[1]] <= damage and not ground:
 			if left == 0:
 				continue
 			left -= 1
@@ -1058,17 +1066,103 @@ func _blow(id: int, what: Dictionary) -> void:
 	if not open_land(id):                          # whatever found it: no plant of a locked region loses anything
 		return
 	var damage := value(String(what["by"]) + ".damage")
-	if room() == 0 and field.hp[id] <= damage:     # nor one that would fall with no place for its corn (fitting() has left it out already)
+	var ground := to_ground(what["by"])
+	if not ground and room() == 0 and field.hp[id] <= damage:     # nor one that would fall with no place for its corn (fitting() has left it out already)
 		return
 	landed_at = tick
 	if field.hit(id, damage):
-		corn += 1
+		if ground:
+			what["falls"] = true
+			falling.append([id, tick + int(data["plant"]["land_ticks"])])
 		_tell("harvested", what)
-		if corn == carry():
-			_tell("full", {"carry": corn})
+		if not ground:
+			_into_the_bag()
 		_fallen(id)
 	else:
 		_tell("hit", what)
+
+func _into_the_bag() -> void:
+	corn += 1
+	if corn == carry():
+		_tell("full", {"carry": corn})
+
+# ---- corn on the ground (#279) ---------------------------------------------------------------------------------------------------
+# A rake and a rocket cut the plant, and its corn falls where it stood. The cut counts there and then, for its field, its gift and its key; the corn is the
+# player's when they come by and there is a place in the bag. Until then it lies, however long that is: it does not rot, and nothing else takes it.
+
+## Whether what a tool cuts falls to the ground, and not into the bag.
+func to_ground(id: String) -> bool:
+	return tool(id).get("corn", "") == "ground"
+
+## From how far the player picks up what lies.
+func pickup() -> float:
+	return value("player.pickup_cm") / 100.0
+
+const LOOK := 1.6                      # metres beyond that, for which is looked too
+
+## What has come down lies, and what lies near enough goes into the bag: the nearest first, no more of it in one tick than a hand could take, and none that
+## a fence or a wall is before. It costs next to nothing where nothing lies, with a full bag, and as long as one is on the way to it.
+func _gather() -> void:
+	var down: Array = []
+	while not falling.is_empty() and tick >= int(falling[0][1]):
+		var id: int = falling.pop_front()[0]
+		if field.lay(id):
+			down.append(id)
+	if not down.is_empty():
+		_none_at = Vector2.INF
+		_tell("lies", {"plants": down})
+	if field.lying == 0 or room() == 0:
+		return
+	var here := place()
+	var reach := pickup()
+	if here.distance_to(_none_at) + reach < _none_in:
+		return
+	var most := int(data["player"]["pickup_most"])
+	var left := false                                # whether something in reach is not taken: then it is asked again in the next tick
+	var next := reach + LOOK
+	for one: Array in field.lying_near(here, reach + LOOK):
+		if one[0] > reach:
+			next = float(one[0]) - 0.01              # the nearest after those: it can be had when one has come so much nearer
+			break
+		if most == 0 or room() == 0 or not open_land(one[1]) or _shut_off(here, field.centre(one[1])):
+			left = true
+			continue
+		if field.pick(one[1]):
+			most -= 1
+			_tell("picked", {"plant": one[1]})
+			_into_the_bag()
+	_none_at = here
+	_none_in = 0.0 if left else next
+
+## Whether a wall, a tree, a building or a fence of any height stands between two places on the ground.
+func _shut_off(from: Vector2, to: Vector2) -> bool:
+	if _about_at.distance_to(from) > LOOK or _about_reach != pickup():      # which there are about: found anew every few steps
+		_about_at = from
+		_about_reach = pickup()
+		_about = []
+		for i in solids.size():
+			if solids[i].grow(LOOK + _about_reach).has_point(from):
+				_about.append([solids[i], -1])
+		for i in fences.size():
+			if (fences[i]["rect"] as Rect2).grow(LOOK + _about_reach).has_point(from):
+				_about.append([fences[i]["rect"], i])
+	for a: Array in _about:
+		if (int(a[1]) < 0 or fence_high[a[1]] > 0.0) and _crosses(from, to, a[0]):
+			return true
+	if pen_at != PEN_GONE:
+		for piece: Dictionary in pen.get("pieces", []):
+			if _pen_stops(piece) and _crosses(from, to, piece["rect"]):
+				return true
+	return false
+
+var _about_at := Vector2.INF           # where it was last asked what stands about, for which reach, and
+var _about_reach := 0.0
+var _about: Array = []                 # what does: [its ground, the piece of fence it is or -1]
+
+static func _crosses(from: Vector2, to: Vector2, box: Rect2) -> bool:
+	if box.has_point(to):
+		return true
+	return AABB(Vector3(box.position.x, -1.0, box.position.y), Vector3(box.size.x, 2.0, box.size.y)).intersects_segment(Vector3(from.x, 0.0, from.y), Vector3(to.x, 0.0, to.y)) != null
 
 ## What follows from a plant that fell, whoever cut it: it is counted, and a field that was wholly cut gives what it gives, once.
 func _fallen(id: int) -> void:
@@ -1533,7 +1627,7 @@ func _shoot(pressed: bool) -> bool:
 
 ## A rocket leaves. One that has no room to leave (a wall before the nose) bursts there. With `most` in the air the tool stays ready.
 func _launch(pressed: bool) -> bool:
-	if flying.size() >= int(data["rocket"]["most"]) or _no_room(pressed):
+	if flying.size() >= int(data["rocket"]["most"]) or (not to_ground("rocket") and _no_room(pressed)):
 		return false
 	var look := Basis.from_euler(Vector3(pitch, yaw, 0.0))
 	var from := eye() + look * Vector3(0.16, -0.12, -0.8)
@@ -1590,7 +1684,7 @@ func _dummy_met(met: Dictionary) -> int:
 func _burst(f: Dictionary, met: Dictionary) -> void:
 	var at: Vector3 = met["at"]
 	var mid := Vector2i(field.column(at.x), field.column(at.z))
-	var all := fitting(patch(mid, rows("rocket")).filter(strikeable), mid, value("rocket.damage"))
+	var all := fitting(patch(mid, rows("rocket")).filter(strikeable), mid, value("rocket.damage"), to_ground("rocket"))
 	var way := atan2(-float(f["way"][0]), -float(f["way"][2]))
 	if met["by"] == "dummy":
 		_tell("bonk", {"id": data["dummies"][_dummy_met(met)]["id"], "at": [at.x, at.y, at.z], "yaw": way})
@@ -1755,13 +1849,15 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## The variables of a run, by name. A new variable of the rules is added here and is saved: tests/test_rules.gd names the one that is not.
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "landed_at", "holding", "corn", "popcorn", "cents",
-	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "looked", "ammo", "shots", "flying",
+	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "looked", "ammo", "shots", "flying", "falling",
 	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at", "ledger", "found", "gives", "pen_at", "robot"]
 
 func to_save() -> Dictionary:
 	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "map": field.mark()}
 	if plan == null:
 		out["corn_now"] = field.hp.compress(FileAccess.COMPRESSION_ZSTD)
+		if field.lying > 0:
+			out["lies_now"] = field.lies.compress(FileAccess.COMPRESSION_ZSTD)
 	else:                                           # the world of regions: every field's plants in the field's own order, whatever the map (progress())
 		out["world"] = plan.data["id"]
 		var packed := {}
@@ -1769,6 +1865,13 @@ func to_save() -> Dictionary:
 		for id: String in all:
 			packed[id] = (all[id] as PackedByteArray).compress(FileAccess.COMPRESSION_ZSTD)
 		out["fields"] = packed
+		if field.lying > 0:                         # and what lies there, for the fields where something does
+			var lie := {}
+			for k in field.clusters.size():
+				var there := field.lying_of(k)
+				if not there.is_empty():
+					lie[field.clusters[k]["id"]] = there.compress(FileAccess.COMPRESSION_ZSTD)
+			out["lying"] = lie
 	for k in SAVED:
 		out[k] = get(k)
 	if bot != null:
@@ -1851,6 +1954,7 @@ func from_save(s: Dictionary) -> void:
 		set(k, maxi(0, int(get(k))))
 	early = clampi(early, 0, PARTS - 1)
 	small = clampi(small, 0, WHOLE - 1)
+	_read_lying(s)
 	_read_gifts(s)
 	_count_up()
 	var when: Dictionary = cleared_at
@@ -1931,6 +2035,33 @@ func _carry(s: Dictionary) -> void:
 		pitch = 0.0
 		going = Vector2.ZERO
 		rising = 0.0
+
+## What lies on the ground, as the save has it. Corn lies only where a plant of a field was cut, one on a cell; a save from before anything lay (#279) has
+## none, for there all that was cut had gone into the bag. What was still falling falls on; it lies already if its cell cannot be known again.
+func _read_lying(s: Dictionary) -> void:
+	field.bare()
+	if plan == null:
+		var all: Variant = s["lies_now"].decompress(field.lies.size(), FileAccess.COMPRESSION_ZSTD) if s.get("lies_now") is PackedByteArray and not s["lies_now"].is_empty() else null
+		if all is PackedByteArray and all.size() == field.lies.size() and s.get("map") == field.mark():
+			for id in all.size():
+				if all[id] != 0:
+					field.lay(id)
+	elif s.get("lying") is Dictionary and carried == "":
+		for k in field.clusters.size():
+			var got: Variant = s["lying"].get(field.clusters[k]["id"])
+			var cells: PackedInt32Array = field.cells_of(k)
+			var there: PackedByteArray = got.decompress(cells.size(), FileAccess.COMPRESSION_ZSTD) if got is PackedByteArray and not got.is_empty() else PackedByteArray()
+			for i in there.size() if there.size() == cells.size() else 0:
+				if there[i] != 0:
+					field.lay(cells[i])
+	var were: Array = falling
+	falling = []
+	var seen := {}
+	for f: Variant in were:
+		if f is Array and f.size() == 2 and f.all(_is_number) and field.can_lie(int(f[0])) and not seen.has(int(f[0])):
+			seen[int(f[0])] = true
+			falling.append([int(f[0]), clampi(int(f[1]), tick, tick + int(data["plant"]["land_ticks"]))])
+	_none_at = Vector2.INF
 
 ## The region the player stands in: its id, or "" in the world of rings and outside every region.
 func region() -> String:

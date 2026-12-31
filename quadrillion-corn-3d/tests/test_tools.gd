@@ -136,7 +136,7 @@ func strikes() -> void:
 			var first: int = r.aimed()
 			var before: PackedByteArray = f.hp.duplicate()
 			var cut: PackedInt32Array = f.cut.duplicate()
-			var corn: int = r.corn
+			var corn: int = r.corn + r.falling.size() + r.field.lying      # what a rake cuts falls to the ground (#279)
 			var struck: bool = r.strike()
 			if first < 0:
 				if struck or f.hp != before:
@@ -157,8 +157,8 @@ func strikes() -> void:
 			most = maxi(most, hit)
 			borders += 1 if of.size() > 1 else 0
 			partial += 1 if hit < r.footprint(first, r.data[tool]["rows"], r.ahead()).size() else 0
-			if not struck or f.hp != before or f.cut != cut or r.corn != corn + fell or r.news[-1]["of"] != hit:
-				wrong = "%d: %d hit, %d fell, %d corn" % [n, hit, fell, r.corn - corn]
+			if not struck or f.hp != before or f.cut != cut or r.corn + r.falling.size() + r.field.lying != corn + fell or r.news[-1]["of"] != hit:
+				wrong = "%d: %d hit, %d fell, %d corn" % [n, hit, fell, r.corn + r.falling.size() + r.field.lying - corn]
 		ok(wrong == "", "%s: %d seeded strikes, each compared over the whole field %s" % [tool, used, wrong])
 		ok(used > 100 and partial > 30 and borders > 0, "%s: %d of them on broken ground, %d across a border between fields" % [tool, partial, borders])
 		ok(most <= (9 if tool == "rake" else 25), "%s: never more than %d at once" % [tool, most])

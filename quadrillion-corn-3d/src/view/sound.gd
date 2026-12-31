@@ -13,6 +13,7 @@ const FAR := 26.0                          # metres at which a building is hardl
 const HEARD := {
 	"hit": [["blow_1", "blow_2", "blow_3"], 0.42, ""],
 	"harvested": [["cut_1", "cut_2"], 0.62, ""],
+	"picked": [["pop_1", "pop_2", "pop_3", "pop_4"], 0.34, ""],
 	"loaded": [["load"], 0.55, "machine"],
 	"mown": [["cut_1", "cut_2"], 0.45, "robot"],
 	"poured": [["load"], 0.5, "machine"],
@@ -49,7 +50,8 @@ const KEY_AFTER := 150                    # ticks from a key being made to its s
 ## What a blow of a tool adds to the sound of the plants.
 const TOOLS := {"rake": ["rake", 0.5], "vacuum": ["suck", 0.42]}
 ## What a phone does at it, in thousandths of a second: the longest of a tick, and not again before BUZZ_GAP. [초안]
-const FELT := {"hit": 9, "harvested": 16, "bonk": 14, "shot": 12, "refused": 28, "full": 30, "no_room": 20, "sold": 24, "bought": 24, "got": 40, "fired": 36, "blast": 80, "cleared": 140, "locked": 24, "gate": 60, "crossed": 40, "pen_key": 60, "pen_locked": 24, "pen_turned": 50, "pen_fell": 22}
+const FELT := {"hit": 9, "harvested": 16, "picked": 7, "bonk": 14, "shot": 12, "refused": 28, "full": 30, "no_room": 20, "sold": 24, "bought": 24, "got": 40, "fired": 36, "blast": 80, "cleared": 140, "locked": 24, "gate": 60, "crossed": 40, "pen_key": 60, "pen_locked": 24, "pen_turned": 50, "pen_fell": 22}
+const PATTER := 4                          # ticks from one corn that is heard going into the bag to the next
 const BUZZ_GAP := 6                        # ticks
 const WIND := [0.07, 0.15]                 # how loud the wind is: in the yard, and in the leaves
 const STRIDE := 1.75                       # metres between two footfalls that are heard
@@ -70,6 +72,7 @@ var _breeze := 0.0                         # how loud the wind is now
 var _stride := 0                           # footfalls so far
 var _felt_at := -1000                      # the tick of the last buzz
 var _heard := 0                            # the news already heard
+var _picked_at := -1000                    # the tick of the last corn that was heard going into the bag
 var played: Dictionary = {}                # file -> how often: for tests
 
 func build() -> void:
@@ -105,6 +108,7 @@ func forget(rules: RefCounted) -> void:
 	_heard = rules.news_count
 	_stride = int(rules.walked / STRIDE)
 	_felt_at = -1000
+	_picked_at = -1000
 
 ## The world stands, or nobody looks at it: the wind stops with it.
 func hush() -> void:
@@ -131,6 +135,10 @@ func show_tick(rules: RefCounted) -> void:
 			var struck: bool = n.has("by")
 			if struck and told.is_empty() and TOOLS.has(String(n["by"])):
 				play(TOOLS[String(n["by"])][0], float(TOOLS[String(n["by"])][1]))
+			if kind == "picked":                  # many go into the bag one after the other: a patter, and not a voice for each
+				if rules.tick - _picked_at < PATTER and rules.tick >= _picked_at:
+					continue
+				_picked_at = rules.tick
 			told[kind] = int(told.get(kind, 0)) + 1
 			if told[kind] <= files.size():
 				play(files[int(n["seq"]) % files.size()], float(row[1]) * _near(rules, row[2]) * _from_afar(rules, n, 80.0) * (1.0 if not struck or int(n["of"]) == 1 else 0.6))

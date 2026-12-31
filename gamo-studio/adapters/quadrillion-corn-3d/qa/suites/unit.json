@@ -494,6 +494,28 @@
       }
     },
     {
+      "id": "drops",
+      "type": "godot-script",
+      "title": "Corn on the ground: what a rake and a rocket cut falls and lies, who comes near picks it up, the nearest first; fences, walls and locked regions; a farm put away in the middle of it; 62,100 on the ground at once (tests/test_drops.gd)",
+      "requirements": [
+        "REQ-GROUND"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_drops.gd"
+      }
+    },
+    {
       "id": "tabs",
       "type": "godot-script",
       "title": "Each tool's own page of upgrades: an older farm keeps what it paid for, once; steps only for who has the tool; what each changes; the page that is to come (tests/test_tabs.gd)",

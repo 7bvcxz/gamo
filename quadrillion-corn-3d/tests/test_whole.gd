@@ -31,12 +31,12 @@ func wrongs(what: String, is_wrong: bool) -> void:
 ## The corn that was cut and is nowhere.
 func corn_over() -> int:
 	var batch: int = r.value("machine.corn")
-	return r.harvested - r.corn - loaded - (r.bot.cargo if r.bot != null else 0) - r.hopper - r.popping * batch - r.made / r.value("machine.popcorn") * batch
+	return r.harvested - r.corn - r.field.lying - r.falling.size() - loaded - (r.bot.cargo if r.bot != null else 0) - r.hopper - r.popping * batch - r.made / r.value("machine.popcorn") * batch
 
 ## The accounts, in every tick.
 func check() -> void:
 	var carried: int = r.bot.cargo if r.bot != null else 0
-	wrongs("corn: what was cut is in a bag, a crate, the machine, or popcorn, or went into the gun", corn_over() != before[0])
+	wrongs("corn: what was cut lies on the ground, is in a bag, a crate, the machine, or popcorn, or went into the gun", corn_over() != before[0])
 	wrongs("popcorn: what was made is in the tray, in the bag, or sold", r.made - r.tray - r.popcorn - r.sold != before[1])
 	wrongs("a bag holds no more than it can", r.corn > maxi(r.carry(), most_bag) or r.room() < 0)
 	most_bag = mini(most_bag, r.corn)
@@ -128,7 +128,7 @@ func cut() -> void:
 	var until: int = r.tick + dice.randi_range(60, 900)
 	for pair: Array in ids:
 		var id: int = pair[1]
-		if r.tick >= until or r.room() == 0:
+		if r.tick >= until or (r.room() == 0 and not r.to_ground(tool)):
 			return
 		if r.field.hp[id] <= 0:
 			continue
@@ -142,11 +142,31 @@ func cut() -> void:
 			if r.place().distance_to(c) > 2.0:
 				continue                           # no place to stand there from this side
 			var tired: int = r.tick + 200
-			while r.field.hp[id] > 0 and r.room() > 0 and r.tick < tired:
+			while r.field.hp[id] > 0 and (r.room() > 0 or r.to_ground(tool)) and r.tick < tired:
 				step(want({"harvest": true}))
 			step(want())
 		if r.keys_held() > 0 or r.pen_key():
 			return
+
+## What lies about (#279): from one of them to a next one, until the bag is full or `most` were stood at.
+func gather(most: int) -> void:
+	var lie: Array = []
+	for k in r.field.clusters.size():
+		if r.field.lies_in[k] > 0:
+			for id: int in r.field.cells_of(k):
+				if r.field.lies[id] != 0:
+					lie.append(id)
+	var first: int = dice.randi() % maxi(1, lie.size())
+	for i in mini(most, lie.size()):
+		var id: int = lie[(first + i) % lie.size()]
+		if r.room() == 0:
+			return
+		if r.field.lies[id] != 0:
+			var c: Vector2 = r.field.centre(id)
+			at(c, c + Vector2.UP)
+			step(want())
+			while r.room() > 0 and r.field.lies[id] != 0 and r.place().distance_to(c) <= r.pickup():
+				step(want())
 
 func sell() -> void:
 	to_building("machine")
@@ -313,6 +333,8 @@ func farm(luck_seed: int, from := "") -> void:
 		var d := dice.randf()
 		if r.room() == 0 or d < 0.12:
 			sell()
+		elif d < 0.30 and r.field.lying > 0:
+			gather(dice.randi_range(20, 900))
 		elif d < 0.80:
 			cut()
 		elif d < 0.90:
@@ -329,6 +351,13 @@ func farm(luck_seed: int, from := "") -> void:
 			count()
 	if r.bot != null and r.bot.rests:            # what is still on the way is brought in and sold: a robot at rest keeps what is in its crate
 		step(want({"rest": true}))
+	ticks(200)
+	for i in 4000:
+		if r.field.lying == 0:
+			break
+		gather(100000)
+		sell()
+	ok(r.field.lying == 0 and r.falling.is_empty(), "farm %d%s: all that lay on the ground was picked up" % [luck_seed, from.get_file()])
 	for i in 40:
 		sell()
 		ticks(600)
@@ -350,11 +379,12 @@ func farm(luck_seed: int, from := "") -> void:
 func run() -> void:
 	var one := OS.get_environment("SEED")
 	var many := int(OS.get_environment("FARMS")) if OS.get_environment("FARMS") != "" else 1
-	for n: int in ([int(one)] if one != "" else range(1, many + 1)):
+	for n: int in ([] if OS.get_environment("OLD") != "" else [int(one)] if one != "" else range(1, many + 1)):
 		farm(n)
-	if one == "":
+	var old := OS.get_environment("OLD")
+	if one == "" or old != "":
 		for f in DirAccess.get_files_at("res://tests/saves"):
-			if f.ends_with(".json"):
+			if f.ends_with(".json") and (old in ["", "all"] or f.contains(old)):
 				farm(many + 1, "res://tests/saves/" + f)
 	Save.clear(FILE)
 	part("farms")

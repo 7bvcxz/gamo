@@ -1,5 +1,6 @@
 extends "res://tests/kit.gd"
-## Step 33 (#266): what the bag holds. That no more goes in than it holds, whatever strikes and however many at once; which plants of a wide strike
+## Step 33 (#266): what the bag holds. (Since #279 it binds the hand and the vacuum only: a rake and a rocket let the corn fall, tests/test_drops.gd.)
+## That no more goes in than it holds, whatever strikes and however many at once; which plants of a wide strike
 ## are taken when not all fit; that those that are not taken lose nothing; that a full bag says so once and wastes nothing; that every corn that was
 ## cut is somewhere; what the upgrades make of it; and that a farm from before there was a limit loses nothing.
 
@@ -39,7 +40,7 @@ func inside(r: RefCounted, k: int) -> int:          # a plant with corn on all s
 	return -1
 
 func all_corn(r: RefCounted) -> int:                 # every corn that was ever cut, wherever it is now
-	return r.corn + r.hopper + r.popping * r.value("machine.corn") + (r.tray + r.popcorn + r.sold) * r.value("machine.corn")
+	return r.corn + r.falling.size() + r.field.lying + r.hopper + r.popping * r.value("machine.corn") + (r.tray + r.popcorn + r.sold) * r.value("machine.corn")
 
 func one() -> void:
 	var r := farm()
@@ -74,36 +75,35 @@ func _cut(r: RefCounted, id: int) -> void:
 
 func near() -> void:
 	var r := out()
-	r.tools["rocket"] = true
-	r.hold("rocket")
+	r.data["vacuum"]["damage"] = 100                          # FIXTURE: a vacuum that takes at one gulp all that it reaches
+	r.tools["vacuum"] = true
+	r.hold("vacuum")
 	var mid := inside(r, field_of(r, 5000))
-	var all: Array = r.patch(r.cell_of(mid), r.rows("rocket")).filter(r.strikeable)
+	for dz in range(1, 4):                                    # FIXTURE: and the ground before it is cut, to stand on
+		for dx in range(-2, 3):
+			r.field.hit(mid + dz * r.field.grid + dx, 100000)
+	stand_before(r, mid, 1.2)
+	r.pitch = -0.1
+	var all: Array = r.targets()
 	r.corn = 3
 	var hp: PackedByteArray = r.field.hp.duplicate()
-	var take: Array = r.fitting(all, r.cell_of(mid), r.value("rocket.damage"))
+	var take: Array = r.fitting(all, r.cell_of(mid), r.value("vacuum.damage"))
 	var order: Array = all.duplicate()
 	var g: int = r.field.grid
 	var far := func(id: int) -> int: return (id % g - mid % g) * (id % g - mid % g) + (id / g - mid / g) * (id / g - mid / g)
 	order.sort_custom(func(a: int, b: int) -> bool: return far.call(a) < far.call(b) or (far.call(a) == far.call(b) and a < b))
-	ok(all.size() > 40 and take == order.slice(0, 7) and take[0] == mid, "of %d plants under a rocket the seven nearest to where it lands are taken with seven places left: of two as near the smaller number" % all.size())
+	ok(all.size() > 14 and take == order.slice(0, 7) and take[0] == mid, "of %d plants before a vacuum the seven nearest to the one it is held at are taken with seven places left: of two as near the smaller number" % all.size())
 	all.reverse()
-	ok(r.fitting(all, r.cell_of(mid), r.value("rocket.damage")) == take, "whatever the order in which they were found")
-	r.pos = Vector3(r.field.centre(mid).x, 0.0, r.field.centre(mid).y + 6.0)
-	r.flying = [{"from": [r.field.centre(mid).x, 9.0, r.field.centre(mid).y], "way": [0.0, 0.0, 0.0], "drop": 14.0, "fired": r.tick}]      # FIXTURE: one that comes down on it
+	ok(r.fitting(all, r.cell_of(mid), r.value("vacuum.damage")) == take, "whatever the order in which they were found")
+	r.ready_at = 0
 	var since: int = r.news_count
-	steps(r, 90)
+	steps(r, 90, {"harvest": true})
 	var gone: Array = range(hp.size()).filter(func(id: int) -> bool: return hp[id] > 0 and r.field.hp[id] == 0)
 	take.sort()
-	ok(gone == take and r.corn == 10 and r.harvested == 7, "a rocket that lands so takes exactly those, and the bag holds ten")
+	ok(gone == take and r.corn == 10 and r.harvested == 7, "held there for a second and a half it takes exactly those, and the bag holds ten")
 	ok(range(hp.size()).all(func(id: int) -> bool: return r.field.hp[id] == hp[id] or r.field.hp[id] == 0), "and no other plant has lost anything")
-	var blast: Array = r.news.filter(func(n: Dictionary) -> bool: return n["kind"] == "blast")
-	ok(blast.size() == 1 and int(blast[0]["of"]) == 7 and told(r, since).count("harvested") == 7 and told(r, since).count("full") == 1, "what is told of it is what happened: seven")
-	r.flying = []
-	stand_before(r, mid + 6 * g)
-	r.ready_at = 0
-	since = r.news_count
-	steps(r, 120, {"harvest": true})
-	ok(r.flying.is_empty() and told(r, since).count("fired") == 0 and told(r, since).count("no_room") == 1, "with a full bag no rocket is fired at all")
+	var cut: Array = r.news.filter(func(n: Dictionary) -> bool: return int(n["seq"]) > since and n["kind"] == "harvested")
+	ok(cut.size() == 7 and cut.all(func(n: Dictionary) -> bool: return int(n["of"]) == 7) and told(r, since).count("full") == 1, "what is told of it is what happened: seven, and that it is full, once")
 	part("near")
 
 func wounded() -> void:

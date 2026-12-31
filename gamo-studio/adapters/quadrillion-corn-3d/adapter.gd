@@ -67,7 +67,8 @@ const LEFT := {
 const STILL_RULES := ["fences", "landmarks", "pen"]
 ## Every plant (field.gd:hp, 331,776 bytes in the world of regions) is in the tick's digest by the engine's own hash of the bytes ("plants"): written
 ## out as the other variables are, it alone was 0.8 ms of a tick. At the probes it is compared to the bit with all else (the matrix's `whole`).
-const STILL_FIELD := ["cluster_of", "_cells", "_runs", "hp"]
+## The corn that lies on the ground (field.gd:lies) is a table of the same size, and in the digest the same way ("ground").
+const STILL_FIELD := ["cluster_of", "_cells", "_runs", "hp", "lies"]
 
 func capabilities() -> Dictionary:
 	return {"modes": ["realtime", "engine-fixed-step", "step"], "exact_step": false, "engine_fixed_step": true, "snapshot": true, "hold_reasons": ["paused"],
@@ -154,7 +155,7 @@ func events_since(seq: int) -> Array:
 func project(select: String) -> Dictionary:
 	var r: Object = game.rules
 	if select == "presentation" or select.begins_with("presentation."):
-		return carry.pick({"presentation": {"canvas_open": canvas_open, "plants_drawn": game.view.corn.drawn(), "wanted": game.view.wanted(), "aimed_has": r.field.hp[r.aimed()] if r.aimed() >= 0 else 0, "aimed_looks": game.view.corn.says(r.aimed()) if r.aimed() >= 0 else []}}, select)
+		return carry.pick({"presentation": {"canvas_open": canvas_open, "plants_drawn": game.view.corn.drawn(), "corn_on_the_ground": game.view.drops.drawn(), "wanted": game.view.wanted(), "aimed_has": r.field.hp[r.aimed()] if r.aimed() >= 0 else 0, "aimed_looks": game.view.corn.says(r.aimed()) if r.aimed() >= 0 else []}}, select)
 	if select == "game" or select.begins_with("game."):
 		return carry.pick({"game": {"fingerprint": carry.fingerprint(_run(), _opts()), "version": str(ProjectSettings.get_setting("application/config/version", ""))}}, select)
 	var all := {"tick": clock(), "paused": game.paused, "corn": r.corn, "popcorn": r.popcorn, "cents": str(r.cents), "harvested": r.harvested, "sold": r.sold,
@@ -164,6 +165,7 @@ func project(select: String) -> Dictionary:
 		"upgrades": {"page": game.page, "owned": r.owned.duplicate(), "shown": _shown()},
 		"keys": {"points": r.points(), "made": r.keys_made(), "spent": r.keys_spent(), "held": r.keys_held(), "have": int(r.gauge()["have"]), "need": int(r.gauge()["need"]), "done": (r.ledger["done"] as Array).duplicate(), "opened": (r.ledger["opened"] as Array).duplicate(), "crossed": (r.ledger["crossed"] as Array).duplicate(), "region": r.region(), "gate_faced": r.gate_faced(), "fences": r.fences.size()},
 		"enclosure": _enclosure(), "bag": {"holds": r.carry(), "room": r.room()}, "robot": _robot(),
+		"ground": {"lies": r.field.lying, "falls": r.falling.size(), "picked_up_from_m": r.pickup(), "digest": hash(r.field.lies)},
 		"clusters": _clusters(), "bonus": {"harvest": r.bonus("harvest"), "price": r.bonus("price"), "walk": r.bonus("walk"), "lasting": r.lasting.duplicate()}, "rest": {"rules": carry.rest(r, ["news", "data", "field", "bot"] + STILL_RULES), "field": carry.rest(r.field, STILL_FIELD), "plants": hash(r.field.hp), "luck": str(r.luck.state)}}
 	return all if select == "" or select == "all" else carry.pick(all, select)
 

@@ -157,6 +157,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/test_drops.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/test_edges.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -710,6 +715,12 @@
     },
     {
       "file": "src/rules.gd",
+      "symbol": "pickup",
+      "purpose": "from how far corn on the ground is picked up, in metres",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
       "symbol": "penned",
       "purpose": "whether the first enclosure stands",
       "query": true
@@ -814,6 +825,11 @@
       "note": "The plants of a cluster as they are now, in that same order"
     },
     {
+      "where": "src/field.gd:_in_order",
+      "class": "rule",
+      "note": "in order"
+    },
+    {
       "where": "src/field.gd:shares",
       "class": "rule",
       "note": "How many fields of each size there are among `count`"
@@ -902,6 +918,41 @@
       "where": "src/field.gd:hit",
       "class": "rule",
       "note": "One blow on one plant"
+    },
+    {
+      "where": "src/field.gd:bare",
+      "class": "rule",
+      "note": "Nothing lies anywhere"
+    },
+    {
+      "where": "src/field.gd:_heap",
+      "class": "rule",
+      "note": "heap"
+    },
+    {
+      "where": "src/field.gd:can_lie",
+      "class": "rule",
+      "note": "Whether the corn of this cell can lie there"
+    },
+    {
+      "where": "src/field.gd:lay",
+      "class": "rule",
+      "note": "The only way in which corn comes to lie, and the only one in which it is taken up"
+    },
+    {
+      "where": "src/field.gd:pick",
+      "class": "rule",
+      "note": "pick"
+    },
+    {
+      "where": "src/field.gd:lying_near",
+      "class": "rule",
+      "note": "What lies within so many metres of a place, the nearest first and of two as near the one with the smaller number"
+    },
+    {
+      "where": "src/field.gd:lying_of",
+      "class": "rule",
+      "note": "What lies in a field, in the field's own order (cells_of)"
     },
     {
       "where": "src/main.gd:_ready",
@@ -1704,7 +1755,7 @@
     {
       "where": "src/rules.gd:_no_room",
       "class": "rule",
-      "note": "With a full bag no tool strikes"
+      "note": "With a full bag no tool strikes that puts its corn into the bag"
     },
     {
       "where": "src/rules.gd:cell_of",
@@ -1720,6 +1771,36 @@
       "where": "src/rules.gd:_blow",
       "class": "rule",
       "note": "The one way in which a plant is struck, whatever strikes it"
+    },
+    {
+      "where": "src/rules.gd:_into_the_bag",
+      "class": "rule",
+      "note": "into the bag"
+    },
+    {
+      "where": "src/rules.gd:to_ground",
+      "class": "rule",
+      "note": "Whether what a tool cuts falls to the ground, and not into the bag"
+    },
+    {
+      "where": "src/rules.gd:pickup",
+      "class": "rule",
+      "note": "From how far the player picks up what lies"
+    },
+    {
+      "where": "src/rules.gd:_gather",
+      "class": "rule",
+      "note": "What has come down lies, and what lies near enough goes into the bag"
+    },
+    {
+      "where": "src/rules.gd:_shut_off",
+      "class": "rule",
+      "note": "Whether a wall, a tree, a building or a fence of any height stands between two places on the ground"
+    },
+    {
+      "where": "src/rules.gd:_crosses",
+      "class": "rule",
+      "note": "crosses"
     },
     {
       "where": "src/rules.gd:_fallen",
@@ -2055,6 +2136,11 @@
       "where": "src/rules.gd:_carry",
       "class": "rule",
       "note": "The corn of a save, in the world of regions"
+    },
+    {
+      "where": "src/rules.gd:_read_lying",
+      "class": "rule",
+      "note": "What lies on the ground, as the save has it"
     },
     {
       "where": "src/rules.gd:region",
@@ -2420,6 +2506,66 @@
       "where": "src/view/corn_view.gd:drawn",
       "class": "presentation",
       "note": "How many plants the picture stands for"
+    },
+    {
+      "where": "src/view/drops.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/drops.gd:cob_mesh",
+      "class": "presentation",
+      "note": "A corn with its husk open, along y; what is under it when it lies is on its -z side, and there is a dark spot for its shadow"
+    },
+    {
+      "where": "src/view/drops.gd:rest",
+      "class": "presentation",
+      "note": "Where the corn of a plant lies"
+    },
+    {
+      "where": "src/view/drops.gd:fall",
+      "class": "presentation",
+      "note": "On its way down, `t` from 0 to 1, from where it hung on the plant"
+    },
+    {
+      "where": "src/view/drops.gd:_square",
+      "class": "presentation",
+      "note": "square"
+    },
+    {
+      "where": "src/view/drops.gd:resync",
+      "class": "presentation",
+      "note": "All of it anew from the table"
+    },
+    {
+      "where": "src/view/drops.gd:_add",
+      "class": "presentation",
+      "note": "add"
+    },
+    {
+      "where": "src/view/drops.gd:_lose",
+      "class": "presentation",
+      "note": "One is gone"
+    },
+    {
+      "where": "src/view/drops.gd:told",
+      "class": "presentation",
+      "note": "What the rules told since the last tick"
+    },
+    {
+      "where": "src/view/drops.gd:show_tick",
+      "class": "presentation",
+      "note": "show tick"
+    },
+    {
+      "where": "src/view/drops.gd:_make",
+      "class": "presentation",
+      "note": "make"
+    },
+    {
+      "where": "src/view/drops.gd:drawn",
+      "class": "presentation",
+      "note": "What the picture has"
     },
     {
       "where": "src/view/edges.gd:of",
@@ -4280,6 +4426,16 @@
       "where": "src/view/world_view.gd:_show_falling",
       "class": "presentation",
       "note": "show falling"
+    },
+    {
+      "where": "src/view/world_view.gd:_bag",
+      "class": "presentation",
+      "note": "Where the bag is"
+    },
+    {
+      "where": "src/view/world_view.gd:_show_loose",
+      "class": "presentation",
+      "note": "Corn on its way to the ground, from the tick in which its plant was cut to the one in which it lies there (drops.gd has it from then on), and corn that is picked up, from where it lay into the bag"
     },
     {
       "where": "src/view/world_view.gd:stem_at",

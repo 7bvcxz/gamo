@@ -95,7 +95,7 @@ func out_of_order() -> void:
 	r.held = "rocket"
 	r.pos = Vector3(0.4, 0, -8.8)
 	step(r, {"harvest": true}, 200)
-	ok(r.harvested == 10 and r.guide == 3 and guided(r) == ["hit", "one", "ten"], "a rocket as the first blow fells %d at once: the first three are done together, in order" % r.harvested)
+	ok(r.harvested == 69 and r.guide == 3 and guided(r) == ["hit", "one", "ten"], "a rocket as the first blow fells %d at once: the first three are done together, in order" % r.harvested)
 	for tool: String in ["rocket", "gun"]:             # (#272) what is thrown at the sky or shot into it reaches no plant
 		var up := fresh()
 		up.tools = {tool: true}

@@ -12,6 +12,7 @@ const Gear := preload("res://src/view/gear.gd")
 const Bonuses := preload("res://src/view/bonuses.gd")
 const Words := preload("res://src/words.gd")
 const Flights := preload("res://src/view/flights.gd")
+const Drops := preload("res://src/view/drops.gd")
 const Fences := preload("res://src/view/fences.gd")
 const Pen := preload("res://src/view/pen.gd")
 const Edges := preload("res://src/view/edges.gd")
@@ -20,7 +21,9 @@ const Water := preload("res://src/view/water.gd")
 const RobotView := preload("res://src/view/robot_view.gd")
 const MOST_FALLING := 128                 # plants and cobs in the air at once, never more
 const FALL_TICKS := 34
+const PICK_TICKS := 16                    # that a corn takes from the ground into the bag (#279)
 const FALLS: Array[String] = ["harvested", "mown"]      # what a plant that fell is called in the news: by the player, and by the robot (#275)
+const MOST_LOOSE := 243                   # corn on its way to the ground or from it: what three rockets cut
 const LATE := 9.0                          # ticks at most that a plant falls after the blow: a burst and a rake reach one after the other (#272)
 const MOST_BITS := 160                    # leaf and kernel in the air at once
 const BIT_TICKS := 32
@@ -54,6 +57,7 @@ var lens: Camera3D = null                 # the same eye rolled a quarter, for a
 var sideways := false                     # the picture is drawn on its side: main.gd says so
 var to_glass := Transform2D.IDENTITY      # from a place of the screen to the same place of the glass the player sees (main.gd: the inverse of its layer's)
 var corn: Node3D = null                   # corn_view.gd
+var drops: Node3D = null                  # drops.gd: the corn that lies on the ground
 var _rules: RefCounted = null
 var _hand: Node3D = null
 var _glove: MeshInstance3D = null         # the player's hand: one of these two
@@ -64,6 +68,7 @@ var _stands: Dictionary = {}              # tool -> what is seen of it in the ho
 var _stand_ring: MeshInstance3D = null
 var _done: Mesh = null                    # what is on a stand whose tool is the player's
 var _cobs: MultiMesh = null
+var _loose: MultiMesh = null              # corn that falls to the ground, and that goes from there into the bag (#279)
 var _stems: MultiMesh = null
 var _bits: MultiMesh = null
 var _earth: Image = null                  # the ground, a texel a cell
@@ -146,6 +151,9 @@ func build(rules: RefCounted) -> void:
 		lens.make_current()
 	_make_hand(paint)
 	_make_falling(paint)
+	drops = Drops.new()
+	add_child(drops)
+	drops.build(rules.field, paint)
 	_goods = Goods.new()
 	add_child(_goods)
 	_goods.build(rules, paint, _many, _tray)
@@ -163,6 +171,7 @@ func resync() -> void:
 	corn.all_changed()
 	corn.near(_rules.place(), true)
 	corn.refresh(true, _rules.tick)
+	drops.resync()
 	_straw = []
 	for id in _rules.field.cluster_of.size():
 		if _rules.field.cluster_of[id] != 0 and _rules.field.hp[id] == 0:
@@ -613,6 +622,7 @@ func _make_falling(paint: Material) -> void:
 	cob.leaf(Vector3(0.0, -0.14, 0.0), Vector3(1, 0, 0), 0.10, 0.05, 0.16, 0.0, 2, Color("5f9a3a"), Color("9ccb57"))
 	cob.leaf(Vector3(0.0, -0.14, 0.0), Vector3(-1, 0, 0), 0.10, 0.05, 0.16, 0.0, 2, Color("5f9a3a"), Color("9ccb57"))
 	_cobs = _many(cob.mesh(paint))
+	_loose = _many(Drops.cob_mesh(paint), MOST_LOOSE)
 	_stems = _many(CornView.corn_mesh(corn.material), MOST_FALLING, true, true)      # with what the plant had lost before: it falls from the way it stood (#271)
 	var bit := Shapes.new()
 	for face: Vector3 in [Vector3.UP, Vector3.DOWN]:                   # a torn piece of leaf: folded, with a point at either end
@@ -833,7 +843,10 @@ func show_tick() -> void:
 			_straw.append(int(n["plant"]))
 		elif String(n["kind"]) in ["hit", "nibbled"]:
 			corn.struck(int(n["plant"]), _rules.tick)
+		else:
+			drops.told(n)
 	_seen = _rules.news_count
+	drops.show_tick(_rules.place())
 	_show_walled()
 	corn.near(_rules.place())
 	edges.near(_rules.place())
@@ -961,9 +974,9 @@ func lit() -> bool:
 
 func _show_falling() -> void:
 	var count := 0
-	var f: Vector2 = _rules.ahead()
+	var cobs := 0
 	var mouth := _mouth()
-	var bag: Vector3 = _rules.eye() + Vector3(f.x * 0.42 - f.y * 0.16, -0.62, f.y * 0.42 + f.x * 0.16)      # below the hand: no cob flies through the eye
+	var bag := _bag()
 	for i in range(_rules.news.size() - 1, -1, -1):
 		var n: Dictionary = _rules.news[i]
 		var age: int = _rules.tick - int(n["tick"])
@@ -983,15 +996,47 @@ func _show_falling() -> void:
 		_stems.set_instance_transform(count, stem_at(n, t))
 		_stems.set_instance_color(count, Color.WHITE)
 		_stems.set_instance_custom_data(count, Color(1.0, float(corn._fell.get(int(n["plant"]), 0.0)), (int(n["tick"]) % 512) / 512.0, 0.0))
+		count += 1
+		if n.has("falls"):                              # to the ground, and there it stays: _show_loose
+			continue
 		var from := stood.origin + Vector3(0, 1.25, 0)
 		var pulled := by == "vacuum"
 		var place := from.lerp(mouth if pulled else (robot.crate() if by == "robot" else bag), t * t if pulled else smoothstep(0.25, 1.0, t)) + Vector3(0, (0.12 if pulled else (2.6 if by == "rocket" else 0.42)) * sin(PI * minf(1.0, t * 1.15)), 0) + (way * (0.8 + 1.4 * hard) * sin(PI * minf(1.0, t * 1.3)) if by == "rocket" else Vector3.ZERO)
-		_cobs.set_instance_transform(count, Transform3D(Basis(_way_of(int(n["plant"])), t * (6.0 + n["plant"] % 7) + n["plant"] % 6).scaled(Vector3.ONE * lerpf(1.15, 0.30, smoothstep(0.2, 0.9, t)) * clampf((place.distance_to(_rules.eye()) - 0.15) / 2.2, 0.10, 1.0)), place))
-		count += 1
+		_cobs.set_instance_transform(cobs, Transform3D(Basis(_way_of(int(n["plant"])), t * (6.0 + n["plant"] % 7) + n["plant"] % 6).scaled(Vector3.ONE * lerpf(1.15, 0.30, smoothstep(0.2, 0.9, t)) * clampf((place.distance_to(_rules.eye()) - 0.15) / 2.2, 0.10, 1.0)), place))
+		cobs += 1
 	if count == 0 and not corn._fell.is_empty():
 		corn._fell.clear()
 	_stems.visible_instance_count = count
-	_cobs.visible_instance_count = count
+	_cobs.visible_instance_count = cobs
+	_show_loose(bag)
+
+## Where the bag is: below the hand, so that no corn flies through the eye.
+func _bag() -> Vector3:
+	var f: Vector2 = _rules.ahead()
+	return _rules.eye() + Vector3(f.x * 0.42 - f.y * 0.16, -0.62, f.y * 0.42 + f.x * 0.16)
+
+## Corn on its way to the ground, from the tick in which its plant was cut to the one in which it lies there (drops.gd has it from then on), and corn
+## that is picked up, from where it lay into the bag.
+func _show_loose(bag: Vector3) -> void:
+	var count := 0
+	var lands := int(_rules.data["plant"]["land_ticks"])
+	var busy: bool = not _rules.falling.is_empty() or Told.since(_rules, "picked") < PICK_TICKS
+	for i in range(_rules.news.size() - 1 if busy else -1, -1, -1):
+		var n: Dictionary = _rules.news[i]
+		var age: int = _rules.tick - int(n["tick"])
+		if age >= maxi(lands, PICK_TICKS) or count == MOST_LOOSE:
+			break
+		if n["kind"] == "picked" and age < PICK_TICKS:
+			var t := float(age) / PICK_TICKS
+			var lay := Drops.rest(_rules.field, int(n["plant"]))
+			var place := lay.origin.lerp(bag, t * t * (1.6 - 0.6 * t)) + Vector3(0, 0.55 * sin(PI * minf(1.0, t * 1.2)), 0)
+			_loose.set_instance_transform(count, Transform3D((Basis(_way_of(int(n["plant"])), t * 7.0) * lay.basis).scaled(Vector3.ONE * lerpf(1.0, 0.35, smoothstep(0.35, 1.0, t)) * clampf((place.distance_to(_rules.eye()) - 0.15) / 1.4, 0.15, 1.0)), place))
+			count += 1
+		elif n.has("falls") and age < lands:
+			var after := late(n)
+			_loose.set_instance_transform(count, Drops.fall(_rules.field, int(n["plant"]), CornView.stand(_rules.field, int(n["plant"])).origin + Vector3(0, 1.25, 0), maxf(0.0, (age - after) / (lands - after)), 0.35 + 0.65 * _hard(n) if String(n["by"]) == "rocket" else 0.0))
+			count += 1
+	_loose.visible_instance_count = count
 
 ## A plant that was cut, at a part of its fall: how it lies, where, and how large it still is.
 func stem_at(n: Dictionary, t: float) -> Transform3D:

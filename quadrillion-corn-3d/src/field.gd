@@ -14,6 +14,11 @@ var _runs: Array = []                      # and the same as stretches of rows (
 var land: RefCounted = null                # the plan of the world of regions, where the ground has a height (#261); null where it is level
 var _mark := 0                             # once it was asked for
 var cut := PackedInt32Array()              # by the cluster's place: how many of its plants are harvested
+var lies := PackedByteArray()              # by plant id: 1 where the corn of a plant that fell lies on the ground (#279), and nobody has picked it up
+var lying := 0                             # how many in all,
+var lies_in := PackedInt32Array()          # by the cluster's place, and
+var _heaps := PackedInt32Array()           # by square of HEAP cells, so that nobody looks for them where there are none
+const HEAP := 8
 
 ## `plan`: the world of regions (world_plan.gd), or null for the world of two rings round the hub, which is the one that is published (#257: the
 ## regions are being built, and stay behind a switch until their gates work).
@@ -37,6 +42,7 @@ func plant(world: Dictionary, plant_hp: int, plan: RefCounted = null) -> void:
 		_regions(plan)
 	cut = PackedInt32Array()
 	cut.resize(clusters.size())
+	bare()
 
 # ---- the world of regions (#257) ---------------------------------------------------------------------------------------------------
 # Every cluster is grown inside its own region, on ground the plan leaves open, from the place the plan names, block by block until it has exactly
@@ -150,11 +156,14 @@ func cells_of(k: int) -> PackedInt32Array:
 ## The plants of a cluster as they are now, in that same order: a byte each. Taken a stretch of a row at a time, which is how a save can be
 ## written many times a minute on a phone: going through 62,100 cells one by one took it 24 ms (#264).
 func plants_of(k: int) -> PackedByteArray:
+	return _in_order(k, hp)
+
+func _in_order(k: int, table: PackedByteArray) -> PackedByteArray:
 	cells_of(k)
 	var out := PackedByteArray()
 	var runs: PackedInt32Array = _runs[k]
 	for i in range(0, runs.size(), 2):
-		out.append_array(hp.slice(runs[i], runs[i] + runs[i + 1]))
+		out.append_array(table.slice(runs[i], runs[i] + runs[i + 1]))
 	return out
 
 # ---- the map -----------------------------------------------------------------------------------------------------------------
@@ -392,3 +401,67 @@ func hit(id: int, damage: int) -> bool:
 		return false
 	cut[cluster_of[id] - 1] += 1
 	return true
+
+# ---- corn on the ground (#279) -------------------------------------------------------------------------------------------------
+# A plant bears one corn and falls once, so a cell has one corn lying on it or none: a byte each, as the plants have. It lies where its plant stood,
+# for as long as nobody takes it.
+
+## Nothing lies anywhere.
+func bare() -> void:
+	lies = PackedByteArray()
+	lies.resize(grid * grid)
+	lying = 0
+	lies_in = PackedInt32Array()
+	lies_in.resize(clusters.size())
+	_heaps = PackedInt32Array()
+	_heaps.resize(ceili(float(grid) / HEAP) * ceili(float(grid) / HEAP))
+
+func _heap(id: int) -> int:
+	return id / grid / HEAP * ceili(float(grid) / HEAP) + id % grid / HEAP
+
+## Whether the corn of this cell can lie there: a plant of a field stood there, it was cut, and nothing lies there yet.
+func can_lie(id: int) -> bool:
+	return id >= 0 and id < hp.size() and cluster_of[id] != 0 and hp[id] == 0 and lies[id] == 0
+
+## The only way in which corn comes to lie, and the only one in which it is taken up. True when it did.
+func lay(id: int) -> bool:
+	if not can_lie(id):
+		return false
+	lies[id] = 1
+	lying += 1
+	lies_in[cluster_of[id] - 1] += 1
+	_heaps[_heap(id)] += 1
+	return true
+
+func pick(id: int) -> bool:
+	if id < 0 or id >= lies.size() or lies[id] == 0:
+		return false
+	lies[id] = 0
+	lying -= 1
+	lies_in[cluster_of[id] - 1] -= 1
+	_heaps[_heap(id)] -= 1
+	return true
+
+## What lies within so many metres of a place, the nearest first and of two as near the one with the smaller number: [[metres, plant], …].
+func lying_near(p: Vector2, far: float) -> Array:
+	var out: Array = []
+	if lying == 0:
+		return out
+	var wide := ceili(float(grid) / HEAP)
+	for hz in range(maxi(0, column(p.y - far) / HEAP), mini(wide - 1, column(p.y + far) / HEAP) + 1):
+		for hx in range(maxi(0, column(p.x - far) / HEAP), mini(wide - 1, column(p.x + far) / HEAP) + 1):
+			if _heaps[hz * wide + hx] == 0:
+				continue
+			for cz in range(maxi(hz * HEAP, column(p.y - far)), mini(mini(hz * HEAP + HEAP - 1, grid - 1), column(p.y + far)) + 1):
+				for cx in range(maxi(hx * HEAP, column(p.x - far)), mini(mini(hx * HEAP + HEAP - 1, grid - 1), column(p.x + far)) + 1):
+					var id := cz * grid + cx
+					if lies[id] != 0:
+						var d := p.distance_to(centre(id))
+						if d <= far:
+							out.append([d, id])
+	out.sort()
+	return out
+
+## What lies in a field, in the field's own order (cells_of): a byte each, or nothing where nothing lies.
+func lying_of(k: int) -> PackedByteArray:
+	return _in_order(k, lies) if lies_in[k] > 0 else PackedByteArray()

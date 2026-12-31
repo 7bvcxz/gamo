@@ -67,7 +67,7 @@ func run() -> void:
 	var old: Array = [old_farm(1), old_farm(2), old_farm(3)]
 	for n in 3:
 		Save._keep(Save.slot_path(n + 1), old[n]["text"])
-	ok(Save.peek(Save.slot_path(2))["is"] == "good" and Save.SCHEMA == 7 and Save.READS.has(4), "three saves as 0.1.10 left them (schema 4) lie in the three places; this build writes schema %d and reads 4" % Save.SCHEMA)
+	ok(Save.peek(Save.slot_path(2))["is"] == "good" and Save.SCHEMA == 8 and Save.READS.has(4), "three saves as 0.1.10 left them (schema 4) lie in the three places; this build writes schema %d and reads 4" % Save.SCHEMA)
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)                           # through the title, as a player comes
 	await ticks(6)
@@ -81,7 +81,7 @@ func run() -> void:
 	back.from_save(kept["rules"])
 	ok(kept["is"] == "good" and back.field.hp == was.field.hp and back.cents == was.cents and back.pos == was.pos and back.plan == null, "the copy that lies beside the second save is read by the old world as the farm it was, to the plant and to the place: nothing is lost by the move")
 	var newer := Save._text(Save.slot_path(2))
-	ok(newer.begins_with("{\"schema\":7,") and not [2, 3, 4].has(7), "what this build wrote there is schema 7, which 0.1.10 (it reads 2, 3 and 4) does not take for a save of its own: it offers no farm there, and writes over nothing")
+	ok(newer.begins_with("{\"schema\":8,") and not [2, 3, 4].has(7), "what this build wrote there is schema 7, which 0.1.10 (it reads 2, 3 and 4) does not take for a save of its own: it offers no farm there, and writes over nothing")
 	main.queue_free()
 	await create_timer(0.3).timeout
 	done("migration", ["slot 1", "slot 2", "slot 3"])
@@ -140,7 +140,7 @@ func one(n: int, old: Dictionary, all: Array) -> void:
 	main.to_title()
 	await ticks(4)
 	var text := Save._text(Save.slot_path(n))
-	ok(main.titled and text.begins_with("{\"schema\":7,") and text.contains("\"fields\"") and not text.contains("\"corn_now\""), "  left for the title: the save is this build's now, its corn written field by field")
+	ok(main.titled and text.begins_with("{\"schema\":8,") and text.contains("\"fields\"") and not text.contains("\"corn_now\""), "  left for the title: the save is this build's now, its corn written field by field")
 	main.choose(n, false)
 	await ticks(4)
 	r = main.rules
