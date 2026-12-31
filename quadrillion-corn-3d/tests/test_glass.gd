@@ -72,7 +72,16 @@ func one_block() -> void:
 	var out: Array = block()
 	ok(r.zone == -1 and out[0] == "" and out[1] == "" and out[2].x < 80.0 and out[2].y < 50.0, "in the yard: the small house, and no words (%s)" % [out])
 	await stand("f00")
-	await ticks(50)
+	var swells := 0                                          # the moment one learns what it gives, the line grows: it stuck out of its plate (#285)
+	var out_by := 0.0
+	for i in 150:
+		await ticks(1)
+		await process_frame
+		var line: Control = main.hud.field_gives
+		if line.visible and line.scale.x > 1.01:
+			swells += 1
+			out_by = maxf(out_by, line.get_global_rect().end.x - main.hud.plate_of_field.end.x)
+	ok(swells > 5 and out_by <= 0.0, "while the line swells (%d ticks) it stays on its plate: at most %.1f points over it" % [swells, out_by])
 	var here: Array = block()
 	var gift: Dictionary = r.shown_gift(r.zone)
 	ok(here[0] == "0 / 100" and here[1] == "%s %s" % [Words.say(gift["stat"]), Bonuses.percent(gift["bp"])] and here[1].ends_with("%"), "in the first field: how much of it is cut, and under it what it gives (%s, %s)" % [here[0], here[1]])

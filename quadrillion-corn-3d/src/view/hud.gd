@@ -63,6 +63,7 @@ var _gained := 0                           # what the sales of the last moment b
 var _gained_at := -1000                    # the tick of the last of them
 var _sale_seen := 0                        # the news read for it
 var plate_of_bags := Rect2()               # where the plate behind them was drawn
+var plate_of_field := Rect2()              # and the one behind the field's block
 var _spilt_at := -1000                     # the tick in which the bags last shook because a corn had no place in them
 var _swell := 0.0                          # how much larger the money is written while coins come
 
@@ -187,7 +188,8 @@ func _draw() -> void:
 	plate.bg_color = Color(0.09, 0.13, 0.11, 0.52)
 	plate.set_corner_radius_all(20)
 	if field_text.text != "":
-		draw_style_box(plate, field_plate().grow_individual(8, 2, 14, 2))
+		plate_of_field = field_plate().grow_individual(8, 2, 14, 2)
+		draw_style_box(plate, plate_of_field)
 	plate_of_bags = _held().grow_individual(8, 4, 14, 4)
 	draw_style_box(plate, plate_of_bags)
 	var gold := plate.duplicate() as StyleBoxFlat
