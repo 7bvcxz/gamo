@@ -1,0 +1,554 @@
+{
+ "format": "gamo-lane",
+ "kind": "step",
+ "game": "quadrillion-corn-3d",
+ "step": 56,
+ "issue": 289,
+ "role": "developer",
+ "result": "passed",
+ "budget_s": 540.0,
+ "began": "2026-12-31T21:31:26Z",
+ "ended": "2026-12-31T21:37:21Z",
+ "seconds": {
+  "wall": 355.3,
+  "waited_for_another_lane": 0.0,
+  "import": 3.2,
+  "until_the_checks_began": 24.9,
+  "checks_wall": 330.4,
+  "checks_added_up": 2154.5,
+  "of_them_drawn_or_in_a_browser": 1247.4,
+  "longest_check": 249.0
+ },
+ "import_kept_from_before": false,
+ "import_tries": 1,
+ "commit": null,
+ "base": "890069d2f1806c85f913040d4e55d1470e16c02f",
+ "of": [],
+ "tree": "134739756b39fd55d357029c912dbdce5887192c",
+ "studio_tree": "41a49c6a1f7e52bdcab949791ac3239c2d34648f",
+ "engine": "4.7.stable.official.5b4e0cb0f",
+ "host": {
+  "idle_cores": 15.6,
+  "load": 8.6,
+  "at_once": 8
+ },
+ "exception": null,
+ "changed": [
+  "PROGRESS.md",
+  "RELEASE.md",
+  "TESTS.md",
+  "data/icon_lines.json",
+  "data/theme_slots.json",
+  "data/themes.json",
+  "design/DESIGN.md",
+  "design/THEMES.md",
+  "export_presets.cfg",
+  "gamo-studio/adapters/quadrillion-corn-3d/adapter.gd",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/lane.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/requirements.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/suites/unit.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/studio.json",
+  "packs/midnight_harvest-1b173455.pack",
+  "src/main.gd",
+  "src/settings.gd",
+  "src/theme/dress.gd",
+  "src/theme/dress.gd.uid",
+  "src/theme/look.gd",
+  "src/theme/look.gd.uid",
+  "src/theme/pack.gd",
+  "src/theme/pack.gd.uid",
+  "src/theme/profile.gd",
+  "src/theme/profile.gd.uid",
+  "src/theme/wardrobe.gd",
+  "src/theme/wardrobe.gd.uid",
+  "src/view/air.gdshaderinc",
+  "src/view/body.gd",
+  "src/view/bonuses.gd",
+  "src/view/corn.gdshader",
+  "src/view/corn_view.gd",
+  "src/view/drops.gd",
+  "src/view/farm.gd",
+  "src/view/feel.gd",
+  "src/view/fences.gd",
+  "src/view/flights.gd",
+  "src/view/fuse.gd",
+  "src/view/gear.gd",
+  "src/view/goods.gd",
+  "src/view/ground.gdshader",
+  "src/view/guide.gd",
+  "src/view/hotbar.gd",
+  "src/view/hud.gd",
+  "src/view/keys.gd",
+  "src/view/landmarks.gd",
+  "src/view/map.gd",
+  "src/view/music.gd",
+  "src/view/paint.gdshader",
+  "src/view/paint_out.gdshader",
+  "src/view/pause.gd",
+  "src/view/pen.gd",
+  "src/view/porter_view.gd",
+  "src/view/robot_view.gd",
+  "src/view/shapes.gd",
+  "src/view/sky.gd",
+  "src/view/sky.gdshader",
+  "src/view/sound.gd",
+  "src/view/style.gdshaderinc",
+  "src/view/style.gdshaderinc.uid",
+  "src/view/sums.gd",
+  "src/view/title.gd",
+  "src/view/touch.gd",
+  "src/view/upgrade_card.gd",
+  "src/view/upgrades.gd",
+  "src/view/water.gd",
+  "src/view/water.gdshader",
+  "src/view/world_view.gd",
+  "tests/e2e/lib.mjs",
+  "tests/e2e/themes.mjs",
+  "tests/play/theme_frames.gd",
+  "tests/play/theme_frames.gd.uid",
+  "tests/test_art.gd",
+  "tests/test_feel.gd",
+  "tests/test_hub.gd",
+  "tests/test_map.gd",
+  "tests/test_music.gd",
+  "tests/test_robot_seen.gd",
+  "tests/test_theme.gd",
+  "tests/test_theme.gd.uid",
+  "tests/themes/grey.tres",
+  "tests/themes/rough.tres",
+  "tests/themes/rough_models.gd",
+  "tests/themes/rough_models.gd.uid",
+  "tests/themes/rough_plates.gd",
+  "tests/themes/rough_plates.gd.uid",
+  "tests/web.sh",
+  "themes/golden_harvest/profile.tres",
+  "themes/midnight_harvest/pack/.gdignore",
+  "themes/midnight_harvest/pack/music/rows.ogg",
+  "themes/midnight_harvest/pack/music/title.ogg",
+  "themes/midnight_harvest/pack/sounds/pop_1.wav",
+  "themes/midnight_harvest/pack/sounds/pop_2.wav",
+  "themes/midnight_harvest/pack/sounds/pop_3.wav",
+  "themes/midnight_harvest/pack/sounds/pop_4.wav",
+  "themes/midnight_harvest/pack/sounds/sale.wav",
+  "themes/midnight_harvest/pack/sounds/tap.wav",
+  "themes/midnight_harvest/pack/sounds/wind.wav",
+  "themes/midnight_harvest/profile.tres",
+  "tools/build_pack.py",
+  "tools/deploy.sh",
+  "tools/studio_inventory.py"
+ ],
+ "checks": {
+  "boot": {
+   "status": "passed",
+   "seconds": 4.8,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "compile": {
+   "status": "passed",
+   "seconds": 3.0,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "test_economy": {
+   "status": "passed",
+   "seconds": 1.8,
+   "checked": 66,
+   "chosen_because": "always"
+  },
+  "studio": {
+   "status": "passed",
+   "seconds": 1.7,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "test_loop": {
+   "status": "passed",
+   "seconds": 1.2,
+   "checked": 40,
+   "chosen_because": "always"
+  },
+  "test_tools": {
+   "status": "passed",
+   "seconds": 1.4,
+   "checked": 42,
+   "chosen_because": "always"
+  },
+  "test_rules": {
+   "status": "passed",
+   "seconds": 0.8,
+   "checked": 14,
+   "chosen_because": "always"
+  },
+  "web:themes": {
+   "status": "passed",
+   "seconds": 249.0,
+   "checked": 19,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "web:porter": {
+   "status": "passed",
+   "seconds": 149.8,
+   "checked": 12,
+   "chosen_because": "the delivery robot, its picture and its round in the browser"
+  },
+  "test_feel": {
+   "status": "passed",
+   "seconds": 120.3,
+   "checked": 47,
+   "chosen_because": "what answers a player: the table of what is heard, felt and seen of each thing, and the body's own"
+  },
+  "play:profile": {
+   "status": "passed",
+   "seconds": 77.5,
+   "checked": 11,
+   "chosen_because": "a thing in the world has another shape, and may cost more to draw (Step 53 went over the limits and its lane had put this off)"
+  },
+  "play:theme_frames": {
+   "status": "passed",
+   "seconds": 73.5,
+   "checked": 43,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "web:smoke": {
+   "status": "passed",
+   "seconds": 97.2,
+   "checked": 8,
+   "chosen_because": "a real browser, a mouse and a keyboard as far as the first corn, and a reload"
+  },
+  "test_keys": {
+   "status": "passed",
+   "seconds": 76.0,
+   "checked": 61,
+   "chosen_because": "it speaks of \"have\", LANDS, WAITS, keyed"
+  },
+  "web:workers": {
+   "status": "passed",
+   "seconds": 90.6,
+   "checked": 19,
+   "chosen_because": "what the page sends to the speakers is measured"
+  },
+  "play:far_corn": {
+   "status": "passed",
+   "seconds": 99.9,
+   "checked": 60,
+   "chosen_because": "how the corn is drawn, near and far"
+  },
+  "test_theme": {
+   "status": "passed",
+   "seconds": 90.9,
+   "checked": 96,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "web:drops": {
+   "status": "passed",
+   "seconds": 77.7,
+   "checked": 12,
+   "chosen_because": "the thumbs or the keys changed"
+  },
+  "test_upgrades": {
+   "status": "passed",
+   "seconds": 73.9,
+   "checked": 140,
+   "chosen_because": "it speaks of \"up_\", NODE, TALL, _font"
+  },
+  "test_guide": {
+   "status": "passed",
+   "seconds": 61.8,
+   "checked": 74,
+   "chosen_because": "it speaks of FADES, SAYS, help, nearest_left"
+  },
+  "test_robot": {
+   "status": "passed",
+   "seconds": 56.9,
+   "checked": 77,
+   "chosen_because": "it speaks of \"blades\", \"cell\", \"wheels\", _solid"
+  },
+  "play:feel_tour": {
+   "status": "passed",
+   "seconds": 46.3,
+   "checked": 1,
+   "chosen_because": "what answers a player: the table of what is heard, felt and seen of each thing, and the body's own"
+  },
+  "test_rocket": {
+   "status": "passed",
+   "seconds": 45.0,
+   "checked": 75,
+   "chosen_because": "it speaks of \"thrust\", LATE, _from_afar, _rockets"
+  },
+  "play:glass_frames": {
+   "status": "passed",
+   "seconds": 43.2,
+   "checked": 3,
+   "chosen_because": "the field's block, the map and what is given for good"
+  },
+  "test_porter": {
+   "status": "passed",
+   "seconds": 37.5,
+   "checked": 75,
+   "chosen_because": "the delivery robot, its picture and its round in the browser"
+  },
+  "test_music": {
+   "status": "passed",
+   "seconds": 32.5,
+   "checked": 36,
+   "chosen_because": "what the page sends to the speakers is measured"
+  },
+  "play:bag_frames": {
+   "status": "passed",
+   "seconds": 30.1,
+   "checked": 5,
+   "chosen_because": "the glass is drawn; who reviews the step looks at the pictures"
+  },
+  "play:feel": {
+   "status": "passed",
+   "seconds": 28.0,
+   "checked": 1,
+   "chosen_because": "the field and the farm are drawn; who reviews the step looks at the pictures"
+  },
+  "play:edge_frames": {
+   "status": "passed",
+   "seconds": 29.8,
+   "checked": 2,
+   "chosen_because": "the edges and fences are drawn; who reviews the step looks at the pictures"
+  },
+  "test_hub": {
+   "status": "passed",
+   "seconds": 28.1,
+   "checked": 24,
+   "chosen_because": "tests/test_hub.gd changed"
+  },
+  "play:card_frames": {
+   "status": "passed",
+   "seconds": 30.3,
+   "checked": 23,
+   "chosen_because": "the page of upgrades is drawn; who reviews the step looks at the pictures"
+  },
+  "play:looks": {
+   "status": "passed",
+   "seconds": 26.1,
+   "checked": 15,
+   "chosen_because": "what every thing in the world is made of"
+  },
+  "test_controls": {
+   "status": "passed",
+   "seconds": 21.7,
+   "checked": 88,
+   "chosen_because": "the thumbs or the keys changed"
+  },
+  "play:fuse_frames": {
+   "status": "passed",
+   "seconds": 22.0,
+   "checked": 3,
+   "chosen_because": "the tools in the hands are drawn; who reviews the step looks at the pictures"
+  },
+  "test_pen": {
+   "status": "passed",
+   "seconds": 21.4,
+   "checked": 83,
+   "chosen_because": "it speaks of \"out\", \"pen_fell\", \"pen_key\", \"piece\""
+  },
+  "test_robot_seen": {
+   "status": "passed",
+   "seconds": 21.1,
+   "checked": 54,
+   "chosen_because": "the delivery robot, its picture and its round in the browser"
+  },
+  "play:drop_frames": {
+   "status": "passed",
+   "seconds": 22.0,
+   "checked": 6,
+   "chosen_because": "corn on the ground is drawn; who reviews the step looks at the pictures"
+  },
+  "test_map": {
+   "status": "passed",
+   "seconds": 19.5,
+   "checked": 46,
+   "chosen_because": "the field's block, the map and what is given for good"
+  },
+  "play:goods_frames": {
+   "status": "passed",
+   "seconds": 20.5,
+   "checked": 3,
+   "chosen_because": "the goods on their way are drawn; who reviews the step looks at the pictures"
+  },
+  "test_terrain": {
+   "status": "passed",
+   "seconds": 19.3,
+   "checked": 55,
+   "chosen_because": "it speaks of \"fence\", \"height_m\", ground_triangles, \"radius\""
+  },
+  "test_gifts": {
+   "status": "passed",
+   "seconds": 20.1,
+   "checked": 51,
+   "chosen_because": "it speaks of REVEAL, _found_since, _rules, Edges"
+  },
+  "test_gates": {
+   "status": "passed",
+   "seconds": 19.8,
+   "checked": 88,
+   "chosen_because": "it speaks of \"bolt\", \"jump_mps\", \"low_m\", \"tall_m\""
+  },
+  "test_drops": {
+   "status": "passed",
+   "seconds": 17.6,
+   "checked": 74,
+   "chosen_because": "it speaks of Drops, _shown, \"again\", \"long\""
+  },
+  "play:porter_frames": {
+   "status": "passed",
+   "seconds": 17.9,
+   "checked": 9,
+   "chosen_because": "the delivery robot, its picture and its round in the browser"
+  },
+  "test_flow": {
+   "status": "passed",
+   "seconds": 16.4,
+   "checked": 35,
+   "chosen_because": "it speaks of \"kernel\", Flow, _air, _few"
+  },
+  "play:robot_frames": {
+   "status": "passed",
+   "seconds": 16.0,
+   "checked": 10,
+   "chosen_because": "the robots are drawn; who reviews the step looks at the pictures"
+  },
+  "test_shop": {
+   "status": "passed",
+   "seconds": 13.6,
+   "checked": 94,
+   "chosen_because": "it speaks of \"free\", deal_free, usable, \"empty\""
+  },
+  "test_sideways": {
+   "status": "passed",
+   "seconds": 12.3,
+   "checked": 20,
+   "chosen_because": "it speaks of LYING, _upright, lens, on_glass"
+  },
+  "test_glass": {
+   "status": "passed",
+   "seconds": 11.1,
+   "checked": 25,
+   "chosen_because": "the field's block, the map and what is given for good"
+  },
+  "test_hurt": {
+   "status": "passed",
+   "seconds": 9.2,
+   "checked": 41,
+   "chosen_because": "how the corn is drawn, near and far"
+  },
+  "test_landmarks": {
+   "status": "passed",
+   "seconds": 6.6,
+   "checked": 32,
+   "chosen_because": "a thing in the world has another shape, and may cost more to draw (Step 53 went over the limits and its lane had put this off)"
+  },
+  "test_range": {
+   "status": "passed",
+   "seconds": 7.7,
+   "checked": 57,
+   "chosen_because": "it speaks of \"drum\", \"loader\", \"trigger\", PUTS_AWAY"
+  },
+  "test_field": {
+   "status": "passed",
+   "seconds": 7.3,
+   "checked": 67,
+   "chosen_because": "how the corn is drawn, near and far"
+  },
+  "test_workers": {
+   "status": "passed",
+   "seconds": 5.8,
+   "checked": 38,
+   "chosen_because": "it speaks of \"asleep\", \"loads\", \"loops\", \"sells\""
+  },
+  "test_art": {
+   "status": "passed",
+   "seconds": 5.6,
+   "checked": 31,
+   "chosen_because": "what every thing in the world is made of"
+  },
+  "test_ways": {
+   "status": "passed",
+   "seconds": 5.2,
+   "checked": 24,
+   "chosen_because": "it speaks of \"line\", \"tall\", \"bridge\", \"half\""
+  },
+  "test_far": {
+   "status": "passed",
+   "seconds": 3.1,
+   "checked": 23,
+   "chosen_because": "how the corn is drawn, near and far"
+  },
+  "test_drawn": {
+   "status": "passed",
+   "seconds": 3.1,
+   "checked": 22,
+   "chosen_because": "what every thing in the world is made of"
+  },
+  "test_looks": {
+   "status": "passed",
+   "seconds": 1.8,
+   "checked": 32,
+   "chosen_because": "what every thing in the world is made of"
+  },
+  "packs": {
+   "status": "passed",
+   "seconds": 0.2,
+   "checked": null,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  }
+ },
+ "deferred": {
+  "test_title": "it speaks of \"confirm\", \"continue\", _grid, _play; too long for the fast lane",
+  "test_edges": "it speaks of MOST, _rings, \"edges\", Bonuses, but others are nearer to the change",
+  "test_save": "it speaks of Hud, \"good\", busy, \"pots\", but others are nearer to the change",
+  "test_whole": "a long check: it belongs to the batch checkpoint",
+  "test_tabs": "it speaks of \"cone\", \"tines\", TOOLS, tab_open, but others are nearer to the change",
+  "test_migration": "it speaks of \"good\", \"half\", \"fist\", \"nozzle\", but others are nearer to the change",
+  "test_pacing": "it speaks of lowered, TURN, \"fist\", \"needs\", but others are nearer to the change",
+  "test_still": "it speaks of _breath, _front, let_go, \"needs\", but others are nearer to the change",
+  "test_popcorn": "it speaks of popcorn_carry, \"magnet\", \"sack\", bind, but others are nearer to the change",
+  "test_carry": "it speaks of \"spills\", put_on, \"near\", \"picked\", but others are nearer to the change",
+  "test_walk": "it speaks of \"top\", WHOLE, fence_high, unlocked, but others are nearer to the change",
+  "test_world": "it speaks of \"wide_m\", \"ridge\", LANE, \"through\", but others are nearer to the change",
+  "test_again": "it speaks of _held, _again, _qa, set_qa, but others are nearer to the change",
+  "test_buffs": "it speaks of \"small\", \"walk\", \"whole\", buff, but others are nearer to the change",
+  "test_reach": "it speaks of \"reach\", \"through\", around, PEN_GONE, but others are nearer to the change",
+  "web:sound": "a long check: it belongs to the batch checkpoint",
+  "web:thumbs": "a long check: it belongs to the batch checkpoint",
+  "gate:all": "a long check: it belongs to the batch checkpoint",
+  "play:robot_sounds": "a long check: it belongs to the batch checkpoint",
+  "web (the others)": "22 of 29 are not of what changed",
+  "play (the others)": "23 of 38 are not of what changed"
+ },
+ "earlier": [
+  {
+   "result": "timeout",
+   "ended": "2026-12-31T21:24:18Z",
+   "wall": 295.0,
+   "tree": "e40637fe152ae368c8fa906e57fec25d6d7e5864",
+   "not_passed": {
+    "test_theme": "not over in time",
+    "play:theme_frames": "not over in time",
+    "web:themes": "not over in time",
+    "test_range": "not over in time",
+    "test_field": "not over in time",
+    "test_landmarks": "not over in time",
+    "test_ways": "not over in time",
+    "test_drawn": "no time was left to begin it",
+    "test_far": "no time was left to begin it",
+    "test_looks": "no time was left to begin it"
+   }
+  },
+  {
+   "result": "failed",
+   "ended": "2026-12-31T21:30:12Z",
+   "wall": 344.8,
+   "tree": "e40637fe152ae368c8fa906e57fec25d6d7e5864",
+   "not_passed": {
+    "play:theme_frames": "it checked nothing"
+   }
+  }
+ ]
+}
