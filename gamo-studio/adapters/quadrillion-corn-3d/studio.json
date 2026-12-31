@@ -1586,7 +1586,12 @@
     {
       "where": "src/rules.gd:_count_up",
       "class": "rule",
-      "note": "count up"
+      "note": "What the fields that are done give, in the order in which they were done"
+    },
+    {
+      "where": "src/rules.gd:_as_they_fell",
+      "class": "rule",
+      "note": "The fields that are done, in the order in which they were, as far as that is known"
     },
     {
       "where": "src/rules.gd:_enter",
@@ -1947,6 +1952,11 @@
       "where": "src/rules.gd:_gather",
       "class": "rule",
       "note": "What has come down lies, and what lies near enough goes into the bag"
+    },
+    {
+      "where": "src/rules.gd:_ask_anew",
+      "class": "rule",
+      "note": "Whatever was looked up about the ground is of another farm, or of another place"
     },
     {
       "where": "src/rules.gd:_kept_off",
@@ -3319,6 +3329,11 @@
       "note": "build"
     },
     {
+      "where": "src/view/hud.gd:field_plate",
+      "class": "presentation",
+      "note": "All that is written of the field, also while the line of its gift is larger than its place"
+    },
+    {
       "where": "src/view/hud.gd:_draw",
       "class": "presentation",
       "note": "A dark, round plate behind each group of numbers"
@@ -4612,6 +4627,11 @@
       "where": "src/view/upgrades.gd:_show_card",
       "class": "presentation",
       "note": "show card"
+    },
+    {
+      "where": "src/view/upgrades.gd:_others",
+      "class": "presentation",
+      "note": "Where the other nodes are that one can see, each with its price under it"
     },
     {
       "where": "src/view/upgrades.gd:_at",

@@ -1,0 +1,135 @@
+{
+ "what": "Step 53 (#286): the same camera, before (85dc4c1e, the corn of the public 0.1.12) and now (2661705d). Processor time of the whole process for one frame, drawn by the CPU on one core of a Linux computer (llvmpipe), 1280x720, each build twice and in turns. No phone and no graphics chip.",
+ "all_together_ms_before": 809.2,
+ "all_together_ms_now": 978.4,
+ "places": [
+  {
+   "field": "f02, 5,000 plants",
+   "away_m": 2.0,
+   "triangles_before": 137644,
+   "triangles_now": 171794,
+   "draw_calls_before": 143,
+   "draw_calls_now": 143,
+   "cpu_ms_a_frame_before": [
+    143.3,
+    123.7
+   ],
+   "cpu_ms_a_frame_now": [
+    173.7,
+    152.9
+   ]
+  },
+  {
+   "field": "f02, 5,000 plants",
+   "away_m": 15.0,
+   "triangles_before": 97426,
+   "triangles_now": 133740,
+   "draw_calls_before": 137,
+   "draw_calls_now": 137,
+   "cpu_ms_a_frame_before": [
+    97.5,
+    92.5
+   ],
+   "cpu_ms_a_frame_now": [
+    136.2,
+    127.5
+   ]
+  },
+  {
+   "field": "f02, 5,000 plants",
+   "away_m": 36.0,
+   "triangles_before": 85001,
+   "triangles_now": 112579,
+   "draw_calls_before": 133,
+   "draw_calls_now": 133,
+   "cpu_ms_a_frame_before": [
+    94.6,
+    89.2
+   ],
+   "cpu_ms_a_frame_now": [
+    121.3,
+    120.4
+   ]
+  },
+  {
+   "field": "f02, 5,000 plants",
+   "away_m": 90.0,
+   "triangles_before": 71115,
+   "triangles_now": 85689,
+   "draw_calls_before": 82,
+   "draw_calls_now": 82,
+   "cpu_ms_a_frame_before": [
+    92.5,
+    75.0
+   ],
+   "cpu_ms_a_frame_now": [
+    99.2,
+    86.3
+   ]
+  },
+  {
+   "field": "f12, 7,000 plants",
+   "away_m": 2.0,
+   "triangles_before": 84829,
+   "triangles_now": 115873,
+   "draw_calls_before": 76,
+   "draw_calls_now": 76,
+   "cpu_ms_a_frame_before": [
+    129.6,
+    114.6
+   ],
+   "cpu_ms_a_frame_now": [
+    159.6,
+    132.1
+   ]
+  },
+  {
+   "field": "f12, 7,000 plants",
+   "away_m": 15.0,
+   "triangles_before": 87361,
+   "triangles_now": 120775,
+   "draw_calls_before": 78,
+   "draw_calls_now": 78,
+   "cpu_ms_a_frame_before": [
+    101.7,
+    99.2
+   ],
+   "cpu_ms_a_frame_now": [
+    123.8,
+    104.6
+   ]
+  },
+  {
+   "field": "f12, 7,000 plants",
+   "away_m": 36.0,
+   "triangles_before": 69543,
+   "triangles_now": 100735,
+   "draw_calls_before": 82,
+   "draw_calls_now": 82,
+   "cpu_ms_a_frame_before": [
+    105.4,
+    82.5
+   ],
+   "cpu_ms_a_frame_now": [
+    120.4,
+    111.2
+   ]
+  },
+  {
+   "field": "f12, 7,000 plants",
+   "away_m": 90.0,
+   "triangles_before": 75299,
+   "triangles_now": 97847,
+   "draw_calls_before": 113,
+   "draw_calls_now": 113,
+   "cpu_ms_a_frame_before": [
+    92.9,
+    84.2
+   ],
+   "cpu_ms_a_frame_now": [
+    105.4,
+    82.1
+   ]
+  }
+ ]
+}
