@@ -3,6 +3,7 @@ extends RefCounted
 ## events arrive. It reads the rules only to know where to look, never writes them. What it shows is that the game can be played this way and
 ## how long that takes; it says nothing about whether a person has fun or understands.
 
+const Throw := preload("res://tests/throw.gd")
 var tree: SceneTree = null
 var main: Node = null
 var out := ""                                 # where pictures go; "" takes none
@@ -152,7 +153,10 @@ func turn_to(at: Vector2, height := 1.2) -> bool:
 	var r := rules()
 	var to: Vector2 = at - r.place()
 	var yaw := atan2(-to.x, -to.y)
-	var pitch := atan2(height + r.ground(at) - r.eye().y, maxf(to.length(), 0.3))      # (#261: the ground there may be higher or lower than here)
+	return _turn(yaw, atan2(height + r.ground(at) - r.eye().y, maxf(to.length(), 0.3)))      # (#261: the ground there may be higher or lower than here)
+
+func _turn(yaw: float, pitch: float) -> bool:
+	var r := rules()
 	var off := Vector2(wrapf(yaw - r.yaw, -PI, PI), pitch - r.pitch)
 	# A turn takes a frame to arrive. With the shorter way round chosen anew each frame, a head that looked almost exactly away went left and right in turn
 	# for ever (Step 22: a sitting stood still for 40 s at 13:55, the same in every run). The way round is chosen once and kept until the goal is before the eyes.
@@ -285,6 +289,12 @@ func cut_until(count: int, most := 6000) -> bool:
 ## Look at a plant, and walk only when it is before the eyes: who walks while a slow head still turns goes round a plant for ever (Step 32; in session.gd's own
 ## loop still in Step 33: three plants took a minute).
 func step_up_to(id: int) -> void:
+	if rules().held == "rocket":                       # it is thrown (#272): the look goes to where it is to come down, and the button when it is there
+		var throw: Dictionary = Throw.next(rules(), id)
+		var there := _turn(throw["yaw"], throw["pitch"])
+		key(KEY_W, throw["walk"] and absf(wrapf(throw["yaw"] - rules().yaw, -PI, PI)) < 0.6)
+		button(there and not throw["walk"])
+		return
 	turn_to(rules().field.centre(id), 1.2)
 	var to: Vector2 = rules().field.centre(id) - rules().place()
 	key(KEY_W, to.length() > 1.3 and absf(wrapf(atan2(-to.x, -to.y) - rules().yaw, -PI, PI)) < 0.6)
@@ -301,7 +311,7 @@ func _cut(enough: Callable, most: int) -> bool:
 			button(false)
 			key(KEY_W, false)
 			return true
-		if rules().aimed() < 0 or rules().field.hp[rules().aimed()] <= 0:
+		if rules().held == "rocket" or rules().aimed() < 0 or rules().field.hp[rules().aimed()] <= 0:
 			var id := nearest_plant(rules().place())
 			if id < 0:
 				break

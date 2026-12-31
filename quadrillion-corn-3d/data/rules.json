@@ -9,7 +9,7 @@
   "rake": { "rows": [3, 3, 3], "wide": 0, "deep": 0, "damage": 40, "cooldown_ticks": 60, "reach_m": 2.4 },
   "vacuum": { "rows": [1, 3, 5, 7, 9], "wide": 0, "deep": 0, "damage": 40, "cooldown_ticks": 30, "reach_m": 2.8 },
   "gun": { "shots": 7, "cooldown_ticks": 9, "load_ticks": 36, "speed_mps": 24.0, "drop_mps2": 6.0, "life_ticks": 90 },
-  "rocket": { "rows": [7, 7, 7, 7, 7, 7, 7], "wide": 0, "deep": 0, "speed_pct": 100, "damage": 100, "cooldown_ticks": 120, "reach_m": 12.0, "speed_mps": 20.0 },
+  "rocket": { "across": 9, "speed_pct": 100, "damage": 100, "cooldown_ticks": 120, "speed_mps": 22.0, "drop_mps2": 14.0, "life_ticks": 600, "most": 8 },
   "machine": { "pots": 1, "corn": 10, "ticks": 180, "popcorn": 1, "x": -7.2, "z": -5.4, "half_x": 1.0, "half_z": 1.0, "zone_m": 2.6, "reach_cm": 0 },
   "stall": { "cents": 1000, "x": 6.4, "z": -5.4, "half_x": 1.4, "half_z": 0.9, "zone_m": 2.8, "reach_cm": 0 },
   "tabs": [
@@ -43,7 +43,7 @@
     { "id": "loader", "tab": "gun", "icon": "loader", "at": [1.5, 0.8], "needs": { "drum": 1 }, "cents": [4000], "adds": { "gun.load_ticks": [-12] } },
     { "id": "reload", "tab": "rocket", "icon": "reload", "at": [0, 0], "needs": {}, "cents": [30000, 200000], "adds": { "rocket.cooldown_ticks": [-20, -20] } },
     { "id": "thrust", "tab": "rocket", "icon": "thrust", "at": [-1.5, 0.8], "needs": { "reload": 1 }, "cents": [50000, 150000], "adds": { "rocket.speed_pct": [25, 25] } },
-    { "id": "blast", "tab": "rocket", "icon": "blast", "at": [1.5, 0.8], "needs": { "reload": 1 }, "cents": [400000], "adds": { "rocket.wide": [2], "rocket.deep": [2] } }
+    { "id": "blast", "tab": "rocket", "icon": "blast", "at": [1.5, 0.8], "needs": { "reload": 1 }, "cents": [400000], "adds": { "rocket.across": [2] } }
   ],
   "tools": [
     { "id": "hand", "icon": "palm", "cents": 0, "act": "blow" },
@@ -52,7 +52,7 @@
     { "id": "gun", "icon": "gun", "cents": 150000, "act": "shoot", "stand": [1.4, 11.0] },
     { "id": "rocket", "icon": "rocket", "cents": 500000, "act": "blast", "stand": [4.2, 11.0] }
   ],
-  "house": { "x0": -5.7, "z0": 5.1, "x1": 5.7, "z1": 13.1, "x": 0.0, "z": 4.0, "stand_half": 0.45, "reach_m": 2.3, "draw_ticks": 12 },
+  "house": { "x0": -5.7, "z0": 5.1, "x1": 5.7, "z1": 13.1, "x": 0.0, "z": 4.0, "stand_half": 0.45, "reach_m": 2.3, "draw_ticks": 12, "roof": { "half_x": 7.05, "z0": 3.75, "z1": 14.25, "eave_m": 3.3, "ridge_m": 6.4 } },
   "buffs": [
     { "field": "f00", "stat": "harvest", "bp": 30 },
     { "field": "f01", "stat": "harvest", "bp": 30 },

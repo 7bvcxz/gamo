@@ -32,7 +32,7 @@ func put(path: String, text: String) -> void:
 func variables(r: RefCounted) -> String:
 	var out := {"hp": r.field.hp, "cut": r.field.cut, "luck": r.luck.state}
 	for p in r.get_property_list():
-		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and not p["name"] in ["data", "field", "luck", "news", "news_count", "solids", "heights", "extra", "guide_last", "moved_at", "_seen", "runs", "over_fence", "slips", "_near_at", "_near_solids", "_near_fences"]:      # (twenty seconds anew for who comes back, #269; a run and a slip are found anew, #270)
+		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and not p["name"] in ["data", "field", "luck", "news", "news_count", "solids", "heights", "extra", "guide_last", "moved_at", "_seen", "runs", "used", "over_fence", "slips", "_near_at", "_near_solids", "_near_fences"]:      # (twenty seconds anew for who comes back, #269; a run and a slip are found anew, #270)
 			out[p["name"]] = r.get(p["name"])
 	return var_to_str(out)
 
@@ -238,9 +238,11 @@ func midway() -> void:
 		var at := 60 + dice.randi() % 200
 		for i in at:
 			r.step(plan[i])
-		if run % 6 == 5 and r.flying.is_empty() and r.aimed() >= 0:      # a rocket that is on its way
+		if run % 6 == 5 and r.flying.is_empty():      # a rocket that is on its way
 			r.held = "rocket"
 			r.ready_at = 0
+			r.pitch = 0.6
+			r.holding = false
 			r.step(want({"harvest": true}))
 		if run % 6 == 3:                                                  # popcorn that flies
 			r.held = "gun"

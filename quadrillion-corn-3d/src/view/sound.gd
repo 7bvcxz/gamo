@@ -115,7 +115,7 @@ func show_tick(rules: RefCounted) -> void:
 	var told: Dictionary = {}                 # kind -> how many of it are heard in this tick: twenty plants cut together are a few sounds, not twenty
 	for n in rules.news:
 		if int(n["seq"]) > _heard and FELT.has(String(n["kind"])):
-			shakes = maxi(shakes, FELT[String(n["kind"])])
+			shakes = maxi(shakes, int(FELT[String(n["kind"])] * _from_afar(rules, n, 30.0)))
 		if int(n["seq"]) > _heard and HEARD.has(String(n["kind"])):
 			var kind := String(n["kind"])
 			var row: Array = HEARD[kind]
@@ -125,7 +125,7 @@ func show_tick(rules: RefCounted) -> void:
 				play(TOOLS[String(n["by"])][0], float(TOOLS[String(n["by"])][1]))
 			told[kind] = int(told.get(kind, 0)) + 1
 			if told[kind] <= files.size():
-				play(files[int(n["seq"]) % files.size()], float(row[1]) * _near(rules, row[2]) * (1.0 if not struck or int(n["of"]) == 1 else 0.6))
+				play(files[int(n["seq"]) % files.size()], float(row[1]) * _near(rules, row[2]) * _from_afar(rules, n, 80.0) * (1.0 if not struck or int(n["of"]) == 1 else 0.6))
 	for i in range(rules.news.size() - 1, -1, -1):      # a key is heard when it is seen, and that is later than when it was made
 		var age: int = rules.tick - int(rules.news[i]["tick"])
 		if age > KEY_AFTER:
@@ -174,6 +174,13 @@ func _in_leaves(rules: RefCounted) -> bool:
 			if rules.field.hp[y * g + x] > 0:
 				return true
 	return false
+
+## How much is left of a burst so far away (#272: a rocket may come down a field from here): all of it within ten metres, a quarter of it from `gone` on.
+## Everything else that is heard happens where the player is.
+func _from_afar(rules: RefCounted, n: Dictionary, gone: float) -> float:
+	if n["kind"] != "blast":
+		return 1.0
+	return clampf(1.0 - 0.75 * (Vector3(n["at"][0], n["at"][1], n["at"][2]).distance_to(rules.eye()) - 10.0) / (gone - 10.0), 0.25, 1.0)
 
 func _near(rules: RefCounted, building: String) -> float:
 	if building == "":

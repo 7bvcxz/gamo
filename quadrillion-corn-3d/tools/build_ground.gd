@@ -145,7 +145,6 @@ func _yard() -> void:
 	var fine := FastNoiseLite.new()
 	fine.seed = 9
 	fine.frequency = 2.6
-	var back := Farm.set_back(data)
 	for y in h:
 		for x in w:
 			var at := box.position + (Vector2(x, y) + Vector2.ONE * 0.5) / TEXELS
@@ -161,7 +160,7 @@ func _yard() -> void:
 			var light := 0.0
 			var from := Vector3(at.x, 0.01, at.y)
 			for r in rays:
-				light += 0.0 if _meets(from, r, solid, back) else 1.0 / RAYS
+				light += 0.0 if _meets(from, r, solid, data["house"]["roof"]) else 1.0 / RAYS
 			var close := 9.0                                                   # and dark where grass meets a wall
 			for b: AABB in solid:
 				if b.position.y < 0.1:
@@ -173,15 +172,15 @@ func _yard() -> void:
 	var f := FileAccess.open("res://assets/ground/yard.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify({"note": "tools/build_ground.gd drew yard.png from these places", "drawn_from": drawn_from(data)}) + "\n")
 
-func _meets(from: Vector3, way: Vector3, solid: Array[AABB], back: float) -> bool:
+func _meets(from: Vector3, way: Vector3, solid: Array[AABB], roof: Dictionary) -> bool:
 	for b in solid:
 		if b.intersects_ray(from, way) != null:
 			return true
-	for side: float in [-1.0, 1.0]:            # the roof of the house: two slopes from the eaves (7.05, 3.30) to the ridge at 6.4, from 1.35 to 11.85, and `back` behind that
-		var n := Vector3(side * 3.1, 7.05, 0.0)
-		var t := (n.dot(Vector3(0, 6.4, 0)) - n.dot(from)) / n.dot(way)
+	for side: float in [-1.0, 1.0]:            # the roof of the house: two slopes from the eaves to the ridge
+		var n := Vector3(side * (float(roof["ridge_m"]) - float(roof["eave_m"])), roof["half_x"], 0.0)
+		var t := (n.dot(Vector3(0, roof["ridge_m"], 0)) - n.dot(from)) / n.dot(way)
 		if t > 0.0:
 			var p := from + way * t
-			if p.z - back > 1.35 and p.z - back < 11.85 and p.x * side >= 0.0 and p.x * side < 7.05:
+			if p.z > float(roof["z0"]) and p.z < float(roof["z1"]) and p.x * side >= 0.0 and p.x * side < float(roof["half_x"]):
 				return true
 	return false

@@ -401,6 +401,9 @@ func _what(u: Dictionary, has: int, full: bool) -> Array:
 				sum += w
 			return str(sum)
 		return [many.call(0)] if full else [many.call(0), many.call(1)]
+	if key.ends_with(".across"):                             # the same for what bursts
+		var under := func(across: int) -> String: return str(_rules.disc(across).reduce(func(a: int, b: int) -> int: return a + b, 0))
+		return [under.call(_rules.value(key))] if full else [under.call(_rules.value(key)), under.call(_rules.value(key) + int(u["adds"][key][has]))]
 	var now: int = _rules.value(key)
 	var then: int = now + (0 if full else int(u["adds"][key][has]))
 	return [_say(key, now)] if full else [_say(key, now), _say(key, then)]

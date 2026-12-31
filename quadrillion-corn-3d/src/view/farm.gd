@@ -3,6 +3,7 @@ extends RefCounted
 ## of where a building is comes from data/rules.json. tools/build_ground.gd draws the yard's ground from the same functions.
 
 const Shapes := preload("res://src/view/shapes.gd")
+const Rules := preload("res://src/rules.gd")
 const SUN := Vector3(-52.0, -34.0, 0.0)              # degrees: how the sun is turned. It stands behind the house: the corn one looks at is lit from the front
 const WOOD := Color("b9814c")
 const BEAM := Color("7a5031")
@@ -118,7 +119,7 @@ static func house(data: Dictionary) -> RefCounted:
 	for z: float in [4.6, 7.0, 9.4]:
 		s.box(Vector3(0, 3.62, z), Vector3(11.6, 0.20, 0.18), _dim(BEAM, 0.72))
 	_windows(s)
-	_roof(s)
+	_roof(s, data)
 	_gable(s)
 	from = s.corners()
 	s.bar(Vector3(0, 3.55, 6.2), Vector3(0, 3.10, 6.2), 0.012, 0.012, 6, IRON)      # the lamp over what is for sale
@@ -133,8 +134,11 @@ static func board(s: RefCounted, data: Dictionary, id: String, at: Vector3) -> v
 	const FRONT := 63 - 16                                    # only the side that is seen
 	s.block(at, Vector3(1.24, 1.12, 0.06), _dim(BEAM.lightened(0.12), 0.95), 0.02)
 	s.box(at + Vector3(0, 0, -0.032), Vector3(1.12, 1.00, 0.01), Color("1f4a34"), Basis.IDENTITY, FRONT)
-	var rows: Array = data[id].get("rows", [])
+	var rows: Array = Rules.disc(int(data[id]["across"])) if data[id].has("across") else data[id].get("rows", [])
 	var foot := at + Vector3(0, -0.29, -0.042)
+	if String(data["tools"].filter(func(t: Dictionary) -> bool: return t["id"] == id)[0]["act"]) == "blast":
+		_board_thrown(s, rows, at + Vector3(0, 0, -0.042))
+		return
 	s.lump(foot + Vector3(0, -0.13, 0), Vector3(0.045, 0.045, 0.012), 10, 4, Color("fff6e0"))      # who holds it
 	if rows.is_empty():
 		var straw := Color("e0b45a")
@@ -148,6 +152,21 @@ static func board(s: RefCounted, data: Dictionary, id: String, at: Vector3) -> v
 		for i in range(-4, 5):
 			var takes: bool = row < rows.size() and absi(i) * 2 < int(rows[row])
 			s.box(foot + Vector3(i * CELL, row * CELL, 0), Vector3(CELL - 0.018, CELL - 0.018, 0.01), Color("ffd23f") if takes else Color("2f6446"), Basis.IDENTITY, FRONT)
+
+## And for what is thrown (#272): a round patch that does not begin at who holds it, but lies where the way through the air comes down, round its middle.
+static func _board_thrown(s: RefCounted, rows: Array, at: Vector3) -> void:
+	const CELL := 0.076
+	const FRONT := 63 - 16
+	var mid := at + Vector3(0.18, 0.12, 0)
+	for row in rows.size():
+		for i in int(rows[row]):
+			s.box(mid + Vector3((i - (int(rows[row]) - 1) * 0.5) * CELL, (row - (rows.size() - 1) * 0.5) * CELL, 0), Vector3(CELL - 0.014, CELL - 0.014, 0.01), Color("ffd23f"), Basis.IDENTITY, FRONT)
+	var from := at + Vector3(-0.44, -0.38, -0.012)
+	s.lump(from, Vector3(0.05, 0.05, 0.012), 10, 4, Color("fff6e0"))
+	for k in range(1, 9):
+		var t := k / 9.0
+		s.lump(from.lerp(mid + Vector3(0, 0, -0.012), t) + Vector3(-0.10, 0.26, 0) * 4.0 * t * (1.0 - t), Vector3(0.017, 0.017, 0.010), 8, 4, Color("fff6e0"))
+	s.lump(mid + Vector3(0, 0, -0.012), Vector3(0.042, 0.042, 0.012), 10, 4, Color("e2603a"))
 
 static func _windows(s: RefCounted) -> void:
 	for x: float in [-4.1, 4.1]:
@@ -171,29 +190,33 @@ static func _windows(s: RefCounted) -> void:
 				s.lump(a + Vector3(0, 0.08, -0.03), Vector3(0.048, 0.040, 0.048), 5, 3, [Color("ffd23f"), Color("ff7a5c"), Color("fff3d8")][i / 2 % 3])
 
 ## Two slopes of shingles, each row a little over the one below it, no two of quite the same red.
-static func _roof(s: RefCounted) -> void:
-	const RIDGE := 6.4
-	const EAVE := 3.30
+static func _roof(s: RefCounted, data: Dictionary) -> void:
+	var r: Dictionary = data["house"]["roof"]                 # the rules know it too: it stops what flies (#272)
+	var ridge := float(r["ridge_m"])
+	var eave := float(r["eave_m"])
+	var half := float(r["half_x"])
+	var front := float(r["z0"]) - set_back(data)
+	var back := float(r["z1"]) - set_back(data)
 	const ROWS := 9
 	for side: float in [-1.0, 1.0]:
-		var up := Vector3(-side * 7.05, RIDGE - EAVE, 0.0)
-		var out := Vector3(side * (RIDGE - EAVE), 7.05, 0.0).normalized()
+		var up := Vector3(-side * half, ridge - eave, 0.0)
+		var out := Vector3(side * (ridge - eave), half, 0.0).normalized()
 		for row in ROWS:
-			var low := Vector3(side * 7.05, EAVE, 0) + up * (row / float(ROWS))
-			var top := Vector3(side * 7.05, EAVE, 0) + up * ((row + 1.12) / float(ROWS)) - out * 0.02
+			var low := Vector3(side * half, eave, 0) + up * (row / float(ROWS))
+			var top := Vector3(side * half, eave, 0) + up * ((row + 1.12) / float(ROWS)) - out * 0.02
 			low += out * 0.07
-			var z := 1.35 - 0.30 * (row % 2)
-			while z < 11.85:
-				var a := maxf(z, 1.35)
-				var b := minf(z + 0.60, 11.85)
+			var z := front - 0.30 * (row % 2)
+			while z < back:
+				var a := maxf(z, front)
+				var b := minf(z + 0.60, back)
 				var c := _aged(Color("b8523d"), int(z * 100.0) + row * 977 + int(side), 0.30)
 				s.quad(low + Vector3(0, 0, a), low + Vector3(0, 0, b - 0.012), top + Vector3(0, 0, b - 0.012), top + Vector3(0, 0, a), c, out)
 				s.quad(low + Vector3(0, 0, a), low + Vector3(0, 0, b - 0.012), low - out * 0.08 + Vector3(0, 0, b - 0.012), low - out * 0.08 + Vector3(0, 0, a), _dim(c, 0.55), -up.normalized())
 				z += 0.60
-		s.quad(Vector3(side * 7.0, EAVE, 1.4), Vector3(0.0, RIDGE - 0.02, 1.4), Vector3(0.0, RIDGE - 0.02, 11.8), Vector3(side * 7.0, EAVE, 11.8), _dim(BEAM, 0.62), -out)
-		for z: float in [1.36, 11.84]:                         # the boards at its ends
-			s.box(Vector3(side * 3.52, (RIDGE + EAVE) * 0.5 - 0.05, z), Vector3(7.72, 0.24, 0.10), CREAM.darkened(0.06), Basis(Vector3.BACK, -side * atan2(RIDGE - EAVE, 7.05)))
-	s.bar(Vector3(0, RIDGE + 0.06, 1.32), Vector3(0, RIDGE + 0.06, 11.88), 0.12, 0.12, 6, Color("9a4030"))
+		s.quad(Vector3(side * (half - 0.05), eave, front + 0.05), Vector3(0.0, ridge - 0.02, front + 0.05), Vector3(0.0, ridge - 0.02, back - 0.05), Vector3(side * (half - 0.05), eave, back - 0.05), _dim(BEAM, 0.62), -out)
+		for z: float in [front + 0.01, back - 0.01]:                         # the boards at its ends
+			s.box(Vector3(side * 3.52, (ridge + eave) * 0.5 - 0.05, z), Vector3(7.72, 0.24, 0.10), CREAM.darkened(0.06), Basis(Vector3.BACK, -side * atan2(ridge - eave, half)))
+	s.bar(Vector3(0, ridge + 0.06, front - 0.03), Vector3(0, ridge + 0.06, back + 0.03), 0.12, 0.12, 6, Color("9a4030"))
 	for row in 9:                                             # the chimney
 		for i in 2:
 			var c := _aged(Color("a8624c"), 700 + row * 2 + i, 0.22)

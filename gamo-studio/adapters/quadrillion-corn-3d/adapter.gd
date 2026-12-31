@@ -153,12 +153,23 @@ func project(select: String) -> Dictionary:
 	var all := {"tick": clock(), "paused": game.paused, "corn": r.corn, "popcorn": r.popcorn, "cents": str(r.cents), "harvested": r.harvested, "sold": r.sold,
 		"machine": {"left": maxi(0, r.popping_until - r.tick), "tray": r.tray, "waiting": r.hopper, "made": r.made},
 		"player": {"x": r.pos.x, "y": r.pos.y, "z": r.pos.z, "yaw": r.yaw, "pitch": r.pitch, "aimed": r.aimed(), "cluster": r.here(), "where": r.where()},
-		"tools": {"held": r.held, "owned": r.tools.keys(), "offered": r.offered(), "qa": r.qa, "ammo": r.ammo, "in_the_air": r.shots.size() + (0 if r.flying.is_empty() else 1)},
+		"tools": {"held": r.held, "owned": r.tools.keys(), "offered": r.offered(), "qa": r.qa, "ammo": r.ammo, "in_the_air": r.shots.size() + r.flying.size(), "rockets": r.flying.map(func(f: Dictionary) -> Array: return _xyz(r.rocket_at(f, r.tick - int(f["fired"])))), "last_burst": _last_burst()},
 		"upgrades": {"page": game.page, "owned": r.owned.duplicate(), "shown": _shown()},
 		"keys": {"points": r.points(), "made": r.keys_made(), "spent": r.keys_spent(), "held": r.keys_held(), "have": int(r.gauge()["have"]), "need": int(r.gauge()["need"]), "done": (r.ledger["done"] as Array).duplicate(), "opened": (r.ledger["opened"] as Array).duplicate(), "crossed": (r.ledger["crossed"] as Array).duplicate(), "region": r.region(), "gate_faced": r.gate_faced(), "fences": r.fences.size()},
 		"enclosure": _enclosure(), "bag": {"holds": r.carry(), "room": r.room()},
 		"clusters": _clusters(), "bonus": {"harvest": r.bonus("harvest"), "price": r.bonus("price"), "walk": r.bonus("walk"), "lasting": r.lasting.duplicate()}, "rest": {"rules": carry.rest(r, ["news", "data", "field"] + STILL_RULES), "field": carry.rest(r.field, STILL_FIELD), "plants": hash(r.field.hp), "luck": str(r.luck.state)}}
 	return all if select == "" or select == "all" else carry.pick(all, select)
+
+static func _xyz(p: Vector3) -> Array:
+	return [snappedf(p.x, 0.001), snappedf(p.y, 0.001), snappedf(p.z, 0.001)]
+
+## Where the last rocket burst, on what, and how many plants it struck (#272); nothing when none did lately.
+func _last_burst() -> Dictionary:
+	for i in range(game.rules.news.size() - 1, -1, -1):
+		var n: Dictionary = game.rules.news[i]
+		if n["kind"] == "blast":
+			return {"at": _xyz(Vector3(n["at"][0], n["at"][1], n["at"][2])), "by": n["by"], "of": n["of"], "tick": n["tick"]}
+	return {}
 
 ## The enclosure a new farm begins in (#265): whether it stands, whether its key is in the pocket, whether its gate is faced, and what still stops a body.
 func _enclosure() -> Dictionary:

@@ -4,7 +4,7 @@ extends "res://tests/kit.gd"
 ## Every variable that is not in the save by its own name, and why.
 const NOT_SAVED := {"data": "the data", "solids": "made from the data", "heights": "with them", "field": "its plants are saved as field_hp, the rest is made from the data", "luck": "saved as its seed and its state",
 	"extra": "follows from what is owned", "qa": "how the game was opened: a QA run has a file of its own", "news": "what the screen has shown already", "news_count": "the count of it",
-	"full_told": "whether the player was told that the bag is full: a farm that is read says it once more",
+	"used": "whether the press that is down has done its work: a farm is read with the hands off", "full_told": "whether the player was told that the bag is full: a farm that is read says it once more",
 	"asks": "what the first run asks for: follows from the plan", "pen": "the enclosure's pieces, from the plan: made in begin()", "before_pen": "whether the save was older than the enclosure: read, never written",
 	"_near_at": "where it was last asked what stands near the body: asked anew", "_near_solids": "and the answer", "_near_fences": "and the answer", "runs": "whether the last step was a run: what the hands ask for now", "over_fence": "whether the body is over a low fence: from where it is", "slips": "which way one slips off its top: found anew", "guide_last": "what of the first run was done last: for the screen, for a second", "moved_at": "the tick of the last move towards what is asked; a save that is read starts it anew", "_seen": "and what it was known by", "named": "the upgrades of the data by their name: made in begin(), never saved", "paged": "and their pages", "old_land": "whether the save was of the map before the starter field: read, never written", "landmarks": "the trees and large rocks, from the plan and the map: made in begin(), never saved; tests/test_landmarks.gd", "fences": "the pieces of fence, from the plan: made in begin(), never saved; tests/test_gates.gd", "fence_high": "how high each piece stands now: it follows from the ledger; tests/test_gates.gd", "gifts_now": "what each field gives, by its place: it follows from `gives` and the data; tests/test_gifts.gd", "plan": "the world of regions, where the data asks for it (#257): made in begin() from the data, never saved; tests/test_world.gd", "carried": "whether the save was of another world and carried over field by field: read, never written; tests/test_world.gd", "came_from": "which rules of money the save was written under: read, never written", "econ": "saved, and always the newest in a running game: tests/test_save.gd reads a save from before it"}
 
@@ -67,7 +67,7 @@ func _save_and_back() -> void:
 	r.cleared_at = {"f02": r.tick - 5}
 	r._pay(1111)
 	r.shots = [[9.5, 1.25, -2.0, 0.5, 2.0, -20.0, r.tick + 60]]
-	r.flying = {"to": r.field.hp.find(100), "yaw": 0.25, "from": [0.5, 1.5, 0.25], "fired": r.tick, "lands": r.tick + 30}
+	r.flying = [{"from": [0.5, 1.5, 0.25], "way": [0.25, 18.0, -3.5], "drop": 14.0, "fired": r.tick}]
 	steps(r, 9, {"move": Vector2(0.4, -0.9)})
 	r.tray = 3
 	steps(r, 1, {"jump": true, "harvest": true})

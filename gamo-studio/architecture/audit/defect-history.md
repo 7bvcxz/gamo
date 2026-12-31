@@ -320,6 +320,9 @@ Each block: what happened → how detected → root cause → fix → evidence.
 - **H-077** · 2026-12-30 · quadrillion-corn-3d — Every plant of a field was drawn in glowing green, magenta or black as soon as each was given numbers of its own (`MultiMesh.use_custom_data`) to say how hurt it is. In the Compatibility renderer of Godot 4.7 an instance's custom data was taken for its colour where the instances had no colours. With `use_colors` on as well, and white sent, the numbers and the colours are both right.
   Detected: by looking at the first rendered picture, before it was committed. The headless tests passed: they read back the numbers that were sent, and those were right.
   Evidence: #271; lessons/godot.md 2026-12-30; regression `quadrillion-corn-3d/tests/play/hurt_frames.gd` (how yellow a plant is in each state, from four distances) and the browser's pictures of `tests/e2e/hurt.mjs`.
+- **H-078** · 2026-12-30 · quadrillion-corn-3d — One press did two things. The press that took a tool from its stand, or turned a key in a gate, stayed down and was read again in the next tick as "strike": a rocket went off in the house, or into the gate that was just falling. It had always been so; as long as a strike needed a plant in reach nothing came of it, and it showed only when a tool could be fired at nothing. The rule that uses a press now says so, and the press counts for nothing more until it is let go.
+  Detected: by asking of the new tool what every other press does, before it was committed; the first gate's by a test that failed (a strike 180 ticks after the turn, the button still down).
+  Evidence: #272; lessons/gameplay.md 2026-12-30; regressions `quadrillion-corn-3d/tests/test_rocket.gd` (screen) and `tests/test_pen.gd` (key), each of which fails when its line is taken out.
 
 ---
 

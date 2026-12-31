@@ -2,6 +2,7 @@ extends SceneTree
 ## Step 08, all of it marked as QA: nobody earned the gun or the rocket here. One corn cut by hand, seven popcorn at the dummies; then three rockets into
 ## whole corn from the hub. Rendered:   tests/play.sh range
 const Hands := preload("res://tests/play/hands.gd")
+const Throw := preload("res://tests/throw.gd")
 var failures := 0
 var main: Node = null
 var h: RefCounted = null
@@ -89,16 +90,25 @@ func gun() -> void:
 	h.note("gun", {"shots": told("shot"), "hits": told("bonk")})
 	await still("06_empty")
 
+## The look goes to where one that is thrown comes down on the nearest corn (#272).
+func aim() -> void:
+	for i in 120:
+		var to: Dictionary = Throw.next(main.rules, h.nearest_plant(main.rules.place()))
+		if h._turn(to["yaw"], to["pitch"]):
+			return
+		await physics_frame
+
 func rocket() -> void:
 	var r: RefCounted = main.rules
 	ok(await h.go(Vector2(-10.6, -3.2), 0.5), "in the hub, six metres before the corn")
 	await tap(KEY_5)
-	await look_at(Vector2(-10.6, -80.0), -2.0)
+	await aim()
 	for shot in 3:
 		while r.tick < r.ready_at:
 			await physics_frame
 		await h.ticks(3)
-		var lit: int = r.targets().size()
+		var where: Vector3 = Throw.lands(r)["at"]              # (#272: the picture does not say it beforehand; the rules can be asked)
+		var lit: int = r.patch(Vector2i(r.field.column(where.x), r.field.column(where.z)), r.rows("rocket")).filter(r.strikeable).size()
 		var had: int = r.harvested
 		await still("%d1_aimed" % (shot + 1))
 		h.button(true)
@@ -121,18 +131,18 @@ func rocket() -> void:
 			await RenderingServer.frame_post_draw
 			frames.append((Time.get_ticks_usec() - t0) / 1000.0)
 		frames.sort()
-		ok(r.harvested - had == lit and lit >= 40, "it cut the %d that were lit, all at once" % lit)
-		h.note("rocket %d" % (shot + 1), {"cut": r.harvested - had, "lit": lit, "flight_ticks": landed - fired, "corn": r.corn})
+		ok(r.harvested - had == lit and lit > (35 if shot == 0 else 0), "it cut the %d that stood in the round patch it came down in, all at once" % lit)      # the first with more than half of its 69 cells in the field (it may come down by the edge); the others where some was cut before
+		h.note("rocket %d" % (shot + 1), {"cut": r.harvested - had, "in_the_patch": lit, "flight_ticks": landed - fired, "corn": r.corn})
 		if shot == 2:
 			h.note("frames of a burst, software GL", {"frames": frames.size(), "p50_ms": snappedf(frames[frames.size() / 2], 0.1), "max_ms": snappedf(frames[-1], 0.1)})
 		if shot < 2:
 			ok(await h.go(r.place() + Vector2(0, -4.2), 0.6), "nearer")
-			await look_at(r.place() + Vector2(0, -80.0), -2.0)
+			await aim()
 	main.set_physics_process(false)                       # NOT what a player sees: from above
 	main.set_process(false)
 	main.hud.visible = false
 	main.view._hand.visible = false
-	main.view.camera.position = Vector3(2.4, 17.0, -13.0)
+	main.view.camera.position = Vector3(r.pos.x, 26.0, r.pos.z - 8.0)
 	main.view.camera.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
 	await h.shot("9_from_above")
 	main.set_process(true)

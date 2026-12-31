@@ -2,6 +2,7 @@ extends "res://tests/kit.gd"
 ## Step 09: a field gives its bonus while one is in it, and for good, once, when its last plant falls. 0.3% is 30 ten-thousandths and none of it is lost.
 ## FIXTURE: strip() takes corn away without a tool, to come near the end of a field. Only whole() cuts a field from its first plant to its last as a
 ## player does: with intents, step by step.
+const Throw := preload("res://tests/throw.gd")
 
 func _init() -> void:
 	table()
@@ -199,9 +200,9 @@ func together() -> void:
 	var at: Vector2 = f.centre(a)
 	r.pos = Vector3(at.x, 0, at.y + 5.0)
 	r.yaw = 0.0
-	r.pitch = -0.2
+	r.pitch = Throw.pitch_for(r, 5.0)
 	r.going = Vector2.ZERO
-	ok(r.aimed() == a, "FIXTURE three plants of %s and three of %s, side by side" % [f.clusters[k]["id"], f.clusters[m]["id"]])
+	ok(f.at(Vector2(Throw.lands(r)["at"].x, Throw.lands(r)["at"].z)) == a, "FIXTURE a rocket that comes down between three plants of %s and three of %s, side by side" % [f.clusters[k]["id"], f.clusters[m]["id"]])
 	var since: int = r.news_count
 	steps(r, 1, {"harvest": true})
 	steps(r, 60)

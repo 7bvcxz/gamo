@@ -21,7 +21,7 @@ func run() -> void:
 	await h.shot("1_hit")
 	await h.ticks(r.HELP_AFTER)
 	await h.shot("2_hit_after_twenty_seconds")
-	r.struck_at = r.tick
+	r.landed_at = r.tick
 	r.harvested = 4
 	r.corn = 4
 	await h.ticks(20)

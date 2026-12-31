@@ -162,7 +162,7 @@ func first_save() -> void:
 	r.pos = Vector3(float(r.data["machine"]["x"]), 0, float(r.data["machine"]["z"]) + 1.6)
 	r.corn = 37
 	r.harvested = 40
-	r.struck_at = 5
+	r.landed_at = 5
 	await ticks(40)                                  # thirty go in, three pots... one pops, the rest waits
 	var s: Vector2 = r.stand(r.tool("vacuum"))
 	r.pos = Vector3(s.x, 0, s.y - 1.6)

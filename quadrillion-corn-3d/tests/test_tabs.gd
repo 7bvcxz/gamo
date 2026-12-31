@@ -75,9 +75,9 @@ func who_has_the_tool() -> void:
 func what_a_step_does() -> void:
 	var bare := fresh()
 	var facts := func(r: RefCounted, t: String) -> Array:
-		var out: Array = [r.value(t + ".cooldown_ticks"), r.reach_of(t)]
+		var out: Array = [r.value(t + ".cooldown_ticks"), r.reach_of(t), r.value("rocket.speed_pct") if t == "rocket" else 0]
 		out.append_array([r.value("gun.shots"), r.value("gun.load_ticks")] if t == "gun" else [r.value(t + ".damage")])
-		if r.data[t].has("rows"):
+		if r.data[t].has("rows") or r.data[t].has("across"):
 			out.append(r.rows(t))
 		if t == "hand":
 			out.append(r.value("hand.targets"))
@@ -89,9 +89,9 @@ func what_a_step_does() -> void:
 				r.owned[u["id"]] = u["cents"].size()
 		r._add_up()
 		ok(TOOLS.all(func(o: String) -> bool: return (facts.call(r, o) != facts.call(bare, o)) == (o == t)), "the whole page of the %s changes the %s only: %s" % [t, t, facts.call(r, t)])
-	ok(bare.rows("rake") == [3, 3, 3] and bare.rows("vacuum") == [1, 3, 5, 7, 9] and bare.rows("rocket") == [7, 7, 7, 7, 7, 7, 7], "with nothing bought they strike what the owner decided")
-	ok(bare.rows_of("rake", 2, 0) == [5, 5, 5] and bare.rows_of("vacuum", 0, 1) == [1, 3, 5, 7, 9, 11] and bare.rows_of("rocket", 2, 2).size() == 9 and bare.rows_of("rocket", 2, 2).all(func(w: int) -> bool: return w == 9), "wider, one row deeper, larger all round")
-	for row: Array in [["rake", {"tines": 1}, 15], ["vacuum", {"cone": 1}, 36], ["rocket", {"blast": 1}, 81]]:
+	ok(bare.rows("rake") == [3, 3, 3] and bare.rows("vacuum") == [1, 3, 5, 7, 9] and bare.rows("rocket") == [5, 7, 9, 9, 9, 9, 9, 7, 5], "with nothing bought they strike what the owner decided")
+	ok(bare.rows_of("rake", 2, 0) == [5, 5, 5] and bare.rows_of("vacuum", 0, 1) == [1, 3, 5, 7, 9, 11] and bare.disc(11) == [5, 7, 9, 11, 11, 11, 11, 11, 9, 7, 5], "wider, one row deeper, larger all round")
+	for row: Array in [["rake", {"tines": 1}, 15], ["vacuum", {"cone": 1}, 36], ["rocket", {"blast": 1}, 97]]:
 		var r := fresh()
 		r.tools = {row[0]: true}
 		r.owned = row[1]
@@ -100,7 +100,7 @@ func what_a_step_does() -> void:
 		var most := 0
 		for id in r.field.hp.size():
 			if r.field.standing(id) and r.field.hp[id] > 0 and r.field.cluster_of[id] != r.field.starter() + 1:
-				most = maxi(most, r.footprint(id, r.rows(row[0]), Vector2(0, -1)).filter(r.strikeable).size())
+				most = maxi(most, (r.patch(r.cell_of(id), r.rows("rocket")) if row[0] == "rocket" else r.footprint(id, r.rows(row[0]), Vector2(0, -1))).filter(r.strikeable).size())
 				if most == row[2]:
 					break
 		ok(most == row[2], "the larger %s takes up to %d plants at once: %d" % [row[0], row[2], most])

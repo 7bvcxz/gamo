@@ -9,6 +9,7 @@ const Field := preload("res://src/field.gd")
 const WorldPlan := preload("res://src/world_plan.gd")
 const TICKS_PER_SECOND := 60
 const DT := 1.0 / TICKS_PER_SECOND
+const MOST_NEWS := 384                 # three of the largest rockets, a plant each
 const WHOLE := 10000                 # a bonus is counted in basis points, ten-thousandths: 0.3% is 30
 const PARTS := 1000000000            # of a tick, in which what is left of a wait is counted
 
@@ -33,6 +34,7 @@ var pitch := 0.0                     # up is positive
 var walked := 0.0                    # metres walked: the step of the feet
 var ready_at := 0                    # the tick from which the hand can strike again
 var struck_at := -1000               # the tick of the last strike
+var landed_at := -1000               # the tick a plant was last struck by one: what is thrown at the sky or shot at a dummy reaches none (#272)
 var holding := false                 # whether the player wants to strike in this tick: the hand draws back before the next blow
 
 var corn := 0                        # in the bag
@@ -64,9 +66,10 @@ var _seen := 0                       # what it was known by. Not saved: who come
 var guide_at := -100000              # the tick at which the last of them was done: the screen says so for a moment
 var gifts: Dictionary = {}           # tool -> true: taken for nothing under the demo's rule. Saved; no rule reads it yet (RELEASE.md says what a paid game will do with it)
 var looked := 0                      # the dearest tool the player has stood before with the money for it, by its price
+var used := false                   # the button is down since it took a tool from its stand or turned a key: that press strikes nothing. Not saved
 var ammo := 0                        # popcorn in the gun, ready to fly
 var shots: Array = []                # popcorn in the air: [x, y, z, and the metres a second along each, the tick it is gone]
-var flying: Dictionary = {}          # the rocket in the air: {to: plant, yaw, from: [x, y, z], fired, lands}, or nothing. There is never more than one
+var flying: Array = []               # the rockets in the air, the oldest first: {from: [x, y, z], way: [the metres a second along each], drop: what it falls by, fired: the tick}. All of it as it was at the launch
 var qa := false                      # QA access: every tool can be held, none is owned by it. Never in a release (main.gd set_qa), never in the player's save
 
 var zone := -1                       # the field the player is in, by its place in field.clusters; -1 in none. As of the end of the last tick
@@ -91,7 +94,7 @@ var named: Dictionary = {}           # the upgrades of the data by their name, a
 var paged: Dictionary = {}           # their pages: made in begin(), never saved
 var extra: Dictionary = {}           # what they add to a number of the data, by its key ("hand.damage" -> 10). Not saved: it follows from `owned`
 var luck := RandomNumberGenerator.new()
-var news: Array = []                 # what happened, for the screen and for Studio: {kind, tick, ...}; the last 256
+var news: Array = []                 # what happened, for the screen and for Studio: {kind, tick, ...}; the last MOST_NEWS
 var news_count := 0
 
 func begin(rows: Dictionary, luck_seed: int) -> void:
@@ -134,6 +137,7 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	walked = 0.0
 	ready_at = 0
 	struck_at = -1000
+	landed_at = -1000
 	holding = false
 	corn = 0
 	popcorn = 0
@@ -151,7 +155,8 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	looked = 0
 	ammo = 0
 	shots = []
-	flying = {}
+	flying = []
+	used = false
 	owned = {}
 	extra = {}
 	cleared_at = {}
@@ -199,8 +204,9 @@ func step(want: Dictionary = NOTHING) -> void:
 	_enter()
 	var pressed: bool = want["harvest"] and not holding
 	holding = want["harvest"]
+	used = used and holding and not pressed
 	_shop(pressed)
-	if holding and not _pen_gate(pressed) and not _gate(pressed):             # before a locked gate the hand has the gate to do, and nothing else
+	if holding and not used and not _pen_gate(pressed) and not _gate(pressed):             # before a locked gate the hand has the gate to do, and nothing else
 		strike(pressed)
 	_pen_falls()
 	_fly()
@@ -388,7 +394,16 @@ func _split_grip() -> void:
 
 ## The rows of cells a tool strikes, as they are for this player: each `wide` cells wider, and `deep` more of them, which go on as the last two do.
 func rows(id: String) -> Array:
-	return rows_of(id, value(id + ".wide"), value(id + ".deep"))
+	return disc(value(id + ".across")) if data[id].has("across") else rows_of(id, value(id + ".wide"), value(id + ".deep"))
+
+## A round patch so many cells across, row by row: each cell whose middle lies in the circle (the owner, 2026-12-31: a burst is round). 9 across are 69 cells.
+## An odd number: its middle is a cell.
+static func disc(across: int) -> Array:
+	var out: Array = []
+	for j in across:
+		var off := j - (across - 1) * 0.5
+		out.append(2 * floori(sqrt(across * across * 0.25 - off * off)) + 1)
+	return out
 
 func rows_of(id: String, wide: int, deep: int) -> Array:
 	var out: Array = data[id]["rows"].map(func(w: float) -> int: return int(w) + wide)
@@ -407,7 +422,7 @@ const GUIDE_PEN := ["field", "gate"]                                 # and, wher
 func guide_done(what: String) -> bool:
 	match what:
 		"hit":
-			return struck_at >= 0 or harvested > 0
+			return landed_at >= 0 or harvested > 0
 		"one":
 			return harvested >= 1
 		"ten":
@@ -456,7 +471,7 @@ func _so_far() -> Array:
 	var now := mission()
 	match now:
 		"hit", "one", "ten", "field":
-			return [now, harvested, struck_at]
+			return [now, harvested, landed_at]
 		"pop":
 			return [now, corn / 10, hopper, tray, popping_until]
 	return [now]
@@ -546,6 +561,7 @@ func _shop(pressed: bool) -> void:
 	tools[id] = true
 	if free_tools():
 		gifts[id] = true                             # taken in the demo, for nothing: a paid game to come can tell them from those that were paid
+	used = true
 	_tell("got", {"id": id, "cents": cost})
 	hold(id)
 
@@ -777,7 +793,7 @@ func _deeper(out: Vector2, p: Vector2, box: Rect2, r: float) -> Vector2:
 
 ## How far a tool reaches. A rocket that is thrown harder is aimed as much farther (#268).
 func reach_of(id: String) -> float:
-	return float(data[id].get("reach_m", 0.0)) * (value(id + ".speed_pct") / 100.0 if data[id].has("speed_pct") else 1.0)
+	return float(data[id].get("reach_m", 0.0))
 
 ## The plant a strike would hit first, or -1: the one that is looked at, else the one the body stands against and looks towards. Without the second, who
 ## walks on with the button held is stopped by a plant half beside the way, and the hand finds nothing to do.
@@ -817,6 +833,10 @@ func _meets(from: Vector3, to: Vector3) -> Dictionary:
 		if at != null and from.distance_to(at) < least:
 			least = from.distance_to(at)
 			out = {"i": -1, "fence": i, "at": at}
+	var roof := _roof_met(from, to)
+	if roof != Vector3.INF and from.distance_to(roof) < least:
+		least = from.distance_to(roof)
+		out = {"i": -1, "at": roof}
 	if pen_at != PEN_GONE:
 		for piece: Dictionary in pen.get("pieces", []):
 			if _pen_stops(piece):
@@ -827,6 +847,29 @@ func _meets(from: Vector3, to: Vector3) -> Dictionary:
 					least = from.distance_to(at)
 					out = {"i": -1, "at": at}
 	return out
+
+## Where a way goes through the house's roof or the boards under its two ends, from without or from within; INF where it does not. The walls end at the
+## eaves, and nobody can walk up there: it is only for what flies (#272).
+func _roof_met(from: Vector3, to: Vector3) -> Vector3:
+	var h: Dictionary = data["house"]
+	var r: Dictionary = h["roof"]
+	if maxf(from.y, to.y) < float(r["eave_m"]) or minf(from.y, to.y) > float(r["ridge_m"]) or maxf(from.z, to.z) < float(r["z0"]) or minf(from.z, to.z) > float(r["z1"]):
+		return Vector3.INF
+	var fall := (float(r["ridge_m"]) - float(r["eave_m"])) / float(r["half_x"])      # what the roof comes down on a metre
+	var best := Vector3.INF
+	for side: float in [-1.0, 1.0]:
+		var a := from.y - float(r["ridge_m"]) + fall * side * from.x      # how far over this slope each end is
+		var b := to.y - float(r["ridge_m"]) + fall * side * to.x
+		if a != b and a * b <= 0.0:
+			var at := from.lerp(to, a / (a - b))
+			if side * at.x >= 0.0 and side * at.x <= float(r["half_x"]) and at.z >= float(r["z0"]) and at.z <= float(r["z1"]) and from.distance_to(at) < from.distance_to(best):
+				best = at
+	for z: float in [float(h["z0"]), float(h["z1"])]:
+		if from.z != to.z and (from.z - z) * (to.z - z) <= 0.0:
+			var at := from.lerp(to, (from.z - z) / (from.z - to.z))
+			if at.y >= float(r["eave_m"]) and at.y <= float(r["ridge_m"]) - fall * absf(at.x) and from.distance_to(at) < from.distance_to(best):
+				best = at
+	return best
 
 ## The standing plant that touches the body, or nearly, in front of it; the nearest one.
 func _in_the_way() -> int:
@@ -895,7 +938,7 @@ func targets() -> Array:
 		"blow":
 			var id := aimed()
 			return [] if id < 0 else [id] + _beside(id, value("hand.targets") - 1)
-		"rows", "blast":
+		"rows":
 			var id := aimed()
 			return [] if id < 0 else footprint(id, rows(held), ahead()).filter(strikeable)
 	return []
@@ -938,7 +981,7 @@ func strike(pressed := true) -> bool:
 	var all := targets()
 	if all.is_empty() or _no_room(pressed):
 		return false
-	all = fitting(all, all[0], value(held + ".damage"))
+	all = fitting(all, cell_of(all[0]), value(held + ".damage"))
 	_wait(value(held + ".cooldown_ticks"))
 	struck_at = tick
 	for id: int in all:
@@ -979,13 +1022,15 @@ func _no_room(pressed: bool) -> bool:
 		_tell("no_room", {})
 	return true
 
+## A plant's cell: its column and its row.
+func cell_of(id: int) -> Vector2i:
+	return Vector2i(id % field.grid, id / field.grid)
+
 ## Which of the plants in reach one use of a tool may strike, nearest to where it lands first (whole cells, and of two as near the one with the
 ## smaller number: the same everywhere). A plant that would fall needs a place in the bag. One for which there is none is not struck at all: it stands
 ## with the health it had, and what is seen is what happened.
-func fitting(all: Array, middle: int, damage: int) -> Array:
-	var cx := middle % field.grid
-	var cz := middle / field.grid
-	var order := all.map(func(id: int) -> Array: return [(id % field.grid - cx) * (id % field.grid - cx) + (id / field.grid - cz) * (id / field.grid - cz), id])
+func fitting(all: Array, middle: Vector2i, damage: int) -> Array:
+	var order := all.map(func(id: int) -> Array: return [(cell_of(id) - middle).length_squared(), id])
 	order.sort()
 	var left := room()
 	var out: Array = []
@@ -1004,6 +1049,7 @@ func _blow(id: int, what: Dictionary) -> void:
 	var damage := value(String(what["by"]) + ".damage")
 	if room() == 0 and field.hp[id] <= damage:     # nor one that would fall with no place for its corn (fitting() has left it out already)
 		return
+	landed_at = tick
 	if field.hit(id, damage):
 		corn += 1
 		harvested += 1
@@ -1264,6 +1310,7 @@ func open_pen() -> bool:
 	if not pen_key():
 		return false
 	pen_at = tick
+	used = true
 	_tell("pen_turned", {})
 	return true
 
@@ -1309,6 +1356,7 @@ func open_gate(id: String) -> bool:
 	if n < 0 or plan.gates[n]["id"] != id or keys_held() < 1:
 		return false
 	(ledger["opened"] as Array).append(id)
+	used = true
 	_fence_up()
 	_tell("gate", {"gate": id, "to": plan.gates[n]["to"], "keys": keys_held()})
 	return true
@@ -1383,30 +1431,105 @@ func _shoot(pressed: bool) -> bool:
 		shots.append([from.x, from.y, from.z, way.x, way.y, way.z, tick + int(data["gun"]["life_ticks"])])
 	return true
 
-## The rocket: it flies to the plant that is aimed at now, and what it strikes there is decided when it lands.
+# ---- the rocket (#272) ---------------------------------------------------------------------------------------------------------------
+# It is thrown and not steered. Where the eye looked, how fast it leaves and what it weighs are taken once, at the launch; after that nothing that is
+# looked at, held, bought or stood on moves it. Where it is follows from that and from the ticks that went by, so a farm that is read back shows it in
+# the same place and it lands on the same cell. It asks for nothing to aim at: it can be thrown at the sky, and comes down.
+
+## A rocket leaves. One that has no room to leave (a wall before the nose) bursts there. With `most` in the air the tool stays ready.
 func _launch(pressed: bool) -> bool:
-	var to := aimed()
-	if to < 0 or not flying.is_empty() or _no_room(pressed):
+	if flying.size() >= int(data["rocket"]["most"]) or _no_room(pressed):
 		return false
-	var from := eye() + Basis.from_euler(Vector3(pitch, yaw, 0.0)) * Vector3(0.16, -0.12, -0.8)
-	var ticks := maxi(6, roundi(place().distance_to(field.centre(to)) / (float(data["rocket"]["speed_mps"]) * value("rocket.speed_pct") / 100.0) * TICKS_PER_SECOND))
-	flying = {"to": to, "yaw": yaw, "from": [from.x, from.y, from.z], "fired": tick, "lands": tick + ticks}
+	var look := Basis.from_euler(Vector3(pitch, yaw, 0.0))
+	var from := eye() + look * Vector3(0.16, -0.12, -0.8)
+	var way := look * Vector3(0.0, 0.0, -float(data["rocket"]["speed_mps"]) * value("rocket.speed_pct") / 100.0)
 	_wait(value("rocket.cooldown_ticks"))
 	struck_at = tick
-	_tell("fired", {"plant": to})
+	_tell("fired", {})
+	var one := {"from": [from.x, from.y, from.z], "way": [way.x, way.y, way.z], "drop": float(data["rocket"]["drop_mps2"]), "fired": tick}
+	var met := _stopped(eye(), from)
+	if met.is_empty():
+		flying.append(one)
+	else:
+		_burst(one, met)
 	return true
 
-## What is in the air goes on by one tick.
+## Where a rocket is so many ticks after it was fired.
+static func rocket_at(f: Dictionary, ticks: float) -> Vector3:
+	var t := ticks * DT
+	return Vector3(f["from"][0], f["from"][1], f["from"][2]) + Vector3(f["way"][0], f["way"][1], f["way"][2]) * t - Vector3(0.0, 0.5 * float(f["drop"]) * t * t, 0.0)
+
+## Whether what flies from one point to the next comes to the ground, to water or to something solid on the way, and where: {at, by}, or nothing. Corn
+## stops nothing here. The whole way is asked and not only its end: however fast it flies, nothing is jumped over.
+func _stopped(from: Vector3, to: Vector3) -> Dictionary:
+	var met := _meets(from, to)
+	var end: Vector3 = met.get("at", to)
+	var parts := maxi(1, ceili(from.distance_to(end) / (field.cell * 0.5)))
+	var over := from
+	for i in parts:
+		var now := from.lerp(end, float(i + 1) / parts)
+		if now.y <= _surface(now):
+			for n in 10:                               # between the last place over the ground and the first under it
+				var mid := over.lerp(now, 0.5)
+				if mid.y <= _surface(mid):
+					now = mid
+				else:
+					over = mid
+			return {"at": now, "by": "water" if _surface(now) > ground(Vector2(now.x, now.z)) else "ground"}
+		over = now
+	if met.is_empty():
+		return {}
+	return {"at": end, "by": "wall" if _dummy_met(met) < 0 else "dummy", "i": met["i"]}
+
+## What lies under a point: the ground, a bridge's deck, or the water over the ground.
+func _surface(p: Vector3) -> float:
+	var high := ground(Vector2(p.x, p.z))
+	return high if plan == null or plan.flat else maxf(high, plan.ground_is("water_m"))
+
+## Which of the dummies was met (_meets), or -1: they are the last of the solids.
+func _dummy_met(met: Dictionary) -> int:
+	return int(met["i"]) - (solids.size() - data["dummies"].size()) if int(met["i"]) >= 0 else -1
+
+## It bursts where it was stopped, once: it is no longer in `flying` when this is called. What stands in the cells round the one it came down on is
+## struck, if it may be: the land, the regions' locks and the bag are asked now, as they are when it lands, and not as they were when it left.
+func _burst(f: Dictionary, met: Dictionary) -> void:
+	var at: Vector3 = met["at"]
+	var mid := Vector2i(field.column(at.x), field.column(at.z))
+	var all := fitting(patch(mid, rows("rocket")).filter(strikeable), mid, value("rocket.damage"))
+	var way := atan2(-float(f["way"][0]), -float(f["way"][2]))
+	if met["by"] == "dummy":
+		_tell("bonk", {"id": data["dummies"][_dummy_met(met)]["id"], "at": [at.x, at.y, at.z], "yaw": way})
+	_tell("blast", {"at": [at.x, at.y, at.z], "by": met["by"], "of": all.size(), "flight": f})
+	for id: int in all:
+		var off := Vector2(cell_of(id) - mid)                                    # each is pushed away from the burst, and the one under it the way the rocket flew
+		_blow(id, {"plant": id, "first": all[0], "of": all.size(), "by": "rocket", "from": [at.x, at.z], "yaw": atan2(-off.x, -off.y) if off != Vector2.ZERO else way})
+
+## The cells of a patch with its middle on one cell: row after row from the north, each as wide as `rows` says.
+func patch(mid: Vector2i, wide: Array) -> Array:
+	var out: Array = []
+	for j in wide.size():
+		for i in int(wide[j]):
+			var c := mid + Vector2i(i - int(wide[j]) / 2, j - wide.size() / 2)
+			if c.x >= 0 and c.y >= 0 and c.x < field.grid and c.y < field.grid:
+				out.append(c.y * field.grid + c.x)
+	return out
+
+## What is in the air goes on by one tick. A rocket that leaves the world, or has flown longer than any throw lasts, is gone without a sound.
 func _fly() -> void:
-	if not flying.is_empty() and tick >= int(flying["lands"]):
-		var to := int(flying["to"])
-		var way := float(flying["yaw"])
-		flying = {}                                # it is gone before it strikes: nothing can strike with it twice
-		var all := footprint(to, rows("rocket"), Vector2(-sin(way), -cos(way))).filter(strikeable)      # what it may strike is asked when it lands, of the land and the bag as they are then
-		all = fitting(all, to, value("rocket.damage"))
-		_tell("blast", {"plant": to, "yaw": way, "of": all.size()})
-		for id: int in all:
-			_blow(id, {"plant": id, "first": to, "of": all.size(), "by": "rocket", "yaw": way})
+	var aloft := flying
+	flying = []
+	var edge: float = field.grid * field.cell * 0.5 + 20.0
+	for f: Dictionary in aloft:
+		var gone := tick - int(f["fired"])
+		if gone <= 0:
+			flying.append(f)
+			continue
+		var now := rocket_at(f, gone)
+		var met := _stopped(rocket_at(f, gone - 1), now)
+		if not met.is_empty():
+			_burst(f, met)
+		elif gone < int(data["rocket"]["life_ticks"]) and absf(now.x) < edge and absf(now.z) < edge:
+			flying.append(f)
 	var left: Array = []
 	for s: Array in shots:
 		var from := Vector3(s[0], s[1], s[2])
@@ -1428,7 +1551,7 @@ func _ends(from: Vector3, to: Vector3) -> bool:
 			by = "corn"
 			break
 	if by == "" and not met.is_empty():
-		var dummy: int = int(met["i"]) - (solids.size() - data["dummies"].size()) if int(met["i"]) >= 0 else -1      # a fence is a wall: it harms nothing, and nothing harms it
+		var dummy := _dummy_met(met)                 # a fence is a wall: it harms nothing, and nothing harms it
 		by = "wall" if dummy < 0 else "dummy"
 		if dummy >= 0:
 			_tell("bonk", {"id": data["dummies"][dummy]["id"], "at": [at.x, at.y, at.z], "yaw": atan2(from.x - to.x, from.z - to.z)})
@@ -1528,14 +1651,14 @@ func _tell(kind: String, what: Dictionary) -> void:
 	what["tick"] = tick
 	what["seq"] = news_count
 	news.append(what)
-	if news.size() > 256:
+	if news.size() > MOST_NEWS:
 		news.pop_front()
 
 # ---- the save: every variable that is not data -------------------------------------------------------------------------------
 
 ## The variables of a run, by name. A new variable of the rules is added here and is saved: tests/test_rules.gd names the one that is not.
 ## A save from before it was there keeps what a new game gives it.
-const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "holding", "corn", "popcorn", "cents",
+const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "landed_at", "holding", "corn", "popcorn", "cents",
 	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "looked", "ammo", "shots", "flying",
 	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at", "ledger", "found", "gives", "pen_at"]
 
@@ -1583,12 +1706,11 @@ func from_save(s: Dictionary) -> void:
 		held = "hand"
 	ammo = clampi(ammo, 0, value("gun.shots"))
 	shots = shots.filter(func(p: Variant) -> bool: return p is Array and p.size() == 7 and p.all(func(n: Variant) -> bool: return n is float or n is int))
-	var air: Dictionary = flying
-	flying = {}
-	if ["to", "yaw", "fired", "lands"].all(func(k: String) -> bool: return air.get(k) is int or air.get(k) is float) and air.get("from") is Array and air["from"].size() == 3 and int(air["to"]) >= 0 and int(air["to"]) < field.hp.size():
-		flying = {"to": int(air["to"]), "yaw": float(air["yaw"]), "from": air["from"], "fired": int(air["fired"]), "lands": int(air["lands"])}
+	flying = flying.filter(_flies).slice(0, int(data["rocket"]["most"]))      # one that an older build left in the air (#272: it flew to a plant) is not there: `_like` has put it away
 	if popping_until != 0 and popping == 0:
 		popping = 1                                # a save from before there were pots
+	if not s.has("landed_at"):
+		landed_at = struck_at                      # before #272 a strike was a strike at a plant (all but the gun's)
 	if not s.has("guide"):                         # a save from before there was a first run: what is done is done, and nothing is said about it
 		guide = 0
 		while guide < GUIDE.size() and guide_done(GUIDE[guide]):
@@ -1722,6 +1844,15 @@ func _regrow(hp: PackedByteArray) -> void:
 			field.hp[i] = 0
 		elif hp[i] == 0:
 			field.cut[c - 1] += 1
+
+## Whether something that a save says is in the air can be: a rocket as _launch() makes one, fired not long ago.
+func _flies(f: Variant) -> bool:
+	if not f is Dictionary or not ["from", "way"].all(func(k: String) -> bool: return f.get(k) is Array and f[k].size() == 3 and f[k].all(_is_number)) or not _is_number(f.get("drop")) or not _is_number(f.get("fired")):
+		return false
+	return float(f["drop"]) > 0.0 and int(f["fired"]) <= int(tick) and int(tick) - int(f["fired"]) < int(data["rocket"]["life_ticks"])
+
+static func _is_number(n: Variant) -> bool:
+	return (n is float or n is int) and is_finite(float(n))
 
 ## The saved value where it is of the kind the game has there, else what the game began with. A number is a number: one that was whole when it was
 ## saved and is a fraction in the game now (or the other way round) is still the player's.

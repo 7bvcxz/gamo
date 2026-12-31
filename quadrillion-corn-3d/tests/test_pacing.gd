@@ -4,6 +4,7 @@ extends "res://tests/kit.gd"
 ##   godot --headless --path . --script res://tests/test_pacing.gd -- 60 whole      prints corn a second over 60 s and the minutes a field of 3,000 takes
 const SWUNG: Array[String] = ["hand", "rake", "vacuum"]
 const CUTS: Array[String] = ["hand", "rake", "vacuum", "rocket"]
+const Throw := preload("res://tests/throw.gd")
 const TURN := 0.075                     # radians a tick: 260 degrees a second, as tests/play/hands.gd
 
 func _init() -> void:
@@ -55,9 +56,10 @@ func work(r: RefCounted, most: int, k := -1) -> void:
 					to = id
 		var d: Vector2 = r.field.centre(to) - r.place()
 		var turn := wrapf(atan2(-d.x, -d.y) - r.yaw, -PI, PI)
-		var w := want({"harvest": true})
-		w["look"] = Vector2(clampf(turn, -TURN, TURN), clampf(-0.12 - r.pitch, -0.05, 0.05))
-		w["move"] = Vector2(0, 1) if absf(turn) < 0.6 and (r.held != "rocket" or r.aimed() < 0) else Vector2.ZERO
+		var throw: Dictionary = Throw.next(r, to) if r.held == "rocket" else {"pitch": -0.12, "walk": true}      # the rocket is thrown (#272): the look is lowered to where it is to come down
+		var w := want({"harvest": r.held != "rocket" or (not throw["walk"] and absf(turn) < 0.05 and absf(throw["pitch"] - r.pitch) < 0.03)})
+		w["look"] = Vector2(clampf(turn, -TURN, TURN), clampf(throw["pitch"] - r.pitch, -0.05, 0.05))
+		w["move"] = Vector2(0, 1) if absf(turn) < 0.6 and throw["walk"] else Vector2.ZERO
 		r.step(w)
 
 ## Step 16: how long the hundred plants before the door take, from the first step. QA access for the tools: they are given, as the next step gives them.

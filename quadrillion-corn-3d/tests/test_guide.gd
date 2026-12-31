@@ -96,6 +96,16 @@ func out_of_order() -> void:
 	r.pos = Vector3(0.4, 0, -8.8)
 	step(r, {"harvest": true}, 200)
 	ok(r.harvested == 10 and r.guide == 3 and guided(r) == ["hit", "one", "ten"], "a rocket as the first blow fells %d at once: the first three are done together, in order" % r.harvested)
+	for tool: String in ["rocket", "gun"]:             # (#272) what is thrown at the sky or shot into it reaches no plant
+		var up := fresh()
+		up.tools = {tool: true}
+		up.held = tool
+		up.corn = 5
+		up.pos = Vector3(9.0, 0, 0.4)
+		up.yaw = PI * 0.75
+		up.pitch = 0.5
+		step(up, {"harvest": true}, 90)
+		ok(up.struck_at >= 0 and up.harvested == 0 and up.guide == 0 and up.guide_now() == "hit", "the %s fired into the sky: no plant was hit, and hitting one is still asked for" % tool)
 	var gear := fresh()
 	var s: Vector2 = gear.stand(gear.tool("vacuum"))
 	gear.pos = Vector3(s.x, 0, s.y - 1.6)
@@ -107,7 +117,7 @@ func out_of_order() -> void:
 	rich.cents = 500
 	step(rich, {"buy": "hand"})
 	ok(rich.level("hand") == 1 and rich.guide == 0, "the hand bought before anything else: the sixth waits for its turn")
-	rich.struck_at = 5
+	rich.landed_at = 5
 	rich.harvested = 10
 	rich.made = 1
 	rich.sold = 1
@@ -127,7 +137,7 @@ func out_of_order() -> void:
 func saves() -> void:
 	var r := fresh()
 	r.harvested = 10
-	r.struck_at = 5
+	r.landed_at = 5
 	r.corn = 10
 	beside(r, "machine")
 	step(r, {}, 60)
@@ -170,7 +180,7 @@ func past_the_hand() -> RefCounted:
 	rows["world_plan"] = JSON.parse_string(FileAccess.get_file_as_string("res://data/world_regions.json"))
 	r.begin(rows, 1)
 	r.harvested = 12
-	r.struck_at = 5
+	r.landed_at = 5
 	r.made = 1
 	r.sold = 1
 	r.cents = 1000
@@ -212,7 +222,7 @@ func stuck() -> void:
 	ok(not r.stuck(), "nineteen seconds of nothing: no help")
 	step(r, {}, 10)
 	ok(r.stuck(), "twenty: help")
-	r.struck_at = r.tick
+	r.landed_at = r.tick
 	step(r)
 	ok(not r.stuck() and r.guide == 1, "a blow: none")
 	step(r, {}, r.HELP_AFTER + 1)
@@ -337,7 +347,7 @@ func late_help() -> void:
 	await ticks(2)
 	ok(g.help == "Press the big hand.", "with thumbs on the glass, the thumb's button: %s" % g.help)
 	main.touch.visible = false
-	r.struck_at = r.tick
+	r.landed_at = r.tick
 	await ticks(2)
 	ok(g.help == "" and main.view.wanted() == "", "a blow, and both are gone")
 
@@ -359,7 +369,7 @@ func places() -> void:
 				r.moved_at = -100000 if stage < 8 else r.tick + 100000            # with the line for who is stuck, and at last without it
 				r.owned = {}
 				r.cents = 500
-				r.struck_at = -1000                                              # so that the first is not done
+				r.landed_at = -1000                                              # so that the first is not done
 				r._seen = hash(r._so_far())
 				r.pos = Vector3(r.field.clusters[r.field.starter()]["x"], 0, r.field.clusters[r.field.starter()]["z"])
 				await ticks(2)

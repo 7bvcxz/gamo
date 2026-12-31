@@ -5,6 +5,7 @@ const SIZES := [3000, 5000, 7000, 10000]
 ## The map of the game's own seed. When this number changes, plants of old saves are other plants: raise SCHEMA in src/save.gd, then write the new one here.
 const MAP := 2975785019                   # of 0.1.2 and before: thirteen fields
 const MAP_NOW := 2069411872
+const Throw := preload("res://tests/throw.gd")
 
 func _init() -> void:
 	_sizes()
@@ -69,7 +70,7 @@ func _first_field() -> void:
 	both._count_up()
 	both.pos = Vector3(-0.8, 0, -4.0)
 	both.yaw = 0.0
-	both.pitch = -0.1
+	both.pitch = Throw.pitch_for(both, 4.2)
 	var had: Array = [both.field.cut[0], both.field.cut[k]]
 	since = both.news_count
 	steps(both, 200, {"harvest": true})

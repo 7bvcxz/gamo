@@ -78,6 +78,8 @@ export async function saved(page) {
 }
 /** A number of the save: JSON's own, or the engine's bytes (a kind, then four or eight bytes). */
 export function num(v) { if (typeof v === 'number') return v; const b = Buffer.from(v.bytes, 'base64'); return b.length >= 12 ? b.readDoubleLE(4) : b.readFloatLE(4); }
+/** The other way: a number with a fraction, as a save has it. A bare one in the file is read as a whole number (0.8 as 0): src/save.gd, exact(). */
+export function real(v) { const b = Buffer.alloc(12); b.writeUInt32LE(0x10003, 0); b.writeDoubleLE(v, 4); return { is: 'fixture', bytes: b.toString('base64') }; }
 /** Make the game write its save now: it does so when the page is hidden or left. */
 export async function flush(page) { await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(250); return saved(page); }
 export function judge() { let bad = 0; const ok = (c, w) => { if (!c) bad++; console.log(`${c ? 'ok' : 'FAIL'} ${w}`); }; return { ok, end: () => { console.log(bad ? `web FAILED ${bad}` : 'web OK'); process.exitCode = bad ? 1 : 0; } }; }

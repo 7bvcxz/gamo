@@ -41,6 +41,7 @@ func stand(r: RefCounted, side: Array, far: float) -> void:
 	r.yaw = atan2((side[1] as Vector2).x, (side[1] as Vector2).y)
 	r.pitch = 0.0
 	r.going = Vector2.ZERO
+const Throw := preload("res://tests/throw.gd")
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -104,7 +105,8 @@ func not_from_afar() -> void:
 	ok(not r.known(f01) and r.shown_gift(f01)["stat"] == "", "looking at a field from 11, 8, 5 and 3.2 m with every tool in the hand: its gift stays unknown")
 	r.held = "rocket"
 	stand(r, edge, 9.0)
-	ok(r.aimed() >= 0 and r.field.cluster_of[r.aimed()] - 1 == f01, "(from 9 m the rocket is aimed at it)")
+	r.pitch = Throw.pitch_for(r, 11.0)
+	ok(r.field.cluster_of[r.field.at(Vector2(Throw.lands(r)["at"].x, Throw.lands(r)["at"].z))] - 1 == f01, "(from 9 m a rocket comes down in it)")
 	var seq: int = r.news_count
 	steps(r, 400, {"harvest": true})
 	ok(r.field.cut[f01] > 20 and not r.known(f01) and finds(r, seq).is_empty() and r.zone == -1, "rockets fired at it from 9 m for 400 ticks cut %d of its plants: its gift is still unknown, and none is given meanwhile" % r.field.cut[f01])

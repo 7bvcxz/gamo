@@ -15,8 +15,9 @@ const Fences := preload("res://src/view/fences.gd")
 const Pen := preload("res://src/view/pen.gd")
 const Landmarks := preload("res://src/view/landmarks.gd")
 const Water := preload("res://src/view/water.gd")
-const MOST_FALLING := 64                  # plants and cobs in the air at once, never more
+const MOST_FALLING := 128                 # plants and cobs in the air at once, never more
 const FALL_TICKS := 34
+const LATE := 9.0                          # ticks at most that a plant falls after the blow: a burst and a rake reach one after the other (#272)
 const MOST_BITS := 160                    # leaf and kernel in the air at once
 const BIT_TICKS := 32
 const DRAW_BACK := 14                     # ticks before a blow in which the hand goes back for it
@@ -974,12 +975,18 @@ func _show_walled() -> void:
 func _show_blows() -> void:
 	var gust := PackedVector3Array()
 	var to := PackedVector2Array()
+	var burst := PackedFloat32Array()
 	var done := -1
 	for i in range(_rules.news.size() - 1, -1, -1):
 		var n: Dictionary = _rules.news[i]
 		var age: int = _rules.tick - int(n["tick"])
 		if age > 60 or gust.size() == 4:
 			break
+		if String(n["kind"]) == "spent" and String(n["by"]) == "corn" and age < 24:      # a popcorn out of the gun: it harms nothing, and the leaves it hits shake
+			var dart := Vector2(float(n["way"][0]), float(n["way"][2])).normalized()
+			gust.append(Vector3(float(n["at"][0]), float(n["at"][2]), 1.0 / 0.9))
+			to.append(dart * 1.1 * exp(-age / 6.0) * cos(age * 0.62))
+			burst.append(0.0)
 		if String(n["kind"]) in ["hit", "harvested"] and int(n["tick"]) != done:      # one gust for all that one blow struck
 			done = int(n["tick"])
 			var at: Vector2 = _rules.field.centre(int(n["first"]))
@@ -994,24 +1001,26 @@ func _show_blows() -> void:
 					at += way * 1.8
 					gust.append(Vector3(at.x, at.y, 1.0 / 4.4))
 					to.append(way * -1.1 * felt)
-				"rocket":
-					at += way * 2.4
-					gust.append(Vector3(at.x, at.y, 1.0 / 8.0))
-					to.append(way * 1.7 * felt)
+				"rocket":                             # and away from the burst on every side
+					gust.append(Vector3(float(n["from"][0]), float(n["from"][1]), 1.0 / 8.0))
+					to.append(Vector2(2.1 * felt, 0.0))
 				_:
 					way = (at - _rules.place()).normalized()
 					gust.append(Vector3(at.x, at.y, 1.0 / 1.3))
 					to.append(way * 0.9 * felt)
+			burst.append(1.0 if String(n["by"]) == "rocket" else 0.0)
 	var m: ShaderMaterial = corn.material
 	m.set_shader_parameter("gusts", gust.size())
 	gust.resize(4)
 	to.resize(4)
+	burst.resize(4)
 	m.set_shader_parameter("now", _rules.tick / 60.0)
 	m.set_shader_parameter("beat", (_rules.tick % 512) / 512.0)
 	(corn.far as ShaderMaterial).set_shader_parameter("now", _rules.tick / 60.0)
 	m.set_shader_parameter("body", _rules.place())
 	m.set_shader_parameter("gust", gust)
 	m.set_shader_parameter("gust_to", to)
+	m.set_shader_parameter("gust_round", burst)
 	_show_aims(m)
 
 ## The plants that the next blow strikes are lit: exactly those, by the rules' own list, so the shape of a tool is seen before it is used.
@@ -1044,30 +1053,80 @@ func _show_falling() -> void:
 	for i in range(_rules.news.size() - 1, -1, -1):
 		var n: Dictionary = _rules.news[i]
 		var age: int = _rules.tick - int(n["tick"])
-		if age >= FALL_TICKS or count == MOST_FALLING:
+		if age >= FALL_TICKS + LATE or count == MOST_FALLING:
 			break
 		if String(n["kind"]) != "harvested":
 			continue
-		var t := float(age) / FALL_TICKS
+		var t := (age - late(n)) / FALL_TICKS
+		if t >= 1.0:
+			continue
+		t = maxf(t, 0.0)
+		var by := String(n["by"])
+		var push := push_of(n)
+		var way := Vector3(push.x, 0.0, push.y)
+		var hard := _hard(n)
 		var stood := CornView.stand(_rules.field, int(n["plant"]))
-		var way: Vector3 = stood.origin - Vector3(_rules.pos.x, 0, _rules.pos.z)
-		way.y = 0.0
-		way = way.normalized() if way.length() > 0.01 else Vector3.FORWARD
-		var down := minf(1.0, t * 1.75)               # a breath, then faster and faster, and once up again from the ground
-		var tips := 1.50 * down * down * down - 0.16 * sin(PI * clampf((t - 0.571) / 0.22, 0.0, 1.0))
-		var over := Basis(way.cross(Vector3.UP).normalized(), -tips)
-		_stems.set_instance_transform(count, Transform3D((over * stood.basis).scaled(Vector3.ONE * (1.0 - smoothstep(0.82, 1.0, t))), stood.origin))
+		_stems.set_instance_transform(count, stem_at(n, t))
 		_stems.set_instance_color(count, Color.WHITE)
 		_stems.set_instance_custom_data(count, Color(1.0, float(corn._fell.get(int(n["plant"]), 0.0)), (int(n["tick"]) % 512) / 512.0, 0.0))
 		var from := stood.origin + Vector3(0, 1.25, 0)
-		var pulled := String(n["by"]) == "vacuum"
-		var place := from.lerp(mouth if pulled else bag, t * t if pulled else smoothstep(0.25, 1.0, t)) + Vector3(0, (0.12 if pulled else (2.6 if String(n["by"]) == "rocket" else 0.42)) * sin(PI * minf(1.0, t * 1.15)), 0)
+		var pulled := by == "vacuum"
+		var place := from.lerp(mouth if pulled else bag, t * t if pulled else smoothstep(0.25, 1.0, t)) + Vector3(0, (0.12 if pulled else (2.6 if by == "rocket" else 0.42)) * sin(PI * minf(1.0, t * 1.15)), 0) + (way * (0.8 + 1.4 * hard) * sin(PI * minf(1.0, t * 1.3)) if by == "rocket" else Vector3.ZERO)
 		_cobs.set_instance_transform(count, Transform3D(Basis(_way_of(int(n["plant"])), t * (6.0 + n["plant"] % 7) + n["plant"] % 6).scaled(Vector3.ONE * lerpf(1.15, 0.30, smoothstep(0.2, 0.9, t)) * clampf((place.distance_to(_rules.eye()) - 0.15) / 2.2, 0.10, 1.0)), place))
 		count += 1
 	if count == 0 and not corn._fell.is_empty():
 		corn._fell.clear()
 	_stems.visible_instance_count = count
 	_cobs.visible_instance_count = count
+
+## A plant that was cut, at a part of its fall: how it lies, where, and how large it still is.
+func stem_at(n: Dictionary, t: float) -> Transform3D:
+	var by := String(n["by"])
+	var push := push_of(n)
+	var way := Vector3(push.x, 0.0, push.y)
+	var hard := _hard(n)
+	var stood := CornView.stand(_rules.field, int(n["plant"]))
+	var down := minf(1.0, t * (1.75 + 1.4 * hard))        # a breath, then faster and faster, and once up again from the ground
+	var tips := 1.50 * down * down * down - 0.16 * sin(PI * clampf((t - 0.571) / 0.22, 0.0, 1.0))
+	var gone := Vector3.ZERO                              # how far it is from where it stood: a burst throws it, a vacuum drags it
+	var left := 1.0 - smoothstep(0.82, 1.0, t)
+	if by == "rocket":
+		gone = way * (0.5 + 1.5 * hard) * (1.0 - (1.0 - t) * (1.0 - t)) + Vector3(0, (0.25 + 1.1 * hard) * sin(PI * minf(1.0, t * 1.5)), 0)
+	elif by == "vacuum":                                  # it leans to the mouth as far as there is room before the eye, and goes in
+		var room: float = _rules.place().distance_to(Vector2(stood.origin.x, stood.origin.z))
+		tips = asin(clampf((room - 0.7) / 2.2, 0.08, 0.92)) * minf(1.0, t * 2.2)
+		gone = way * maxf(0.0, room - 0.9) * 0.75 * t * t + Vector3(0, 1.1 * t * t, 0)
+		left = 1.0 - smoothstep(0.35, 0.85, t)
+	return Transform3D((Basis(way.cross(Vector3.UP).normalized(), -tips) * stood.basis).scaled(Vector3.ONE * left), stood.origin + gone)
+
+## How near a burst was to the plant it struck, 0 at its edge to 1 under it; 0 for every other tool.
+func _hard(n: Dictionary) -> float:
+	return 1.0 - minf(1.0, _rules.field.centre(int(n["plant"])).distance_to(Vector2(n["from"][0], n["from"][1])) / 4.4) if String(n["by"]) == "rocket" else 0.0
+
+## The way a blow pushes the plant it struck, by what struck it (the owner, 2026-12-31: what a tool does should look a little as it would): a hand and what
+## it holds away from the player, a rake along its sweep, a vacuum towards its mouth, a burst away from its middle.
+func push_of(n: Dictionary) -> Vector2:
+	var yaw := float(n["yaw"])
+	match String(n["by"]):
+		"rake":
+			return Vector2(-cos(yaw), sin(yaw))
+		"rocket":
+			return Vector2(-sin(yaw), -cos(yaw))
+	var off: Vector2 = _rules.field.centre(int(n["plant"])) - _rules.place()
+	off = off.normalized() if off.length() > 0.01 else Vector2(-sin(yaw), -cos(yaw))
+	return -off if String(n["by"]) == "vacuum" else off
+
+## And how many ticks after the blow that reaches it: a burst goes outwards, a rake from the right to the left, a vacuum has the nearest first.
+func late(n: Dictionary) -> float:
+	var at: Vector2 = _rules.field.centre(int(n["plant"]))
+	match String(n["by"]):
+		"rocket":
+			return minf(LATE, at.distance_to(Vector2(n["from"][0], n["from"][1])) * 1.7)
+		"rake":
+			return clampf((1.6 - (at - _rules.place()).dot(Vector2(cos(float(n["yaw"])), -sin(float(n["yaw"]))))) * 2.2, 0.0, LATE - 1.0)
+		"vacuum":
+			return clampf((at.distance_to(_rules.place()) - 1.0) * 1.2, 0.0, LATE - 2.0)
+	return 0.0
 
 ## A direction of its own for each plant: what flies from many at once does not turn like one.
 static func _way_of(plant: int) -> Vector3:
@@ -1080,28 +1139,35 @@ func _show_bits() -> void:
 	for i in range(_rules.news.size() - 1, -1, -1):
 		var n: Dictionary = _rules.news[i]
 		var age: int = _rules.tick - int(n["tick"])
-		if age >= BIT_TICKS or count >= MOST_BITS:
+		if age >= BIT_TICKS + LATE or count >= MOST_BITS:
 			break
 		var falls := String(n["kind"]) == "harvested"
 		if not falls and String(n["kind"]) != "hit":
 			continue
-		var t := age / 60.0
+		var since: float = age - late(n)
+		if since < 0.0 or since >= BIT_TICKS:
+			continue
+		var t := since / 60.0
 		var at: Vector2 = _rules.field.centre(int(n["plant"]))
-		var way: Vector2 = (at - _rules.place()).normalized()
+		var way := push_of(n)
+		var thrown := String(n["by"]) == "rocket"
 		for b in mini(clampi(MOST_BITS / 2 / int(n["of"]), 2, 18 if falls else 7), MOST_BITS - count):      # many struck at once share them
 			var h := hash(int(n["plant"]) * 97 + b * 13 + int(n["tick"]))
 			var x := (h & 255) / 255.0 - 0.5
 			var y := ((h >> 8) & 255) / 255.0
 			var z := ((h >> 16) & 255) / 255.0 - 0.5
 			var go := Vector3(way.x * 1.1 + x * 1.9, 0.8 + 1.7 * y, way.y * 1.1 + z * 1.9)      # away from the player more than to them
-			if String(n["by"]) == "rake":             # along with the sweep
-				go += Vector3(cos(float(n["yaw"])), 0.0, -sin(float(n["yaw"]))) * -2.2
+			match String(n["by"]):
+				"rake":                               # along with the sweep
+					go += Vector3(way.x, 0.0, way.y) * 1.6
+				"rocket":                             # with the burst, and high
+					go = Vector3(way.x * (2.2 + 3.4 * y) + x * 1.6, 1.8 + 3.2 * absf(z) * 2.0, way.y * (2.2 + 3.4 * y) + z * 1.6)
 			var foot: float = _rules.field.high(at)        # the ground the plant stood on (#261)
 			var here := Vector3(at.x + x * 0.2, foot + 1.05 + 0.45 * y, at.y + z * 0.2) + go * t + Vector3(0, -4.2 * t * t, 0)
 			here.y = maxf(here.y, foot + 0.03)
-			var small := (1.0 - smoothstep(0.6, 1.0, float(age) / BIT_TICKS)) * clampf((here.distance_to(_is) - 0.45) / 1.3, 0.0, 1.0)      # none fills the eye
+			var small := (1.0 - smoothstep(0.6, 1.0, since / BIT_TICKS)) * clampf((here.distance_to(_is) - 0.45) / 1.3, 0.0, 1.0)      # none fills the eye
 			_bits.set_instance_transform(count, Transform3D(Basis(Vector3(x, 0.4, z).normalized(), t * (9.0 + 14.0 * y) + b).scaled(Vector3.ONE * small * (0.45 + 0.5 * y)), here))
-			_bits.set_instance_color(count, Color("ffcf3f") if falls and b % 3 == 0 else Color("6fae3d").lightened(0.25 * y))
+			_bits.set_instance_color(count, Color("6b4a2c").lightened(0.2 * y) if thrown and b % 2 == 0 else (Color("ffcf3f") if falls and b % 3 == 0 else Color("6fae3d").lightened(0.25 * y)))      # a burst throws earth too
 			count += 1
 	_bits.visible_instance_count = _show_pull(count)
 
@@ -1176,11 +1242,13 @@ func _show_mist() -> void:
 						count = _cloud(count, Vector3(at.x, 0.22 + 0.55 * t, at.y), 0.8 + 1.5 * t, Color("d8c39a"), 0.46 * (1.0 - t) * minf(1.0, age / 3.0))
 			"blast":
 				var t := age / 50.0
-				var mid: Vector3 = _flights._middle(int(n["plant"]), float(n["yaw"]))
+				var mid := Vector3(n["at"][0], n["at"][1], n["at"][2])
 				var far := 1.0 - (1.0 - t) * (1.0 - t)
 				for k in 12:
 					var a := TAU * k / 12.0 + 0.3 * (k % 3)
-					count = _cloud(count, Vector3(mid.x + cos(a) * (0.8 + 4.2 * far), 0.35 + 0.7 * t, mid.z + sin(a) * (0.8 + 4.2 * far)), 1.1 + 1.9 * far, Color("dcc79c"), 0.55 * (1.0 - t) * (1.0 - t))
+					count = _cloud(count, Vector3(mid.x + cos(a) * (0.8 + 3.4 * far), mid.y + 0.35 + 0.7 * t, mid.z + sin(a) * (0.8 + 3.4 * far)), 1.1 + 1.9 * far, Color("dcc79c"), 0.55 * (1.0 - t) * (1.0 - t))
+				for k in 4:                                # the smoke of it rises over the middle
+					count = _cloud(count, mid + Vector3(0.35 * sin(k * 2.4), 0.5 + (0.9 + 0.75 * k) * far, 0.35 * cos(k * 2.4)), 1.0 + (1.5 - 0.2 * k) * far, Color("a89880"), 0.5 * (1.0 - t) * minf(1.0, age / 5.0))
 	_mist.visible_instance_count = count
 
 ## Everything that will first be seen in the middle of a burst is drawn once at the start, as small as a grain of dust before the eye: the graphics card has then

@@ -4,6 +4,7 @@ extends SceneTree
 ## scene, and for one scene they are given the rocket. What happens at each place is done by keys and the mouse.
 ##   tests/play.sh terrain
 const Hands := preload("res://tests/play/hands.gd")
+const Throw := preload("res://tests/throw.gd")
 var main: Node = null
 var h: RefCounted = null
 var r: RefCounted = null
@@ -115,12 +116,14 @@ func run() -> void:
 	r.hold("rocket")
 	await put(-127.6, 58.0, -PI * 0.5)                    # at the lane's far side, the hill and its corn to the east
 	await look(Vector2(-118.0, 58.0), 1.3)
-	var far: int = r.aimed()
-	ok(far >= 0 and r.field.base(far) > r.pos.y, "from the lane the rocket is aimed at corn up the hill, %.1f m off" % (r.field.centre(far).distance_to(r.place()) if far >= 0 else 0.0))
+	r.pitch = Throw.pitch_for(r, 9.6, r.ground(Vector2(-118.0, 58.0)) - r.pos.y)      # FIXTURE: the look is set to where one that is thrown comes down up the hill (#272)
+	var where: Vector3 = Throw.lands(r)["at"]
+	var far: int = r.field.at(Vector2(where.x, where.z))
+	ok(where.y > r.pos.y + 0.3, "from the lane a rocket is thrown at corn up the hill, %.1f m off" % r.field.centre(far).distance_to(r.place()))
 	await h.shot("07_the_rocket_aimed_up_the_hill")
 	cut = r.harvested
 	before = r.news_count
-	var stood: Array = r.footprint(far, r.data["rocket"]["rows"], r.ahead()).filter(r.field.standing)
+	var stood: Array = r.patch(r.cell_of(far), r.rows("rocket")).filter(r.field.standing)
 	h.button(true)                                     # held until it is away: the hand that cut a moment ago is not ready at once
 	for i in 120:
 		if not r.flying.is_empty():
@@ -129,7 +132,7 @@ func run() -> void:
 	h.button(false)
 	for i in 120:
 		await physics_frame
-		if i == 14:
+		if i == 32:
 			await h.shot("08_the_rocket_lands_on_the_hill")
 	var blast: Array = r.news.filter(func(n: Dictionary) -> bool: return int(n["seq"]) > before and n["kind"] == "blast")
 	var up := 0.0

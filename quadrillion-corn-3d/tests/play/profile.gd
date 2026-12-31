@@ -127,6 +127,18 @@ func run() -> void:
 	h.button(false)
 	await h.shot("2_rockets")
 	ok(all["cut"] >= 5 * 40, "%d plants by rockets" % all["cut"])
+	if r.data["rocket"].has("most"):                       # (#272) the whole page of the rocket: a round patch of 97, more often than one flight lasts, thrown high
+		r.owned = {"reload": 2, "thrust": 2, "blast": 1}
+		r._add_up()
+		await place(r.place(), 0.0)
+		r.pitch = 0.9
+		h.button(true)
+		all = await measure("the largest rocket thrown high, as often as it goes, 12 s", 12.0, func() -> void: r.yaw = r.tick / 80 * 0.7)
+		h.button(false)
+		await h.ticks(200)
+		ok(all["cut"] >= 97, "%d plants by the largest" % all["cut"])
+		r.owned = {}
+		r._add_up()
 	var big: Dictionary = f.clusters.filter(func(c: Dictionary) -> bool: return int(c["size"]) == 10000)[0]      # (in the world of regions it is behind three gates: the picture of it is the same)
 	await place(Vector2(big["x"], big["z"]), 0.0)
 	await measure("in the middle of 10,000, turning", 6.0, func() -> void: r.yaw = wrapf(r.yaw + 0.03, -PI, PI))

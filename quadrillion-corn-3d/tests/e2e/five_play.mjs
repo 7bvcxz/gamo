@@ -83,6 +83,14 @@ export async function five(io, { seconds = 300, tool = 'rocket', until = '' } = 
     }
     return false;
   };
+  const tilt = async (want) => {      // the same up and down: a thrown rocket (#272) goes as far as one looks up
+    for (let i = 0; i < 12; i++) {
+      await tick(); const off = want - num(s.pitch); if (Math.abs(off) < 0.03) return true;
+      const by = Math.max(-120, Math.min(120, off / per)), f = id++;
+      await put(f, ...open); for (let k = 1; k <= 8; k++) { await put(f, open[0], open[1] - by * k / 8); await wait(16); } await lift(f); await wait(160);
+    }
+    return false;
+  };
   const tap = async (x, y) => { const f = id++; await put(f, x, y); await wait(70); await lift(f); };
   const bag = data.upgrades.find((u) => u.id === 'bag');
   const holds = () => data.player.carry + bag.adds['player.carry'].slice(0, s.owned?.bag || 0).reduce((a, n) => a + n, 0);      // rules.gd carry()
@@ -156,13 +164,15 @@ export async function five(io, { seconds = 300, tool = 'rocket', until = '' } = 
   await turn(0); await walk([0.2, 4.6]); await walk([0.2, lanes.yard]);
 
   // ---- 4. harvest, the machine, the stall, until the time is over -----------------------------------------------------------------------------
-  let rounds = 0;
+  let rounds = 0, full = 0;      // full: rounds that went to the machine with no place left in the bag
   while (left() > 45) {
     const had = s.harvested; const a = id++, b = id++;
-    await turn(0); await put(a, ...stick); await put(a, stick[0], stick[1] - 60); await put(b, ...strike);
+    await turn(0); if (tool === 'rocket') ok(await tilt(0.16 * (rounds % 3)), `the head is raised to ${(0.16 * (rounds % 3)).toFixed(2)}: over what was cut in the round before`);
+    await put(a, ...stick); await put(a, stick[0], stick[1] - 60); await put(b, ...strike);
     for (const from = Date.now(); Date.now() - from < 14000 && s.corn < holds() && left() > 40;) { await wait(250); await tick(); if (s.harvested - had >= 30) await put(a, ...stick); }
-    await lift(a); await lift(b); await tick();
+    await lift(a); await lift(b); await tick(); if (s.corn >= holds()) full++;
     if (rounds === 0) { note('large harvest'); await shot('five_04_harvest'); }
+    if (tool === 'rocket') await tilt(0);
     await to_machine();
     for (const from = Date.now(); Date.now() - from < 12000 && left() > 25;) { await wait(400); await tick(); if (s.hopper < 10 && s.tray === 0 && s.corn < 10) break; }
     await walk(at_machine, 0.4); await tick();
@@ -173,8 +183,8 @@ export async function five(io, { seconds = 300, tool = 'rocket', until = '' } = 
   for (; left() > 0;) { await wait(500); await tick(); }
   mark(); await shot('five_05_end');
   const end = await head();
-  // what is asked is that the whole round was gone twice after the first run, and not how much was cut: these thumbs walk slowly (they are told where they are four times a second)
-  ok(rounds >= 2 && s.harvested >= 60 && s.sold >= 5, `in five minutes: ${s.harvested} plants cut, ${s.made} popcorn made, ${s.sold} sold, $${num(s.cents) / 100} in the purse, ${rounds} rounds of harvest, machine and stall after the first run`);
+  // what is asked is that the whole round was gone twice after the first run, each time with a full bag, and not a number of plants: that follows from what the bag holds (#266)
+  ok(rounds >= 2 && full >= 2 && s.sold >= 5, `in five minutes: ${s.harvested} plants cut, ${s.made} popcorn made, ${s.sold} sold, $${num(s.cents) / 100} in the purse, ${rounds} rounds of harvest, machine and stall after the first run, ${full} of them with a full bag`);
   ok(s.made * 10 + s.hopper + s.corn <= s.harvested && num(s.cents) === (s.sold - 1) * 1000, `the books are whole: ten corn a popcorn and $10 a popcorn, to the cent (${s.made} made of ${s.harvested} corn, ${s.sold} sold)`);
   return { firsts_game_s: at, marks, rounds, radians_per_unit: +per.toFixed(5), end: { harvested: s.harvested, made: s.made, sold: s.sold, dollars: num(s.cents) / 100, corn_waiting: s.corn + s.hopper, popcorn_unsold: s.tray + s.popcorn, tools: Object.keys(s.tools ?? {}), yaw: +end[0].toFixed(3), game_s: Math.round((s.tick - t0) / 60), wall_s: Math.round((Date.now() - began) / 1000) } };
 }

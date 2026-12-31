@@ -206,6 +206,22 @@ func key() -> void:
 	r.step(want({"harvest": true}))
 	ok(not r.penned() and not r.pen_key() and "pen_turned" in told(r, had), "a press turns it, and the key is gone")
 	ok(r.keys_held() == 1 and r.ledger["opened"] == [], "no key of the regions was spent")
+	# (#272) the press that turned it is not a throw too, however long it is held; the next one is
+	for tool: String in ["rocket", "hand"]:
+		var q := farm()
+		cut_first(q)
+		q.tools = {"rocket": true}
+		q.held = tool
+		before_gate(q)
+		q.step(want())
+		var before: int = q.struck_at
+		q.step(want({"harvest": true}))
+		steps(q, 200, {"harvest": true})
+		ok(not q.penned() and q.struck_at == before and q.flying.is_empty(), "with the %s in the hand the press that turns the key does nothing else (last strike %d)" % [tool, q.struck_at])
+		if tool == "rocket":
+			q.step(want())
+			q.step(want({"harvest": true}))
+			ok(q.struck_at == q.tick, "let go and pressed again, it fires")
 	part("key")
 
 func falls() -> void:

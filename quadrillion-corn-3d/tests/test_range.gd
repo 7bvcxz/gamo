@@ -1,16 +1,12 @@
 extends "res://tests/kit.gd"
-## Step 08: the popcorn gun and the rocket. One corn is seven popcorn, whatever is done in between; popcorn harms nothing; and a rocket strikes the
-## plants of its footprint once, a hundred each, and nothing else in the world.
+## Step 08: the popcorn gun. One corn is seven popcorn, whatever is done in between, and popcorn harms nothing. The rocket is tests/test_rocket.gd's.
 
 func _init() -> void:
 	seven()
 	mash()
 	air()
-	blast()
-	many()
-	edges()
 	saved()
-	done("range", ["seven", "mash", "air", "blast", "many", "edges", "saved"])
+	done("range", ["seven", "mash", "air", "saved"])
 
 func holding(tool: String, corn := 0) -> RefCounted:
 	var r := fresh()
@@ -115,133 +111,6 @@ func air() -> void:
 	ok(r.field.hp == before and r.harvested == 0, "no plant was harmed by any of it")
 	part("air")
 
-## One rocket at a place, and everything that it did, against a reckoning of its own.
-func shoot(r: RefCounted, swap := "") -> Dictionary:
-	var f: RefCounted = r.field
-	var to: int = r.aimed()
-	var hp: PackedByteArray = f.hp.duplicate()
-	var cut: PackedInt32Array = f.cut.duplicate()
-	var corn: int = r.corn
-	var since: int = r.news_count
-	var look: Vector2 = r.ahead()
-	r.ready_at = 0
-	steps(r, 1)
-	steps(r, 1, {"harvest": true})
-	var fired := count(r, "fired", since)
-	if swap != "":
-		steps(r, 1, {"tool": swap})
-	for i in 80:
-		steps(r, 1, {"look": Vector2(0.05, 0.0)})          # who looks away changes nothing any more
-	var hit := 0
-	var fell := 0
-	if to >= 0:
-		for id: int in r.footprint(to, [7, 7, 7, 7, 7, 7, 7], look):
-			if hp[id] > 0:
-				hit += 1
-				hp[id] = maxi(0, hp[id] - 100)
-				if hp[id] == 0:
-					fell += 1
-					cut[f.cluster_of[id] - 1] += 1
-	return {"to": to, "fired": fired, "hit": hit, "fell": fell, "blasts": count(r, "blast", since), "right": f.hp == hp and f.cut == cut and r.corn == corn + fell and r.flying.is_empty()}
-
-func blast() -> void:
-	for quarter in 4:
-		var r := holding("rocket")
-		var f: RefCounted = r.field
-		var id := 0
-		for k in range(0, f.hp.size(), 5):                     # a plant with whole corn on every side
-			if range(-10, 11, 2).all(func(d: int) -> bool: return f.standing(k + d) and f.standing(k + d * f.grid) and f.standing(k + d * f.grid + d) and f.standing(k + d * f.grid - d)):
-				id = k
-				break
-		var way: Vector2i = [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(1, 0)][quarter]
-		for back in range(1, 4):                                # and room for the player before it
-			for side in [-1, 0, 1]:
-				f.hp[id - way.x * back - way.y * back * f.grid + way.y * side + way.x * side * f.grid] = 0
-		var at: Vector2 = f.centre(id) - Vector2(way) * 2.0 * f.cell
-		r.pos = Vector3(at.x, 0, at.y)
-		r.yaw = PI * 0.5 * quarter
-		r.pitch = -0.1
-		var got := shoot(r)
-		ok(got["to"] == id and got["hit"] == 49 and got["fell"] == 49 and got["blasts"] == 1 and got["right"], "looking to %s: one rocket, one blast, the 49 whole plants of its square and no other" % way)
-	part("blast")
-
-func many() -> void:
-	var dice := RandomNumberGenerator.new()
-	dice.seed = 49
-	var r := holding("rocket")
-	var f: RefCounted = r.field
-	var planted: Array = []
-	for id in range(0, f.hp.size(), 3):
-		if f.hp[id] > 0:
-			planted.append(id)
-	var wrong := ""
-	var used := 0
-	var partial := 0
-	var most := 0
-	for n in 120:
-		var c: int = planted[dice.randi() % planted.size()]
-		for dz in range(-9, 10):
-			for dx in range(-9, 10):
-				var o: int = c + dz * f.grid + dx
-				if o >= 0 and o < f.hp.size() and f.hp[o] > 0:
-					if n % 3 != 0:
-						f.hp[o] = 0 if dice.randi() % 10 < 3 else [100, 60, 20, 1][dice.randi() % 4]
-					if absi(dz) <= 1 and absi(dx) <= 1:
-						f.hp[o] = 0
-		r._regrow(f.hp)                                        # the counts are those of the ground as it is now
-		r.pos = Vector3(f.centre(c).x, 0, f.centre(c).y)
-		r.yaw = dice.randf() * TAU
-		r.pitch = -0.08
-		r.held = "rocket"
-		var got := shoot(r, ["", "hand", "gun", "vacuum"][n % 4])
-		if got["to"] >= 0:
-			used += 1
-			partial += 1 if got["hit"] < 49 else 0
-			most = maxi(most, got["hit"])
-		if not got["right"] or got["blasts"] != (1 if got["to"] >= 0 else 0) or got["fired"] != got["blasts"] or got["fell"] != got["hit"]:
-			wrong = "%d: %s" % [n, got]
-	ok(wrong == "" and used > 100, "%d seeded rockets, each compared over the whole field, three of four with another tool taken in its flight %s" % [used, wrong])
-	ok(most <= 49 and most >= 45 and partial > 50, "never more than %d at once, and %d on broken ground" % [most, partial])
-	part("many")
-
-func edges() -> void:
-	var r := holding("rocket")
-	r.pitch = -0.02
-	r.pos = Vector3(9.0, 0, 0.4)
-	r.yaw = 0.0
-	ok(r.aimed() >= 0 and r.targets().size() >= 28, "from the middle of the hub it reaches the first field")
-	ok(r.here() == -1 and r.where() == "hub", "which does not make the hub a field")
-	r.yaw = PI
-	ok(r.aimed() < 0, "through the house it does not")
-	r.pos = beside(r, "machine", 2.8)
-	r.yaw = 0.0
-	ok(r.aimed() < 0, "nor through the machine")
-	r.pos = beside(r, "machine", 2.8) + Vector3(1.8, 0, 0)
-	ok(r.aimed() >= 0, "beside it, it does")
-	r.pitch = 0.6
-	var since: int = r.news_count
-	steps(r, 5, {"harvest": true})
-	ok(count(r, "fired", since) == 0 and r.flying.is_empty() and r.ready_at == 0, "aimed at the sky it stays where it is, ready")
-	r.pitch = -0.05
-	r.pos = Vector3(0.4, 0, -8.6)
-	since = r.news_count
-	var began: int = r.tick
-	var at: Array = []
-	for i in 260:
-		var seen: int = r.news_count
-		steps(r, 1, {"harvest": true})
-		if count(r, "fired", seen) == 1:
-			at.append(r.tick - began)
-	ok(at.size() == 2 and at[1] - at[0] == 120, "one every two seconds, and none when the corn is out of reach: %s" % [at])
-	r = holding("rocket")
-	r.data["rocket"]["cooldown_ticks"] = 1
-	r.pos = Vector3(9.0, 0, 0.4)
-	r.pitch = -0.02
-	since = r.news_count
-	steps(r, 12, {"harvest": true})
-	ok(count(r, "fired", since) == 1 and count(r, "blast", since) == 0, "and never two in the air, however quick the hand")
-	part("edges")
-
 ## A game put away in the middle of it goes on as if it had not been.
 func saved() -> void:
 	for tool: String in ["gun", "rocket"]:
@@ -261,9 +130,8 @@ func saved() -> void:
 	var odd: Dictionary = r.to_save()
 	odd["ammo"] = 900
 	odd["shots"] = [3, "x", [1, 2]]
-	odd["flying"] = {"to": -4, "yaw": 0}
 	r = fresh()
 	r.from_save(odd)
 	steps(r, 5)
-	ok(r.ammo == 7 and r.shots.is_empty() and r.flying.is_empty(), "nonsense in a save loads no more than seven and flies nowhere")
+	ok(r.ammo == 7 and r.shots.is_empty(), "nonsense in a save loads no more than seven and flies nowhere")
 	part("saved")

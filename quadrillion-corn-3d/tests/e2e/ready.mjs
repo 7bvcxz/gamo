@@ -1,6 +1,6 @@
 // Nothing is made ready in the middle of play: every shader program is linked while the page loads, and none when the first plant falls, the first shot is
 // fired or the first rocket bursts. On a phone one that comes late is a frame of a tenth of a second (Step 11, evidence/step11).   FIXTURE: a changed save gives the tools.
-import { open, flush, judge, KEY } from './lib.mjs';
+import { open, flush, judge, real, KEY } from './lib.mjs';
 const [folder] = process.argv.slice(2);
 const { ok, end } = judge();
 const LOG = () => {
@@ -15,7 +15,7 @@ for (const [held, at, long, did] of [['hand', [2.4, -8.6], 7000, (s, w) => s.har
   const g = await open(folder, { size: { width: 640, height: 360 }, init: `(${LOG})()` });
   await flush(g.page);
   const save = JSON.parse(await g.page.evaluate((k) => localStorage.getItem(k), KEY)); delete save.sum;
-  Object.assign(save.rules, { pos: place(...at), yaw: Math.PI, corn: 40, tools: { rake: true, vacuum: true, gun: true, rocket: true }, held });      // just north of the first field, looking south at it
+  Object.assign(save.rules, { pos: place(...at), yaw: real(Math.PI), pitch: real(held === 'rocket' ? -0.35 : 0.0), corn: 40, owned: { bag: 7 }, tools: { rake: true, vacuum: true, gun: true, rocket: true }, held });      // just north of the first field, looking south at it; the rocket is thrown into its middle (#272)
   await g.context.addInitScript(([k, t]) => { if (!sessionStorage.getItem('g')) { sessionStorage.setItem('g', '1'); localStorage.setItem(k, t); } }, [KEY, JSON.stringify(save)]);
   await g.page.reload(); await g.page.waitForTimeout(4500);
   const was = await flush(g.page), before = await g.page.evaluate(() => window.__links.length);

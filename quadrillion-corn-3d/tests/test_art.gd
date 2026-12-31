@@ -67,7 +67,7 @@ func run() -> void:
 		var s := Shapes.new()
 		Farm.board(s, r.data, t["id"], Vector3.ZERO)
 		drawn[t["id"]] = Array(s._colour).count(Color("ffd23f")) / 6
-	ok(drawn == {"rake": 9, "vacuum": 25, "gun": 0, "rocket": 49}, "the boards in the house show the cells that each tool takes: %s" % drawn)
+	ok(drawn == {"rake": 9, "vacuum": 25, "gun": 0, "rocket": 69}, "the boards in the house show the cells that each tool takes: %s" % drawn)
 	var air := FileAccess.get_file_as_string("res://src/view/air.gdshaderinc")
 	var says := func(what: String) -> Vector3:
 		var n := air.get_slice("const vec3 %s = vec3(" % what, 1).get_slice(")", 0).split_floats(",")
@@ -135,7 +135,7 @@ func run() -> void:
 	for id: int in row:
 		f.hit(id, 100)
 		r.harvested += 1
-		r._tell("harvested", {"plant": id, "first": row[0], "of": 9, "by": "rocket", "yaw": 0.0})
+		r._tell("harvested", {"plant": id, "first": row[0], "of": 9, "by": "rocket", "from": [f.centre(row[4]).x, f.centre(row[4]).y], "yaw": 0.0})
 	await ticks(2)
 	ok(v._stubble.visible_instance_count > 0 and v._stubble.visible_instance_count <= 9, "stubs stand where it was (%d)" % v._stubble.visible_instance_count)
 

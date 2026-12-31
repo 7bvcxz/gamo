@@ -179,11 +179,10 @@
     {
       "id": "range",
       "type": "godot-script",
-      "title": "Popcorn gun and rocket: seven for one corn through 15,000 ticks of anything, 120 rockets compared over the whole field, saves in mid-air (tests/test_range.gd)",
+      "title": "Popcorn gun: seven for one corn through 15,000 ticks of anything, saves in mid-air (tests/test_range.gd)",
       "requirements": [
         "REQ-SEVEN",
-        "REQ-HARMLESS",
-        "REQ-ROCKET"
+        "REQ-HARMLESS"
       ],
       "paths": [
         "src/**",
@@ -558,6 +557,28 @@
       "timeout_s": 600,
       "with": {
         "script": "res://tests/test_hurt.gd"
+      }
+    },
+    {
+      "id": "rocket",
+      "type": "godot-script",
+      "title": "The rocket that is thrown: 160 compared over the whole world, hills, bridge, water, walls and roof, locked fences, any speed, a bag nearly full, saves in the air (tests/test_rocket.gd)",
+      "requirements": [
+        "REQ-ROCKET"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_rocket.gd"
       }
     }
   ]

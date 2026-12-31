@@ -75,7 +75,7 @@ func _physics_process(_dt: float) -> bool:
 	if r != null and r.tick > 0:
 		held_down += 1 if r.holding else 0
 		full_ticks += 1 if r.room() == 0 else 0
-		if r.struck_at == r.tick and r.aimed() >= 0:
+		if r.struck_at == r.tick and (r.held == "rocket" or r.aimed() >= 0):
 			first("hit")                             # the first blow that lands on a plant
 		var keys_are := [r.points(), r.keys_made(), r.keys_spent()]
 		for i in 3:
@@ -361,7 +361,7 @@ func cut() -> void:
 		if r.pen_key() or (r.keyed() and r.keys_held() > 0 and r.next_gate() >= 0):
 			break                                    # a key: the gate first
 		var at: int = r.aimed()
-		if at < 0 or r.field.hp[at] <= 0:
+		if r.held == "rocket" or at < 0 or r.field.hp[at] <= 0:
 			var id := plant()
 			if id < 0:
 				break

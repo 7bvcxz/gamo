@@ -12,6 +12,7 @@ uniform float wind = 1.0;
 uniform int gusts = 0;              // how many blows are still felt; how each fades is the same for all plants and is worked out once (world_view.gd)
 uniform vec3 gust[4];               // a blow: x, z, one over how far it reaches
 uniform vec2 gust_to[4];            // the way it pushes now, and how hard
+uniform float gust_round[4];        // 1 for a burst: it pushes away from its middle, as hard as gust_to.x says (#272)
 uniform sampler2D aims : filter_nearest, repeat_disable;       // a texel a cell round the aimed plant: white for each plant the next blow strikes
 uniform ivec2 aims_at = ivec2(-99999);                         // the cell of its first texel
 
@@ -77,7 +78,9 @@ void vertex() {
 	vec2 push = wind * vec2(sin(now * 1.3 + root.x * 0.35 + root.z * 0.2) + 0.5 * sin(now * 2.9 + own * 6.28), 0.6 * sin(now * 1.1 + root.z * 0.4 + own * 3.0)) * 0.10;
 #ifdef NEAR
 	for (int i = 0; i < gusts; i++) {
-		push += gust_to[i] * max(0.0, 1.0 - distance(root.xz, gust[i].xy) * gust[i].z);
+		vec2 off = root.xz - gust[i].xy;
+		float far_off = length(off);
+		push += mix(gust_to[i], off / max(far_off, 0.2) * gust_to[i].x, gust_round[i]) * max(0.0, 1.0 - far_off * gust[i].z);
 	}
 #endif
 	VERTEX.xz += push * bend;

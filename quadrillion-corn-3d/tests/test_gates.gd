@@ -53,6 +53,7 @@ func forward(r: RefCounted, n: int, jump_at := -1, side := 0.0) -> void:
 func press(r: RefCounted) -> void:
 	r.step(want({"harvest": true}))
 	r.step(want({"harvest": false}))
+const Throw := preload("res://tests/throw.gd")
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -338,11 +339,18 @@ func no_harm() -> void:
 	var before: int = r.field.hp[best]
 	for i in 200:
 		r.step(want({"harvest": true}))
-	ok(r.flying.is_empty() and r.field.hp[best] == before and r.harvested == 0 and not told(r).has("fired"), "the button held for 200 ticks: no rocket flies and nothing is cut")
-	r.flying = {"to": best, "yaw": WEST, "from": [-47.0, 1.5, plant.y], "fired": r.tick, "lands": r.tick + 3}      # FIXTURE: a rocket in the air to that plant all the same
-	steps(r, 5)
-	var blast: Array = r.news.filter(func(n: Dictionary) -> bool: return n["kind"] == "blast")
-	ok(blast.size() == 1 and blast[0]["of"] == 0 and r.field.hp[best] == before and r.harvested == 0, "and a rocket that lands there all the same strikes nothing: a blast of no plants")
+	var bursts := func(by: String) -> Array: return r.news.filter(func(n: Dictionary) -> bool: return n["kind"] == "blast" and n["by"] == by)
+	var lost := func() -> int: return ["f04", "f05", "f08", "f09", "f12"].map(func(id: String) -> int: return r.field.cut[place_of(r, id)]).reduce(func(a: int, b: int) -> int: return a + b)
+	ok(bursts.call("wall").size() == 2 and lost.call() == 0, "the button held for 200 ticks: two rockets burst on the tall fence, and nothing behind it is cut")
+	var here_cut: int = r.harvested
+	r.pitch = PI * 0.5                                 # and over it: as steep as it takes to come down on that corn
+	while r.pitch > 0.8 and (not Throw.lands(r).has("at") or absf(Throw.lands(r)["at"].x - plant.x) > 1.0):
+		r.pitch -= 0.005
+	var steep: float = r.pitch
+	steps(r, 420, {"harvest": true})
+	var blast: Array = bursts.call("ground")
+	ok(blast.size() >= 2 and blast.all(func(n: Dictionary) -> bool: return n["of"] == 0 and r.plan.region_at(r.field.at(Vector2(n["at"][0], n["at"][2]))) == r.plan.place("hills")) and r.field.hp[best] == before and lost.call() == 0 and r.harvested == here_cut, "%d more thrown over it come down among the Hills' corn: bursts of no plants" % blast.size())
+	r.flying = []
 	r._blow(best, {"plant": best, "first": best, "of": 1, "by": "hand", "yaw": 0.0})
 	ok(r.field.hp[best] == before, "nor does a blow that is struck at it by whatever means")
 	var gap: float = 2.0 * int(r.plan.data["margin"]) * r.plan.cell
@@ -350,6 +358,7 @@ func no_harm() -> void:
 	# the fence itself: popcorn stops at it, and it stands
 	r.tools = {"gun": true}
 	r.held = "gun"
+	r.ready_at = 0
 	r.corn = 3
 	put(r, -45.0, 30.0, WEST)
 	var seq: int = r.news_count
@@ -370,7 +379,13 @@ func no_harm() -> void:
 	forward(r, 60)                                     # through the gate: the fence is low
 	put(r, -47.0, plant.y, WEST)
 	r.pitch = 0.12
-	ok(r.gate_state(0) == r.CROSSED and r.aimed() >= 0 and r.plan.region_at(r.aimed()) == r.plan.place("hills"), "and once the gate was passed the same look over the low fence aims at it")
+	ok(r.gate_state(0) == r.CROSSED and r.sighted(12.0) >= 0 and not r._behind(r.sighted(12.0)), "and once the gate was passed the same look over the low fence finds it")
+	r.pitch = steep
+	r.holding = false
+	r.ready_at = 0
+	steps(r, 1, {"harvest": true})
+	steps(r, 400)
+	ok(lost.call() > 10 and r.field.hp[best] == 0, "and the same throw cuts %d plants there" % lost.call())
 	# and what is locked behind them is still not: from the Hills, at the Ridge
 	var ridge_plant: int = r.field.cells_of(place_of(r, "f05"))[-1]
 	r._blow(ridge_plant, {"plant": ridge_plant, "first": ridge_plant, "of": 1, "by": "rocket", "yaw": 0.0})

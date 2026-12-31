@@ -281,14 +281,14 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 		_full = full
 		pips.queue_redraw()
 	dot.position = size * 0.5 - dot.size * 0.5
-	dot.color = Color("ffe066") if not rules.targets().is_empty() or (rules.held == "gun" and rules.ammo + rules.corn > 0) else Color(1, 1, 1, 0.75)
+	dot.color = Color("ffe066") if not rules.targets().is_empty() or (rules.held == "gun" and rules.ammo + rules.corn > 0) or (rules.held == "rocket" and rules.tick >= rules.ready_at and rules.room() > 0) else Color(1, 1, 1, 0.75)
 	_show_deal(rules)
 	_show_turn(rules, fingers)
 	bar.visible = not paused
 	bar.show_tick(rules)
 	corn_icon.modulate = Color.WHITE if _since(rules, "empty") > 20 else Color(1.0, 0.35, 0.3)      # the gun wants a corn and there is none
 	corn_icon.scale = Vector2.ONE * (1.0 + 0.35 * maxf(0.0, 1.0 - _since(rules, "harvested") / 12.0))      # a corn that came in jumps
-	hint.visible = rules.harvested == 0 and rules.struck_at < 0 and rules.tick > HINT_AFTER and not paused
+	hint.visible = rules.harvested == 0 and rules.landed_at < 0 and rules.tick > HINT_AFTER and not paused
 	hint.texture = _hand if fingers else _click
 	hint.position = size * 0.5 + Vector2(-42, 60 + 8.0 * sin(rules.tick * 0.1))
 

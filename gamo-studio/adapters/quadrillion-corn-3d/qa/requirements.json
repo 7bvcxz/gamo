@@ -180,8 +180,8 @@
   {
    "id": "REQ-ROCKET",
    "risk": "high",
-   "text": "One rocket, one blast: a hundred to each standing plant of 7 by 7 cells, never more than 49, and nothing else in the world, whatever is in the hand when it lands",
-   "source": "#241; tests/test_range.gd blast, many, edges"
+   "text": "A rocket goes where the eye looked when it left and falls as the data says, whatever is done meanwhile; it bursts once, where the ground, water or something solid stops it: a hundred to each standing plant of the round patch nine cells across about that cell, never more than 69, and nothing else in the world, no plant of a region that is locked, and none the bag has no room for",
+   "source": "#272 (before it #241); tests/test_rocket.gd"
   },
   {
    "id": "REQ-LOCAL",

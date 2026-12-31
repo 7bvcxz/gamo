@@ -77,28 +77,28 @@ func near() -> void:
 	r.tools["rocket"] = true
 	r.hold("rocket")
 	var mid := inside(r, field_of(r, 5000))
-	var all: Array = r.footprint(mid, r.data["rocket"]["rows"], Vector2(0, -1)).filter(r.strikeable)
+	var all: Array = r.patch(r.cell_of(mid), r.rows("rocket")).filter(r.strikeable)
 	r.corn = 3
 	var hp: PackedByteArray = r.field.hp.duplicate()
-	var take: Array = r.fitting(all, mid, r.value("rocket.damage"))
+	var take: Array = r.fitting(all, r.cell_of(mid), r.value("rocket.damage"))
 	var order: Array = all.duplicate()
 	var g: int = r.field.grid
 	var far := func(id: int) -> int: return (id % g - mid % g) * (id % g - mid % g) + (id / g - mid / g) * (id / g - mid / g)
 	order.sort_custom(func(a: int, b: int) -> bool: return far.call(a) < far.call(b) or (far.call(a) == far.call(b) and a < b))
 	ok(all.size() > 40 and take == order.slice(0, 7) and take[0] == mid, "of %d plants under a rocket the seven nearest to where it lands are taken with seven places left: of two as near the smaller number" % all.size())
 	all.reverse()
-	ok(r.fitting(all, mid, r.value("rocket.damage")) == take, "whatever the order in which they were found")
+	ok(r.fitting(all, r.cell_of(mid), r.value("rocket.damage")) == take, "whatever the order in which they were found")
 	r.pos = Vector3(r.field.centre(mid).x, 0.0, r.field.centre(mid).y + 6.0)
-	r.flying = {"to": mid, "yaw": 0.0, "from": [0.0, 1.0, 0.0], "fired": r.tick, "lands": r.tick + 1}
+	r.flying = [{"from": [r.field.centre(mid).x, 9.0, r.field.centre(mid).y], "way": [0.0, 0.0, 0.0], "drop": 14.0, "fired": r.tick}]      # FIXTURE: one that comes down on it
 	var since: int = r.news_count
-	steps(r, 3)
+	steps(r, 90)
 	var gone: Array = range(hp.size()).filter(func(id: int) -> bool: return hp[id] > 0 and r.field.hp[id] == 0)
 	take.sort()
 	ok(gone == take and r.corn == 10 and r.harvested == 7, "a rocket that lands so takes exactly those, and the bag holds ten")
 	ok(range(hp.size()).all(func(id: int) -> bool: return r.field.hp[id] == hp[id] or r.field.hp[id] == 0), "and no other plant has lost anything")
 	var blast: Array = r.news.filter(func(n: Dictionary) -> bool: return n["kind"] == "blast")
 	ok(blast.size() == 1 and int(blast[0]["of"]) == 7 and told(r, since).count("harvested") == 7 and told(r, since).count("full") == 1, "what is told of it is what happened: seven")
-	r.flying = {}
+	r.flying = []
 	stand_before(r, mid + 6 * g)
 	r.ready_at = 0
 	since = r.news_count
@@ -167,6 +167,7 @@ func books() -> void:
 					next += 1
 				if i % 40 == 0:
 					stand_before(r, ids[next])
+					r.pitch = -0.9 if tool == "rocket" else 0.0
 				r.step(want({"harvest": i % 90 != 0}))
 				if r.corn > r.carry() or all_corn(r) != r.harvested:
 					bad = "%d in a bag for %d, %d of %d cut" % [r.corn, r.carry(), all_corn(r), r.harvested]

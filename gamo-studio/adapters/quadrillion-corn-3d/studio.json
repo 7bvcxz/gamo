@@ -577,6 +577,12 @@
       "query": true
     },
     {
+      "file": "src/rules.gd",
+      "symbol": "rocket_at",
+      "purpose": "where a rocket in the air is (#272)",
+      "query": true
+    },
+    {
       "file": "src/view/corn_view.gd",
       "symbol": "says",
       "purpose": "how hurt a plant is shown (#271)",
@@ -1170,6 +1176,11 @@
       "note": "The rows of cells a tool strikes, as they are for this player"
     },
     {
+      "where": "src/rules.gd:disc",
+      "class": "rule",
+      "note": "A round patch so many cells across, row by row"
+    },
+    {
       "where": "src/rules.gd:rows_of",
       "class": "rule",
       "note": "rows of"
@@ -1370,6 +1381,11 @@
       "note": "The first solid thing on the way from one point to another"
     },
     {
+      "where": "src/rules.gd:_roof_met",
+      "class": "rule",
+      "note": "Where a way goes through the house's roof or the boards under its two ends, from without or from within; INF where it does not"
+    },
+    {
       "where": "src/rules.gd:_in_the_way",
       "class": "rule",
       "note": "The standing plant that touches the body, or nearly, in front of it; the nearest one"
@@ -1413,6 +1429,11 @@
       "where": "src/rules.gd:_no_room",
       "class": "rule",
       "note": "With a full bag no tool strikes"
+    },
+    {
+      "where": "src/rules.gd:cell_of",
+      "class": "rule",
+      "note": "A plant's cell"
     },
     {
       "where": "src/rules.gd:fitting",
@@ -1602,7 +1623,37 @@
     {
       "where": "src/rules.gd:_launch",
       "class": "rule",
-      "note": "The rocket"
+      "note": "A rocket leaves"
+    },
+    {
+      "where": "src/rules.gd:rocket_at",
+      "class": "rule",
+      "note": "Where a rocket is so many ticks after it was fired"
+    },
+    {
+      "where": "src/rules.gd:_stopped",
+      "class": "rule",
+      "note": "Whether what flies from one point to the next comes to the ground, to water or to something solid on the way, and where"
+    },
+    {
+      "where": "src/rules.gd:_surface",
+      "class": "rule",
+      "note": "What lies under a point"
+    },
+    {
+      "where": "src/rules.gd:_dummy_met",
+      "class": "rule",
+      "note": "Which of the dummies was met (_meets), or -1"
+    },
+    {
+      "where": "src/rules.gd:_burst",
+      "class": "rule",
+      "note": "It bursts where it was stopped, once"
+    },
+    {
+      "where": "src/rules.gd:patch",
+      "class": "rule",
+      "note": "The cells of a patch with its middle on one cell"
     },
     {
       "where": "src/rules.gd:_fly",
@@ -1688,6 +1739,16 @@
       "where": "src/rules.gd:_regrow",
       "class": "rule",
       "note": "regrow"
+    },
+    {
+      "where": "src/rules.gd:_flies",
+      "class": "rule",
+      "note": "Whether something that a save says is in the air can be"
+    },
+    {
+      "where": "src/rules.gd:_is_number",
+      "class": "rule",
+      "note": "is number"
     },
     {
       "where": "src/rules.gd:_like",
@@ -2075,6 +2136,11 @@
       "note": "What a tool takes with one blow, as cells of a field on a board behind its stand, the player at the lower edge"
     },
     {
+      "where": "src/view/farm.gd:_board_thrown",
+      "class": "presentation",
+      "note": "And for what is thrown (#272)"
+    },
+    {
       "where": "src/view/farm.gd:_windows",
       "class": "presentation",
       "note": "windows"
@@ -2215,29 +2281,29 @@
       "note": "show shots"
     },
     {
-      "where": "src/view/flights.gd:_on_the_way",
+      "where": "src/view/flights.gd:_show_rockets",
       "class": "presentation",
-      "note": "Where the rocket is at a part of its way"
+      "note": "show rockets"
     },
     {
-      "where": "src/view/flights.gd:_middle",
+      "where": "src/view/flights.gd:_show_trail",
       "class": "presentation",
-      "note": "middle"
+      "note": "The puffs a rocket left on the last ticks of its way"
     },
     {
-      "where": "src/view/flights.gd:_show_rocket",
+      "where": "src/view/flights.gd:_nose_to",
       "class": "presentation",
-      "note": "show rocket"
+      "note": "A frame whose nose (-z) points along a way, straight up and straight down too"
+    },
+    {
+      "where": "src/view/flights.gd:_show_burst",
+      "class": "presentation",
+      "note": "One burst, where the rocket was stopped"
     },
     {
       "where": "src/view/flights.gd:near",
       "class": "presentation",
       "note": "How much of its size a piece of the burst keeps so far from the eye"
-    },
-    {
-      "where": "src/view/flights.gd:_show_frame",
-      "class": "presentation",
-      "note": "The corners of the piece of field that the rocket would strike now, over the tops of the corn"
     },
     {
       "where": "src/view/gear.gd:mesh",
@@ -2935,6 +3001,11 @@
       "note": "Whether corn stands within an arm of the player"
     },
     {
+      "where": "src/view/sound.gd:_from_afar",
+      "class": "presentation",
+      "note": "How much is left of a burst so far away (#272"
+    },
+    {
       "where": "src/view/sound.gd:_near",
       "class": "presentation",
       "note": "near"
@@ -3623,6 +3694,26 @@
       "where": "src/view/world_view.gd:_show_falling",
       "class": "presentation",
       "note": "show falling"
+    },
+    {
+      "where": "src/view/world_view.gd:stem_at",
+      "class": "presentation",
+      "note": "A plant that was cut, at a part of its fall"
+    },
+    {
+      "where": "src/view/world_view.gd:_hard",
+      "class": "presentation",
+      "note": "How near a burst was to the plant it struck, 0 at its edge to 1 under it; 0 for every other tool"
+    },
+    {
+      "where": "src/view/world_view.gd:push_of",
+      "class": "presentation",
+      "note": "The way a blow pushes the plant it struck, by what struck it (the owner, 2026-12-31"
+    },
+    {
+      "where": "src/view/world_view.gd:late",
+      "class": "presentation",
+      "note": "And how many ticks after the blow that reaches it"
     },
     {
       "where": "src/view/world_view.gd:_way_of",
