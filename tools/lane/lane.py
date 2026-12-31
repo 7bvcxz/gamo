@@ -98,13 +98,18 @@ def names_in(f, diff):
     return out, around - out
 
 
+def needs(m, ids, seconds, jobs):
+    """About how long these checks take side by side: by all of them, by those that draw, by the slowest."""
+    entry = lambda i: m["checks"].get(i) or m["checks"].get(i.split(":")[0] + ":*") or {}
+    cost = lambda i: seconds.get(i, entry(i).get("s", 20))
+    return max(sum(map(cost, ids)) / jobs, sum(cost(i) for i in ids if entry(i).get("screen")) / m.get("screens", 2), max(map(cost, ids), default=0))
+
+
 def select(m, changed, tests, seconds, own, also=(), budget=BUDGET, jobs=6):
     """Which checks run, why, which are put off, which are unknown, and what of the change nothing that runs looks at. `tests`: {id: its text}; `seconds`: how long each took the last time; `own`: the names the game has given. Must-run checks are never dropped for time."""
     pick, why, later, near = [], {}, {}, 0
     entry = lambda i: m["checks"].get(i) or m["checks"].get(i.split(":")[0] + ":*") or {}
-    cost = lambda i: seconds.get(i, entry(i).get("s", 20))
-    drawn = lambda i: bool(entry(i).get("screen"))
-    room = lambda ids: max(sum(map(cost, ids)) / jobs, sum(cost(i) for i in ids if drawn(i)) / m.get("screens", 2), max(map(cost, ids), default=0))
+    room = lambda ids: needs(m, ids, seconds, jobs)
     group = {p["id"]: set(p["each"]) for p in m.get("batch", {}).get("runs", []) if p.get("each")}
 
     def take(i, reason, share=None):
@@ -496,6 +501,8 @@ def cmd_check(a, repo, root=HERE):
         print("  near to the change, and no time for them: " + ", ".join(late))
     if unseen:
         print("  NOTHING THAT RUNS HERE LOOKS AT: " + ", ".join(unseen))
+    if (long := needs(m, pick, times, jobs)) > budget - RESERVE:
+        print("  WHAT MUST RUN NEEDS ABOUT %d s, and there are %d: a step that touches this much says --budget, and its report says why" % (long, budget - RESERVE))
     if a.dry:
         return 0
     results = {i: ["blocked", 0, None, "no such check"] for i in unknown if i not in lost}      # what would not say anything is not begun
@@ -825,6 +832,8 @@ def own_test_in(t):
     st = standing([r(3, "qa", "T1", "a"), r(3, "developer", "T2", "b"), r(4, "developer", "T1", "a"), r(4, "qa", "T2", "a")])
     fine("a review of an earlier build is told apart from one of the last", st["reviewed_before"] == [3])
     fine("a slow check that must run does not push out what is near to the change", beside_a_slow_one())
+    toy_m = {"checks": {"web:*": {"screen": True, "s": 40}, "a": {"s": 10}}, "screens": 2}
+    fine("how long a step's checks need is known beforehand: by all, by those that draw, by the slowest", [needs(toy_m, i, t, 4) for i, t in ((["a"] * 8, {}), (["web:x", "web:y", "web:z", "a"], {}), (["a", "web:x"], {"a": 90}))] == [20, 60, 90])
     fine("a check that began late and was cut off is not taken for a slow one", took_now({"a": ["passed", 3.0], "b": ["timeout", 2.0], "c": ["timeout", 40.0], "d": ["failed", 9.0]}, {"b": 14.0, "c": 30.0}) == {"a": 3.0, "c": 65.0})
     fine("one that is stopped takes with it what it began", stopped(repo, root, t, g, put))
     counted = [{"kind": "step", "role": "developer", "checks": {}, "step": n, "result": "passed", "ended": f"2026-01-01T00:{n:02d}:00Z", "deferred": {}} for n in range(1, 21)]
