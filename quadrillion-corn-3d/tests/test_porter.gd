@@ -1,6 +1,6 @@
 extends "res://tests/kit.gd"
 ## Step 51 (#284): the delivery robot. FIXTURES: a farm whose enclosure was opened long ago, money, popcorn in the tray and corn that is cut are given here.
-## A farm that comes to it from nothing is tests/play/robot_session.gd.
+## A farm that comes to it from nothing: PORTER=1 tests/play.sh session.
 const PARTS := ["it_comes", "a_round", "accounts", "who_is_first", "in_its_way", "corn_in_its_way", "nothing_to_do", "told_to_rest", "the_pipe", "upgrades", "kept", "broken_saves"]
 
 func _initialize() -> void:

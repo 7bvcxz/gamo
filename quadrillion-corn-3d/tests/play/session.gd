@@ -19,9 +19,12 @@ extends SceneTree
 ## opened it). When each point, key and gate came is written down (`keys`), and how many there were at each mark.
 ## Step 42: ROBOT=1 also saves for the harvest robot (#275) and its steps, and cuts on beside it; ROBOT=alone cuts no more once it has it and only waits at
 ## the machine and sells: what the robot does by itself. Without ROBOT it is not bought. The robot costs its price in the demo too.
+## Step 51: PORTER=1 also saves for the one that brings the popcorn to the stall (#284) and its steps. Once it has it the hands bring corn to the machine and
+## go back to the field: they never go to the stall again but for what they hold already.
 const Hands := preload("res://tests/play/hands.gd")
 var ROBOT: String = OS.get_environment("ROBOT")
 var robot_since := {}                  # how things stood when it was bought
+var porter_since := {}                 # and the other one
 var TAKES: String = OS.get_environment("TAKES") if OS.get_environment("TAKES") != "" else "best"      # under the demo's rule: "best" takes the dearest tool first, "order" the cheapest first, "never" none
 const BEST: Array[String] = ["rocket", "vacuum", "rake", "hand"]       # what it cuts with, of what it has
 var main: Node = null
@@ -118,6 +121,8 @@ func earned() -> int:
 			all += int(r.upgrade(id)["cents"][i])
 	if r.robot:
 		all += int(r.data["robot"]["cents"])
+	if r.porter:
+		all += int(r.data["porter"]["cents"])
 	for id: String in r.tools:
 		all += 0 if r.gifts.has(id) else int(r.tool(id)["cents"])      # what the demo gave was not earned
 	return all
@@ -128,6 +133,8 @@ func wanted() -> Dictionary:
 	var saving: bool = FIRST == "tools" and r.level("hand") >= 1 and ["rake", "vacuum", "rocket"].any(func(id: String) -> bool: return not r.owns(id))
 	if buys in ["all", "upgrades"] and not saving:
 		for u in r.data["upgrades"]:
+			if u.get("when", "") == "porter" and OS.get_environment("PORTER") == "":
+				continue
 			if not String(u["tab"]) in ["common", best()] and not (r.robot and u["tab"] == "robot"):
 				continue                              # a tool's own steps are bought for the tool that is in the hand (#268)
 			if not u["id"] in OS.get_environment("SKIP").split(",") and r.shown(u["id"]) and r.price(u["id"]) >= 0 and (FIRST != "tools" or r.level("hand") >= 1 or u["id"] == "hand"):
@@ -144,6 +151,8 @@ func wanted() -> Dictionary:
 					all.append({"kind": "tool", "id": t["id"], "cents": int(t["cents"])})
 	if ROBOT != "" and buys in ["all", "tools"] and not r.robot and not r.shut_in() and r.plan != null:
 		all.append({"kind": "robot", "id": "robot", "cents": int(r.data["robot"]["cents"])})
+	if OS.get_environment("PORTER") != "" and buys in ["all", "tools"] and r.robot and not r.porter:
+		all.append({"kind": "porter", "id": "porter", "cents": int(r.data["porter"]["cents"])})
 	for i in all.size():
 		all[i]["nth"] = i
 	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["cents"] < b["cents"] or (a["cents"] == b["cents"] and a["nth"] < b["nth"]))      # of two at one price the one the data has first: the hand, then the bag
@@ -171,9 +180,9 @@ func shop(id: String) -> bool:
 	await h.ticks(20)
 	return r.owns(id)
 
-## To the robot's shed, a look at it, and a press.
-func shed() -> bool:
-	var s: Vector2 = r.shed_at()
+## To where a robot sleeps, a look at it, and a press.
+func shed(of := "robot") -> bool:
+	var s: Vector2 = r.shed_at() if of == "robot" else r.porter_at()
 	if not await h.go(s + Vector2(0, -2.0), 0.5, 2400, true):
 		return false
 	for i in 90:
@@ -186,7 +195,11 @@ func shed() -> bool:
 	await h.ticks(3)
 	h.button(false)
 	await h.ticks(20)
-	robot_since = {"at_s": r.tick / 60, "corn": r.harvested, "earned": earned(), "presses": pressed, "held_down": held_down, "trips": trips}
+	var now := {"at_s": r.tick / 60, "corn": r.harvested, "earned": earned(), "presses": pressed, "held_down": held_down, "trips": trips, "visits": visits, "hauls": hauls, "walked": r.walked}
+	if of == "porter":
+		porter_since = now
+		return r.porter
+	robot_since = now
 	return r.robot
 
 func take(id: String) -> void:
@@ -445,6 +458,38 @@ func walk(at: Vector2, near: float) -> bool:
 		failures += 1
 	return there
 
+## All that the money is there for, one after the other.
+func buy_all() -> void:
+	while not over():
+		var w := wanted()
+		if w.is_empty() or w["cents"] > r.cents:
+			break
+		var from: int = r.tick
+		await think()
+		if w["kind"] == "upgrade":
+			if not await h.buy(w["id"]):
+				failures += 1
+				print("FAIL %s was not bought" % w["id"])
+				break
+			pressed += 1
+			account("page", from)
+		else:
+			if main.page != "":
+				await h.close_page()
+			var has: bool = false
+			if w["kind"] in ["robot", "porter"]:
+				has = await shed(w["kind"])
+			else:
+				has = await shop(w["id"])
+			if not has:
+				failures += 1
+				print("FAIL %s was not bought in the house" % w["id"])
+				break
+			account("shop", from)
+		got(w)
+	if main.page != "":
+		await h.close_page()
+
 func run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	if OS.get_environment("WORLD") == "rings":
@@ -490,6 +535,9 @@ func run() -> void:
 			await physics_frame
 		account("wait", from)
 		longest_wait = maxi(longest_wait, r.tick - from)
+		if r.porter and r.popcorn == 0 or r.porter and r.tray == 0:      # the other one goes to the stall
+			await buy_all()
+			continue
 		var want := wanted()
 		if r.popcorn == 0 or (r.sold > 0 and r.popcorn < 25 and r.popcorn_room() > 0 and (want.is_empty() or r.cents + r.popcorn * r.value("stall.cents") < want["cents"])):
 			continue                                     # not worth the way to the stall yet
@@ -499,37 +547,9 @@ func run() -> void:
 		await h.ticks(3)
 		first("sale")
 		visits += 1
-		while not over():
-			var w := wanted()
-			if w.is_empty() or w["cents"] > r.cents:
-				break
-			from = r.tick
-			await think()
-			if w["kind"] == "upgrade":
-				if not await h.buy(w["id"]):
-					failures += 1
-					print("FAIL %s was not bought" % w["id"])
-					break
-				pressed += 1
-				account("page", from)
-			else:
-				if main.page != "":
-					await h.close_page()
-				var has: bool = false
-				if w["kind"] == "robot":
-					has = await shed()
-				else:
-					has = await shop(w["id"])
-				if not has:
-					failures += 1
-					print("FAIL %s was not bought in the house" % w["id"])
-					break
-				account("shop", from)
-			got(w)
-		if main.page != "":
-			await h.close_page()
+		await buy_all()
 		# more waits in the machine than the hands could take: back and forth, until less than a handful is left
-		while r.tray >= r.popcorn_carry() and not over() and failures == 0:
+		while r.tray >= r.popcorn_carry() and not r.porter and not over() and failures == 0:
 			var walked: int = spent["walk"]
 			if not await walk(m, 2.3):
 				break
@@ -576,6 +596,13 @@ func run() -> void:
 			"presses_a_minute": [snappedf(robot_since["presses"] / before, 0.1), snappedf((pressed - robot_since["presses"]) / after, 0.1)],
 			"button_down_share": [snappedf(robot_since["held_down"] / (robot_since["at_s"] * 60.0), 0.01), snappedf((held_down - robot_since["held_down"]) / maxf(1.0, r.tick - robot_since["at_s"] * 60.0), 0.01)],
 			"walks_to_the_machine_a_minute": [snappedf(robot_since["trips"] / before, 0.1), snappedf((trips - robot_since["trips"]) / after, 0.1)]}
+	if r.porter:
+		var before: float = porter_since["at_s"] / 60.0 - (robot_since["at_s"] / 60.0)      # from the first robot to the second, and from the second on
+		var after: float = maxf(0.01, r.tick / 3600.0 - porter_since["at_s"] / 60.0)
+		var two := func(k: String, now: float, unit := 1.0) -> Array: return [snappedf((porter_since[k] - robot_since[k]) / unit / maxf(0.01, before), 0.1), snappedf((now - porter_since[k]) / unit / after, 0.1)]
+		all["porter"] = {"bought_at_s": porter_since["at_s"], "did": {"sold": r.porter_bot.carried, "dollars": r.porter_bot.earned / 100, "trips": r.porter_bot.trips, "driven_m": snappedf(r.porter_bot.driven, 1.0)},
+			"a_minute_from_the_first_robot_to_it_and_after": {"dollars": two.call("earned", earned(), 100.0), "corn": two.call("corn", r.harvested), "walks_to_the_stall": two.call("visits", visits), "of_these_only_for_popcorn": two.call("hauls", hauls),
+				"walks_to_the_machine": two.call("trips", trips), "presses": two.call("presses", pressed), "walked_m": two.call("walked", r.walked)}}
 	for k: String in spent:
 		spent[k] = snappedf(float(spent[k]) / r.tick, 0.01)
 	var tag: String = OS.get_environment("TAG")

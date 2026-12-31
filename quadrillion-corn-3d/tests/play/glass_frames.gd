@@ -113,7 +113,12 @@ func run() -> void:
 	main.show_now()
 	await h.ticks(30)
 	await h.shot("08_in_the_yard_again")
-	ok(r.lasting.size() == 3 and await clear_at_the_top(), "three sums are given for good, and nothing at all is drawn at the top in the middle")
+	var whole: Array = range(r.field.clusters.size()).filter(func(k: int) -> bool: return r.field.cut[k] >= r.field.cells_of(k).size())      # what a field gives is another in each farm: how much is known, and not of how many kinds
+	var given := 0
+	for bp: int in r.lasting.values():
+		given += bp
+	ok(whole.size() >= 5 and given == whole.reduce(func(sum: int, k: int) -> int: return sum + int(r.buff(k)["bp"]), 0), "%d whole fields gave %s for good" % [whole.size(), r.lasting])
+	ok(await clear_at_the_top(), "and nothing at all is drawn at the top in the middle")
 	await tap(KEY_TAB)
 	await h.ticks(60)
 	await h.shot("09_the_upgrades")
