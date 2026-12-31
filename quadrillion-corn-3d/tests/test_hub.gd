@@ -5,13 +5,75 @@ func run() -> void:
 	main.title_first = false                    # FIXTURE: straight into the game. The title has tests/test_title.gd, and first_sale and session press Play
 	root.add_child(main)
 	await ticks(3)
+	await carried()
 	await standing()
 	await button()
 	await sounds()
 	main.queue_free()
 	await create_timer(0.4).timeout               # the audio thread lets go of what it played in its next mix
-	print("%s hub (%d checks)" % ["PASS" if failures == 0 and checks >= 17 else "FAILED", checks])
-	quit(mini(failures, 100) if checks >= 17 else 99)
+	print("%s hub (%d checks)" % ["PASS" if failures == 0 and checks >= 23 else "FAILED", checks])
+	quit(mini(failures, 100) if checks >= 23 else 99)
+
+## All that is written and drawn in the lower-left row: the texts of its numbers, or what is wrong with it.
+func two() -> Array:
+	var texts: Array = []
+	var pictures := 0
+	var rest: Array = main.hud.bags.get_children()
+	while not rest.is_empty():
+		var c: Control = rest.pop_front()
+		if not c.is_visible_in_tree():
+			return ["%s is there and not seen" % c]
+		if c is Label:
+			texts.append((c as Label).text)
+		elif c is TextureRect:
+			pictures += 1
+		elif not c is BoxContainer or c.get_child_count() == 0:
+			return ["%s is a third thing" % c]
+		rest.append_array(c.get_children())
+	return texts if pictures == 2 else ["%d pictures" % pictures]
+
+## The lower-left has two numbers, the corn and the popcorn that are carried, whatever the bag, the hands and the machine are at (the owner, 2026-12-31).
+func carried() -> void:
+	var r: RefCounted = main.rules
+	ok(two() == ["0", "0"], "a new game: two pictures and two numbers, 0 and 0: %s" % [two()])
+	var plate: float = main.hud.bags.size.x
+	r.corn = r.carry()
+	await ticks(2)
+	ok(two() == ["10", "0"] and main.hud.corn_text.modulate != Color.WHITE and main.hud.popcorn_text.modulate == Color.WHITE, "a full bag is ten and orange, without how many it holds: %s" % [two()])
+	r.corn = 937
+	r.popcorn = 57
+	await ticks(2)
+	ok(two() == ["937", "57"] and main.hud.popcorn_text.modulate != Color.WHITE, "more than they are for, from an older farm: %s" % [two()])
+	r.corn = 7
+	r.popcorn = 0
+	r.hopper = 4000
+	r.tray = 1234
+	await ticks(30)
+	ok(r.popping_until != 0 and two() == ["7", "0"], "thousands in the machine, and it pops: still what is carried and no more: %s" % [two()])
+	ok(main.hud.bags.size.x < plate + 60.0, "and the row is no wider than its two numbers")
+	r.corn = 0
+	r.hopper = 0
+	r.tray = 0
+	r.popping = 0
+	r.popping_until = 0
+	await ticks(2)
+	# a corn for which there is no place shakes the row, and not at every corn
+	r.corn = r.carry()
+	to_corn()
+	await ticks(2)
+	var shook := 0
+	var had: int = r.harvested
+	var last := -1
+	for id: int in r.field.cells_of(r.pen_field()).slice(0, 90):      # FIXTURE: the first field's plants, one after another as fast as a vacuum has them
+		r.field.hp[id] = 1
+		r._blow(id, {"plant": id, "first": id, "of": 1, "by": "hand", "yaw": 0.0})
+		await ticks(2)
+		if main.hud._spilt_at != last:
+			last = main.hud._spilt_at
+			shook += 1
+	ok(r.harvested == had + 90 and r.corn == r.carry() and shook >= 2 and shook <= 5, "ninety corn in three seconds that find no place shake it %d times" % shook)
+	r.corn = 0
+	await ticks(60)
 
 func at(id: String) -> void:
 	var r: RefCounted = main.rules
@@ -31,7 +93,8 @@ func standing() -> void:
 	while r.popcorn == 0 and r.tick < 2000:
 		await physics_frame
 	ok(r.popping_until - r.tick == 180 and r.popcorn == 1, "then the batch ends and the next begins")
-	ok(main.hud.machine_box.visible and main.hud.popcorn_box.visible, "the machine and the popcorn are shown")
+	await ticks(50)                                # (it is seen to come down and into the hand: #281)
+	ok(r.popping_until != 0 and two() == ["%d" % r.corn, "1"], "while it pops, the lower-left says what is carried and nothing of the machine: %s" % [two()])
 	at("stall")
 	await ticks(2)
 	ok(r.cents == 1000 and main.hud.gain.visible and main.hud.gain.text == "+$10", "a sale is shown beside the money: %s" % main.hud.gain.text)

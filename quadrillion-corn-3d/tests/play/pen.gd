@@ -74,7 +74,7 @@ func run() -> void:
 	var shown := false
 	var trips := 0
 	while not r.cleared(k) and r.tick < 20 * 3600:      # the rest of the field, with the button held, as anybody would
-		if r.room() == 0:                                     # full: to the machine and back. Nobody has to wait there, or sell
+		if r.room() == 0 and OS.get_environment("OVER") != "1":      # full: to the machine and back. Nobody has to wait there, or sell. OVER=1: who cuts on, and leaves the rest where it falls (#279)
 			if trips == 0:
 				await h.ticks(20)
 				await shot("02b_the_bag_is_full")

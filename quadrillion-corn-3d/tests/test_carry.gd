@@ -1,15 +1,16 @@
 extends "res://tests/kit.gd"
-## Step 33 (#266): what the bag holds. (Since #279 it binds the hand and the vacuum only: a rake and a rocket let the corn fall, tests/test_drops.gd.)
-## That no more goes in than it holds, whatever strikes and however many at once; which plants of a wide strike
-## are taken when not all fit; that those that are not taken lose nothing; that a full bag says so once and wastes nothing; that every corn that was
+## Step 33 (#266), and as the owner put it on 2026-12-31 (#279): the bag says how much is carried, and never what may be cut.
+## That no more goes in than it holds, whatever strikes and however many at once; that with a full bag every tool strikes, wears down and cuts as with an
+## empty one, blow for blow; which corn of a wide strike goes into it when not all fits, and that the rest lies where it was cut; that every corn that was
 ## cut is somewhere; what the upgrades make of it; and that a farm from before there was a limit loses nothing.
 
-const PARTS := ["one", "near", "wounded", "last", "books", "over", "ladder", "machine"]
+const PARTS := ["one", "near", "wounded", "alike", "last", "books", "over", "ladder", "machine"]
 
 func _init() -> void:
 	one()
 	near()
 	wounded()
+	alike()
 	last()
 	books()
 	over()
@@ -54,17 +55,18 @@ func one() -> void:
 	stand_before(r, next)
 	r.step(want())
 	var since: int = r.news_count
-	var ready: int = r.ready_at
-	steps(r, 300, {"harvest": true})
-	ok(r.aimed() == next and r.field.hp[next] == 100 and r.corn == 10 and r.harvested == 10, "with a full bag a plant that is struck for five seconds loses nothing, and nothing is counted")
-	ok(told(r, since).count("no_room") == 1 and told(r, since).count("hit") == 0 and r.ready_at == ready, "it says so once while the button is held, no blow is told, and the hand stays ready")
-	steps(r, 5)
-	steps(r, 60, {"harvest": true})
-	ok(told(r, since).count("no_room") == 2, "and once more for a new press")
+	for i in 400:
+		if not r.field.standing(next):
+			break
+		r.step(want({"harvest": true}))
+	ok(r.field.hp[next] == 0 and r.harvested == 11 and r.corn == 10 and r.falling.size() == 1 and int(r.falling[0][0]) == next, "with a full bag the eleventh is cut like any other, and its corn falls where it stood")
+	var last_cut: Dictionary = r.news.filter(func(n: Dictionary) -> bool: return n["kind"] == "harvested")[-1]
+	ok(last_cut.has("falls") and last_cut.has("spills") and told(r, since).count("full") == 0 and not told(r, since).has("no_room") and not told(r, since).has("refused"), "it is told that it fell because there was no place, and nothing is refused")
+	steps(r, 600)
+	ok(r.field.lying == 1 and r.field.lies[next] == 1 and r.corn == 10 and r.place().distance_to(r.field.centre(next)) < r.pickup(), "it lies there for ten seconds, in reach of who has no place for it")
 	r.corn = 9
-	steps(r, 200, {"harvest": true})
-	ok(r.field.hp[next] == 0 and r.corn == 10, "with room for one the same held button takes one")
-	ok(told(r, since).count("full") == 1, "and says again that it is full, once")
+	r.step(want())
+	ok(r.field.lying == 0 and r.corn == 10 and told(r, since).count("picked") == 1 and told(r, since).count("full") == 1, "with a place for one it is picked up without a press, and the bag says again that it is full, once")
 	part("one")
 
 func _cut(r: RefCounted, id: int) -> void:
@@ -87,23 +89,25 @@ func near() -> void:
 	var all: Array = r.targets()
 	r.corn = 3
 	var hp: PackedByteArray = r.field.hp.duplicate()
-	var take: Array = r.fitting(all, r.cell_of(mid), r.value("vacuum.damage"))
+	var take: Array = r.in_order(all, r.cell_of(mid)).slice(0, 7)
 	var order: Array = all.duplicate()
 	var g: int = r.field.grid
 	var far := func(id: int) -> int: return (id % g - mid % g) * (id % g - mid % g) + (id / g - mid / g) * (id / g - mid / g)
 	order.sort_custom(func(a: int, b: int) -> bool: return far.call(a) < far.call(b) or (far.call(a) == far.call(b) and a < b))
-	ok(all.size() > 14 and take == order.slice(0, 7) and take[0] == mid, "of %d plants before a vacuum the seven nearest to the one it is held at are taken with seven places left: of two as near the smaller number" % all.size())
+	ok(all.size() > 14 and take == order.slice(0, 7) and take[0] == mid, "of %d plants before a vacuum the seven nearest to the one it is held at come first: of two as near the smaller number" % all.size())
 	all.reverse()
-	ok(r.fitting(all, r.cell_of(mid), r.value("vacuum.damage")) == take, "whatever the order in which they were found")
+	ok(r.in_order(all, r.cell_of(mid)).slice(0, 7) == take, "whatever the order in which they were found")
 	r.ready_at = 0
 	var since: int = r.news_count
-	steps(r, 90, {"harvest": true})
+	r.step(want({"harvest": true}))
 	var gone: Array = range(hp.size()).filter(func(id: int) -> bool: return hp[id] > 0 and r.field.hp[id] == 0)
-	take.sort()
-	ok(gone == take and r.corn == 10 and r.harvested == 7, "held there for a second and a half it takes exactly those, and the bag holds ten")
-	ok(range(hp.size()).all(func(id: int) -> bool: return r.field.hp[id] == hp[id] or r.field.hp[id] == 0), "and no other plant has lost anything")
 	var cut: Array = r.news.filter(func(n: Dictionary) -> bool: return int(n["seq"]) > since and n["kind"] == "harvested")
-	ok(cut.size() == 7 and cut.all(func(n: Dictionary) -> bool: return int(n["of"]) == 7) and told(r, since).count("full") == 1, "what is told of it is what happened: seven, and that it is full, once")
+	all.sort()
+	ok(gone == all and r.harvested == all.size(), "one gulp with seven places left cuts all %d of them" % all.size())
+	ok(r.corn == 10 and cut.filter(func(n: Dictionary) -> bool: return not n.has("falls")).map(func(n: Dictionary) -> int: return n["plant"]) == take, "the seven nearest are in the bag, in that order")
+	ok(cut.filter(func(n: Dictionary) -> bool: return n.has("spills")).map(func(n: Dictionary) -> int: return n["plant"]) == r.falling.map(func(f: Array) -> int: return f[0]) and r.falling.size() == all.size() - 7 and told(r, since).count("full") == 1, "the other %d fall, and that it is full is said once" % r.falling.size())
+	steps(r, 120)
+	ok(r.field.lying == all.size() - 7 and all.all(func(id: int) -> bool: return (r.field.lies[id] == 1) == not take.has(id)) and r.corn == 10, "and lie each in its own cell")
 	part("near")
 
 func wounded() -> void:
@@ -124,14 +128,47 @@ func wounded() -> void:
 	r.ready_at = 0
 	r.step(want({"harvest": true}))
 	var fell: int = all.filter(func(id: int) -> bool: return r.field.hp[id] == 0).size()
-	var kept: int = all.filter(func(id: int) -> bool: return r.field.hp[id] == hp[id] and hp[id] == dmg).size()
 	var less: int = all.filter(func(id: int) -> bool: return hp[id] == 100 and r.field.hp[id] == 100 - dmg).size()
-	ok(all.size() >= 6 and fell == 2 and r.corn == 10, "two places left: two of those that would fall do")
-	ok(kept == (all.size() + 1) / 2 - 2, "the others of them stand with the health they had (%d)" % kept)
+	ok(all.size() >= 6 and fell == (all.size() + 1) / 2 and r.corn == 10 and r.falling.size() == fell - 2, "two places left: all %d that would fall do, two of them into the bag" % fell)
 	ok(less == all.size() / 2, "and those that do not fall yet are worn down as always (%d of %d)" % [less, all.size() / 2])
 	part("wounded")
 
-## The last plants of a field, with too little room: it is not done until the last is really cut, and then once.
+## The same hands before the same corn with an empty bag, one for ten that is full, and one that holds more than it is for: every tool strikes in the same
+## ticks, wears down the same plants as much and cuts the same ones. Only where the corn is, is another matter.
+func alike() -> void:
+	for tool: String in ["hand", "rake", "vacuum", "rocket"]:
+		var runs: Array = []
+		for has: int in [0, 10, 937]:
+			var r := out(3)
+			if has == 0:
+				r.data["player"]["carry"] = 1000000              # FIXTURE: a bag that never fills
+				r._add_up()
+			if tool != "hand":
+				r.tools[tool] = true
+				r.hold(tool)
+			r.corn = has
+			var mid := inside(r, field_of(r, 5000))
+			for dz in range(1, 4):
+				for dx in range(-2, 3):
+					r.field.hit(mid + dz * r.field.grid + dx, 100000)
+			stand_before(r, mid, 1.2)
+			r.pitch = -0.9 if tool == "rocket" else -0.1
+			r.ready_at = 0
+			var since: int = r.news_count
+			var blows: Array = []
+			for i in 420:
+				r.step(want({"harvest": true}))
+				for n: Dictionary in r.news.slice(-mini(r.news.size(), r.news_count - since)) if r.news_count > since else []:
+					if String(n["kind"]) in ["hit", "harvested", "fired", "blast"]:
+						blows.append([n["tick"], n["kind"], n.get("plant", -1)])
+				since = r.news_count
+			runs.append([blows, hash(r.field.hp), r.harvested, r.ready_at])
+			if r.corn != (has if has > 0 else (0 if r.to_ground(tool) else r.harvested)) or r.corn + r.falling.size() + r.field.lying != r.harvested + has:
+				ok(false, "%s with %d in the bag: %d in it, %d cut, %d lie" % [tool, has, r.corn, r.harvested, r.field.lying])
+		ok(runs[0] == runs[1] and runs[0] == runs[2] and runs[0][2] > 0 and runs[0][0].size() > 3, "%s: with a full bag, and with more in it than it is for, blow for blow as with an empty one: %d blows, %d cut" % [tool, runs[0][0].size(), runs[0][2]])
+	part("alike")
+
+## The last plants of a field, with a full bag: the field is done with the last that is cut, wherever its corn is.
 func last() -> void:
 	var r := farm()
 	var k: int = r.pen_field()
@@ -141,13 +178,20 @@ func last() -> void:
 	r.corn = 8
 	for i in range(cells.size() - 3, cells.size()):
 		stand_before(r, cells[i])
-		steps(r, 260, {"harvest": true})
+		_cut(r, cells[i])
 		steps(r, 2)
-	ok(r.corn == 10 and not r.cleared(k) and not r.pen_key() and r.keys_made() == 0 and r.lasting.is_empty(), "with one plant for which there was no place the field is not done: no key, no point, no lasting gift")
+	steps(r, 60)
+	ok(r.corn == 10 and r.field.lying == 1 and r.cleared(k) and r.pen_key() and r.keys_made() == 1 and told(r).count("cleared") == 1, "the last had no place in the bag: the field is done and its key is there, once, and its corn lies in it")
 	r.corn = 0
-	steps(r, 260, {"harvest": true})
-	ok(r.cleared(k) and r.pen_key() and r.keys_made() == 1 and told(r).count("cleared") == 1, "and with a place it is, once")
+	put_on(r, cells[cells.size() - 1])
+	steps(r, 60)
+	ok(r.corn == 1 and r.field.lying == 0 and told(r).count("cleared") == 1 and r.keys_made() == 1, "picked up later it is a corn, and no second key")
 	part("last")
+
+func put_on(r: RefCounted, id: int) -> void:
+	var c: Vector2 = r.field.centre(id)
+	r.pos = Vector3(c.x, r.ground(c), c.y)
+	r.going = Vector2.ZERO
 
 ## Fifteen thousand ticks of cutting, walking to the machine and the stall, saving in the middle: at every tick each corn that was cut is somewhere, and the bag never holds too much.
 func books() -> void:
@@ -194,11 +238,12 @@ func over() -> void:
 	ok(r.corn == 937 and r.room() == 0, "a farm that is read with 937 in the bag has 937")
 	var id: int = r.field.cells_of(field_of(r, 3000))[40]
 	stand_before(r, id)
-	steps(r, 120, {"harvest": true})
-	ok(r.corn == 937 and r.field.hp[id] == 100, "nothing is added to it")
+	_cut(r, id)
+	steps(r, 120)
+	ok(r.corn == 937 and r.field.hp[id] == 0 and r.field.lies[id] == 1, "it cuts as any other does; nothing is added to the bag, and what it cut lies there")
 	var twice := farm()
 	twice.from_save(r.to_save())
-	ok(twice.corn == 937, "nor lost by a second save")
+	ok(twice.corn == 937 and twice.field.lies[id] == 1, "nor lost by a second save")
 	r.pos = beside(r, "machine")
 	r.going = Vector2.ZERO
 	r.step(want())

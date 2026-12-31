@@ -1775,19 +1775,14 @@
       "note": "How many more go in"
     },
     {
-      "where": "src/rules.gd:_no_room",
-      "class": "rule",
-      "note": "With a full bag no tool strikes that puts its corn into the bag"
-    },
-    {
       "where": "src/rules.gd:cell_of",
       "class": "rule",
       "note": "A plant's cell"
     },
     {
-      "where": "src/rules.gd:fitting",
+      "where": "src/rules.gd:in_order",
       "class": "rule",
-      "note": "Which of the plants in reach one use of a tool may strike, nearest to where it lands first (whole cells, and of two as near the one with the smaller number"
+      "note": "The plants one use of a tool strikes, nearest to where it lands first (whole cells, and of two as near the one with the smaller number"
     },
     {
       "where": "src/rules.gd:_blow",
@@ -1802,7 +1797,7 @@
     {
       "where": "src/rules.gd:to_ground",
       "class": "rule",
-      "note": "Whether what a tool cuts falls to the ground, and not into the bag"
+      "note": "Whether all that a tool cuts falls to the ground, and nothing of it into the bag"
     },
     {
       "where": "src/rules.gd:pickup",
@@ -3153,11 +3148,6 @@
       "where": "src/view/hud.gd:_show_turn",
       "class": "presentation",
       "note": "Before a gate that is locked, the enclosure's or a region's (#273)"
-    },
-    {
-      "where": "src/view/hud.gd:_show_machine",
-      "class": "presentation",
-      "note": "show machine"
     },
     {
       "where": "src/view/hud.gd:for_fingers",

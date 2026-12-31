@@ -54,7 +54,6 @@ var hopper := 0                      # corn that waits in the machine for its tu
 var popping_until := 0               # the tick what pops in the machine is done; 0: nothing pops
 var popping := 0                     # batches that pop together
 var tray := 0                        # popcorn that waits in the machine
-var full_told := false              # whether the player was told that the bag is full, since there last was room in it
 var harvested := 0                   # plants cut in this run
 var sold := 0                        # popcorn sold in this run
 
@@ -997,11 +996,11 @@ func strike(pressed := true) -> bool:
 		"shoot":
 			return _shoot(pressed)
 		"blast":
-			return _launch(pressed)
+			return _launch()
 	var all := targets()
-	if all.is_empty() or (not to_ground(held) and _no_room(pressed)):
+	if all.is_empty():
 		return false
-	all = fitting(all, cell_of(all[0]), value(held + ".damage"), to_ground(held))
+	all = in_order(all, cell_of(all[0]))
 	_wait(value(held + ".cooldown_ticks"))
 	struck_at = tick
 	for id: int in all:
@@ -1009,6 +1008,8 @@ func strike(pressed := true) -> bool:
 	return true
 
 # ---- the bag (#266): corn only, and never more of it than carry() ---------------------------------------------------------------
+# It says how much is carried, and never what may be cut: with a full bag every tool strikes, wears down and cuts as it always does, and what has no place
+# falls where it was cut (#279, as the owner put it on 2026-12-31; until then a hand and a vacuum stood still before a plant whose corn had no place).
 
 func carry() -> int:
 	return value("player.carry")
@@ -1032,52 +1033,32 @@ func _older_bag() -> void:
 func room() -> int:
 	return maxi(0, carry() - corn)
 
-## With a full bag no tool strikes that puts its corn into the bag: no plant loses anything, nothing is wasted, and the tool stays ready. The player is
-## told once, and again only for a new press. (A tool that lets it fall to the ground has no such bound: to_ground.)
-func _no_room(pressed: bool) -> bool:
-	if room() > 0:
-		full_told = false
-		return false
-	if pressed or not full_told:
-		full_told = true
-		_tell("no_room", {})
-	return true
-
 ## A plant's cell: its column and its row.
 func cell_of(id: int) -> Vector2i:
 	return Vector2i(id % field.grid, id / field.grid)
 
-## Which of the plants in reach one use of a tool may strike, nearest to where it lands first (whole cells, and of two as near the one with the
-## smaller number: the same everywhere). A plant that would fall needs a place in the bag. One for which there is none is not struck at all: it stands
-## with the health it had, and what is seen is what happened. `ground`: the corn falls to the ground, where there is a place for all of it.
-func fitting(all: Array, middle: Vector2i, damage: int, ground := false) -> Array:
+## The plants one use of a tool strikes, nearest to where it lands first (whole cells, and of two as near the one with the smaller number: the same
+## everywhere). In this order they are cut, and as long as there is room their corn goes into the bag.
+func in_order(all: Array, middle: Vector2i) -> Array:
 	var order := all.map(func(id: int) -> Array: return [(cell_of(id) - middle).length_squared(), id])
 	order.sort()
-	var left := room()
-	var out: Array = []
-	for o: Array in order:
-		if field.hp[o[1]] <= damage and not ground:
-			if left == 0:
-				continue
-			left -= 1
-		out.append(o[1])
-	return out
+	return order.map(func(o: Array) -> int: return o[1])
 
 ## The one way in which a plant is struck, whatever strikes it. `what` is for the screen: the plant, the first and the number of those struck together.
 func _blow(id: int, what: Dictionary) -> void:
 	if not open_land(id):                          # whatever found it: no plant of a locked region loses anything
 		return
 	var damage := value(String(what["by"]) + ".damage")
-	var ground := to_ground(what["by"])
-	if not ground and room() == 0 and field.hp[id] <= damage:     # nor one that would fall with no place for its corn (fitting() has left it out already)
-		return
 	landed_at = tick
 	if field.hit(id, damage):
-		if ground:
+		var spills := room() == 0 and not to_ground(what["by"])       # it would have been in the bag
+		if spills:
+			what["spills"] = true
+		if spills or to_ground(what["by"]):
 			what["falls"] = true
 			falling.append([id, tick + int(data["plant"]["land_ticks"])])
 		_tell("harvested", what)
-		if not ground:
+		if not what.has("falls"):
 			_into_the_bag()
 		_fallen(id)
 	else:
@@ -1089,10 +1070,11 @@ func _into_the_bag() -> void:
 		_tell("full", {"carry": corn})
 
 # ---- corn on the ground (#279) ---------------------------------------------------------------------------------------------------
-# A rake and a rocket cut the plant, and its corn falls where it stood. The cut counts there and then, for its field, its gift and its key; the corn is the
-# player's when they come by and there is a place in the bag. Until then it lies, however long that is: it does not rot, and nothing else takes it.
+# A rake and a rocket cut the plant, and its corn falls where it stood; so does what a hand and a vacuum cut when the bag is full. The cut counts there and
+# then, for its field, its gift and its key; the corn is the player's when they come by and there is a place in the bag. Until then it lies, however long
+# that is: it does not rot, and nothing else takes it.
 
-## Whether what a tool cuts falls to the ground, and not into the bag.
+## Whether all that a tool cuts falls to the ground, and nothing of it into the bag.
 func to_ground(id: String) -> bool:
 	return tool(id).get("corn", "") == "ground"
 
@@ -1671,8 +1653,8 @@ func _shoot(pressed: bool) -> bool:
 # the same place and it lands on the same cell. It asks for nothing to aim at: it can be thrown at the sky, and comes down.
 
 ## A rocket leaves. One that has no room to leave (a wall before the nose) bursts there. With `most` in the air the tool stays ready.
-func _launch(pressed: bool) -> bool:
-	if flying.size() >= int(data["rocket"]["most"]) or (not to_ground("rocket") and _no_room(pressed)):
+func _launch() -> bool:
+	if flying.size() >= int(data["rocket"]["most"]):
 		return false
 	var look := Basis.from_euler(Vector3(pitch, yaw, 0.0))
 	var from := eye() + look * Vector3(0.16, -0.12, -0.8)
@@ -1725,11 +1707,11 @@ func _dummy_met(met: Dictionary) -> int:
 	return int(met["i"]) - (solids.size() - data["dummies"].size()) if int(met["i"]) >= 0 else -1
 
 ## It bursts where it was stopped, once: it is no longer in `flying` when this is called. What stands in the cells round the one it came down on is
-## struck, if it may be: the land, the regions' locks and the bag are asked now, as they are when it lands, and not as they were when it left.
+## struck, if it may be: the land and the regions' locks are asked now, as they are when it lands, and not as they were when it left.
 func _burst(f: Dictionary, met: Dictionary) -> void:
 	var at: Vector3 = met["at"]
 	var mid := Vector2i(field.column(at.x), field.column(at.z))
-	var all := fitting(patch(mid, rows("rocket")).filter(strikeable), mid, value("rocket.damage"), to_ground("rocket"))
+	var all := in_order(patch(mid, rows("rocket")).filter(strikeable), mid)
 	var way := atan2(-float(f["way"][0]), -float(f["way"][2]))
 	if met["by"] == "dummy":
 		_tell("bonk", {"id": data["dummies"][_dummy_met(met)]["id"], "at": [at.x, at.y, at.z], "yaw": way})

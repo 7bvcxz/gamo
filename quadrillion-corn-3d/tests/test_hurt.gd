@@ -173,22 +173,15 @@ func full() -> void:
 	main.view.resync()
 	r.corn = r.carry()
 	var drawn: int = corn.drawn()
-	var was: Array = corn.says(id)
-	for i in 5:
-		hit_with("hand", id, 1.0)
-	ok(r.field.hp[id] == 40 and corn.says(id) == was and was[0] == 0.6 and corn.drawn() == drawn, "with a full bag the last blow does nothing: the plant keeps its health, its look and its place in the picture")
-	leave(id, 100)
-	main.view.resync()
-	hit_with("hand", id, 1.0)
-	ok(r.field.hp[id] == 100 and corn.says(id)[0] == 0.0 and corn.drawn() == drawn, "nor does any blow (#266): one that nobody struck looks like it")
-	leave(id, 20)
-	main.view.resync()
-	ok(not r.cleared(r.field.cluster_of[id] - 1) and corn.says(id)[0] == 0.8, "one that the next blow would fell stands there broken over, and its field is not done")
-	r.corn = r.carry() - 1
 	var fallen: int = r.harvested
 	hit_with("hand", id, 1.0)
-	ok(r.field.hp[id] == 0 and corn.says(id) == [] and r.corn == r.carry() and r.harvested == fallen + 1, "with a place in the bag it falls, once")
-	ok(corn._fell.get(id, -1.0) == 0.8, "and falls from the way it stood")
+	ok(r.field.hp[id] == 0 and corn.says(id) == [] and corn.drawn() == drawn - 1 and r.harvested == fallen + 1, "with a full bag the last blow fells it like any other, and it leaves the picture")
+	ok(corn._fell.get(id, -1.0) == 0.6 and r.corn == r.carry(), "it falls from the way it stood, and the bag has what it had")
+	var next: int = deep()
+	whole(next)
+	main.view.resync()
+	hit_with("hand", next, 1.0)
+	ok(r.field.hp[next] < 100 and r.field.hp[next] > 0 and corn.says(next)[0] > 0.0, "and the first blow wears the next one down (#279, 2026-12-31: until then a full bag stopped the hand)")
 	part("full")
 
 func far_off(id: int, metres: float) -> void:

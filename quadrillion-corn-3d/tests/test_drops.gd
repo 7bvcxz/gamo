@@ -126,17 +126,23 @@ func direct() -> void:
 		for i in 900:
 			var had: int = r.harvested
 			r.step(want({"harvest": true}))
-			if r.corn != r.harvested or not r.falling.is_empty() or r.field.lying != 0:
+			if r.corn != mini(10, r.harvested) or r.corn + r.falling.size() + r.field.lying != r.harvested:
 				bad = "%d cut and %d in the bag at tick %d (%d before)" % [r.harvested, r.corn, i, had]
 			if tool == "hand" and not r.field.standing(r.aimed()):
 				break
-		ok(bad == "" and r.corn > 0, "%s: what it cuts is in the bag in the same tick (%d) %s" % [tool, r.corn, bad])
+		ok(bad == "" and r.corn > 0, "%s: what it cuts is in the bag in the same tick, as long as there is a place (%d) %s" % [tool, r.corn, bad])
 		if tool == "vacuum":
-			ok(r.corn == 10 and r.room() == 0, "until it is full, and then it strikes nothing: %d stand before it" % r.targets().size())
-			put(r, r.place() + Vector2(0.0, -1.7))
-			var hp: PackedByteArray = r.field.hp.duplicate()
-			steps(r, 200, {"harvest": true})
-			ok(r.field.hp == hp and not r.targets().is_empty(), "no plant loses anything to a full bag: %d, %d" % [r.targets().size(), range(hp.size()).filter(func(c: int) -> bool: return hp[c] != r.field.hp[c]).size()])
+			ok(r.corn == 10 and r.harvested > 10 and r.field.lying + r.falling.size() == r.harvested - 10, "then it cuts on and the rest falls: %d cut, %d lie" % [r.harvested, r.field.lying])
+			steps(r, 60)
+			var lay: int = r.field.lying
+			steps(r, 300)
+			ok(r.field.lying == lay and r.corn == 10, "none of it is picked up while the bag is full")
+			var cut_now: int = r.harvested
+			r.corn = 0
+			r.harvested -= 10
+			put(r, r.field.centre(lying(r)[0]))
+			steps(r, 60)
+			ok(r.corn > 0 and r.corn <= 10 and r.corn + r.field.lying == cut_now - 10, "with a place again what is in reach comes by itself: %d" % r.corn)
 	part("direct")
 
 func full() -> void:
@@ -155,7 +161,7 @@ func full() -> void:
 	var since: int = r.news_count
 	for i in 400:
 		r.step(want({"harvest": true}))
-	ok(r.corn == 10 and r.harvested >= 9 and r.field.lying + r.falling.size() == r.harvested and told(r, since).count("no_room") == 0, "with a full bag a rake goes on (%d), nothing is said, and it all lies" % r.harvested)
+	ok(r.corn == 10 and r.harvested >= 9 and r.field.lying + r.falling.size() == r.harvested and not told(r, since).has("spills"), "with a full bag a rake goes on (%d), and it all lies" % r.harvested)
 	r.hold("rocket")
 	r.pitch = 1.1
 	r.ready_at = 0

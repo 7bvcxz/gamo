@@ -28,7 +28,6 @@ const HEARD := {
 	"armed": [["load"], 0.5, ""],
 	"empty": [["no"], 0.45, ""],
 	"full": [["brim"], 0.6, ""],
-	"no_room": [["no"], 0.4, ""],
 	"bonk": [["bonk"], 0.6, ""],
 	"fired": [["launch"], 0.6, ""],
 	"blast": [["boom"], 1.0, ""],
@@ -56,7 +55,7 @@ const KEY_AFTER := 150                    # ticks from a key being made to its s
 ## What a blow of a tool adds to the sound of the plants.
 const TOOLS := {"rake": ["rake", 0.5], "vacuum": ["suck", 0.42]}
 ## What a phone does at it, in thousandths of a second: the longest of a tick, and not again before BUZZ_GAP. [초안]
-const FELT := {"hit": 9, "harvested": 16, "picked": 7, "bonk": 14, "shot": 12, "refused": 28, "full": 30, "no_room": 20, "bought": 24, "got": 40, "fired": 36, "blast": 80, "cleared": 140, "locked": 24, "gate": 60, "crossed": 40, "pen_key": 60, "pen_locked": 24, "pen_turned": 50, "pen_fell": 22}
+const FELT := {"hit": 9, "harvested": 16, "picked": 7, "bonk": 14, "shot": 12, "refused": 28, "full": 30, "bought": 24, "got": 40, "fired": 36, "blast": 80, "cleared": 140, "locked": 24, "gate": 60, "crossed": 40, "pen_key": 60, "pen_locked": 24, "pen_turned": 50, "pen_fell": 22}
 const PATTER := 4                          # ticks from one corn that is heard going into the bag to the next
 const BUZZ_GAP := 6                        # ticks
 const WIND := [0.07, 0.15]                 # how loud the wind is: in the yard, and in the leaves

@@ -42,17 +42,35 @@ func run() -> void:
 			await physics_frame
 		await h.shot("02_full_%02d_ticks" % t)
 	await h.ticks(60)
-	ok(r.corn == 10 and r.room() == 0 and main.hud.carry_text.text == "/10", "ten of ten")
-	var id: int = h.nearest_plant(r.place())
-	while not h.turn_to(r.field.centre(id), 1.2) and r.tick < 3600:
+	ok(r.corn == 10 and r.room() == 0 and main.hud.corn_text.text == "10", "ten, and full")
+	var had_ten: int = r.harvested
+	h.button(true)
+	while r.harvested == had_ten and r.tick < 7200:
+		var id: int = h.nearest_plant(r.place())
+		h.step_up_to(id)
 		await physics_frame
-	var hp: int = r.field.hp[id]
-	await press()
-	for t: int in [3, 8]:
-		while since("no_room") < t:
+	h.let_go()
+	for t: int in [4, 14, 40]:
+		while since("harvested") < t:
 			await physics_frame
-		await h.shot("03_a_blow_in_vain_%02d_ticks" % t)
-	ok(r.field.hp[id] == hp, "a full bag strikes nothing")
+		await h.shot("03_one_more_%02d_ticks" % t)
+	await h.ticks(30)
+	ok(r.corn == 10 and r.harvested == had_ten + 1 and r.field.lying == 1, "one more is cut with a full bag, and lies there")
+	# a vacuum among them, with a full bag
+	r.tools["vacuum"] = true
+	h.key(KEY_3, true)
+	await h.ticks(2)
+	h.key(KEY_3, false)
+	h.button(true)
+	for i in 600:
+		h.step_up_to(h.nearest_plant(r.place()))
+		await physics_frame
+		if i == 240:
+			await h.shot("03b_a_vacuum_with_a_full_bag")
+	h.let_go()
+	await h.ticks(45)
+	await h.shot("03c_what_it_left")
+	ok(r.corn == 10 and r.harvested > had_ten + 5 and r.field.lying == r.harvested - had_ten, "the vacuum cuts on with it, too: %d lie" % r.field.lying)
 	# a rocket with three places left
 	r.tools["rocket"] = true
 	r.owned["bag"] = 2
@@ -76,7 +94,7 @@ func run() -> void:
 	await h.ticks(6)
 	await h.shot("05_three_of_them")
 	await h.ticks(50)
-	await h.shot("06_and_the_rest_stands")
-	ok(r.harvested == had + 3 and r.corn == 50, "three fell, and the bag has fifty of fifty (%d, %d)" % [r.harvested - had, r.corn])
+	await h.shot("06_and_it_all_lies")
+	ok(r.harvested > had + 3 and r.corn >= 47, "all that it reached fell, and none of it went into the bag by itself (%d, %d)" % [r.harvested - had, r.corn])
 	print("play %s" % ("OK" if failures == 0 else "FAILED %d" % failures))
 	await h.end(failures)

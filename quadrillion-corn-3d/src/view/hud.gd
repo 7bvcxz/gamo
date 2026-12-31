@@ -17,13 +17,9 @@ var field_icon: TextureRect = null
 var field_text: Label = null
 var cash: Label = null
 var corn_text: Label = null
-var carry_text: Label = null               # beside it, smaller: how many the bag holds (#266)
 var popcorn_box: Control = null
 var popcorn_text: Label = null
-var popcorn_most: Label = null             # and beside it, smaller: how many can be carried (#280)
 var popcorn_icon: TextureRect = null
-var pips: Control = null                  # ten small squares: how much of a batch is in the bag
-var _full := -1
 var _had := -1                             # the corn in the bag a tick ago, and
 var _got_at := -1000                       # the tick at which there last came more
 var corn_icon: TextureRect = null
@@ -32,10 +28,7 @@ var way: TextureRect = null
 var hint: TextureRect = null
 var _click: Texture2D = preload("res://assets/icons/click.svg")
 var _hand: Texture2D = preload("res://assets/icons/hand.svg")
-var bags: Control = null
-var machine_box: Control = null           # what the machine is doing, for whoever is not looking at it
-var machine_bar: ColorRect = null
-var machine_text: Label = null
+var bags: Control = null                  # the corn and the popcorn that are carried now: these two numbers and nothing else (the owner, 2026-12-31). What the machine does is seen on the machine, and how much can be carried in the upgrades
 var upgrade: Button = null                # under the money, which it spends
 var upgrade_key: Label = null
 var bar: Control = null                   # hotbar.gd: the tools
@@ -67,6 +60,7 @@ var _brim_at := -1000                      # in which it was the last that goes 
 var _gained := 0                           # what the sales of the last moment brought together, and
 var _gained_at := -1000                    # the tick of the last of them
 var _sale_seen := 0                        # the news read for it
+var _spilt_at := -1000                     # the tick in which the bags last shook because a corn had no place in them
 var _swell := 0.0                          # how much larger the money is written while coins come
 
 func build() -> void:
@@ -113,24 +107,7 @@ func build() -> void:
 	bags = _row(Control.PRESET_BOTTOM_LEFT, Vector2(20, -76))
 	corn_icon = _icon("corn", 52, bags)
 	corn_icon.pivot_offset = Vector2(26, 26)
-	var stack := VBoxContainer.new()
-	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.alignment = BoxContainer.ALIGNMENT_CENTER
-	bags.add_child(stack)
-	var count := HBoxContainer.new()
-	count.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	count.add_theme_constant_override("separation", 3)
-	stack.add_child(count)
-	corn_text = _text(30, count)
-	carry_text = _text(20, count)
-	carry_text.size_flags_vertical = Control.SIZE_SHRINK_END
-	pips = Control.new()
-	pips.custom_minimum_size = Vector2(117, 9)
-	pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pips.draw.connect(func() -> void:
-		for i in 10:
-			pips.draw_rect(Rect2(i * 12.0, 0, 9, 9), (Color("ff9a3d") if _full >= 10 else Color("ffcf3f")) if i < _full else Color(0, 0, 0, 0.45)))
-	stack.add_child(pips)
+	corn_text = _text(30, bags)
 	popcorn_box = HBoxContainer.new()
 	popcorn_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bags.add_child(popcorn_box)
@@ -138,26 +115,6 @@ func build() -> void:
 	popcorn_icon.pivot_offset = Vector2(26, 26)
 	popcorn_box.add_theme_constant_override("separation", 3)
 	popcorn_text = _text(30, popcorn_box)
-	popcorn_most = _text(20, popcorn_box)
-	popcorn_most.size_flags_vertical = Control.SIZE_SHRINK_END
-	machine_box = HBoxContainer.new()
-	machine_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bags.add_child(machine_box)
-	_icon("machine", 52, machine_box)
-	var state := VBoxContainer.new()
-	state.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	state.alignment = BoxContainer.ALIGNMENT_CENTER
-	machine_box.add_child(state)
-	machine_text = _text(24, state)
-	var under := ColorRect.new()
-	under.custom_minimum_size = Vector2(72, 9)
-	under.color = Color(0, 0, 0, 0.45)
-	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	state.add_child(under)
-	machine_bar = ColorRect.new()
-	machine_bar.color = Color("ffcf3f")
-	machine_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	under.add_child(machine_bar)
 	dot = ColorRect.new()
 	dot.size = Vector2(6, 6)
 	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -301,7 +258,7 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	robot_button.scale = Vector2.ONE * (1.06 + 0.08 * sin(rules.tick * 0.11) if robot_button.visible and rules.bot.work == "" else 1.0)      # it breathes while the robot has nothing to do
 	bonuses.room_right = keys.left() if absf(keys.row() - bonuses.row(fingers)) < 42.0 else INF      # on the same row: what is given for good ends where the keys begin
 	bonuses.show_tick(rules, field_box, paused, fingers)
-	var plates := "%s %s %s %s %s %s %s %s" % [field_box.get_rect(), field_text.text != "", purse.get_rect(), bags.get_rect(), size, popcorn_box.visible, machine_box.visible, corn_text.size]
+	var plates := "%s %s %s %s %s %s %s" % [field_box.get_rect(), field_text.text != "", purse.get_rect(), bags.get_rect(), size, corn_text.size, popcorn_text.size]
 	if plates != _plates:
 		_plates = plates
 		queue_redraw()
@@ -309,14 +266,11 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	_still = Flow.still(rules)                              # what is still on its way through the hub is seen on its way (#281)
 	_show_money(rules)
 	_say(corn_text, number(rules.corn + int(_still["corn"])))
-	_say(carry_text, "/" + number(rules.carry()))
 	_show_full(rules)
 	var in_hand: int = rules.popcorn + int(_still["popcorn"])
 	_say(popcorn_text, number(in_hand))
-	_say(popcorn_most, "/" + number(rules.popcorn_carry()))
 	var laden: bool = in_hand >= rules.popcorn_carry()
 	popcorn_text.modulate = Color("ffb45e") if laden else Color.WHITE
-	popcorn_most.modulate = Color("ffb45e") if laden else Color(1, 1, 1, 0.72)
 	if in_hand > _hand_had and _hand_had >= 0:            # it jumps for each that comes in, and twice when no more go in
 		_took_at = rules.tick
 		if laden:
@@ -325,8 +279,6 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	var took := clampi(rules.tick - _took_at, 0, 12)
 	var brim := maxi(0, rules.tick - _brim_at)
 	popcorn_icon.scale = Vector2.ONE * (1.0 + maxf(0.3 * (1.0 - took / 12.0), 0.3 * absf(sin(brim * PI / 14.0)) if brim < 28 else 0.0))
-	popcorn_box.visible = rules.made > 0          # from the first batch on, also when it is empty again
-	_show_machine(rules)
 	upgrade.pivot_offset = upgrade.size * 0.5
 	if rules.cents != _asked_with or rules.tick < _asked_at or rules.tick - _asked_at >= 10:      # of thirty upgrades, so not in every tick
 		_asked_with = rules.cents
@@ -334,10 +286,6 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 		call_out = rules.data["upgrades"].any(func(u: Dictionary) -> bool: return rules.can_buy(u["id"]))
 	upgrade.scale = Vector2.ONE * (1.05 + 0.07 * sin(rules.tick * 0.11) if call_out else 1.0)      # it breathes while there is something in it for this money
 	upgrade.modulate = Color.WHITE if call_out else Color(0.86, 0.90, 0.88)
-	var full: int = 10 if rules.room() == 0 else rules.corn * 10 / rules.carry()      # how full the bag is
-	if full != _full:
-		_full = full
-		pips.queue_redraw()
 	dot.position = size * 0.5 - dot.size * 0.5
 	dot.color = Color("ffe066") if lit or (rules.held == "gun" and rules.ammo + rules.corn > 0) or (rules.held == "rocket" and rules.tick >= rules.ready_at) else Color(1, 1, 1, 0.75)
 	_show_deal(rules)
@@ -353,15 +301,18 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	hint.texture = _hand if fingers else _click
 	hint.position = size * 0.5 + Vector2(-42, 60 + 8.0 * sin(rules.tick * 0.1))
 
-## The bag is full: its number and its bar are orange for as long as it is. When it fills, the corn on it hops twice; when a tool is used in vain, the
-## whole of it shakes. Neither goes on while the button is held (rules.gd _no_room).
+## The bag is full: its number is orange for as long as it is. When it fills, the corn on it hops twice; when a corn that would have gone in falls to the
+## ground, the whole of it shakes a little, and not again before a second has gone by.
 func _show_full(rules: RefCounted) -> void:
-	var now: bool = rules.room() == 0
-	corn_text.modulate = Color("ffb45e") if now else Color.WHITE
-	carry_text.modulate = Color("ffb45e") if now else Color(1, 1, 1, 0.72)
-	var vain := _since(rules, "no_room")
+	corn_text.modulate = Color("ffb45e") if rules.room() == 0 else Color.WHITE
+	var cut: Dictionary = Told.last(rules, "harvested")
+	if rules.tick < _spilt_at:                             # another farm
+		_spilt_at = -1000
+	if cut.has("spills") and rules.tick - int(cut["tick"]) < 12 and int(cut["tick"]) > _spilt_at + 12 and rules.tick - _spilt_at >= 60:
+		_spilt_at = rules.tick
+	var vain: int = rules.tick - _spilt_at
 	bags.pivot_offset = Vector2(26, bags.size.y * 0.5)
-	bags.rotation = 0.07 * sin(vain * 1.15) * (1.0 - vain / 26.0) if vain < 26 else 0.0
+	bags.rotation = 0.05 * sin(vain * 1.15) * (1.0 - vain / 22.0) if vain < 22 else 0.0
 	var filled := _since(rules, "full")
 	bags.scale = Vector2.ONE * (1.0 + 0.16 * absf(sin(filled * PI / 14.0)) if filled < 28 else 1.0)
 
@@ -432,21 +383,6 @@ func _show_turn(rules: RefCounted, fingers: bool) -> void:
 	var since := _since(rules, "pen_locked" if own else "locked")
 	turn.size = Vector2.ZERO
 	turn.position = size * 0.5 + Vector2(-turn.size.x * 0.5 + (9.0 * sin(since * 1.1) * (1.0 - since / 24.0) if since < 24 else 0.0), -130.0 - turn.size.y - (6.0 * absf(sin(rules.tick * 0.09)) if has else 0.0))      # above the lock: it is lower than the eyes, so that nothing it says is ever drawn over the keyhole
-
-func _show_machine(rules: RefCounted) -> void:
-	var pops: bool = rules.popping_until != 0
-	machine_box.visible = pops or rules.tray > 0 or rules.hopper > 0
-	if not machine_box.visible:
-		return
-	machine_bar.size = Vector2(72.0 * clampf(1.0 - float(rules.popping_until - rules.tick) / rules.value("machine.ticks"), 0.0, 1.0), 9)
-	machine_bar.color = Color("ffcf3f") if pops else Color("b8f28a")
-	var done: int = rules.tray + int(_still["tray"])
-	_say(machine_text, number(done) if done > 0 else "")
-	if not pops and rules.tray == 0:                   # the robot brought its last corn, less than a batch: so much is there of what it takes
-		var batch: int = rules.value("machine.corn")
-		machine_bar.size.x = 72.0 * minf(1.0, float(rules.hopper) / batch)
-		machine_bar.color = Color("ffcf3f")
-		_say(machine_text, "%d/%d" % [rules.hopper, batch])
 
 ## The left thumb has the lower corner: then the bags are under the field's count.
 func for_fingers(yes: bool) -> void:

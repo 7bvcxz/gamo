@@ -128,7 +128,7 @@ func cut() -> void:
 	var until: int = r.tick + dice.randi_range(60, 900)
 	for pair: Array in ids:
 		var id: int = pair[1]
-		if r.tick >= until or (r.room() == 0 and not r.to_ground(tool)):
+		if r.tick >= until:
 			return
 		if r.field.hp[id] <= 0:
 			continue
@@ -142,7 +142,7 @@ func cut() -> void:
 			if r.place().distance_to(c) > 2.0:
 				continue                           # no place to stand there from this side
 			var tired: int = r.tick + 200
-			while r.field.hp[id] > 0 and (r.room() > 0 or r.to_ground(tool)) and r.tick < tired:
+			while r.field.hp[id] > 0 and r.tick < tired:
 				step(want({"harvest": true}))
 			step(want())
 		if r.keys_held() > 0 or r.pen_key():

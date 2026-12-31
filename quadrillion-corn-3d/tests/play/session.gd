@@ -400,7 +400,8 @@ func cut() -> void:
 	h.button(true)
 	pressed += 1
 	var until: int = last if w.is_empty() else mini(last, r.tick + 60 * 60)
-	while r.corn < need and r.room() > 0 and r.tick < until:
+	var over_it: bool = OS.get_environment("OVER") == "1" and not r.cleared(r.pen_field()) and r.penned()      # who cuts the whole of the first field and lets fall what has no place (#279)
+	while (r.corn < need and r.room() > 0 or over_it and r.penned() and not r.pen_key()) and r.tick < until:
 		if r.pen_key() or (r.keyed() and r.keys_held() > 0 and r.next_gate() >= 0):
 			break                                    # a key: the gate first
 		if r.to_ground(r.held) and (r.tick < r.ready_at or r.field.lying >= r.room()) and h.step_to_lying(9.0):      # while the rake comes back and the next rocket goes in: over what lies

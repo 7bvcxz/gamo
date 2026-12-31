@@ -466,7 +466,7 @@ func bag() -> void:
 	r.ready_at = 0
 	steps(r, 1)
 	steps(r, 30, {"harvest": true})
-	ok(told(r, since).count("fired") == 1 and not told(r, since).has("no_room"), "with a full bag it leaves as it always does, and nothing is said of the bag")
+	ok(told(r, since).count("fired") == 1, "with a full bag it leaves as it always does")
 	steps(r, 300)
 	ok(r.corn == 10 and r.field.lying == r.harvested - 3 and r.falling.is_empty(), "and what it cuts lies: %d" % r.field.lying)
 	part("bag")

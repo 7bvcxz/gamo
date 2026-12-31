@@ -288,13 +288,13 @@
   {
    "id": "REQ-CARRY",
    "risk": "high",
-   "text": "The bag holds corn up to its number and never more by any tool: a plant that a hand or a vacuum would fell and whose corn has no place is not struck and keeps the health it had, the plants nearest to where the tool is held come first and of two as near the one with the smaller number, a full bag says so once and again only for a new press, the machine takes whole batches of ten and leaves the rest, the first ten dollars buy the hand and the bag, and an older farm with more than its bag is for keeps all of it",
-   "source": "#266; tests/test_carry.gd; tests/play/pen.gd"
+   "text": "The bag holds corn up to its number and never more by any tool, and says nothing of what may be cut: with a full bag, or one that holds more than it is for, every tool strikes, wears down and cuts blow for blow as with an empty one; the corn nearest to where the tool is held goes in first and of two as near the one with the smaller number, what has no place falls where it was cut; a full bag says so once; the lower-left of the glass has the corn and the popcorn that are carried and no third thing, the machine takes whole batches of ten and leaves the rest, the first ten dollars buy the hand and the bag, and an older farm with more than its bag is for keeps all of it",
+   "source": "#266, #279, #280; tests/test_carry.gd; tests/test_hub.gd carried; tests/play/pen.gd"
   },
   {
    "id": "REQ-GROUND",
    "risk": "high",
-   "text": "What a rake and a rocket cut falls where its plant stood, one corn to a cell, and lies there until the player comes within reach with a place in the bag: the nearest first, three in a tick, never over a fence, through a wall or out of a locked region, and never lost to time, distance or a save; the plant counts for its field, its gift and its key when it falls and not again when its corn is picked up; what a hand, a vacuum and the robot cut is in the bag or the crate at once; at every tick every corn that was cut is in one place",
+   "text": "What a rake and a rocket cut, and what a hand and a vacuum cut with no place in the bag, falls where its plant stood, one corn to a cell, and lies there until the player comes within reach with a place in the bag: the nearest first, three in a tick, never over a fence, through a wall or out of a locked region, and never lost to time, distance or a save; the plant counts for its field, its gift and its key when it falls and not again when its corn is picked up; what a hand and a vacuum cut is in the bag at once as long as there is a place, and what the robot cuts in its crate; at every tick every corn that was cut is in one place",
    "source": "#279; tests/test_drops.gd; tests/e2e/drops.mjs; tests/play/drop_frames.gd"
   },
   {
