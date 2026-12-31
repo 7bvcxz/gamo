@@ -48,10 +48,14 @@ func show_tick(rules: RefCounted) -> void:
 		_had = rules.tools.size()
 		_got_until = rules.tick + 41
 		moves = true
-	var now := hash([held, rules.tools, rules.gifts, rules.qa, rules.ammo if held == "gun" else 0, rules.value("gun.shots") if held == "gun" else 0, size, position, _side, _fingers, keys, slots.keys().map(rules.usable)])
+	var now := hash([held, rules.tools, rules.gifts, rules.qa, _can_fire(rules) if held == "gun" else 0, rules.value("gun.shots") if held == "gun" else 0, size, position, _side, _fingers, keys, slots.keys().map(rules.usable)])
 	if moves or now != _shown:
 		_shown = 0 if moves else now
 		queue_redraw()
+
+## How many shots the gun has before it stops: until it has to be made ready again, or until the corn is gone (#282).
+static func _can_fire(rules: RefCounted) -> int:
+	return mini(rules.clip, rules.ammo + rules.corn)
 
 ## The age of the last news of a kind about a tool, in ticks.
 func _since(kind: String, id: String) -> int:
@@ -89,10 +93,10 @@ func _draw() -> void:
 			draw_string_outline(_font, box.position + Vector2(6, 18), keys[n], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Color(0.08, 0.10, 0.08, 0.9))
 			draw_string(_font, box.position + Vector2(6, 18), keys[n], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color.WHITE)
 		n += 1
-	if _rules.held == "gun":                          # what is loaded: that many popcorn, over the slots
+	if _rules.held == "gun":                          # the shots until the next pause, over the slots: those there is a corn for are bright
 		var full: int = _rules.value("gun.shots")
 		var loads: bool = _rules.ready_at - _rules.tick > _rules.value("gun.cooldown_ticks")
-		var there: float = _rules.ammo if not loads else floorf(_rules.ammo * (1.0 - float(_rules.ready_at - _rules.tick) / _rules.value("gun.load_ticks")))
+		var there: float = _can_fire(_rules) if not loads else floorf(_can_fire(_rules) * (1.0 - float(_rules.ready_at - _rules.tick) / _rules.value("gun.load_ticks")))
 		for i in full:
 			var at := Vector2(size.x * 0.5 + (i - (full - 1) * 0.5) * 30.0 - 13.0, -40.0)
 			draw_texture_rect(_pop, Rect2(at, Vector2(26, 26)), false, Color.WHITE if i < there else Color(0, 0, 0, 0.35))

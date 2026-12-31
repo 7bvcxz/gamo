@@ -76,7 +76,7 @@ func old() -> void:
 	var had: Dictionary = r.to_save()
 	had.erase("corn_now")
 	had["field_hp"] = r.field.hp
-	for k in ["zone", "zone_since", "cleared_at", "early", "small", "ammo", "shots", "flying"]:      # what Step 07's build did not know
+	for k in ["zone", "zone_since", "cleared_at", "early", "small", "ammo", "clip", "shots", "flying"]:      # what Step 07's build did not know
 		had.erase(k)
 	var text := JSON.stringify({"schema": 2, "rules": Save.plain(had)}, "", true, true)
 	put(FILE, text)
@@ -229,6 +229,7 @@ func midway() -> void:
 		r.corn = 25
 		r.cents = 100000
 		r.ammo = run % 8
+		r.clip = run * 5 % 8
 		r.lasting = {}
 		r.pos = beside(r, "machine", 2.0) if run % 4 == 0 else Vector3(dice.randf_range(-6, 6), 0, -8.6)
 		var plan: Array = []
@@ -254,6 +255,7 @@ func midway() -> void:
 		if run % 6 == 3:                                                  # popcorn that flies
 			r.held = "gun"
 			r.ammo = 5
+			r.clip = 5
 			r.ready_at = 0
 			r.pitch = 0.4
 			steps(r, 12, {"harvest": true})

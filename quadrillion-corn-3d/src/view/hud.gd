@@ -60,6 +60,7 @@ var _brim_at := -1000                      # in which it was the last that goes 
 var _gained := 0                           # what the sales of the last moment brought together, and
 var _gained_at := -1000                    # the tick of the last of them
 var _sale_seen := 0                        # the news read for it
+var plate_of_bags := Rect2()               # where the plate behind them was drawn
 var _spilt_at := -1000                     # the tick in which the bags last shook because a corn had no place in them
 var _swell := 0.0                          # how much larger the money is written while coins come
 
@@ -167,15 +168,21 @@ func _draw() -> void:
 	plate.set_corner_radius_all(20)
 	if field_text.text != "":
 		draw_style_box(plate, field_box.get_rect().grow_individual(8, 2, 14, 2))
-	var held := Rect2()                              # what is in the row and seen: the row itself is as wide as all it may ever hold
-	for c: Control in bags.get_children():
-		if c.visible:
-			held = Rect2(bags.position + c.position, c.size) if held.size == Vector2.ZERO else held.merge(Rect2(bags.position + c.position, c.size))
-	draw_style_box(plate, held.grow_individual(8, 4, 14, 4))
+	plate_of_bags = _held().grow_individual(8, 4, 14, 4)
+	draw_style_box(plate, plate_of_bags)
 	var gold := plate.duplicate() as StyleBoxFlat
 	gold.set_border_width_all(2)
 	gold.border_color = Color(1.0, 0.82, 0.25, 0.55)
 	draw_style_box(gold, purse.get_rect().grow_individual(14, 0, 10, 0))
+
+## What is in the lower-left row and seen: the row itself is as wide as all it may ever hold. A row puts its things in their places after the tick in which
+## a number changed, so the plate is drawn anew when these places are others, and not when the numbers are (#282: it stood behind half of them until one changed).
+func _held() -> Rect2:
+	var held := Rect2()
+	for c: Control in bags.get_children():
+		if c.visible:
+			held = Rect2(bags.position + c.position, c.size) if held.size == Vector2.ZERO else held.merge(Rect2(bags.position + c.position, c.size))
+	return held
 
 ## What is written on the keys that are shown here.
 func name_keys(settings: RefCounted) -> void:
@@ -258,7 +265,7 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	robot_button.scale = Vector2.ONE * (1.06 + 0.08 * sin(rules.tick * 0.11) if robot_button.visible and rules.bot.work == "" else 1.0)      # it breathes while the robot has nothing to do
 	bonuses.room_right = keys.left() if absf(keys.row() - bonuses.row(fingers)) < 42.0 else INF      # on the same row: what is given for good ends where the keys begin
 	bonuses.show_tick(rules, field_box, paused, fingers)
-	var plates := "%s %s %s %s %s %s %s" % [field_box.get_rect(), field_text.text != "", purse.get_rect(), bags.get_rect(), size, corn_text.size, popcorn_text.size]
+	var plates := "%s %s %s %s %s" % [field_box.get_rect(), field_text.text != "", purse.get_rect(), _held(), size]
 	if plates != _plates:
 		_plates = plates
 		queue_redraw()

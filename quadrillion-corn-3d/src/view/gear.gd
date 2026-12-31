@@ -96,6 +96,17 @@ static func _gun(s: RefCounted) -> void:
 	s.pipe(Vector3(0, 0.03, -0.42), Vector3(0, 0.03, -0.55), 0.050, 0.105, 18, YELLOW)
 	s.pipe(Vector3(0, 0.03, -0.55), Vector3(0, 0.03, -0.42), 0.100, 0.038, 18, DARK.darkened(0.4), true)
 	preload("res://src/view/farm.gd").bag(s, Vector3(0, 0.085, 0.03), 0.112, 0.185)                         # popcorn on top, in stripes
+	s.bar(Vector3(0.052, 0.020, 0.120), Vector3(0.084, 0.020, 0.120), 0.024, 0.019, 8, METAL)             # and a fuse on its right side (#282): a brass nipple, a cord that stands up, a burnt end. Fuse.gd lets it glow while the gun is held
+	var was := Vector3(0.080, 0.020, 0.120)
+	for i in 7:
+		var t := (i + 1) / 7.0
+		var p: Vector3 = _fuse(t)
+		s.pipe(was, p, 0.0105, 0.0100, 6, (CREAM.darkened(0.12) if i % 2 == 0 else WOOD) if i < 6 else Color("3a2a22"))
+		was = p
+
+## Where the fuse runs: out of the side and up, to the end that burns (fuse.gd END).
+static func _fuse(t: float) -> Vector3:
+	return Vector3(0.080, 0.020, 0.120).bezier_interpolate(Vector3(0.140, 0.018, 0.125), Vector3(0.172, 0.030, 0.118), preload("res://src/view/fuse.gd").END, t)
 
 static func _rocket(s: RefCounted) -> void:
 	var green := Color(0.40, 0.53, 0.27, 0.65)

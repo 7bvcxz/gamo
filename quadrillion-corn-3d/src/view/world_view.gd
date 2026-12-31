@@ -9,6 +9,7 @@ const Heaven := preload("res://src/view/sky.gd")
 const CornView := preload("res://src/view/corn_view.gd")
 const Goods := preload("res://src/view/goods.gd")
 const Gear := preload("res://src/view/gear.gd")
+const Fuse := preload("res://src/view/fuse.gd")
 const Bonuses := preload("res://src/view/bonuses.gd")
 const Words := preload("res://src/words.gd")
 const Flights := preload("res://src/view/flights.gd")
@@ -63,6 +64,7 @@ var _hand: Node3D = null
 var _glove: MeshInstance3D = null         # the player's hand: one of these two
 var _hands: Dictionary = {}               # pose -> its mesh (gear.gd `hand`)
 var _gear: MeshInstance3D = null          # the tool in the hand
+var _fuse: MultiMeshInstance3D = null     # what glows on the gun while it is the one (#282)
 var _gears: Dictionary = {}               # tool -> its shape
 var _stands: Dictionary = {}              # tool -> what is seen of it in the house: {tool, shape, price, at}
 var _stand_ring: MeshInstance3D = null
@@ -615,7 +617,10 @@ func _make_hand(paint: Material) -> void:
 	for id: String in _stands:
 		_gears[id] = _stands[id]["shape"]
 	_gear = _piece(null, _hand)
-	for part: MeshInstance3D in [_glove, _gear]:
+	_fuse = Fuse.new()
+	_fuse.build()
+	_gear.add_child(_fuse)
+	for part: GeometryInstance3D in [_glove, _gear, _fuse]:
 		part.layers |= INDOORS
 
 func _make_falling(paint: Material) -> void:
@@ -1288,6 +1293,9 @@ func _show_hand() -> void:
 		_gear.mesh = _gears[_rules.held]
 		_gear.scale = Vector3.ONE * float(Gear.IN_HAND[_rules.held][0])
 		_gear.position = Gear.IN_HAND[_rules.held][1]
+	_fuse.visible = _rules.held == "gun"                       # it glows as long as it is in the hand, and is nothing on its stand or in another hand (#282)
+	if _fuse.visible:
+		_fuse.show_tick(_rules.tick)
 	var since: int = _rules.tick - _rules.struck_at
 	var till: int = _rules.ready_at - _rules.tick
 	var out := 1.0 - smoothstep(0.0, 16.0, since) if since >= 0 and since < 16 else 0.0

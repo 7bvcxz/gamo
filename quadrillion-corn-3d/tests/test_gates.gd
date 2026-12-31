@@ -174,7 +174,7 @@ func the_key_in_the_gate() -> void:
 	press(r)
 	var no: Array = r.news.filter(func(n: Dictionary) -> bool: return int(n["seq"]) > seq and n["kind"] == "locked")
 	ok(no.size() == 1 and no[0]["gate"] == "g1" and no[0]["keys"] == 0 and no[0]["need"] == 2 and no[0]["next"] and r.gate_state(0) == r.LOCKED, "a press without a key: the gate says no, and what it wants: a key, which is 0/2 away")
-	ok(r.corn == 5 and r.ammo == 0 and r.shots.is_empty() and not told(r, seq).has("armed") and not told(r, seq).has("shot"), "and the gun in the hand took no corn for it and shot nothing")
+	ok(r.corn == 5 and r.ammo == 0 and r.clip == 0 and r.shots.is_empty() and not told(r, seq).has("armed") and not told(r, seq).has("shot"), "and the gun in the hand took no corn for it and shot nothing")
 	earn(r, ["f00", "f01"])
 	ok(r.keys_held() == 1, "(two fields done: a key)")
 	put(r, -40.0, -55.2, WEST)
@@ -369,7 +369,7 @@ func no_harm() -> void:
 	r.tools = {"gun": true}
 	r.held = "gun"
 	r.ready_at = 0
-	r.corn = 3
+	r.corn = 30
 	put(r, -45.0, 30.0, WEST)
 	var seq: int = r.news_count
 	var high: PackedFloat32Array = r.fence_high.duplicate()

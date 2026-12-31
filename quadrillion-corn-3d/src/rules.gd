@@ -70,7 +70,8 @@ var guide_at := -100000              # the tick at which the last of them was do
 var gifts: Dictionary = {}           # tool -> true: taken for nothing under the demo's rule. Saved; no rule reads it yet (RELEASE.md says what a paid game will do with it)
 var looked := 0                      # the dearest tool the player has stood before with the money for it, by its price
 var used := false                   # the button is down since it took a tool from its stand or turned a key: that press strikes nothing. Not saved
-var ammo := 0                        # popcorn in the gun, ready to fly
+var ammo := 0                        # what an older farm had put into the gun (#282: until then one corn went in and was up to fifteen popcorn). It is paid for and is fired first; nothing ever adds to it
+var clip := 0                        # the shots until the gun has to be made ready again. It is a pause and no store: what is fired is paid as it is fired
 var shots: Array = []                # popcorn in the air: [x, y, z, and the metres a second along each, the tick it is gone]
 var flying: Array = []               # the rockets in the air, the oldest first: {from: [x, y, z], way: [the metres a second along each], drop: what it falls by, fired: the tick}. All of it as it was at the launch
 var qa := false                      # QA access: every tool can be held, none is owned by it. Never in a release (main.gd set_qa), never in the player's save
@@ -161,6 +162,7 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	held = "hand"
 	looked = 0
 	ammo = 0
+	clip = 0
 	shots = []
 	flying = []
 	falling = []
@@ -1620,20 +1622,25 @@ func _reconcile(s: Dictionary) -> void:
 
 # ---- popcorn and rockets -----------------------------------------------------------------------------------------------------
 
-## The gun. It is loaded with one corn out of the bag, and that corn is so many popcorn and not one more: a corn is paid when it goes in, and none
-## goes in while there is popcorn left. What is loaded stays loaded, whatever is in the hand meanwhile. Finished popcorn is never touched.
+## The gun (#282): one shot is one corn out of the bag, taken in the tick in which it is fired and at no other time. After `gun.shots` of them it is made
+## ready again, which takes a moment and no corn. What an older farm had loaded was paid for: it is fired first, each of it once. Finished popcorn is never
+## touched.
 func _shoot(pressed: bool) -> bool:
-	if ammo == 0:
-		if corn == 0:
-			if pressed:
-				_tell("empty", {})
-			return false
-		corn -= 1
-		ammo = value("gun.shots")
+	if ammo + corn == 0:
+		if pressed:
+			_tell("empty", {})
+		return false
+	if clip == 0:
+		clip = value("gun.shots")
 		ready_at = tick + value("gun.load_ticks")
-		_tell("armed", {"ammo": ammo})
+		_tell("armed", {"shots": clip})
 		return true
-	ammo -= 1
+	clip -= 1
+	var paid := ammo == 0
+	if paid:
+		corn -= 1
+	else:
+		ammo -= 1
 	ready_at = tick + value("gun.cooldown_ticks")
 	struck_at = tick
 	var look := Basis.from_euler(Vector3(pitch, yaw, 0.0))
@@ -1642,7 +1649,7 @@ func _shoot(pressed: bool) -> bool:
 	end = _meets(eye(), end).get("at", end)          # to what is in the middle of the picture, and a little up for what it drops on the way
 	var way := (end - from).normalized() * float(data["gun"]["speed_mps"])
 	way.y += float(data["gun"]["drop_mps2"]) * 0.5 * from.distance_to(end) / float(data["gun"]["speed_mps"])
-	_tell("shot", {"ammo": ammo})
+	_tell("shot", {"left": clip, "paid": paid})
 	if not _ends(eye(), from):
 		shots.append([from.x, from.y, from.z, way.x, way.y, way.z, tick + int(data["gun"]["life_ticks"])])
 	return true
@@ -1898,7 +1905,7 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## The variables of a run, by name. A new variable of the rules is added here and is saved: tests/test_rules.gd names the one that is not.
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "landed_at", "holding", "corn", "popcorn", "cents",
-	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "looked", "ammo", "shots", "flying", "falling",
+	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "looked", "ammo", "clip", "shots", "flying", "falling",
 	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at", "ledger", "found", "gives", "pen_at", "robot"]
 
 func to_save() -> Dictionary:
@@ -1955,6 +1962,7 @@ func from_save(s: Dictionary) -> void:
 	if not usable(held):
 		held = "hand"
 	ammo = clampi(ammo, 0, value("gun.shots"))
+	clip = clampi(clip if s.has("clip") else ammo, 0, value("gun.shots"))      # an older farm: what was loaded is ready to fly, each of it once (#282)
 	shots = shots.filter(func(p: Variant) -> bool: return p is Array and p.size() == 7 and p.all(func(n: Variant) -> bool: return n is float or n is int))
 	flying = flying.filter(_flies).slice(0, int(data["rocket"]["most"]))      # one that an older build left in the air (#272: it flew to a plant) is not there: `_like` has put it away
 	if popping_until != 0 and popping == 0:

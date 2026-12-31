@@ -179,9 +179,9 @@
     {
       "id": "range",
       "type": "godot-script",
-      "title": "Popcorn gun: seven for one corn through 15,000 ticks of anything, saves in mid-air (tests/test_range.gd)",
+      "title": "Popcorn gun: a corn for each shot through 15,000 ticks of anything, farms of before with a loaded gun, upgrades, the machine meanwhile, saves in mid-air, the spark at its fuse (tests/test_range.gd)",
       "requirements": [
-        "REQ-SEVEN",
+        "REQ-SHOT",
         "REQ-HARMLESS"
       ],
       "paths": [

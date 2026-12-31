@@ -640,6 +640,7 @@ func force() -> void:
 	g.tools = {"gun": true}
 	g.held = "gun"
 	g.ammo = 5
+	g.clip = 5
 	g.pos = Vector3(-0.8, 0, 1.0)
 	g.yaw = 0.0
 	g.pitch = -0.1

@@ -57,6 +57,7 @@ func _save_and_back() -> void:
 	r.looked = 10000
 	ok(r.hold("rake"), "a tool is in the hand")
 	r.ammo = 4
+	r.clip = 6
 	r.data["stall"]["cents"] = 1111                      # a price with a bonus that leaves parts of a cent
 	var cut: PackedByteArray = r.field.hp.duplicate()    # and a field that is wholly cut
 	for i in cut.size():

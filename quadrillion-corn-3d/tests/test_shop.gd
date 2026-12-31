@@ -81,7 +81,7 @@ func demo() -> void:
 	r.corn = 1
 	step(r)
 	step(r, {"harvest": true}, 60)
-	ok(r.corn == 0 and r.ammo + said(r, "shot") == int(r.data["gun"]["shots"]), "and one corn is seven shots, as ever")
+	ok(r.corn == 0 and r.ammo == 0 and said(r, "shot") == 1, "and one corn is one shot (#282)")
 	var again := fresh(0, "demo")
 	again.from_save(Save.exact(Save.plain(r.to_save())))
 	ok(again.owns("gun") and again.gifts == {"gun": true} and again.held == "gun", "saved and read again it is the player's, and known as taken in the demo")

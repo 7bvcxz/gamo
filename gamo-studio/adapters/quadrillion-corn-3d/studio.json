@@ -112,6 +112,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/play/fuse_frames.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/play/ground_frames.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -2047,7 +2052,7 @@
     {
       "where": "src/rules.gd:_shoot",
       "class": "rule",
-      "note": "The gun"
+      "note": "The gun (#282)"
     },
     {
       "where": "src/rules.gd:_launch",
@@ -2925,6 +2930,26 @@
       "note": "How many pieces of a leg come in this very tick, and which of its pieces the first of them is"
     },
     {
+      "where": "src/view/fuse.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/fuse.gd:glow",
+      "class": "presentation",
+      "note": "How bright the ember is, 0 to 1"
+    },
+    {
+      "where": "src/view/fuse.gd:jumps",
+      "class": "presentation",
+      "note": "Whether a spark jumped off in the n-th of the moments in which one might"
+    },
+    {
+      "where": "src/view/fuse.gd:show_tick",
+      "class": "presentation",
+      "note": "show tick"
+    },
+    {
       "where": "src/view/gear.gd:mesh",
       "class": "presentation",
       "note": "mesh"
@@ -2948,6 +2973,11 @@
       "where": "src/view/gear.gd:_gun",
       "class": "presentation",
       "note": "gun"
+    },
+    {
+      "where": "src/view/gear.gd:_fuse",
+      "class": "presentation",
+      "note": "Where the fuse runs"
     },
     {
       "where": "src/view/gear.gd:_rocket",
@@ -3070,6 +3100,11 @@
       "note": "Drawn anew only when something of it is another (#270)"
     },
     {
+      "where": "src/view/hotbar.gd:_can_fire",
+      "class": "presentation",
+      "note": "How many shots the gun has before it stops"
+    },
+    {
       "where": "src/view/hotbar.gd:_since",
       "class": "presentation",
       "note": "The age of the last news of a kind about a tool, in ticks"
@@ -3088,6 +3123,11 @@
       "where": "src/view/hud.gd:_draw",
       "class": "presentation",
       "note": "A dark, round plate behind each group of numbers"
+    },
+    {
+      "where": "src/view/hud.gd:_held",
+      "class": "presentation",
+      "note": "What is in the lower-left row and seen"
     },
     {
       "where": "src/view/hud.gd:name_keys",

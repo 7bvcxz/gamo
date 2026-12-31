@@ -11,8 +11,8 @@ func run() -> void:
 	await sounds()
 	main.queue_free()
 	await create_timer(0.4).timeout               # the audio thread lets go of what it played in its next mix
-	print("%s hub (%d checks)" % ["PASS" if failures == 0 and checks >= 23 else "FAILED", checks])
-	quit(mini(failures, 100) if checks >= 23 else 99)
+	print("%s hub (%d checks)" % ["PASS" if failures == 0 and checks >= 24 else "FAILED", checks])
+	quit(mini(failures, 100) if checks >= 24 else 99)
 
 ## All that is written and drawn in the lower-left row: the texts of its numbers, or what is wrong with it.
 func two() -> Array:
@@ -44,13 +44,25 @@ func carried() -> void:
 	r.popcorn = 57
 	await ticks(2)
 	ok(two() == ["937", "57"] and main.hud.popcorn_text.modulate != Color.WHITE, "more than they are for, from an older farm: %s" % [two()])
+	var half := ""
+	for row: Array in [[40, 2], [8, 2], [4999, 500], [0, 0], [40, 2], [1, 57]]:      # (as after the first page)
+		r.corn = row[0]
+		r.popcorn = row[1]
+		main.hud.visible = false                                     # behind the first page, where a farm is read
+		await ticks(3)
+		main.hud.visible = true
+		await ticks(4)
+		for l: Label in [main.hud.corn_text, main.hud.popcorn_text]:
+			if not main.hud.plate_of_bags.encloses(l.get_global_rect()):
+				half = "%s: plate %s, number %s" % [row, main.hud.plate_of_bags, l.get_global_rect()]
+	ok(half == "", "the dark plate is behind both numbers, whatever they were before %s" % half)
 	r.corn = 7
 	r.popcorn = 0
 	r.hopper = 4000
 	r.tray = 1234
 	await ticks(30)
 	ok(r.popping_until != 0 and two() == ["7", "0"], "thousands in the machine, and it pops: still what is carried and no more: %s" % [two()])
-	ok(main.hud.bags.size.x < plate + 60.0, "and the row is no wider than its two numbers")
+	ok(main.hud.plate_of_bags.size.x < plate + 60.0, "and the row is no wider than its two numbers")
 	r.corn = 0
 	r.hopper = 0
 	r.tray = 0

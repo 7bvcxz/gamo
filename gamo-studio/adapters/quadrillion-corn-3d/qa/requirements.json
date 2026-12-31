@@ -166,10 +166,10 @@
    "source": "#240; tests/test_tools.gd strikes"
   },
   {
-   "id": "REQ-SEVEN",
+   "id": "REQ-SHOT",
    "risk": "high",
-   "text": "One raw corn loads seven popcorn: paid once, when it goes in, whatever is interrupted or changed; none without corn; finished popcorn is never used",
-   "source": "#241; tests/test_range.gd seven, mash"
+   "text": "One shot of the popcorn gun is one raw corn out of the bag, taken in the tick in which it is fired, whatever is interrupted, changed, bought, saved or brought to the machine meanwhile; none without corn; making it ready costs none; what a farm of before had loaded is kept, fired first, each of it once, and never made more; finished popcorn is never used; the spark at its fuse is a picture only, seen with the gun in the hand and never a flash",
+   "source": "#282 (until then #241: seven for one); tests/test_range.gd; tests/test_whole.gd; tests/e2e/gun.mjs; tests/play/fuse_frames.gd"
   },
   {
    "id": "REQ-HARMLESS",

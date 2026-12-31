@@ -122,7 +122,7 @@ func they_are_solid() -> void:
 	var at: Vector2 = (rock["solid"] as Rect2).get_center()
 	r.tools = {"gun": true}
 	r.held = "gun"
-	r.corn = 2
+	r.corn = 20
 	put(r, at.x + 4.0, at.y, WEST)
 	r.pitch = -0.12
 	var seq: int = r.news_count

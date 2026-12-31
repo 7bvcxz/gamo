@@ -257,7 +257,7 @@ func looks_and_shots() -> void:
 	var g := opened(["f04"])
 	g.tools = {"gun": true}
 	g.held = "gun"
-	g.corn = 2
+	g.corn = 20
 	put(g, -116.0, -22.4, EAST)
 	g.pitch = -0.02
 	steps(g, 150, {"harvest": true})

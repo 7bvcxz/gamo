@@ -1,5 +1,5 @@
 extends SceneTree
-## Step 08, all of it marked as QA: nobody earned the gun or the rocket here. One corn cut by hand, seven popcorn at the dummies; then three rockets into
+## Step 08, all of it marked as QA: nobody earned the gun or the rocket here. One corn cut by hand and six more given, seven popcorn at the dummies, each for a corn (#282); then three rockets into
 ## whole corn from the hub. Rendered:   tests/play.sh range
 const Hands := preload("res://tests/play/hands.gd")
 const Throw := preload("res://tests/throw.gd")
@@ -66,7 +66,8 @@ func gun() -> void:
 	h.button(true)
 	await h.ticks(2)
 	h.button(false)
-	ok(r.corn == 0 and r.ammo == 7, "one corn goes into the gun: seven popcorn")
+	ok(r.corn == 1 and r.clip == 7, "making it ready takes no corn")
+	r.corn = 7                                            # FIXTURE: six more, for seven shots
 	await h.ticks(16)
 	await still("02_loading")
 	await h.ticks(30)
@@ -85,7 +86,7 @@ func gun() -> void:
 	h.button(true)
 	await h.ticks(60)
 	h.button(false)
-	ok(told("shot") == 7 and r.ammo == 0 and r.corn == 0, "seven shots and no more: %d" % told("shot"))
+	ok(told("shot") == 7 and r.ammo == 0 and r.corn == 0, "seven corn are seven shots and no more: %d" % told("shot"))
 	ok(told("bonk") >= 5, "%d of them hit a dummy" % told("bonk"))
 	h.note("gun", {"shots": told("shot"), "hits": told("bonk")})
 	await still("06_empty")

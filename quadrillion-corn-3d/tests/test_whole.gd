@@ -18,7 +18,7 @@ var saves := 0
 var most_flying := 0
 var most_bag := 0                         # what an older save had in a bag that knew no bound: it may be there, and may only grow less
 var before: Array = [0, 0]                # what the sums of an older save did not say, of corn and of popcorn: it stays what it was
-var loaded := 0                            # corn that went into the gun
+var loaded := 0                            # corn that was fired
 var lines: Array[String] = []
 
 func _initialize() -> void:
@@ -36,7 +36,7 @@ func corn_over() -> int:
 ## The accounts, in every tick.
 func check() -> void:
 	var carried: int = r.bot.cargo if r.bot != null else 0
-	wrongs("corn: what was cut lies on the ground, is in a bag, a crate, the machine, or popcorn, or went into the gun", corn_over() != before[0])
+	wrongs("corn: what was cut lies on the ground, is in a bag, a crate, the machine, or popcorn, or was fired", corn_over() != before[0])
 	wrongs("popcorn: what was made is in the tray, in the bag, or sold", r.made - r.tray - r.popcorn - r.sold != before[1])
 	wrongs("a bag holds no more than it can", r.corn > maxi(r.carry(), most_bag) or r.room() < 0)
 	most_bag = mini(most_bag, r.corn)
@@ -74,8 +74,8 @@ func step(want_now: Dictionary) -> void:
 				paid += int(n["cents"])
 			"bought", "got":
 				spent += int(n.get("cents", 0))
-			"armed":
-				loaded += 1                   # the gun takes one corn out of the bag and shoots it, and never touches the popcorn that was made
+			"shot":
+				loaded += 1 if n["paid"] else 0      # one corn out of the bag for each shot (#282), but for what an older farm had loaded; never the popcorn that was made
 			"cleared":
 				fell[n["field"]] = int(fell.get(n["field"], 0)) + 1
 			"gate":
@@ -372,7 +372,7 @@ func farm(luck_seed: int, from := "") -> void:
 	ok(fell.size() == r.field.clusters.size() and fell.values().all(func(n: int) -> bool: return n == 1), "%s: each of the %d fields was finished once %s" % [name, r.field.clusters.size(), fell.values()])
 	ok(r.keys_made() == 3 and r.keys_spent() == 3 and turned.values() == [1, 1, 1] and range(3).all(func(g: int) -> bool: return r.gate_state(g) == r.CROSSED), "%s: three keys, three gates, each turned once and walked through %s %s" % [name, turned, r.ledger["crossed"]])
 	var on_the_way: int = r.corn + r.hopper + r.popping * r.value("machine.corn") + (r.bot.cargo if r.bot != null else 0)
-	ok((r.sold * 10 == all - loaded - on_the_way or from != "") and on_the_way < 10, "%s: and sold: %d popcorn, %d corn went into the gun, %d are left over (bag %d, machine %d, pot %d, robot %d)" % [name, r.sold, loaded, on_the_way, r.corn, r.hopper, r.popping * r.value("machine.corn"), r.bot.cargo if r.bot != null else 0])
+	ok((r.sold * 10 == all - loaded - on_the_way or from != "") and on_the_way < 10, "%s: and sold: %d popcorn, %d corn were fired, %d are left over (bag %d, machine %d, pot %d, robot %d)" % [name, r.sold, loaded, on_the_way, r.corn, r.hopper, r.popping * r.value("machine.corn"), r.bot.cargo if r.bot != null else 0])
 	print("WHOLE %s" % JSON.stringify({"farm": luck_seed, "policy": policy, "ticks": r.tick, "saves": saves, "dollars": paid / 100, "spent": spent / 100, "upgrades": r.owned.values().reduce(func(a: int, b: int) -> int: return a + b, 0), "tools": r.tools.keys(), "robot": r.robot,
 		"robot_cut": r.bot.cut if r.bot != null else 0, "rockets_at_once": most_flying, "loaded": loaded, "seconds": (Time.get_ticks_msec() - began) / 1000}))
 
