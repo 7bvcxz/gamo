@@ -737,6 +737,28 @@
       }
     },
     {
+      "id": "far",
+      "type": "godot-script",
+      "title": "Far corn has the outline of corn, its shape does not go back and forth, a slow device gets the coarser one once, and every plant is there (tests/test_far.gd)",
+      "requirements": [
+        "REQ-FAR"
+      ],
+      "paths": [
+        "src/view/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_far.gd"
+      }
+    },
+    {
       "id": "glass",
       "type": "godot-script",
       "title": "One block for the field, nothing of what is given for good while one plays, and all of it on the page of upgrades (tests/test_glass.gd)",

@@ -15,7 +15,7 @@
 | `tests/play.sh mow` | 집에서 집은 갈퀴로 15초 동안 길을 낸다. 그다음은 표시된 QA: 손, 갈퀴, 청소기를 같은 손놀림으로 15초씩. 초당 옥수수, 위에서 본 길. `FAST=1`이면 QA만 |
 | `tests/play.sh range` | 표시된 QA: 옥수수 일곱으로 허수아비에 일곱 발(하나는 손으로 딴 것, 여섯은 준 것), 허브에서 밭으로 로켓 셋. 터지는 순간의 그림 |
 | `tests/play.sh feast` | 표시된 QA와 FIXTURE: 밭의 마지막 옥수수들을 청소기로 베고 축하를 본다. 허브로 돌아와도 남는 보너스, 둘이 함께 끝날 때, +0.3%로 판 값 |
-| `PLAY_ARGS="--fixed-fps 60" tests/play.sh session` | 새 게임부터 산 것만으로 `MINUTES`분. 무엇을 언제 샀고 시간이 어디에 들었는지 적는다. `HANDS=slow`, `BUYS=tools\|upgrades\|none`, `GUN=1`. 체험판에서 `TAKES=best\|order\|never`, `ONLY=hand\|rake\|vacuum\|rocket`(그 도구 하나만 집는 사람). `POLICY=paid`는 도구를 가격표대로 파는 **프로필**이고(공개된 체험판이 아니다) `FIRST=tools`는 다음 도구를 위해 돈을 모으는 사람이다. 90초·5분·15분·30분의 수를 지나가며 적는다(`marks`). 이름은 `TAG`. `DRAW=1`이면 실제 시간으로 그리며 그림을 남긴다(`PLAY_ARGS` 없이). 자동으로 움직이는 손이고 사람이 아니다 |
+| `DRAW=0 tests/play.sh session` (그리지 않는다. 그려서 보려면 `PLAY_ARGS="--fixed-fps 60"`) | 새 게임부터 산 것만으로 `MINUTES`분. 무엇을 언제 샀고 시간이 어디에 들었는지 적는다. `HANDS=slow`, `BUYS=tools\|upgrades\|none`, `GUN=1`. 체험판에서 `TAKES=best\|order\|never`, `ONLY=hand\|rake\|vacuum\|rocket`(그 도구 하나만 집는 사람). `POLICY=paid`는 도구를 가격표대로 파는 **프로필**이고(공개된 체험판이 아니다) `FIRST=tools`는 다음 도구를 위해 돈을 모으는 사람이다. 90초·5분·15분·30분의 수를 지나가며 적는다(`marks`). 이름은 `TAG`. `DRAW=1`이면 실제 시간으로 그리며 그림을 남긴다(`PLAY_ARGS` 없이). 자동으로 움직이는 손이고 사람이 아니다 |
 | `godot --headless --path . --script res://tests/test_pacing.gd -- 60 whole` | FIXTURE: 도구마다 초당 옥수수와 3,000그루에 드는 시간, 맨 나무와 다 산 나무. 인자가 없으면 시험이다 |
 | `tests/play.sh paints` | 놀이가 아니다. 밖에 선 것의 칠(`paint_out.gdshader`, 빛을 꼭짓점에서 셈한다)이 렌더러의 빛을 받는 칠과 같은 색인가를 카드 48장으로 읽는다 |
 | `tests/play.sh frames` | 같은 네 장면의 프레임 시간, 드로 콜, 삼각형. 소프트웨어 GL이라 서로 비교할 때만 쓴다 |
@@ -177,6 +177,22 @@
 - 브라우저: `tests/web.sh workers`(키와 엄지). 음성 스레드에서 재고, 새로 켜지는 소리를 센다. 가린 쪽은 시험이 프레임을 붙들어 흉내 낸다.
 - 농장을 만드는 `robot_save.gd -- beside left`는 **빈자리**에 사람을 세운다. 옥수수 속에 선 사람은 저장을 읽을 때 마당으로 옮겨져 아무것도 듣지 못한다.
 - 폰: `ROBOT=1 tests/web.sh handset`.
+
+## 나르고 파는 로봇 (#284)
+
+- `test_porter` 71: 나타나는 때, 한 바퀴, 셈(팝콘과 돈이 틱마다 한 군데에만), 같은 틱에 둘이 집기, 길을 막은 사람과 첫 로봇, 다 된 팝콘이 없을 때, 세우고 부르기, 손대지 않은 10분, 업그레이드, 저장 뒤 같은 틱에 같은 자리, 망가진 저장.
+- `test_robot_seen` 51: 그림이 규칙의 자리와 통을 그대로 보이는지. `tests/web.sh porter`: 브라우저에서 사고, 한 바퀴를 보고, 다시 연다. `tests/play.sh porter_frames`: 그림.
+- 값과 속도의 근거는 `PORTER=1 tests/play.sh session`이다. 산 뒤로는 판매대에 가지 않는 손이다. 스크립트가 한 것이고 사람이 논 것이 아니다.
+
+## 유리 위와 지도 (#285)
+
+- `test_glass` 24: 밭 안과 밖, 모르는 밭, 다 벤 밭에서 왼쪽 위에 무엇이 있는지, 업그레이드 창의 누적 효과가 규칙의 합과 같은지, 다시 열어도 그런지. `test_map`: 지도에 효과의 그림과 물음표가 없는지.
+- `tests/play.sh glass_frames`(`SIZE=844x390`): 위 가운데에 **아무것도 그려지지 않는지**를 화면의 점으로 본다. 앞의 판에서는 실패한다.
+
+## 멀리 있는 옥수수 (#286)
+
+- `test_far` 17: 모양마다 옆에서 본 윤곽(여덟 방향)을 잰다. 키가 같은지, 한 높이에서 몇 조각으로 나뉘는지(원뿔은 한 조각이라 실패한다), 줄 위에서 흔들어도 모양이 그대로인지, 느린 기기에서 한 번만 줄이는지, 선 그루가 어느 거리에서나 한 번씩 다 그려지고 벤 것은 없는지.
+- `tests/play.sh far_corn`: 정해진 자리에서 멀고 가까운 밭을 찍고 삼각형과 드로 콜을 적는다. `FIELDS`, `AWAY`, `DUG=1`(벤 길과 상한 옥수수), `CARDS=1`(카드와 견주기), `FINEST=1`(모두 가까운 모양으로). 옛 판에서도 돌아 같은 자리를 견줄 수 있다.
 
 ## 업그레이드를 누르기 (#278)
 

@@ -97,6 +97,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/play/far_corn.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/play/fence_frames.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -2621,7 +2626,12 @@
     {
       "where": "src/view/corn_view.gd:clump_mesh",
       "class": "presentation",
-      "note": "Four plants of a block from far away, three triangles each"
+      "note": "Four plants of a block from far away"
+    },
+    {
+      "where": "src/view/corn_view.gd:_shade",
+      "class": "presentation",
+      "note": "What is dark between the stems"
     },
     {
       "where": "src/view/corn_view.gd:hedge_mesh",
@@ -2677,6 +2687,16 @@
       "where": "src/view/corn_view.gd:hides",
       "class": "presentation",
       "note": "Whether a wall all round the eye hides what is `away` metres off and no higher than `top`"
+    },
+    {
+      "where": "src/view/corn_view.gd:from",
+      "class": "presentation",
+      "note": "From where a shape is used, in metres"
+    },
+    {
+      "where": "src/view/corn_view.gd:_look_for",
+      "class": "presentation",
+      "note": "Which of these shapes is for something so far away that has the one numbered `now`"
     },
     {
       "where": "src/view/corn_view.gd:near",
@@ -4742,6 +4762,11 @@
       "where": "src/view/world_view.gd:build",
       "class": "presentation",
       "note": "build"
+    },
+    {
+      "where": "src/view/world_view.gd:pace",
+      "class": "presentation",
+      "note": "A frame took so long"
     },
     {
       "where": "src/view/world_view.gd:resync",

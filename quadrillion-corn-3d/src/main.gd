@@ -443,8 +443,10 @@ func _process(delta: float) -> void:
 	sound.beside = music.peak()
 	if titled:
 		view.vista(delta)
-	elif smooth and not paused:
-		_look()
+	elif not paused:
+		view.pace(delta)
+		if smooth:
+			_look()
 
 func _look() -> void:
 	view.look(Engine.get_physics_interpolation_fraction() if smooth else 1.0, (_turned + touch._turned) * settings.look)

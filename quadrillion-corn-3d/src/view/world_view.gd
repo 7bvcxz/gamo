@@ -178,6 +178,23 @@ func build(rules: RefCounted) -> void:
 	_make_grass()
 	resync()
 
+var paced := true                          # whether a slow device gets the coarser corn sooner. A test that compares pictures turns it off
+var _slow := 0
+var _frames := 0
+## A frame took so long. On a device on which most of them take too long the finer shapes of the corn reach less far from then on: once, and not back
+## again, for a picture that keeps changing is worse than either (data/corn.json; #286). It has nothing to do with what a theme looks like.
+func pace(delta: float) -> void:
+	if not paced or corn.reach < 1.0:
+		return
+	var by: Dictionary = corn._by["slow"]
+	_frames += 1
+	_slow += 1 if delta * 1000.0 > float(by["frame_ms"]) else 0
+	if _frames >= int(by["of_frames"]):
+		if _slow > _frames * float(by["share"]):
+			corn.reach = float(corn._by["reach"]["less"])
+		_frames = 0
+		_slow = 0
+
 ## Everything anew from the rules: after a save or a checkpoint was read.
 func resync() -> void:
 	_stubbed = -1

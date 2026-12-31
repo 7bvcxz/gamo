@@ -19,6 +19,8 @@ func _init(of: SceneTree, scene: Node, folder: String) -> void:
 	main = scene
 	out = folder
 	began_ms = Time.get_ticks_msec()
+	if scene.get("view") != null and "paced" in scene.view:      # a slow machine draws the corn coarser after a while: pictures are compared with each other
+		scene.view.paced = false
 
 func rules() -> RefCounted:
 	return main.rules

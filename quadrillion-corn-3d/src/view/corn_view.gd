@@ -2,6 +2,7 @@ extends Node3D
 ## The corn as it is seen, by how far it is. What a frame costs goes by its triangles, and most corn is far and behind other corn:
 ## - near, a plant as it is; a few steps away the same plant with a fifth of the corners, and then with a few. In small squares of cells, one multimesh each;
 ## - far, two plants by two as one clump of a few triangles, in big squares of four small ones; the farther, the fewer.
+## Each shape has the outline of the one before it: stems, leaves that hang and tassels over a dark foot, down to a wall with a rough top (#286).
 ## A plant that falls leaves its squares' lists, and a square is written anew once a tick, however many fell in it. The small squares are made when
 ## the player comes near, a few a tick, and the clumps stay until they are ready: neither a walk nor a cleared field costs one long frame.
 
@@ -9,15 +10,9 @@ const Shapes := preload("res://src/view/shapes.gd")
 const SIDE := 12                          # cells along one side of a small square
 const BIG := 24                           # and of a big one
 const BLOCK := 2                          # and of a clump: fields are made of such blocks (field.gd), so a clump is of one field
-const WHOLE_WITHIN := 6.0                 # metres to a small square in which its plants are drawn whole
-const THIN_BEYOND := 13.0                 # and from which a plant is a few triangles
-const CLUMPS_BEYOND := 16.0               # metres to a big square from which its corn is clumps
-const BARE_BEYOND := 34.0                 # and from which a clump is one triangle a plant
-const HEDGE_BEYOND := 58.0                # and from which it is two for all four
+const NEAR_LOOKS: Array[String] = ["whole", "plain", "thin"]       # the shapes of a plant, in small squares, and
+const FAR_LOOKS: Array[String] = ["clump", "bare", "hedge"]        # those of four of them, in big ones. From where each is used: data/corn.json
 const TALLEST := 2.9                      # metres over the ground that no plant is higher than
-const FAR_END := 170.0                    # metres from which a big square is not drawn at all (#264): the air has taken two thirds of it by then, and in a world of 350 m the squares beyond were a fifth of all that is drawn
-const AHEAD := 8.0                        # metres before that at which its small squares are made
-const GONE_BEYOND := 28.0                 # and from which they are given up again: however far one walks, there are never more than those around
 const MAKE_A_TICK := 1                    # small squares made in one tick
 const WRITE_A_TICK := 12                  # squares written anew in one tick, the nearest first
 
@@ -38,12 +33,12 @@ var _was_hp := PackedByteArray()           # the health of every plant as it was
 var _swings: Dictionary = {}               # plant -> [the harm it had before the last blow, the tick of that blow], for as long as it swings
 var _fell: Dictionary = {}                 # plant -> the harm it had before the blow that felled it, while it falls (world_view.gd, _show_falling)
 var _settles: Dictionary = {}              # small square -> the last tick at which something in it was struck
-var _whole: ArrayMesh = null
-var _plain: ArrayMesh = null
-var _thin: ArrayMesh = null
-var _clump: ArrayMesh = null
-var _bare: ArrayMesh = null
-var _hedge: ArrayMesh = null
+var looks: Dictionary = {}                 # the shape of each level by its name: a theme may put others in their places
+var _by: Dictionary = {}                   # data/corn.json
+var reach := 1.0:                          # how far the finer shapes go: less on a device that is slow (world_view.gd, pace)
+	set(to):
+		reach = to
+		_eye = Vector2(INF, INF)
 var wall := Vector2.ZERO                   # what hides what is far (#270, world_view.gd): metres to the farthest corner of the wall round the eye, and how much higher than the eye it is there; zero: nothing
 var _walled := Vector2.ZERO               # as it was when it was last asked
 var _eye := Vector2(INF, INF)             # where the last choice of what is near was made
@@ -132,29 +127,51 @@ static func thin_mesh(paint: Material) -> ArrayMesh:
 	s.tri(Vector3(0.075, 1.40, 0.02), Vector3(0.115, 1.10, 0.06), Vector3(0.035, 1.10, -0.02), of(KERNEL, COB), Vector3(0.3, 0.8, 0.3).normalized())
 	return s.mesh(paint)
 
-## Four plants of a block from far away, three triangles each: the leaves, broad and pointed, the tassel and a spot of yellow. `bare`: one each, for
-## what is so far that only its outline and colour are left.
-static func clump_mesh(of: Material, cell: float, bare := false) -> ArrayMesh:
+## Four plants of a block from far away. A cone of green is a fir and not corn (#286: from 15 m on a field was a wood of them), so what is kept is what
+## tells corn from afar: a thin stem with its tassel over everything, leaves that rise, arch and hang, and dark between the stems. Eight triangles each:
+## the shade, the stem, four leaves in the order a plant has them, the tassel and a spot of yellow. `bare`, for what is farther: the shade, the two broadest leaves, the stem with the tassel at its tip.
+static func clump_mesh(paint: Material, cell: float, bare := false) -> ArrayMesh:
 	var s := Shapes.new()
 	var up := Vector3(0.3, 0.85, 0.3).normalized()
 	for i in 4:
-		var at := Vector3((i % 2 - 0.5) * cell, 0.0, (i / 2 - 0.5) * cell)
-		var side := Vector3(cos(i * 0.785 + 0.3), 0.0, sin(i * 0.785 + 0.3))
-		s.tri(at + Vector3(0, 2.25 if bare else 2.1, 0), at + Vector3(0, 0.35, 0) - side * 0.52, at + Vector3(0, 0.15, 0) + side * 0.52, Color("86a548") if bare else Color("6da03f"), up)
+		var at := Vector3((i % 2 - 0.5) * cell, 0.0, (i / 2 - 0.5) * cell) + Vector3(0.09 * (i % 3 - 1), 0.0, 0.08 * ((i * 2) % 3 - 1))      # not on a string
+		var tall := 1.0 + 0.05 * ((i * 5) % 4 - 1.5)
+		var turn := i * 1.1 + 0.3
+		var side := Vector3(cos(turn), 0.0, sin(turn))
+		_shade(s, at, side, 0.30 if bare else 0.22, 1.25 * tall)
 		if bare:
+			s.tri(at + Vector3(0, 2.42 * tall, 0), at - side * 0.075, at + side * 0.075, Color("9fae55"), up)
+			for k in 2:
+				var out := side.rotated(Vector3.UP, 0.5 + k * PI)
+				s.tri(at + Vector3(0, (0.85 + 0.35 * k) * tall, 0), at + out * 0.30 + Vector3(0, (1.62 + 0.30 * k) * tall, 0), at + out * 0.66 + Vector3(0, (1.05 + 0.35 * k) * tall, 0), LEAVES[k + 1], (Vector3.UP + out * 0.3).normalized())
 			continue
-		s.tri(at + Vector3(0, 1.80, 0), at + Vector3(0, 2.40, 0) + side * 0.055, at + Vector3(0, 2.30, 0) - side * 0.065, TASSEL.darkened(0.06), Vector3.UP)
-		var out := side.cross(Vector3.UP) * 0.05
-		s.tri(at + out + Vector3(0, 1.38, 0), at + out + Vector3(0, 1.06, 0) + side * 0.065, at + out + Vector3(0, 1.10, 0) - side * 0.065, KERNEL.darkened(0.08), up)
-	return s.mesh(of)
+		s.tri(at + Vector3(0, 2.10 * tall, 0), at - side * 0.045, at + side * 0.045, STEM, up)
+		for k in 4:
+			var out := side.rotated(Vector3.UP, k * 2.4)
+			var root := at + Vector3(0, (0.45 + 0.42 * k) * tall, 0)
+			s.tri(root, root + out * 0.32 + Vector3(0, 0.40, 0), root + out * 0.66 + Vector3(0, 0.12, 0), LEAVES[k], (Vector3.UP + out * 0.3).normalized())
+		s.tri(at + Vector3(0, 1.92 * tall, 0), at + Vector3(0, 2.46 * tall, 0) + side * 0.075, at + Vector3(0, 2.32 * tall, 0) - side * 0.085, TASSEL, Vector3.UP)
+		var out := side.cross(Vector3.UP) * 0.07
+		s.tri(at + out + Vector3(0, 1.42, 0), at + out + Vector3(0, 1.06, 0) + side * 0.06, at + out + Vector3(0, 1.10, 0) - side * 0.06, KERNEL.darkened(0.05), up)
+	return s.mesh(paint)
 
-## And from where a plant is no higher than a letter: the block as two blades across each other.
-static func hedge_mesh(of: Material, cell: float) -> ArrayMesh:
+const LEAVES: Array[Color] = [Color("3c7a2d"), Color("478332"), Color("538d37"), Color("659a3e")]      # from the lowest to the highest
+
+## What is dark between the stems: without it the ground shines through a field that is seen from its side.
+static func _shade(s: Shapes, at: Vector3, side: Vector3, wide: float, tall: float) -> void:
+	s.tri(at + Vector3(0, tall, 0), at - side * wide, at + side * wide, Color("39702c"), Vector3(0.3, 0.85, 0.3).normalized())
+
+## And from where a plant is no higher than a letter: the block as two walls across each other, flat on top as a field is, with four tassels over them.
+static func hedge_mesh(paint: Material, cell: float) -> ArrayMesh:
 	var s := Shapes.new()
+	var up := Vector3(0.3, 0.85, 0.3).normalized()
 	for i in 2:
 		var side := Vector3(cos(i * 1.57 + 0.4), 0.0, sin(i * 1.57 + 0.4)) * cell
-		s.tri(Vector3(0, 2.25, 0) + side * (0.45 - 0.9 * i), Vector3(0, 0.35, 0) - side, Vector3(0, 0.15, 0) + side, Color("86a548"), Vector3(0.3, 0.85, 0.3).normalized())
-	return s.mesh(of)
+		s.quad(-side * 0.95, side * 0.95, side * 0.86 + Vector3(0, 1.78, 0), -side * 0.80 + Vector3(0, 1.90, 0), Color("5f9140"), up)
+		for k in 2:
+			var at := side * (k - 0.5) * 1.05 + Vector3(0, 1.5, 0)
+			s.tri(at + Vector3(0, 0.92 - 0.12 * k, 0), at - side * 0.26, at + side * 0.26, Color("93a152"), up)
+	return s.mesh(paint)
 
 ## What a field looks like: its size gives the hue, its place among the others how bright, so that a border is seen.
 static func tint(size: int, k: int) -> Color:
@@ -186,29 +203,26 @@ func grow(field: RefCounted) -> void:
 	for m: ShaderMaterial in [material, far]:
 		m.set_shader_parameter("tints", tints)
 		m.set_shader_parameter("cell", field.cell)
-	_whole = corn_mesh(material)
-	_plain = plain_mesh(material)
-	_thin = thin_mesh(material)
-	_clump = clump_mesh(far, field.cell)
-	_bare = clump_mesh(far, field.cell, true)
-	_hedge = hedge_mesh(far, field.cell)
+	if _by.is_empty():
+		_by = JSON.parse_string(FileAccess.get_file_as_string("res://data/corn.json"))
+	looks = {"whole": corn_mesh(material), "plain": plain_mesh(material), "thin": thin_mesh(material), "clump": clump_mesh(far, field.cell), "bare": clump_mesh(far, field.cell, true), "hedge": hedge_mesh(far, field.cell)}
 	for id in field.cluster_of.size():
 		if field.cluster_of[id] == 0:
 			continue
 		var n := small_of(id)
 		if not _small.has(n):
-			_small[n] = {"cells": PackedInt32Array(), "node": null, "box": _box(id, SIDE)}
+			_small[n] = {"cells": PackedInt32Array(), "node": null, "box": _box(id, SIDE), "look": 1}
 			var b := big_of(id)
 			if not _big.has(b):
-				_big[b] = {"blocks": PackedInt32Array(), "node": null, "box": _box(id, BIG), "near": false, "hid": false, "top": -INF, "stand": 0, "small": []}
+				_big[b] = {"blocks": PackedInt32Array(), "node": null, "box": _box(id, BIG), "near": false, "hid": false, "top": -INF, "stand": 0, "small": [], "look": 0}
 			_big[b]["small"].append(n)
 		_small[n]["cells"].append(id)
 		if id % BLOCK == 0 and id / field.grid % BLOCK == 0:
 			_big[big_of(id)]["blocks"].append(id)
 			_big[big_of(id)]["top"] = maxf(_big[big_of(id)]["top"], field.high(field.centre(id)) + TALLEST)
 	for b in _big:
-		_big[b]["node"] = _many(_clump, _big[b]["blocks"].size(), _big[b]["box"])
-		(_big[b]["node"] as GeometryInstance3D).visibility_range_end = FAR_END
+		_big[b]["node"] = _many(looks["clump"], _big[b]["blocks"].size(), _big[b]["box"])
+		(_big[b]["node"] as GeometryInstance3D).visibility_range_end = float(_by["levels"]["none"])      # (#264): the air has taken two thirds of it by then, and in a world of 350 m the squares beyond were a fifth of all that is drawn
 		_old_big[b] = true
 
 ## The ground a square of `side` cells with this cell in it covers.
@@ -262,7 +276,8 @@ func _make(n: int) -> void:
 		rows.append_array(_row(stand(_field, id)))
 		rows.append_array(WHOLE)
 	s["rows"] = rows
-	s["node"] = _many(_plain, s["cells"].size(), s["box"], true)
+	s["node"] = _many(looks["plain"], s["cells"].size(), s["box"], true)
+	s["look"] = 1
 	(s["node"] as Node3D).visible = false
 	_old[n] = true
 
@@ -281,6 +296,19 @@ static func _away(box: Rect2, from: Vector2) -> float:
 static func hides(by: Vector2, eye_at: float, away: float, top: float) -> bool:
 	return by.x > 0.0 and top <= eye_at + by.y * away / by.x
 
+## From where a shape is used, in metres.
+func from(look: String) -> float:
+	return float(_by["levels"][look]) * reach
+
+## Which of these shapes is for something so far away that has the one numbered `now`. Who stands at a line does not see it go back and forth: a coarser one
+## comes a little later than it goes.
+func _look_for(away: float, now: int, of: Array[String]) -> int:
+	while now + 1 < of.size() and away > from(of[now + 1]) + float(_by["slack_m"]):
+		now += 1
+	while now > 0 and away < from(of[now]):
+		now -= 1
+	return now
+
 var eye_high := 0.0                        # how high the eye is, for the wall
 
 ## Choose what is near. `now`: make all that is wanted at once, for a new picture; else a square a tick, and the clumps wait for them.
@@ -292,20 +320,21 @@ func near(eye: Vector2, now := false) -> void:
 		for b in _big:
 			var big: Dictionary = _big[b]
 			var away := _away(big["box"], eye)
-			if away < CLUMPS_BEYOND + AHEAD:
+			if away < from("clump") + float(_by["made_ahead_m"]):
 				for n in big["small"]:
 					if _small[n]["node"] == null:
 						_to_make.append([away, n])
-			elif away > GONE_BEYOND and not big["near"]:
+			elif away > from("clump") + float(_by["kept_for_m"]) and not big["near"]:      # however far one walks, there are never more than those around
 				for n in big["small"]:
 					_give_up(n)
-			var close: bool = away < CLUMPS_BEYOND + (2.0 if big["near"] else 0.0)      # who stands at the line does not see it flicker
+			var close: bool = away < from("clump") + (float(_by["slack_m"]) if big["near"] else 0.0)
 			big["wants"] = close
 			var hid := hides(wall, eye_high, away, big["top"])
 			if hid != big["hid"]:
 				big["hid"] = hid
 				(big["node"] as Node3D).visible = not big["near"] and not hid
-			var clump := _hedge if away > HEDGE_BEYOND else _bare if away > BARE_BEYOND else _clump
+			big["look"] = _look_for(away, big["look"], FAR_LOOKS)
+			var clump: Mesh = looks[FAR_LOOKS[big["look"]]]
 			if (big["node"] as MultiMeshInstance3D).multimesh.mesh != clump:
 				(big["node"] as MultiMeshInstance3D).multimesh.mesh = clump
 		_to_make.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
@@ -326,7 +355,8 @@ func near(eye: Vector2, now := false) -> void:
 			for n in big["small"]:
 				var many: MultiMesh = _small[n]["node"].multimesh
 				var far_off := _away(_small[n]["box"], eye)
-				var mesh := _whole if far_off < WHOLE_WITHIN else _plain if far_off < THIN_BEYOND else _thin
+				_small[n]["look"] = _look_for(far_off, _small[n]["look"], NEAR_LOOKS)
+				var mesh: Mesh = looks[NEAR_LOOKS[_small[n]["look"]]]
 				if many.mesh != mesh:
 					many.mesh = mesh
 

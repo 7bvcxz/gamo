@@ -107,7 +107,7 @@ func run() -> void:
 		ok(floors.size() == 1 and absf(covers[0] + covers[1] - side * side) < 1.0 and absf(covers[1] - yard.z * yard.w * 0.94 * 0.94) < 0.1, "the ground has no hole and lies nowhere twice: %.0f m2 of fields and %.0f of yard" % covers)
 		ok(floors[0].mesh.surface_get_material(1).shader.code.get_slice("#ifdef FIELDS", 0).count("texture(") == 2 and not floors[0].mesh.surface_get_material(1).shader.code.contains("#define FIELDS") and floors[0].mesh.surface_get_material(0).shader.code.contains("#define FIELDS") and FileAccess.get_file_as_string("res://src/view/ground.gdshader").contains("vec2(%.2f), in_yard" % v.YARD_EDGE), "and inside the yard a dot asks two pictures and not four")
 	var sizes := [triangles(CornView.corn_mesh(null)), triangles(CornView.plain_mesh(null)), triangles(CornView.thin_mesh(null)), triangles(CornView.clump_mesh(null, 0.8)), triangles(CornView.clump_mesh(null, 0.8, true)), triangles(CornView.hedge_mesh(null, 0.8))]
-	ok(sizes[0] <= 120 and sizes[1] <= 24 and sizes[2] <= 8 and sizes[3] <= 12 and sizes[4] <= 4 and sizes[5] <= 2, "a plant is %d triangles before the eye, %d a few steps off and then %d, four of them %d, %d and %d far away" % sizes)
+	ok(sizes[0] <= 120 and sizes[1] <= 24 and sizes[2] <= 8 and sizes[3] <= 32 and sizes[4] <= 16 and sizes[5] <= 8, "a plant is %d triangles before the eye, %d a few steps off and then %d, four of them %d, %d and %d far away" % sizes)
 
 	await seconds(0.4)
 	ok(v._warm == 0 and v._copies.is_empty() and [v._cobs, v._stems, v._bits, v._mist].all(func(m: MultiMesh) -> bool: return m.visible_instance_count == 0), "what was drawn once to be ready is gone again")

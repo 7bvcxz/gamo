@@ -190,6 +190,12 @@
    "source": "#242; tests/test_buffs.gd entering"
   },
   {
+   "id": "REQ-FAR",
+   "risk": "medium",
+   "text": "Corn that is far away is still corn: each coarser shape has a plant's stem, hanging leaves and tassel, down to a wall with a rough top, and the same height. Who sways at a line sees no shape go back and forth. The distances are data; on a slow device the finer shapes reach less far, once. Every plant that stands is in the picture once, at any distance, and none that is cut.",
+   "source": "#286; tests/test_far.gd; tests/play/far_corn.gd"
+  },
+  {
    "id": "REQ-GLASS",
    "risk": "medium",
    "text": "The field one is in is one block at the upper left: how much of it is cut and, once it is known, what it gives, in words. What is given for good is on the page of upgrades alone, every kind with its sum as the rules have it, to be read and not pressed; while one plays nothing of it is on the glass, and no room is kept for it. The map has the land, the ways, the gates, the player and the corn as it stands, and no sign of what a field gives, known or not. The lower left has the corn and the popcorn that are carried, and no more.",
