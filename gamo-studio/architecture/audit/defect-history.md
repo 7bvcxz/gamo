@@ -332,6 +332,9 @@ Each block: what happened → how detected → root cause → fix → evidence.
 - **H-081** · 2026-12-31 · quadrillion-corn-3d — The last ten corn could not be used up. The machine takes corn by tens. Since a robot carries corn too, what is over could lie in two places, seven in its crate and three in the bag: each kept its own remainder for ever, and the last popcorn of a farm was never made. Every tick's sum was right all the same, so no check of the sums saw it. The robot now brings its remainder too when it has no more to cut, and the bag makes up what is missing in the machine.
   Detected: by a player that decides by dice and plays eight farms to the last of 62,100 plants, asked at the end what is left and where: four of the eight had ten corn over.
   Evidence: #275, #277; lessons/gameplay.md 2026-12-31; regression `quadrillion-corn-3d/tests/test_robot.gd` (the_last_ten).
+- **H-082** · 2026-12-31 · quadrillion-corn-3d — A key pressed for a page was taken by the world. Space on the big button of the pause page went on, and the player jumped; Space or the key of harvesting held on the title did the same in the first tick of the game. The page ate the press, but the world asks each tick whether the key is down, and it was. Running had been mended for this alone (#270), and the other two keys had not. Now each held key counts only when it went down on the world itself, and a page, a pause or another window lets it go. In the same way an action that waited for its new key went on waiting after the mouse pressed something else, and Tab became that key.
+  Detected: by walking the pause page with keys alone, and then by a second reader who held each key across every change of page.
+  Evidence: #277; lessons/godot.md 2026-12-31; regression `quadrillion-corn-3d/tests/test_title.gd`: seven of its checks fail on the build before.
 
 ---
 

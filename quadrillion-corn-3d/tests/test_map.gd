@@ -11,12 +11,16 @@ func ticks(n: int) -> void:
 
 func key(code: Key) -> void:
 	for down: bool in [true, false]:
-		var e := InputEventKey.new()
-		e.physical_keycode = code
-		e.keycode = code
-		e.pressed = down
-		Input.parse_input_event(e)
+		send(code, down)
 		await ticks(2)
+
+func send(code: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.keycode = code
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
 
 func place_of(r: RefCounted, id: String) -> int:
 	return r.field.clusters.find_custom(func(c: Dictionary) -> bool: return c["id"] == id)
@@ -71,13 +75,11 @@ func it_opens_and_shuts() -> void:
 	ok(m.visible and main.page == "map" and not main.hud.visible and m.image != null and m.image.get_width() == 440 and m.image.get_height() == 400, "M: the map lies over the world, a dot for every cell of it, 440 by 400, and the rest of the glass is put away")
 	var at: Vector3 = r.pos
 	var tick: int = r.tick
-	Input.action_press("move_forward")
-	Input.action_press("harvest")
-	Input.action_press("jump")
+	for code: Key in [KEY_W, KEY_F, KEY_SPACE]:
+		send(code, true)
 	await ticks(40)
-	Input.action_release("move_forward")
-	Input.action_release("harvest")
-	Input.action_release("jump")
+	for code: Key in [KEY_W, KEY_F, KEY_SPACE]:
+		send(code, false)
 	ok(r.pos == at and r.struck_at < 0 and r.harvested == 0 and r.tick >= tick + 38, "with the map open the keys of walking, striking and jumping do nothing, and the game's clock goes on (%d ticks)" % (r.tick - tick))
 	await key(KEY_M)
 	ok(not m.visible and main.page == "" and main.hud.visible, "M again: shut")

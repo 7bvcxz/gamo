@@ -5,7 +5,7 @@ id: lessons
 ---
 # 교훈과 흔한 실수
 
-저장소가 이미 비용을 치른 실수들이다. 색인은 Studio 감사의 [결함 카탈로그](../gamo-studio/architecture/audit/defect-history.md)(H-001…H-081)와 그 카탈로그에서 나온 [Studio 요구사항](../gamo-studio/architecture/LESSONS.md)(L-01…)에서 저절로 만들어져 HeyDive 문서의 "교훈 색인"에 있다. 손으로 옮겨 적지 않으므로 원본이 바뀌면 색인도 바뀐다.
+저장소가 이미 비용을 치른 실수들이다. 색인은 Studio 감사의 [결함 카탈로그](../gamo-studio/architecture/audit/defect-history.md)(H-001…H-082)와 그 카탈로그에서 나온 [Studio 요구사항](../gamo-studio/architecture/LESSONS.md)(L-01…)에서 저절로 만들어져 HeyDive 문서의 "교훈 색인"에 있다. 손으로 옮겨 적지 않으므로 원본이 바뀌면 색인도 바뀐다.
 
 가장 중요한 관찰: **교훈을 적는 것만으로는 재발이 멈추지 않았다.** `pkill -f`는 자기 셸을 네 번 죽였고, `.gdignore`·크로마 레퍼런스·상대 경로·`set_process(false)` 순서는 교훈이 적힌 뒤에도 반복됐다(카탈로그 C.2). 그래서 이 묶음의 목표는 문장이 아니라 **검사**다.
 

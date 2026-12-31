@@ -16,7 +16,8 @@ if [ "${REBUILD:-0}" = 1 ] || [ ! -f "$W/index.pck" ]; then
 fi
 OUT="${PLAY_OUT:-$SCRATCH/web-$spec}"; mkdir -p "$OUT"
 # an X display in the environment (this machine has :99) makes Chromium try it, and then there is no WebGL at all
-env -u DISPLAY -u WAYLAND_DISPLAY timeout -s KILL "${PLAY_TIMEOUT:-600}" node "tests/e2e/$spec.mjs" "$W" "$OUT" "$@" &
+with=(env -u DISPLAY -u WAYLAND_DISPLAY); [ "$spec" = mouse ] && with=(env -u WAYLAND_DISPLAY WINDOW=1 xvfb-run -a -s "-screen 0 1280x800x24")      # but for the mouse: a window on a screen of its own
+"${with[@]}" timeout -s KILL "${PLAY_TIMEOUT:-600}" node "tests/e2e/$spec.mjs" "$W" "$OUT" "$@" &
 run=$!
 # A browser that goes wrong can take the machine with it: on 2026-12-29 one held 13 GB after twelve minutes and the machine's load was 257 (lessons/testing.md).
 # What this run's processes hold is added up every few seconds; past WEB_MEM_GB (5) they are stopped, by their own ids, and the run has failed.

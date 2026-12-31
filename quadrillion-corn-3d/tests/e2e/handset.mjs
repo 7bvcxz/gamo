@@ -5,7 +5,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import os from 'node:os';
 import { judge, num, TAP, TAPE, listened, fingers, glassOf } from './lib.mjs';
 const [folder, out] = process.argv.slice(2);
@@ -25,6 +25,11 @@ adb('forward', `tcp:${dev}`, 'localabstract:chrome_devtools_remote');
 const tabs = async () => (await fetch(`http://127.0.0.1:${dev}/json`, { signal: AbortSignal.timeout(8000) })).json();      // Chrome's own list, by a line of its own: it answers when the page's does not
 const mine = (t) => t.type === 'page' && t.title === 'Quadrillion Corn (3D)' && /^http:\/\/localhost:\d+\/index\.html$/.test(t.url ?? '');
 let ws = null, target = null, session = null, ask = null;      // ask: the page is asked something, for the end of a run that failed
+/** Where the fields and their doors lie: MAP, or it is asked of the game itself, as fields.mjs does. */
+const mapped = () => { if (process.env.MAP) return process.env.MAP; const game = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+  execFileSync('godot', ['--headless', '--path', game, '--script', 'res://tests/play/draw_map.gd', '--', `${out}/map.png`], { env: { ...process.env, XDG_DATA_HOME: path.resolve(out, 'home') }, stdio: 'ignore' }); return `${out}/map.json`; };
+/** What stands before the game: a weather alert, a call, the shade. A game under another window is drawn at half the pace (2026-12-31: an alert came down over it twice), and what is measured there says nothing of the game. */
+const FOCUS = ['shell', 'dumpsys window displays | grep mCurrentFocus'], stranger = (said) => { const w = said.match(/Window\{\S+ \S+ ([^}]+)\}/)?.[1] ?? ''; return w.startsWith('com.android.chrome/') ? '' : w; };
 const KEY = 'user://quadrillion-corn-3d_slot1.json', RULES = JSON.parse(fs.readFileSync(new URL('../../data/rules.json', import.meta.url)));
 try {
   const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${dev}/json/version`)).json();
@@ -82,7 +87,8 @@ try {
     const ms = [...all].sort((a, b) => a - b);
     const row = { what, fps: +(1000 * ms.length / ms.reduce((a, b) => a + b, 0)).toFixed(1), p50_ms: +ms[ms.length >> 1].toFixed(1), p95_ms: +ms[Math.floor(ms.length * 0.95)].toFixed(1), max_ms: +ms.at(-1).toFixed(1), longest_at_ms: at };
     row.phone_free_mb = Math.round(+adb('shell', 'grep', 'MemAvailable', '/proc/meminfo').match(/\d+/)[0] / 1024); row.sounds_begun = await run('window.__begun');
-    rows.push(row); console.log('PHONE', JSON.stringify(row));
+    const over = stranger(adb(...FOCUS)); if (over) row.covered_by = over;
+    rows.push(row); console.log('PHONE', JSON.stringify(row)); if (over) ok(false, `${over} stood before the game: these frames say nothing of it`);
     if (row.phone_free_mb < 1000) throw new Error(`the phone runs out of memory (${row.phone_free_mb} MB left): stopped before it closes what else is open`);
   };
   // a finger that turns the head to and fro, so that something moves: a still page is drawn less often on this kind of display
@@ -92,10 +98,15 @@ try {
     const { five } = await import('./five_play.mjs');
     const data = JSON.parse(fs.readFileSync(new URL('../../data/rules.json', import.meta.url)));
     await run(`(() => { window.__ft = []; let last = performance.now(); const f = (t) => { window.__ft.push(t - last); last = t; requestAnimationFrame(f); }; requestAnimationFrame(f); })()`);
-    const got = await five({ put, lift, flush, wait, W, H, data, ok, shot: async (name) => shot(name) }, { seconds: +process.env.FIVE > 1 ? +process.env.FIVE : 300, tool: process.env.TOOL ?? 'rocket', until: process.env.PEN ? 'out' : '' });      // PEN=1 (Step 32, #265): from the title to where the thumbs walk out over the fallen fence, and no further
-    const ms = (await run('window.__ft')).slice(5).sort((a, b) => a - b); const q = (f) => +ms[Math.min(ms.length - 1, Math.floor(ms.length * f))].toFixed(1);
+    const covered = [], began = Date.now(), watch = setInterval(() => execFile('adb', FOCUS, { encoding: 'utf8' }, (e, said) => { const w = e ? '' : stranger(said); if (w) covered.push([Math.round((Date.now() - began) / 1000), w]); }), 20000);
+    const got = await five({ put, lift, flush, wait, W, H, data, ok, shot: async (name) => shot(name) }, { seconds: +process.env.FIVE > 1 ? +process.env.FIVE : 300, tool: process.env.TOOL ?? 'rocket', until: process.env.PEN ? 'out' : '' }).finally(() => clearInterval(watch));      // PEN=1 (Step 32, #265): from the title to where the thumbs walk out over the fallen fence, and no further
+    const row = (await run('window.__ft')).slice(5), ms = [...row].sort((a, b) => a - b); const q = (f) => +ms[Math.min(ms.length - 1, Math.floor(ms.length * f))].toFixed(1);
     const timed = { frames: ms.length, fps: +(1000 * ms.length / ms.reduce((a, b) => a + b, 0)).toFixed(1), p50_ms: q(0.5), p95_ms: q(0.95), p99_ms: q(0.99), max_ms: +ms.at(-1).toFixed(1), over_34_ms: ms.filter((d) => d > 34).length, over_100_ms: ms.filter((d) => d > 100).length };
-    console.log('PHONE', JSON.stringify({ what: process.env.PEN ? 'the first enclosure by two thumbs, from the title to outside, every frame of it' : 'five minutes by two thumbs, every frame of them', ...timed }));
+    // the same along the clock, half a minute at a time: [seconds from the start, frames a second, those over 34 ms]. What was going on then is in the marks
+    const along = []; { let t = 0; for (const d of row) { const i = Math.floor(t / 30000); (along[i] ??= [i * 30, 0, 0])[1]++; if (d > 34) along[i][2]++; t += d; } for (const a of along) if (a) a[1] = +(a[1] / 30).toFixed(1); }
+    console.log('PHONE', JSON.stringify({ what: 'along the clock: [s, fps, frames over 34 ms]', along })); timed.along = along;
+    ok(!covered.length, `nothing stood before the game while its frames were counted${covered.length ? `: ${JSON.stringify(covered.slice(0, 3))}` : ''}`);
+    console.log('PHONE', JSON.stringify({ what: process.env.PEN ? 'the first enclosure by two thumbs, from the title to outside, every frame of it' : `${+process.env.FIVE > 1 ? Math.round(+process.env.FIVE / 60) : 5} minutes by two thumbs, every frame of them`, ...timed }));
     fs.writeFileSync(`${out}/${process.env.PEN ? 'pen' : 'five'}.json`, JSON.stringify({ kind: `REAL PHONE: ${adb('shell', 'getprop', 'ro.product.model')}, Android ${adb('shell', 'getprop', 'ro.build.version.release')}, Chrome, touches through Chrome's own touch input; scripted thumbs, not a person`, page, first_ms: first, frames: timed, ...got }, null, 1));
   }
   if (process.env.LOCK) {      // Step 22: does the page grow while a mouse holds the pointer, on a real phone's graphics? (a headless desktop browser does: lessons/testing.md 2026-12-29)
@@ -320,7 +331,7 @@ try {
   ok((await flush()).tick === held, 'and one on the pause button pauses'); shot('03_pause');
   // FIXTURE: before the field of 5,000 of the first region by a changed save, all its corn before the eyes, to measure there. (Until 0.1.10 this was the
   // middle of the field of 10,000: that one is behind three gates now, and a save that has the player inside standing corn is set before the house's door.)
-  const world = JSON.parse(fs.readFileSync(process.env.MAP)), big = world.fields.find((f) => f.size === 5000 && f.region === 'homestead'), door = world.doors[big.id], first = world.doors.f01, other = world.doors.f03;
+  const world = JSON.parse(fs.readFileSync(mapped())), big = world.fields.find((f) => f.size === 5000 && f.region === 'homestead'), door = world.doors[big.id], first = world.doors.f01, other = world.doors.f03;
   const place = Buffer.alloc(16); place.writeInt32LE(9, 0); place.writeFloatLE(door[0], 4); place.writeFloatLE(0, 8); place.writeFloatLE(door[1], 12);
   const save = JSON.parse(await run(`localStorage.getItem('${KEY}')`)); save.rules.pos = { is: 'fixture', bytes: place.toString('base64') }; delete save.sum;
   const fix = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(save))})` });

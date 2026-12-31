@@ -49,6 +49,7 @@ MAIN = {
     'slot_path': ('io', "where the n-th save is: the player's, a QA run's, or one of the world of regions while that is being built"),
     'regions': ('environment', 'DEVELOPMENT (#257): whether this run is in the world of regions; only a build under test can be asked for it'),
     '_let_go': ('environment', 'whatever the hands held or had asked for is over'),
+    '_held': ('environment', 'whether a key that went down on the world is held still'),
     '_rest': ('environment', 'the hands leave the world: the pointer is free and nothing is held'),
     'set_paused': ('hold', 'the game stands, or goes on: no tick passes while it stands'),
 }

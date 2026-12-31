@@ -20,7 +20,8 @@ export async function open(folder, { size = { width: 1280, height: 720 }, phone 
     a.writeHead(200, { 'content-type': TYPES[path.extname(f)] ?? 'application/octet-stream' }); fs.createReadStream(f).pipe(a);
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-  const browser = await chromium.launch();
+  // WINDOW=1 (web.sh mouse): a browser with a window. One without draws a frame a second as soon as the pointer is held
+  const browser = await chromium.launch(process.env.WINDOW ? { headless: false, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } : {});
   const context = await browser.newContext({ viewport: size, ...(process.env.VIDEO ? { recordVideo: { dir: process.env.VIDEO, size } } : {}), deviceScaleFactor: scale, ...(phone ? { hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36' } : {}) });
   context.setDefaultTimeout(400000);      // the run's own limit is web.sh's: thirty seconds for a picture are too few on a machine that others use
   const page = await context.newPage();

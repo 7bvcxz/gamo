@@ -51,7 +51,7 @@ var sound: Node = null                    # view/sound.gd
 var music: Node = null                    # view/music.gd: one piece on the title, another in the game (#276)
 var page := ""                            # what lies over the world while it goes on: "" or "upgrades". The hands rest, the machine does not
 var _turned := Vector2.ZERO               # what the mouse has turned since the last tick, in radians, before the player's own speed
-var _sprints := false                     # the key of running went down on the world, and nothing let it go since
+var _down := {"sprint": false, "jump": false, "harvest": false}      # these keys went down on the world, and nothing let them go since
 var _holds := false                       # the mouse button is down on the world
 var _jumps := false                       # a jump was asked for since the last tick
 var _taps := false                        # and a blow: a button that went down and up between two ticks was pressed all the same
@@ -460,9 +460,9 @@ func _want() -> Dictionary:
 	var out := {
 		"move": (Input.get_vector("move_left", "move_right", "move_back", "move_forward") + touch.move).limit_length(1.0),
 		"look": (_turned + touch.turned()) * settings.look + keys * deg_to_rad(float(rules.data["player"]["look_key_dps"])) / Rules.TICKS_PER_SECOND,
-		"sprint": (_sprints and Input.is_action_pressed("sprint")) or touch.runs,
-		"jump": _jumps or touch.jumps() or Input.is_action_pressed("jump"),
-		"harvest": _holds or _taps or touch.strikes() or Input.is_action_pressed("harvest"),
+		"sprint": _held("sprint") or touch.runs,
+		"jump": _jumps or touch.jumps() or _held("jump"),
+		"harvest": _holds or _taps or touch.strikes() or _held("harvest"),
 		"buy": "",
 		"tool": _picks,
 		"call": _calls,
@@ -475,10 +475,15 @@ func _want() -> Dictionary:
 	_taps = false
 	return out
 
+## A key that is held for the world: one that was down already on the title, on a page or in another window is not, until it is pressed anew.
+func _held(action: String) -> bool:
+	return _down[action] and Input.is_action_pressed(action)
+
 ## Whatever the hands held or had asked for is over.
 func _let_go() -> void:
 	_holds = false
-	_sprints = false
+	for action: String in _down:
+		_down[action] = false
 	_taps = false
 	_jumps = false
 	_turned = Vector2.ZERO
@@ -497,8 +502,7 @@ func _notification(what: int) -> void:
 		if is_node_ready():
 			if what == NOTIFICATION_APPLICATION_PAUSED:
 				music.hush(true)              # the phone rings, or another app is opened
-			_holds = false
-			_sprints = false
+			_let_go()
 			touch.let_go()
 			save()                        # a phone puts the game away and may never bring it back
 
@@ -527,7 +531,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return                            # the title's own buttons hear the rest: no finger and no key reaches the world
 	if paused:
-		if sheet.take(event):
+		if sheet.take(event) or sheet.walk(event):
 			get_viewport().set_input_as_handled()
 	elif page != "":
 		if event.is_action_pressed("upgrade") or (page == "map" and event.is_action_pressed("map")):      # Tab would walk through the buttons before it got to _unhandled_input; the map's own key shuts the map
@@ -542,8 +546,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if paused and event.is_action_pressed("pause"):
 			_go_on()                      # Escape closes the settings, back to the title
 		return
-	if event.is_action("sprint"):             # held, and pressed anew after a page, the pause or another window: no key that was let go elsewhere makes anybody run (#270)
-		_sprints = event.is_pressed() and (_sprints or not event.is_echo()) and not paused and page == ""
+	for action: String in _down:              # held, and pressed anew after a page, the pause or another window: no key that was let go elsewhere makes anybody run (#270), jump or strike (#277)
+		if event.is_action(action):
+			_down[action] = event.is_pressed() and (_down[action] or not event.is_echo()) and not paused and page == ""
 	var press := event as InputEventMouseButton
 	var motion := event as InputEventMouseMotion
 	if press != null and press.button_index == MOUSE_BUTTON_LEFT and press.device != InputEvent.DEVICE_ID_EMULATION:
@@ -563,7 +568,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and _tool_of(event) != "":
 		_picks = _tool_of(event) if not paused and page == "" else ""
 	elif event.is_action_pressed("jump"):
-		_jumps = page == ""
+		_jumps = page == "" and not paused       # pressed on the pause page it is for the page: it was kept, and one jumped when the game went on
 	elif event.is_action_pressed("pause"):
 		if page == "":
 			set_paused(not paused)
@@ -622,7 +627,7 @@ func set_paused(on: bool) -> void:
 	if on:
 		_rest()
 		sound.hush()
-		sheet.for_fingers(touch.visible)
+		sheet.for_fingers(touch.visible or (titled and title.by_touch))      # on the title there are no thumbs yet to go by: the finger that opened it says so
 		sheet.show_qa(may_qa() and not titled, rules.qa)
 		sheet.over_title(titled)
 		sheet.show_now()

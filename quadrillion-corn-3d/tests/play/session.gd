@@ -10,6 +10,7 @@ extends SceneTree
 ## cost what their tags say): a PROFILE, not the demo that is published. FIRST=tools saves for the next tool before any upgrade but the first of the hand.
 ## What there is at 90 seconds and at 5, 15 and 30 minutes is written down in passing (marks), so that one long sitting answers for the short ones.
 ## Step 32: a farm begins in its enclosure: the hands finish the hundred of the first field, turn the key and wait for the fence to fall; the house and its tools are after that.
+## PICKS=small is a player who wants the next key (#277): a field is a point whatever its size, so the smallest is cut first. Without it the nearest is.
 ## EARLY=1 is a player who then goes into the house before anything else.
 ## `slow` turns at under half the speed and stands still for a moment before everything it does. GUN=1 also buys the gun, which cuts nothing.
 ## Step 25, 31: the world of regions is what is published since 0.1.11 (WORLD=rings is the world before it). The hands cut only the fields of the regions whose gates are open,
@@ -35,7 +36,7 @@ var held_down := 0                     # ticks with the button down
 var firsts := {}
 var minutes_log: Array = []
 var bought: Array = []
-var idle_since := 0                    # the last tick something new was bought or finished
+var idle_since := 0                    # the last tick something was bought. Until #277 a finished field set it too, and the wait before it was lost
 var longest_gap := 0
 var goal_field := -1
 var goal := -1
@@ -44,6 +45,7 @@ var plants: Dictionary = {}
 var cleared: Array = []
 var ONLY: String = OS.get_environment("ONLY")
 var FIRST: String = OS.get_environment("FIRST")
+var PICKS: String = OS.get_environment("PICKS")      # "small": the smallest field that can be reached comes next, and only then the nearest
 var marks: Array = []
 var key_log: Array = []                # {what: point|key|gate, n, at_s}
 var _keys_were := [0, 0, 0]
@@ -203,12 +205,13 @@ func plant() -> int:
 		if goal_field >= 0:
 			cleared.append({"field": r.field.clusters[goal_field]["id"], "size": r.field.clusters[goal_field]["size"], "at_s": r.tick / 60})
 			h.note("cleared", cleared[-1])
-			idle_since = r.tick
 		goal_field = -1
 		var least := INF
 		for id in range(0, r.field.hp.size()):
 			if r.field.hp[id] > 0 and not r.cleared(r.field.cluster_of[id] - 1) and reached(r.field.cluster_of[id] - 1):
 				var far: float = r.field.centre(id).distance_squared_to(_door if cleared.is_empty() else r.place())
+				if PICKS == "small":
+					far += 1.0e6 * float(r.field.clusters[r.field.cluster_of[id] - 1]["size"])
 				if far < least:
 					least = far
 					goal_field = r.field.cluster_of[id] - 1
@@ -525,7 +528,7 @@ func run() -> void:
 		if not on or has != had:
 			print("FAIL the farm that was gone on with is not the farm that was left")
 			failures += 1
-	var all := {"kind": "scripted hands, a normal start, nothing given", "minutes": minutes, "buys": buys, "hands": "slow" if slow else "quick", "only": ONLY, "first": FIRST, "tools_cost": "as tagged (PROFILE of a paid release)" if not r.free_tools() else "nothing (the demo)", "marks": marks, "machine_visits": trips, "sale_visits": visits, "bag_full_s": full_ticks / 60, "bag_holds": r.carry(), "longest_wait_s": longest_wait / 60, "popcorn_made": r.made, "popcorn_sold": r.sold, "firsts_s": firsts, "bought": bought, "by_minute": minutes_log, "cleared": cleared,
+	var all := {"kind": "scripted hands, a normal start, nothing given", "minutes": minutes, "buys": buys, "hands": "slow" if slow else "quick", "only": ONLY, "first": FIRST, "picks": PICKS, "tools_cost": "as tagged (PROFILE of a paid release)" if not r.free_tools() else "nothing (the demo)", "marks": marks, "machine_visits": trips, "sale_visits": visits, "bag_full_s": full_ticks / 60, "bag_holds": r.carry(), "longest_wait_s": longest_wait / 60, "popcorn_made": r.made, "popcorn_sold": r.sold, "firsts_s": firsts, "bought": bought, "by_minute": minutes_log, "cleared": cleared,
 		"share": spent, "walked_m": snappedf(r.walked, 1.0), "presses": pressed, "button_down_share": snappedf(float(held_down) / r.tick, 0.01), "longest_without_a_purchase_s": longest_gap / 60, "corn": r.harvested, "earned_dollars": earned() / 100,
 		"world": "regions (published since 0.1.11; the hands press before a gate and walk through it)" if r.keyed() else "rings (the world until 0.1.10)", "keys": key_log, "ledger": r.ledger,
 		"left": {"bag": r.corn, "hopper": r.hopper, "in_the_pots": r.popping * r.value("machine.corn"), "tray": r.tray, "popcorn": r.popcorn, "cents": r.cents}}

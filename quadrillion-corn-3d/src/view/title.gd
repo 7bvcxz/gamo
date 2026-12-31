@@ -146,7 +146,7 @@ func step_back() -> bool:
 	_to("new" if state == "confirm" else "menu")
 	return true
 
-## Enter, Escape and the numbers of the saves.
+## Enter, Escape and the numbers of the saves. Escape is one page back, and on the menu itself the settings, as it is the pause page in the game: who has only keys gets there too.
 func key(event: InputEvent) -> bool:
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo:
@@ -166,6 +166,11 @@ func key(event: InputEvent) -> bool:
 				_to("menu")
 		return true
 	if event.is_action_pressed("ui_cancel"):
+		if state == "menu":
+			by_touch = false               # the settings are a keyboard's, whatever opened them last
+			by_key = true
+			_menu("settings")
+			return true
 		return step_back()
 	if state in ["new", "continue"] and k.keycode >= KEY_1 and k.keycode <= KEY_3:
 		by_touch = false

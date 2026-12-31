@@ -484,6 +484,31 @@ func kept() -> void:
 			if r.bot.to_save(r) != back.bot.to_save(back) or r.field.hp != back.field.hp or r.hopper != back.hopper:
 				wrong.append("%d: the farm that was not read again is elsewhere" % r.tick)
 	ok(wrong.is_empty() and seen.size() >= 4, "saved and read again at 24 moments (%s): it is where it was with what it had, and goes on as if nothing had been (%s)" % [", ".join(seen.keys()), wrong.slice(0, 4)])
+	# a wide field that is all but cut: from its way in to the last plants on the far side it goes in one straight line, longer than any limit that was thought of (#277: read
+	# again after 60 cells of it, the robot was back at the way in)
+	var far := 0.0
+	wrong = []
+	var wide := with_robot(["f10"], 3)
+	clear(wide, "f10")
+	var cells: PackedInt32Array = wide.field.cells_of(k_of(wide, "f10"))
+	var into: Vector2 = wide.bot.place(wide, "f10", wide.bot.length(wide, "f10"))
+	var most := 0
+	for i in cells.size():
+		if into.distance_to(wide.field.centre(cells[i])) > into.distance_to(wide.field.centre(cells[most])):
+			most = i
+	wide.field.hp[cells[most]] = 3
+	wide.field.cut[k_of(wide, "f10")] -= 1
+	wide.bot.send(wide, "f10")
+	for i in 400:
+		steps(wide, 40)
+		if wide.bot.state == "field" and wide.bot.cell >= 0:
+			far = maxf(far, wide.bot.at.distance_to(wide.field.centre(wide.bot.cell)) / wide.field.cell)
+			var back := again(wide)
+			if back.bot.to_save(back) != wide.bot.to_save(wide):
+				wrong.append("%d: %s and %s" % [wide.tick, wide.bot.at, back.bot.at])
+		if wide.bot.cut > 0:
+			break
+	ok(wrong.is_empty() and far > 70.0 and wide.bot.cut > 0, "read again anywhere on a straight line of %d cells it is where it was (%s)" % [far, wrong.slice(0, 2)])
 	var none: RefCounted = again(farm(["f01"]))
 	ok(not none.robot and none.bot == null, "a farm without a robot has none after it was read")
 	part("kept")

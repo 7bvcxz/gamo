@@ -53,6 +53,16 @@ func forward(r: RefCounted, n: int, jump_at := -1, side := 0.0) -> void:
 func press(r: RefCounted) -> void:
 	r.step(want({"harvest": true}))
 	r.step(want({"harvest": false}))
+
+## The key of harvesting, as a keyboard sends it: the game hears the key go down, and not only that it is down (#277).
+func hold(down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = KEY_F
+	e.keycode = KEY_F
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
 const Throw := preload("res://tests/throw.gd")
 
 func _initialize() -> void:
@@ -483,9 +493,9 @@ func in_the_scene() -> void:
 	await ticks(3)
 	var turn: Control = main.hud.turn
 	ok(turn.visible and main.hud.turn_icon.texture == main.hud._lock and main.hud.turn_text.text == "0/%d" % r.gauge()["need"] and main.hud.turn_text.visible, "who stands before it reads a lock and how far the key is: %s" % main.hud.turn_text.text)
-	Input.action_press("harvest")
+	hold(true)
 	await ticks(4)
-	Input.action_release("harvest")
+	hold(false)
 	var shakes := 0.0
 	for i in 12:
 		await ticks(1)
@@ -501,9 +511,9 @@ func in_the_scene() -> void:
 	put(r, -46.0, -55.2, WEST)
 	await ticks(3)
 	ok(turn.visible and main.hud.turn_icon.texture == main.hud._gold_key and not main.hud.turn_text.visible, "and before it the glass shows the key and a press")
-	Input.action_press("harvest")
+	hold(true)
 	await ticks(3)
-	Input.action_release("harvest")
+	hold(false)
 	await ticks(2)
 	ok(r.gate_state(0) == r.OPEN and f.open_part(0) > 0.0 and f.open_part(0) < 1.0 and first["key"].visible and not first["glows"].visible, "the button before it, with the key: open by the rules at once, the key is in the lock, and the timber is on its way (%.2f)" % f.open_part(0))
 	await ticks(f.SWING + 2)

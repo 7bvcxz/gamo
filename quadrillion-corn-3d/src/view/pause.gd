@@ -15,6 +15,8 @@ var asks := ""                              # the action whose key the next key 
 var slider: HSlider = null                  # how fast the head turns
 var loud: HSlider = null                    # how loud the sounds are,
 var music_loud: HSlider = null              # and the music, each with its own button to silence it (#276)
+const WALKS := ["ui_up", "ui_down", "ui_left", "ui_right", "ui_focus_next", "ui_focus_prev"]
+var _play: Button = null
 var _keys: Dictionary = {}                  # action -> its button
 var _grid: Control = null
 var _again: Button = null                   # a new farm
@@ -43,15 +45,16 @@ func build(of: RefCounted) -> void:
 	var all := VBoxContainer.new()
 	all.add_theme_constant_override("separation", 20)
 	middle.add_child(all)
-	var play := _button("play", 112)
-	play.pressed.connect(func() -> void: go_on.emit())
-	all.add_child(play)
+	_play = _button("play", 112)
+	_play.pressed.connect(func() -> void: go_on.emit())
+	all.add_child(_play)
 	var line := _line(all)
 	_speed = _icon("look", 56, line)
 	slider = _slider(line, -1.0, _slide)    # as many times faster to the right as slower to the left
+	_play.focus_neighbor_bottom = _play.get_path_to(slider)      # down is the row below, and not whatever button lies nearest under the middle
+	slider.focus_neighbor_top = slider.get_path_to(_play)
 	_qa = Button.new()
 	_qa.text = "QA"
-	_qa.focus_mode = Control.FOCUS_NONE
 	_qa.custom_minimum_size = Vector2(72, 56)
 	_qa.add_theme_font_size_override("font_size", 26)
 	_qa.pressed.connect(func() -> void: qa_wanted.emit())
@@ -120,7 +123,6 @@ func _button(id: String, side: float) -> Button:
 	b.icon = load("res://assets/icons/%s.svg" % id)
 	b.expand_icon = true
 	b.flat = true
-	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(side, side)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	return b
@@ -151,7 +153,6 @@ func _key_row(action: String, parent: Node) -> void:
 		place.draw_texture_rect(picture, Rect2(-22, -22, 44, 44), false))
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(150, 46)
-	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 24)
 	b.pressed.connect(_ask.bind(action))
 	h.add_child(b)
@@ -217,8 +218,12 @@ func _swap_hands() -> void:
 	show_now()
 	changed.emit()
 
-## A key while an action waits for one. True when it was taken: Escape gives up.
+## A key while an action waits for one. True when it was taken: Escape gives up, and so does a hand that presses anything else on the glass.
 func take(event: InputEvent) -> bool:
+	var press := event as InputEventMouseButton
+	if asks != "" and press != null and press.pressed and not _on(_keys[asks], press.position):
+		asks = ""
+		show_now()
 	var key := event as InputEventKey
 	if asks == "" or key == null or not key.pressed or key.echo:
 		return false
@@ -227,6 +232,18 @@ func take(event: InputEvent) -> bool:
 		changed.emit()
 	asks = ""
 	show_now()
+	return true
+
+## Whether a place on the glass is on one of its buttons, however the picture lies: on a phone held upright it is turned (#256).
+func _on(b: Control, at: Vector2) -> bool:
+	return Rect2(Vector2.ZERO, b.size).has_point(b.get_global_transform_with_canvas().affine_inverse() * at)
+
+## Who has only keys: with nothing in the focus an arrow or Tab goes nowhere. The first one takes it to the button that goes on, and from there the
+## engine walks from one to the next; Enter and Space press, left and right move a slider.
+func walk(event: InputEvent) -> bool:
+	if get_viewport().gui_get_focus_owner() != null or not WALKS.any(func(a: String) -> bool: return event.is_action_pressed(a)):
+		return false
+	_play.grab_focus()
 	return true
 
 func show_now() -> void:

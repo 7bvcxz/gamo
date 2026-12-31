@@ -10,7 +10,7 @@
 | 이름 (저장 폴더의 이름이기도 하다) | `Quadrillion Corn (3D)` |
 | 소개 | 옥수수밭 한가운데서 손으로 길을 내고, 팝콘을 팔아 밭을 통째로 베는 1인칭 게임입니다. |
 | 확인하려는 것 | 눈앞을 막은 옥수수를 베어 길을 여는 일이, 도구가 커지는 동안 계속 하고 싶은가 |
-| 저장 | 브라우저 `user://quadrillion-corn-3d_save.json`. 2D 게임 `quadrillion-corn`과 이름도 자리도 다르다 |
+| 저장 | 브라우저 `user://quadrillion-corn-3d_slot1.json`부터 `_slot3.json`까지(0.1.8까지는 `_save.json` 하나였고, 처음 열 때 첫 슬롯으로 옮긴다). 2D 게임 `quadrillion-corn`과 이름도 자리도 다르다 |
 
 이름을 바꾸면 저장 폴더도 바뀐다. 공개했으므로 바꾸지 않는다: 플레이어의 저장이 사라진다.
 
@@ -48,4 +48,6 @@ git switch main && git merge quadrillion-corn-3d && git push origin main        
 - 해 본 기기는 리눅스(그래픽카드 없이 CPU로 그림), 헤드리스 Chromium, Galaxy S23(Chrome과 디버그 앱)이다. **아이폰, Safari, Firefox, 그래픽카드가 있는 PC의 브라우저, 게임패드는 해 보지 않았다.**
 - 업그레이드 화면의 드로 콜이 229까지로 초안 기준 200을 넘는다. S23의 Chrome에서는 다 산 나무를 띄운 채 60 fps다(가장 긴 프레임 25–50 ms).
 - 안드로이드 앱은 디버그 빌드뿐이다. 출시용 서명 키와 스토어 계정은 소유자의 것이다. 앱의 이름표 `com.heydive.quadrillioncorn3d`는 `[초안]`이고, 스토어에 올린 뒤에는 바꿀 수 없다.
-- 소리는 수로 만든 14개다. 음악은 없다.
+- 효과음 36개와 음악 둘은 모두 코드로 만든 것이다(`tools/build_music.py`). 녹음이나 샘플이 없어 허락받을 것이 없다.
+- 폰은 10분쯤 하면 뜨거워지고(배터리 38°C 언저리) 60 fps를 지키지 못한다. 잰 것은 `evidence/step44/`에 있다.
+- 표지(`cover/cover.jpg`)는 만들어 두었고 아직 올리지 않았다. 소유자가 HeyDive의 게임 설정에서 올린다.

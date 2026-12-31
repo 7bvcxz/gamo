@@ -711,6 +711,50 @@
       "with": {
         "script": "res://tests/test_music.gd"
       }
+    },
+    {
+      "id": "whole",
+      "type": "godot-script",
+      "title": "Whole farms by dice, new ones and four saves of 0.1.11, to the last plant: the accounts in every tick (tests/test_whole.gd)",
+      "requirements": [
+        "REQ-WHOLE"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "high",
+      "timeout_s": 900,
+      "with": {
+        "script": "res://tests/test_whole.gd"
+      }
+    },
+    {
+      "id": "reach",
+      "type": "godot-script",
+      "title": "Every one of the 62,100 plants can be got at by hand, gate after gate (tests/test_reach.gd)",
+      "requirements": [
+        "REQ-REACH"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "high",
+      "timeout_s": 900,
+      "with": {
+        "script": "res://tests/test_reach.gd"
+      }
     }
   ]
 }

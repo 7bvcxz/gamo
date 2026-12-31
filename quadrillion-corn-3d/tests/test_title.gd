@@ -5,7 +5,7 @@ extends "res://tests/test_controls.gd"
 ## only after a yes, and what was in it stays beside it; the one save of the builds before is moved into a slot once; a save that can not be read is not
 ## gone on with and harms no other.
 const Save := preload("res://src/save.gd")
-const WANT := 99
+const WANT := 127
 
 func seconds(s: float) -> void:
 	await create_timer(s).timeout
@@ -468,7 +468,135 @@ func settings_and_back() -> void:
 	ok(not main.titled and not main.title.visible, "nor does putting the game away and coming back bring the title")
 	main.settings.look = 1.0
 	main._settings_changed()
+	# with keys alone: an arrow finds the first button, the arrows walk on to every other thing on the page, Enter presses, left and right move a slider
+	main.set_paused(true)
+	await ticks(2)
+	var sheet: Control = main.sheet
+	ok(root.gui_get_focus_owner() == null, "the page opens with nothing in the focus")
+	await tapped(KEY_DOWN)
+	ok(root.gui_get_focus_owner() == sheet._play, "an arrow leads to the button that goes on")
+	await tapped(KEY_DOWN)
+	ok(root.gui_get_focus_owner() == sheet.slider, "the next to the slider under it (%s)" % [root.gui_get_focus_owner()])
+	await tapped(KEY_RIGHT)
+	ok(main.settings.look > 1.01, "to the right the head turns faster (%.2f)" % main.settings.look)
+	await tapped(KEY_LEFT)
+	var found := {}
+	for i in 60:
+		found[root.gui_get_focus_owner()] = true
+		await tapped(KEY_TAB)
+	var all: Array = [sheet._play, sheet.slider, sheet._again, sheet._out, sheet._sound, sheet.loud, sheet._music, sheet.music_loud, sheet._swap] + sheet._keys.values()
+	if sheet._qa.visible:                      # only in a build under test, as this is
+		all.append(sheet._qa)
+	ok(all.all(func(c: Control) -> bool: return found.has(c)) and found.size() == all.size(), "Tab leads to all %d things of the page and to nothing behind it (%d)" % [all.size(), found.size()])
+	sheet._music.grab_focus()
+	await tapped(KEY_ENTER)
+	ok(not main.settings.music, "Enter presses what is in the focus: no music")
+	await tapped(KEY_ENTER)
+	ok(main.settings.music and main.paused, "and again: music")
+	sheet._play.grab_focus()
+	var at: Vector3 = main.rules.pos
+	await tapped(KEY_SPACE)
+	await ticks(20)
+	ok(not main.paused and root.gui_get_focus_owner() == null and main.rules.pos.distance_to(at) < 0.05, "Space on the big button goes on, and the player does not jump for it (%s, %s, %s)" % [main.paused, root.gui_get_focus_owner(), main.rules.pos.distance_to(at)])
+	# a phone: the settings opened by a finger on the title are a phone's
 	main.to_title()
+	await ticks(2)
+	await tap(main.title.buttons["settings"])
+	ok(main.paused and not sheet._grid.visible and sheet._buzz.visible, "opened by a finger on the title: no keys, and the button of the phone's shaking")
+	main._go_on()
+	await click(main.title.buttons["settings"])
+	ok(main.paused and sheet._grid.visible and not sheet._buzz.visible, "opened by a mouse: the keys")
+	main._go_on()
+	await ticks(2)
+	# keys alone get to the settings from the title too
+	ok(main.titled and main.title.state == "menu", "the menu")
+	await tapped(KEY_ESCAPE)
+	ok(main.titled and main.paused and sheet.visible, "Escape on the menu opens the settings")
+	await tapped(KEY_ESCAPE)
+	ok(main.titled and not main.paused and not sheet.visible and main.title.state == "menu", "and Escape shuts them")
+	await tap(main.title.buttons["settings"])
+	main._go_on()
+	await ticks(2)
+	await tapped(KEY_ESCAPE)
+	ok(main.paused and sheet._grid.visible and not sheet._buzz.visible, "opened by Escape after a finger had opened them: the keys")
+	await tapped(KEY_ESCAPE)
+	# an action waits for its key, and the hand goes elsewhere: the next key is not for it
+	main.set_paused(true)
+	await ticks(2)
+	var had: Dictionary = main.settings.keys.duplicate()
+	await click(sheet._keys["harvest"])
+	ok(sheet.asks == "harvest", "an action asks for its key")
+	await click(sheet._sound)
+	ok(sheet.asks == "", "a press on something else: it asks no more")
+	await click(sheet._sound)
+	await tapped(KEY_TAB)
+	ok(main.settings.keys == had, "and Tab is not made its key")
+	await click(sheet._keys["harvest"])
+	await tapped(KEY_G)
+	ok(main.settings.keys["harvest"] == KEY_G, "a key that is pressed while it asks is (%s)" % [main.settings.keys["harvest"]])
+	await click(sheet._keys["harvest"])
+	await tapped(had["harvest"])
+	ok(main.settings.keys == had, "and back")
+	main._go_on()
+	await ticks(2)
+	# a key that is held while the game begins or goes on is not the world's until it is pressed anew
+	key(KEY_SPACE, true)
+	key(had["harvest"], true)
+	await ticks(2)
+	await enter_key()
+	await enter_key()
+	ok(not main.titled, "in, with Space and the key of harvesting held since the title")
+	ok(await quiet(), "nobody jumps or strikes for them (%.2f m, %d)" % [highest, main.rules.struck_at])
+	key(KEY_SPACE, false)
+	key(had["harvest"], false)
+	await ticks(2)
+	main.set_paused(true)
+	await ticks(2)
+	key(KEY_SPACE, true)
+	key(had["harvest"], true)
+	await ticks(2)
+	await tapped(KEY_ESCAPE)
+	ok(not main.paused and await quiet(), "nor for keys that went down on the pause page (%.2f m)" % highest)
+	key(KEY_SPACE, false)
+	key(had["harvest"], false)
+	await ticks(2)
+	main.rules.struck_at = -1000
+	key(KEY_SPACE, true)
+	key(had["harvest"], true)
+	await quiet()
+	ok(highest > 0.3 and main.rules.struck_at > 0, "pressed anew they do both (%.2f m, %d)" % [highest, main.rules.struck_at])
+	main.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)      # the window is left with them held, and they are let go elsewhere
+	await ticks(60)
+	main.rules.struck_at = -1000
+	ok(await quiet(), "and not when the window was left with them (%.2f m)" % highest)
+	key(KEY_SPACE, false)
+	key(had["harvest"], false)
+	await ticks(2)
+
+var highest := 0.0
+## Forty ticks before a plant that can be reached: nobody left the ground and nobody struck.
+func quiet() -> bool:
+	highest = 0.0
+	var r: RefCounted = main.rules
+	for id: int in r.field.cells_of(r.pen_field()):      # FIXTURE: before the first plant that stands, a step to the south of it
+		if r.field.hp[id] > 0:
+			var c: Vector2 = r.field.centre(id)
+			r.pos = Vector3(c.x, r.ground(Vector2(c.x, c.y + 0.9)) if r.has_method("ground") else r.pos.y, c.y + 0.9)
+			r.yaw = 0.0
+			r.pitch = -0.1
+			break
+	ok(not r.targets().is_empty(), "a plant is in reach")
+	var from: float = r.pos.y
+	var struck: int = r.struck_at
+	for i in 40:
+		await ticks(1)
+		highest = maxf(highest, main.rules.pos.y - from)
+	return highest < 0.05 and main.rules.struck_at == struck
+
+func tapped(code: Key) -> void:
+	key(code, true)
+	await ticks(2)
+	key(code, false)
 	await ticks(2)
 
 ## On five shapes of glass, on each page: every button is on the glass, none on another, and large enough for a thumb.

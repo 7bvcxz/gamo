@@ -534,7 +534,7 @@ func from_save(r: RefCounted, s: Dictionary) -> void:
 			_look_up(r)
 			for c: int in [cell] + path:
 				here = here and c >= 0 and c < r.field.hp.size() and _open(_point(r, c))
-			here = here and at.distance_to(r.field.centre(cell)) < 60.0 * r.field.cell and _open(_point(r, r.field.at(at)))
+			here = here and _box.has_point(_point(r, r.field.at(at)))      # anywhere in its field: a straight line there may be a hundred cells long, and may touch the corner of a cell that is shut
 	elif here:
 		here = at.distance_to(place(r, route, along)) < 0.01
 	if aim >= r.field.hp.size():

@@ -1,0 +1,12 @@
+{"what":"hub, the first seconds, turning","fps":71.3,"p50_ms":16.7,"p95_ms":16.8,"max_ms":25.1,"longest_at_ms":[[142,25.1],[209,16.8],[409,16.8],[451,16.8]],"phone_free_mb":2381,"sounds_begun":3}
+{"what":"hub, whole glass, turning","fps":119.9,"p50_ms":8.3,"p95_ms":8.4,"max_ms":8.5,"longest_at_ms":[[1961,8.5],[2303,8.5],[2620,8.5],[2929,8.5]],"phone_free_mb":2417,"sounds_begun":5}
+{"what":"at the edge of the field, cutting","fps":60.5,"p50_ms":16.7,"p95_ms":16.8,"max_ms":33.5,"longest_at_ms":[[134,33.5],[292,25],[259,24.9],[84,16.8]],"phone_free_mb":2397,"sounds_begun":44}
+{"what":"two thumbs, traced","events":0,"relative_not_the_fingers_own":0,"largest_such":0,"examples":[],"yaw_resting":0,"yaw_dragging":0.336}
+{"what":"before 5,000 plants, the first seconds, turning","fps":70.7,"p50_ms":16.7,"p95_ms":16.8,"max_ms":33.4,"longest_at_ms":[[1377,33.4],[142,24.9],[117,16.8],[275,16.8]],"phone_free_mb":2367,"sounds_begun":4}
+{"what":"before 5,000 plants, turning","fps":117.7,"p50_ms":8.3,"p95_ms":8.4,"max_ms":25.1,"longest_at_ms":[[175,25.1],[50,16.8],[100,16.8],[17,16.7]],"phone_free_mb":2320,"sounds_begun":10}
+{"what":"before 5,000 plants, cutting","fps":62.6,"p50_ms":16.7,"p95_ms":16.8,"max_ms":16.9,"longest_at_ms":[[384,16.9],[300,16.8],[467,16.8],[584,16.8]],"phone_free_mb":2405,"sounds_begun":10}
+{"what":"a save, written","letters":2374,"p50_ms":1.9,"max_ms":2.7}
+{"what":"mowing whole corn with the vacuum","fps":59.9,"p50_ms":16.7,"p95_ms":16.8,"max_ms":25.1,"longest_at_ms":[[59,25.1],[375,16.9],[976,16.8],[1176,16.8]],"phone_free_mb":2337,"sounds_begun":61}
+{"what":"rockets into whole corn","fps":59.1,"p50_ms":16.7,"p95_ms":16.8,"max_ms":33.5,"longest_at_ms":[[84,33.5],[384,33.5],[5640,33.4],[334,33.3]],"phone_free_mb":2350,"sounds_begun":12}
+{"what":"the upgrade screen, every upgrade bought","fps":59.7,"p50_ms":16.7,"p95_ms":16.8,"max_ms":33.4,"longest_at_ms":[[3495,33.4],[159,25],[50,16.8],[117,16.8]],"phone_free_mb":2405,"sounds_begun":5}
+{"what":"Home and back","saved_by_itself_ticks_later":213,"ticks_while_away":0,"ticks_on_the_way_back":158,"ticks_in_the_next_second":76}

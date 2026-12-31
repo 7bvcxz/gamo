@@ -184,7 +184,7 @@ export async function five(io, { seconds = 300, tool = 'rocket', until = '' } = 
   mark(); await shot('five_05_end');
   const end = await head();
   // what is asked is that the whole round was gone twice after the first run, each time with a full bag, and not a number of plants: that follows from what the bag holds (#266)
-  ok(rounds >= 2 && full >= 2 && s.sold >= 5, `in five minutes: ${s.harvested} plants cut, ${s.made} popcorn made, ${s.sold} sold, $${num(s.cents) / 100} in the purse, ${rounds} rounds of harvest, machine and stall after the first run, ${full} of them with a full bag`);
+  ok(rounds >= 2 && full >= 2 && s.sold >= 5, `in ${Math.round(seconds / 60)} minutes: ${s.harvested} plants cut, ${s.made} popcorn made, ${s.sold} sold, $${num(s.cents) / 100} in the purse, ${rounds} rounds of harvest, machine and stall after the first run, ${full} of them with a full bag`);
   ok(s.made * 10 + s.hopper + s.corn <= s.harvested && num(s.cents) === (s.sold - 1) * 1000, `the books are whole: ten corn a popcorn and $10 a popcorn, to the cent (${s.made} made of ${s.harvested} corn, ${s.sold} sold)`);
   return { firsts_game_s: at, marks, rounds, radians_per_unit: +per.toFixed(5), end: { harvested: s.harvested, made: s.made, sold: s.sold, dollars: num(s.cents) / 100, corn_waiting: s.corn + s.hopper, popcorn_unsold: s.tray + s.popcorn, tools: Object.keys(s.tools ?? {}), yaw: +end[0].toFixed(3), game_s: Math.round((s.tick - t0) / 60), wall_s: Math.round((Date.now() - began) / 1000) } };
 }

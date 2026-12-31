@@ -336,6 +336,16 @@
    "id": "REQ-MUSIC",
    "risk": "medium",
    "text": "One piece of music plays on the title and another in the game, both of this game's own making (tools/build_music.py). Each closes without a seam; they change places without ever being louder together than one; one that was left goes on from where it was, and no number of comings and goings makes a second player of it. Music and sounds have a loudness and an off of their own, kept in the settings; who had silence before there was music keeps it. Nothing is sent before the first finger or key of a browser, nothing from a page that is put away, softer music while the game stands. With both at their loudest nothing clips, and the loudest single sound is not made softer for the music."
+  },
+  {
+   "id": "REQ-WHOLE",
+   "risk": "high",
+   "text": "A farm can be played to the last of its 62,100 plants in any order of cutting, selling, buying, calling and stopping, in the demo and in a paid game, and from a save of 0.1.11 as well. In every tick each corn, popcorn and cent is in one place; nothing falls behind a gate that is locked; each field is finished once, each gate turned once; a save read again is the same farm; and at the end no ten corn are left that cannot be made into popcorn."
+  },
+  {
+   "id": "REQ-REACH",
+   "risk": "high",
+   "text": "Every plant can be cut by hand from a place a body can walk to without a jump, and each key is made of fields that can be reached before its gate is opened: no order of play and no upgrade is needed to get on."
   }
  ]
 }

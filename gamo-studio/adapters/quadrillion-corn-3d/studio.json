@@ -255,6 +255,11 @@
       "where": "tests/test_ways.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/test_whole.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
     }
   ],
   "time_exceptions": [
@@ -1056,6 +1061,11 @@
       "where": "src/main.gd:_want",
       "class": "rule",
       "note": "what the hands say in this tick, as an intent"
+    },
+    {
+      "where": "src/main.gd:_held",
+      "class": "environment",
+      "note": "whether a key that went down on the world is held still"
     },
     {
       "where": "src/main.gd:_let_go",
@@ -3180,6 +3190,16 @@
       "where": "src/view/pause.gd:take",
       "class": "presentation",
       "note": "A key while an action waits for one"
+    },
+    {
+      "where": "src/view/pause.gd:_on",
+      "class": "presentation",
+      "note": "Whether a place on the glass is on one of its buttons, however the picture lies"
+    },
+    {
+      "where": "src/view/pause.gd:walk",
+      "class": "presentation",
+      "note": "Who has only keys"
     },
     {
       "where": "src/view/pause.gd:show_now",
