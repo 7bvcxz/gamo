@@ -7,31 +7,31 @@
  "role": "developer",
  "result": "passed",
  "budget_s": 120.0,
- "began": "2026-12-31T14:25:40Z",
- "ended": "2026-12-31T14:27:12Z",
+ "began": "2026-12-31T15:58:13Z",
+ "ended": "2026-12-31T16:00:57Z",
  "seconds": {
-  "wall": 91.5,
-  "waited_for_another_lane": 0.0,
+  "wall": 89.5,
+  "waited_for_another_lane": 74.5,
   "import": 0,
-  "until_the_checks_began": 1.8,
-  "checks_wall": 89.7,
-  "checks_added_up": 236.7,
-  "of_them_drawn_or_in_a_browser": 164.7,
-  "longest_check": 62.5
+  "until_the_checks_began": 3.8,
+  "checks_wall": 85.7,
+  "checks_added_up": 653.6,
+  "of_them_drawn_or_in_a_browser": 199.9,
+  "longest_check": 78.6
  },
  "import_kept_from_before": true,
  "import_tries": 0,
- "commit": "b52fd875ee301952e8f499014ab9e00abb168cb7",
+ "commit": "85dc4c1e539ffd0618c4e694a1924a294f5b7980",
  "base": null,
  "of": [
   "b52fd875ee301952e8f499014ab9e00abb168cb7"
  ],
- "tree": "91cc55dc9536cc4c4c2a8751ede7423237a8253c",
- "studio_tree": "82d38746d18e487cf3380f12c2d94ad127dba6b6",
+ "tree": "01587a3bd3e411c8ec9fecbe4b5ea615426e90c7",
+ "studio_tree": "8f061297911b198aab922632f6e9a7c30a45ea46",
  "engine": "4.7.stable.official.5b4e0cb0f",
  "host": {
-  "idle_cores": 15.4,
-  "load": 18.3,
+  "idle_cores": 14.7,
+  "load": 21.8,
   "at_once": 8
  },
  "exception": null,
@@ -100,20 +100,20 @@
  "checks": {
   "boot": {
    "status": "passed",
-   "seconds": 4.4,
+   "seconds": 4.6,
    "checked": null,
    "chosen_because": "always"
   },
   "compile": {
    "status": "passed",
-   "seconds": 2.5,
+   "seconds": 2.6,
    "checked": null,
    "chosen_because": "always"
   },
   "test_economy": {
    "status": "passed",
-   "seconds": 1.8,
-   "checked": 63,
+   "seconds": 1.9,
+   "checked": 66,
    "chosen_because": "always"
   },
   "studio": {
@@ -122,16 +122,16 @@
    "checked": null,
    "chosen_because": "always"
   },
-  "test_tools": {
-   "status": "passed",
-   "seconds": 1.2,
-   "checked": 42,
-   "chosen_because": "always"
-  },
   "test_loop": {
    "status": "passed",
    "seconds": 1.2,
    "checked": 40,
+   "chosen_because": "always"
+  },
+  "test_tools": {
+   "status": "passed",
+   "seconds": 1.3,
+   "checked": 42,
    "chosen_because": "always"
   },
   "test_rules": {
@@ -142,93 +142,176 @@
   },
   "web:workers": {
    "status": "passed",
-   "seconds": 62.4,
+   "seconds": 73.1,
    "checked": 19,
    "chosen_because": "what the page sends to the speakers is measured"
   },
+  "test_guide": {
+   "status": "passed",
+   "seconds": 57.4,
+   "checked": 74,
+   "chosen_because": "it speaks of _want, \"one\", aim, wanted"
+  },
   "web:smoke": {
    "status": "passed",
-   "seconds": 62.5,
+   "seconds": 78.6,
    "checked": 8,
    "chosen_because": "a real browser, a mouse and a keyboard as far as the first corn, and a reload"
   },
+  "test_robot": {
+   "status": "passed",
+   "seconds": 55.0,
+   "checked": 77,
+   "chosen_because": "it speaks of \"called\", \"bought\", \"carries\", \"cuts\""
+  },
+  "test_rocket": {
+   "status": "passed",
+   "seconds": 38.8,
+   "checked": 75,
+   "chosen_because": "it speaks of _flights, _from_afar, steers, \"bonk\""
+  },
+  "test_porter": {
+   "status": "passed",
+   "seconds": 33.2,
+   "checked": 71,
+   "chosen_because": "it speaks of \"since\", \"home\", \"idle\", \"got\""
+  },
   "test_music": {
    "status": "passed",
-   "seconds": 29.5,
+   "seconds": 30.8,
    "checked": 36,
    "chosen_because": "what the page sends to the speakers is measured"
   },
+  "test_hub": {
+   "status": "passed",
+   "seconds": 28.1,
+   "checked": 24,
+   "chosen_because": "it speaks of \"pop_1\", \"pop_2\", \"pop_3\", \"pop_4\""
+  },
   "play:feel": {
    "status": "passed",
-   "seconds": 27.0,
+   "seconds": 31.3,
    "checked": 1,
-   "chosen_because": "the field and the farm are looked at"
+   "chosen_because": "the field and the farm are drawn; who reviews the step looks at the pictures"
+  },
+  "test_pen": {
+   "status": "passed",
+   "seconds": 29.6,
+   "checked": 83,
+   "chosen_because": "it speaks of \"pen_down\", \"pen_fell\", \"pen_key\", \"pen_locked\""
+  },
+  "test_gates": {
+   "status": "passed",
+   "seconds": 24.3,
+   "checked": 88,
+   "chosen_because": "it speaks of \"armed\", NEAR, \"key\", \"locked\""
+  },
+  "test_drops": {
+   "status": "passed",
+   "seconds": 24.7,
+   "checked": 74,
+   "chosen_because": "it speaks of Drops, drops, paint, \"picked\""
   },
   "test_robot_seen": {
    "status": "passed",
-   "seconds": 16.8,
-   "checked": 37,
+   "seconds": 22.6,
+   "checked": 51,
    "chosen_because": "tests/test_robot_seen.gd changed"
+  },
+  "test_gifts": {
+   "status": "passed",
+   "seconds": 22.6,
+   "checked": 51,
+   "chosen_because": "it speaks of _rules, \"found\", mesh, \"cleared\""
+  },
+  "test_flow": {
+   "status": "passed",
+   "seconds": 17.5,
+   "checked": 35,
+   "chosen_because": "it speaks of \"feed_2\", \"feed_3\", \"load\", Flow"
+  },
+  "test_shop": {
+   "status": "passed",
+   "seconds": 15.4,
+   "checked": 94,
+   "chosen_because": "it speaks of \"free\", _stands, wheel, \"empty\""
   },
   "play:robot_frames": {
    "status": "passed",
-   "seconds": 12.8,
-   "checked": 9,
-   "chosen_because": "the robots are looked at"
+   "seconds": 16.9,
+   "checked": 10,
+   "chosen_because": "the robots are drawn; who reviews the step looks at the pictures"
+  },
+  "test_sideways": {
+   "status": "passed",
+   "seconds": 13.5,
+   "checked": 20,
+   "chosen_because": "it speaks of lens, sideways, camera, rolled"
+  },
+  "test_carry": {
+   "status": "passed",
+   "seconds": 10.3,
+   "checked": 59,
+   "chosen_because": "it speaks of \"picked\", \"fired\", \"one\", \"blast\""
+  },
+  "test_hurt": {
+   "status": "passed",
+   "seconds": 8.5,
+   "checked": 41,
+   "chosen_because": "it speaks of \"every\", block, resync, \"full\""
   },
   "test_art": {
    "status": "passed",
-   "seconds": 5.7,
+   "seconds": 5.6,
    "checked": 31,
    "chosen_because": "tests/test_art.gd changed"
   },
-  "test_workers": {
+  "test_tabs": {
    "status": "passed",
-   "seconds": 6.6,
-   "checked": 38,
-   "chosen_because": "tests/test_workers.gd changed"
+   "seconds": 1.9,
+   "checked": 37,
+   "chosen_because": "it speaks of TOOLS, \"blast\", \"robot\", robot"
   }
  },
  "deferred": {
   "play:robot_sounds": "a long check: it belongs to the batch checkpoint",
-  "test_robot": "it speaks of \"cuts\", \"goes\", \"rests\", ago, but others are nearer to the change",
-  "test_rocket": "it speaks of steers, leans, \"high\", works, but others are nearer to the change",
-  "test_hurt": "it speaks of \"every\", resync, \"full\", show_tick, but others are nearer to the change",
-  "test_edges": "it speaks of FAR, MOST, wanted, mesh, but others are nearer to the change",
-  "test_title": "it speaks of BEFORE, loud, begun, build; too long for the fast lane",
-  "test_save": "it speaks of BEFORE, \"waits\", begun, build, but others are nearer to the change",
-  "test_gifts": "it speaks of _rules, mesh, state, along, but others are nearer to the change",
-  "test_drops": "it speaks of cargo, \"full\", crate, bot, but others are nearer to the change",
-  "test_walk": "it speaks of \"far\", runs, along, but others are nearer to the change",
-  "test_flow": "it speaks of MOST, peak, gain, sound, but others are nearer to the change",
-  "test_range": "it speaks of ready, show_tick, mesh, sound, but others are nearer to the change",
+  "test_workers": "tests/test_workers.gd changed; no time for it in the fast lane together with the others",
+  "test_title": "it speaks of SAVE_EVERY, BEFORE, \"held\", loud; too long for the fast lane",
   "test_whole": "a long check: it belongs to the batch checkpoint",
-  "test_pen": "it speaks of leans, stop, box, high, but others are nearer to the change",
-  "test_keys": "it speaks of \"full\", begun, gain, moved, but others are nearer to the change",
-  "test_landmarks": "it speaks of \"high\", mesh, moved, eye, but others are nearer to the change",
-  "test_guide": "it speaks of aim, wanted, begun, waits, but others are nearer to the change",
-  "test_upgrades": "it speaks of share, gain, waits, robot, but others are nearer to the change",
-  "test_sideways": "it speaks of rolled, begun, eye, state, but others are nearer to the change",
-  "test_hub": "it speaks of MOST, peak, gain, sound, but others are nearer to the change",
-  "test_gates": "it speaks of mesh, runs, box, high, but others are nearer to the change",
-  "test_carry": "it speaks of \"full\", runs, take, since, but others are nearer to the change",
-  "test_terrain": "it speaks of runs, eye, high, along, but others are nearer to the change",
-  "test_field": "it speaks of build, moved, box, since, but others are nearer to the change",
-  "test_popcorn": "it speaks of bot, take, robot, said, but others are nearer to the change",
-  "test_migration": "it speaks of build, take, play, but others are nearer to the change",
-  "test_ways": "it speaks of moved, eye, since, but others are nearer to the change",
-  "test_map": "it speaks of moved, box, state, but others are nearer to the change",
-  "test_reach": "it speaks of aim, but others are nearer to the change",
-  "test_controls": "it speaks of runs, box, but others are nearer to the change",
-  "test_still": "it speaks of wanted, but others are nearer to the change",
-  "test_pacing": "it speaks of take, play, but others are nearer to the change",
-  "test_shop": "it speaks of take, said, but others are nearer to the change",
-  "test_world": "it speaks of along, said, but others are nearer to the change",
-  "test_buffs": "it speaks of since, but others are nearer to the change",
-  "test_tabs": "it speaks of robot, but others are nearer to the change",
-  "test_again": "nothing in it speaks of what changed",
+  "test_range": "it speaks of \"armed\", \"bonk\", \"empty\", \"shot\"; NO TIME for it in the fast lane together with the others",
+  "test_edges": "it speaks of FAR, shed_at, MOST, wanted; NO TIME for it in the fast lane together with the others",
+  "test_landmarks": "it speaks of NEAR, \"high\", shed, mesh; NO TIME for it in the fast lane together with the others",
+  "test_keys": "it speaks of \"held\", \"key\", \"full\", \"gate\"; NO TIME for it in the fast lane together with the others",
+  "test_save": "it speaks of BEFORE, \"waits\", \"buy\", begun; NO TIME for it in the fast lane together with the others",
+  "test_terrain": "it speaks of drops, CornView, camera, eye; NO TIME for it in the fast lane together with the others",
+  "test_walk": "it speaks of \"far\", \"one\", runs, along; NO TIME for it in the fast lane together with the others",
+  "test_glass": "it speaks of block, share, resync, take; NO TIME for it in the fast lane together with the others",
+  "test_upgrades": "it speaks of share, head, \"buy\", gain; NO TIME for it in the fast lane together with the others",
+  "test_controls": "it speaks of block, head, settings, \"hit\"; NO TIME for it in the fast lane together with the others",
+  "test_map": "it speaks of \"locked\", settings, paused, \"tick\"; NO TIME for it in the fast lane together with the others",
+  "test_popcorn": "it speaks of \"picked\", \"buy\", bot, popping_until; NO TIME for it in the fast lane together with the others",
+  "test_field": "it speaks of CornView, \"cleared\", build, moved; NO TIME for it in the fast lane together with the others",
+  "test_migration": "it speaks of \"found\", titled, build, take; NO TIME for it in the fast lane together with the others",
+  "test_ways": "it speaks of \"gate\", eye, moved, grow; NO TIME for it in the fast lane together with the others",
+  "test_buffs": "it speaks of \"hit\", \"cleared\", \"tick\", \"seq\"; NO TIME for it in the fast lane together with the others",
+  "test_reach": "it speaks of aim, room, turned, walked; NO TIME for it in the fast lane together with the others",
+  "test_world": "it speaks of played, along, home, said; NO TIME for it in the fast lane together with the others",
+  "test_pacing": "it speaks of \"robot\", take, tree, robot; NO TIME for it in the fast lane together with the others",
+  "test_again": "it speaks of paused, set_paused, grow; NO TIME for it in the fast lane together with the others",
+  "test_still": "it speaks of wanted, tree; NO TIME for it in the fast lane together with the others",
   "web:sound": "a long check: it belongs to the batch checkpoint",
   "web:thumbs": "a long check: it belongs to the batch checkpoint",
-  "gate:all": "a long check: it belongs to the batch checkpoint"
- }
+  "gate:all": "a long check: it belongs to the batch checkpoint",
+  "web (the others)": "24 of 28 are not of what changed",
+  "play (the others)": "32 of 35 are not of what changed"
+ },
+ "earlier": [
+  {
+   "result": "passed",
+   "ended": "2026-12-31T14:27:12Z",
+   "wall": 91.5,
+   "tree": "91cc55dc9536cc4c4c2a8751ede7423237a8253c",
+   "not_passed": {}
+  }
+ ]
 }

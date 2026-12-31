@@ -1,0 +1,284 @@
+{
+ "format": "gamo-lane",
+ "kind": "step",
+ "game": "quadrillion-corn-3d",
+ "step": 49,
+ "issue": 282,
+ "role": "qa",
+ "result": "passed",
+ "budget_s": 120.0,
+ "began": "2026-12-31T15:56:33Z",
+ "ended": "2026-12-31T15:59:27Z",
+ "seconds": {
+  "wall": 74.5,
+  "waited_for_another_lane": 99.7,
+  "import": 0,
+  "until_the_checks_began": 3.9,
+  "checks_wall": 70.7,
+  "checks_added_up": 532.5,
+  "of_them_drawn_or_in_a_browser": 169.5,
+  "longest_check": 69.3
+ },
+ "import_kept_from_before": true,
+ "import_tries": 0,
+ "commit": "85dc4c1e539ffd0618c4e694a1924a294f5b7980",
+ "base": null,
+ "of": [
+  "daf4d438d2b7d8e6173b3cd97925e9c35e69d39a"
+ ],
+ "tree": "01587a3bd3e411c8ec9fecbe4b5ea615426e90c7",
+ "studio_tree": "8f061297911b198aab922632f6e9a7c30a45ea46",
+ "engine": "4.7.stable.official.5b4e0cb0f",
+ "host": {
+  "idle_cores": 14.2,
+  "load": 27.2,
+  "at_once": 8
+ },
+ "exception": null,
+ "changed": [
+  "PLAYTEST.md",
+  "PROGRESS.md",
+  "TESTS.md",
+  "design/DESIGN.md",
+  "evidence/step49/README.md",
+  "evidence/step49/fuse_in_four_lights.jpg",
+  "evidence/step49/one_corn_one_shot.jpg",
+  "gamo-studio/adapters/quadrillion-corn-3d/adapter.gd",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/requirements.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/suites/unit.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/studio.json",
+  "src/rules.gd",
+  "src/view/fuse.gd",
+  "src/view/fuse.gd.uid",
+  "src/view/gear.gd",
+  "src/view/hotbar.gd",
+  "src/view/hud.gd",
+  "src/view/world_view.gd",
+  "tests/e2e/drops_save.gd",
+  "tests/e2e/gun.mjs",
+  "tests/play/fuse_frames.gd",
+  "tests/play/fuse_frames.gd.uid",
+  "tests/play/range.gd",
+  "tests/test_gates.gd",
+  "tests/test_hub.gd",
+  "tests/test_landmarks.gd",
+  "tests/test_range.gd",
+  "tests/test_rocket.gd",
+  "tests/test_rules.gd",
+  "tests/test_save.gd",
+  "tests/test_shop.gd",
+  "tests/test_terrain.gd",
+  "tests/test_whole.gd"
+ ],
+ "checks": {
+  "boot": {
+   "status": "passed",
+   "seconds": 4.5,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "compile": {
+   "status": "passed",
+   "seconds": 2.5,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "test_economy": {
+   "status": "passed",
+   "seconds": 1.8,
+   "checked": 66,
+   "chosen_because": "always"
+  },
+  "studio": {
+   "status": "passed",
+   "seconds": 1.6,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "test_tools": {
+   "status": "passed",
+   "seconds": 1.3,
+   "checked": 42,
+   "chosen_because": "always"
+  },
+  "test_loop": {
+   "status": "passed",
+   "seconds": 1.3,
+   "checked": 40,
+   "chosen_because": "always"
+  },
+  "test_rules": {
+   "status": "passed",
+   "seconds": 0.8,
+   "checked": 14,
+   "chosen_because": "always"
+  },
+  "test_glass": {
+   "status": "passed",
+   "seconds": 8.1,
+   "checked": 24,
+   "chosen_because": "the field's block, the map and what is given for good"
+  },
+  "test_art": {
+   "status": "passed",
+   "seconds": 5.5,
+   "checked": 31,
+   "chosen_because": "it speaks of \"ffd23f\", \"pole\", \"stand\", HOLDS"
+  },
+  "test_keys": {
+   "status": "passed",
+   "seconds": 69.3,
+   "checked": 61,
+   "chosen_because": "it speaks of keyed, \"held\", _tell, panel"
+  },
+  "test_tabs": {
+   "status": "passed",
+   "seconds": 1.5,
+   "checked": 37,
+   "chosen_because": "it speaks of \"tabs\", ECON, \"paid\", came_from"
+  },
+  "web:smoke": {
+   "status": "passed",
+   "seconds": 55.2,
+   "checked": 8,
+   "chosen_because": "a real browser, a mouse and a keyboard as far as the first corn, and a reload"
+  },
+  "test_guide": {
+   "status": "passed",
+   "seconds": 56.1,
+   "checked": 74,
+   "chosen_because": "it speaks of \"guide_at\", guide_at, GUIDE, gear"
+  },
+  "test_robot": {
+   "status": "passed",
+   "seconds": 47.2,
+   "checked": 77,
+   "chosen_because": "it speaks of \"half_m\", _solid, \"bot\", robot_wanted"
+  },
+  "play:bag_frames": {
+   "status": "passed",
+   "seconds": 27.5,
+   "checked": 5,
+   "chosen_because": "the glass is drawn; who reviews the step looks at the pictures"
+  },
+  "play:feel": {
+   "status": "passed",
+   "seconds": 27.4,
+   "checked": 1,
+   "chosen_because": "the field and the farm are drawn; who reviews the step looks at the pictures"
+  },
+  "test_pen": {
+   "status": "passed",
+   "seconds": 23.9,
+   "checked": 83,
+   "chosen_because": "it speaks of GUIDE, PEN_STANDS, before_pen, guide_done"
+  },
+  "test_drops": {
+   "status": "passed",
+   "seconds": 21.2,
+   "checked": 74,
+   "chosen_because": "it speaks of \"falling\", _shown, \"walls\", paint"
+  },
+  "test_robot_seen": {
+   "status": "passed",
+   "seconds": 20.7,
+   "checked": 51,
+   "chosen_because": "it speaks of robot_button, robot_wanted, map_button, \"tray\""
+  },
+  "test_gifts": {
+   "status": "passed",
+   "seconds": 20.4,
+   "checked": 51,
+   "chosen_because": "it speaks of _rules, \"found\", \"gifts\", \"gives\""
+  },
+  "play:fuse_frames": {
+   "status": "passed",
+   "seconds": 21.8,
+   "checked": 3,
+   "chosen_because": "the tools in the hands are drawn; who reviews the step looks at the pictures"
+  },
+  "play:glass_frames": {
+   "status": "passed",
+   "seconds": 37.6,
+   "checked": 2,
+   "chosen_because": "the field's block, the map and what is given for good"
+  },
+  "test_ways": {
+   "status": "passed",
+   "seconds": 7.0,
+   "checked": 24,
+   "chosen_because": "it speaks of \"solid\", \"walked\", \"house\", landmarks"
+  },
+  "test_world": {
+   "status": "passed",
+   "seconds": 17.1,
+   "checked": 40,
+   "chosen_because": "it speaks of mark_before_starter, \"corn_now\", luck, mark"
+  },
+  "test_map": {
+   "status": "passed",
+   "seconds": 17.0,
+   "checked": 41,
+   "chosen_because": "the field's block, the map and what is given for good"
+  },
+  "test_flow": {
+   "status": "passed",
+   "seconds": 16.6,
+   "checked": 35,
+   "chosen_because": "it speaks of Flow, \"most\", corn_text, \"hopper\""
+  },
+  "test_field": {
+   "status": "passed",
+   "seconds": 8.4,
+   "checked": 67,
+   "chosen_because": "it speaks of mark_before_starter, old_land, \"corn_now\", \"econ\""
+  },
+  "test_popcorn": {
+   "status": "passed",
+   "seconds": 4.6,
+   "checked": 42,
+   "chosen_because": "it speaks of popcorn_carry, \"left\", \"made\", \"tray\""
+  },
+  "test_buffs": {
+   "status": "passed",
+   "seconds": 4.6,
+   "checked": 62,
+   "chosen_because": "it speaks of \"cleared_at\", \"early\", \"small\", early"
+  }
+ },
+ "deferred": {
+  "web:gun": "tests/e2e/gun.mjs changed; no time for it in the fast lane together with the others",
+  "play:range": "tests/play/range.gd changed; no time for it in the fast lane together with the others",
+  "test_gates": "tests/test_gates.gd changed; no time for it in the fast lane together with the others",
+  "test_hub": "tests/test_hub.gd changed; no time for it in the fast lane together with the others",
+  "test_landmarks": "tests/test_landmarks.gd changed; no time for it in the fast lane together with the others",
+  "test_range": "tests/test_range.gd changed; no time for it in the fast lane together with the others",
+  "test_rocket": "tests/test_rocket.gd changed; no time for it in the fast lane together with the others",
+  "test_save": "tests/test_save.gd changed; no time for it in the fast lane together with the others",
+  "test_shop": "tests/test_shop.gd changed; no time for it in the fast lane together with the others",
+  "test_terrain": "tests/test_terrain.gd changed; no time for it in the fast lane together with the others",
+  "test_whole": "a long check: it belongs to the batch checkpoint",
+  "test_title": "it speaks of \"gifts\", \"pitch\", landed_at, \"guide\"; too long for the fast lane",
+  "test_migration": "it speaks of \"found\", \"gives\", \"yield\", \"pen_at\"; NO TIME for it in the fast lane together with the others",
+  "test_upgrades": "it speaks of _font, \"owned\", \"yield\", \"grip\"; NO TIME for it in the fast lane together with the others",
+  "test_porter": "it speaks of \"home\", \"got\", can_buy, \"tray\"; NO TIME for it in the fast lane together with the others",
+  "test_controls": "it speaks of field_text, block, bonuses, bar; NO TIME for it in the fast lane together with the others",
+  "test_sideways": "it speaks of _upright, \"left\", camera, \"pos\"; NO TIME for it in the fast lane together with the others",
+  "test_workers": "it speaks of \"home\", \"high\", Robot, late; NO TIME for it in the fast lane together with the others",
+  "test_walk": "it speaks of WHOLE, late, slips, unlocked; NO TIME for it in the fast lane together with the others",
+  "test_edges": "it speaks of \"half_x\", \"house\", moved_at, shed_at; NO TIME for it in the fast lane together with the others",
+  "test_carry": "it speaks of \"pen_at\", PARTS, falling, \"tick\"; NO TIME for it in the fast lane together with the others",
+  "test_pacing": "it speaks of \"pitch\", \"grip\", \"robot\", \"spawn\"; NO TIME for it in the fast lane together with the others",
+  "test_again": "it speaks of _held, paused, begin, holding; NO TIME for it in the fast lane together with the others",
+  "test_hurt": "it speaks of block, show_tick, \"tools\", ready_at; NO TIME for it in the fast lane together with the others",
+  "test_reach": "it speaks of walkable, jumps, pen_at, region_at; NO TIME for it in the fast lane together with the others",
+  "test_still": "it speaks of can_buy, pen_at, _add_up, upgrade; NO TIME for it in the fast lane together with the others",
+  "test_music": "it speaks of \"map\", state, begin, home; NO TIME for it in the fast lane together with the others",
+  "web:sound": "a long check: it belongs to the batch checkpoint",
+  "web:thumbs": "a long check: it belongs to the batch checkpoint",
+  "gate:all": "a long check: it belongs to the batch checkpoint",
+  "play:robot_sounds": "a long check: it belongs to the batch checkpoint",
+  "web (the others)": "24 of 28 are not of what changed",
+  "play (the others)": "29 of 35 are not of what changed"
+ }
+}

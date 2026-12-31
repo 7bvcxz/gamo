@@ -1,0 +1,431 @@
+{
+ "format": "gamo-lane",
+ "kind": "step",
+ "game": "quadrillion-corn-3d",
+ "step": 52,
+ "issue": 285,
+ "role": "qa",
+ "result": "passed",
+ "budget_s": 300.0,
+ "began": "2026-12-31T18:07:43Z",
+ "ended": "2026-12-31T18:10:10Z",
+ "seconds": {
+  "wall": 146.2,
+  "waited_for_another_lane": 0.0,
+  "import": 0,
+  "until_the_checks_began": 7.1,
+  "checks_wall": 139.0,
+  "checks_added_up": 1086.3,
+  "of_them_drawn_or_in_a_browser": 396.0,
+  "longest_check": 88.4
+ },
+ "import_kept_from_before": true,
+ "import_tries": 0,
+ "commit": "f7121fc8c1bdc059c5e9e60443d03d90f1f5906e",
+ "base": null,
+ "of": [
+  "a0fc6af78658f9027fe1788e65fc1ef6d2362e1e",
+  "532feefb6c484963e78795541c0ffb7cdeb5b15b",
+  "f9410945718eb26d38b019b6d0890bfc73a4acaf",
+  "c84b0d7b2461d93dcb6811bc9c989fe8a65fdced",
+  "f7121fc8c1bdc059c5e9e60443d03d90f1f5906e"
+ ],
+ "tree": "f574b4a5b2d364b648b2b6ec87caaad200344ef7",
+ "studio_tree": "bb709b39409af66d2bb3c14e180878c8a76e50db",
+ "engine": "4.7.stable.official.5b4e0cb0f",
+ "host": {
+  "idle_cores": 14.3,
+  "load": 18.6,
+  "at_once": 8
+ },
+ "exception": null,
+ "changed": [
+  "assets/fonts/NotoSansKR-subset.ttf",
+  "assets/icons/unknown.svg",
+  "assets/icons/unknown.svg.import",
+  "data/corn.json",
+  "data/rules.json",
+  "design/DESIGN.md",
+  "evidence/step53/far_corn.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/lane.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/requirements.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/suites/unit.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/studio.json",
+  "src/rules.gd",
+  "src/view/bonuses.gd",
+  "src/view/hud.gd",
+  "src/view/keys.gd",
+  "src/view/map.gd",
+  "src/view/sums.gd",
+  "src/view/sums.gd.uid",
+  "src/view/upgrade_card.gd",
+  "src/view/upgrades.gd",
+  "src/view/world_view.gd",
+  "src/words.gd",
+  "tests/play/glass_frames.gd",
+  "tests/play/glass_frames.gd.uid",
+  "tests/play/porter_frames.gd",
+  "tests/play/robot_frames.gd",
+  "tests/play/session.gd",
+  "tests/test_art.gd",
+  "tests/test_buffs.gd",
+  "tests/test_controls.gd",
+  "tests/test_far.gd",
+  "tests/test_gates.gd",
+  "tests/test_glass.gd",
+  "tests/test_glass.gd.uid",
+  "tests/test_keys.gd",
+  "tests/test_map.gd",
+  "tests/test_popcorn.gd",
+  "tests/test_porter.gd",
+  "tests/test_robot_seen.gd",
+  "tests/test_save.gd",
+  "tests/test_upgrades.gd",
+  "tests/test_ways.gd"
+ ],
+ "checks": {
+  "boot": {
+   "status": "passed",
+   "seconds": 4.8,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "compile": {
+   "status": "passed",
+   "seconds": 2.9,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "test_economy": {
+   "status": "passed",
+   "seconds": 2.0,
+   "checked": 66,
+   "chosen_because": "always"
+  },
+  "studio": {
+   "status": "passed",
+   "seconds": 1.8,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "test_tools": {
+   "status": "passed",
+   "seconds": 1.3,
+   "checked": 42,
+   "chosen_because": "always"
+  },
+  "test_loop": {
+   "status": "passed",
+   "seconds": 1.4,
+   "checked": 40,
+   "chosen_because": "always"
+  },
+  "test_rules": {
+   "status": "passed",
+   "seconds": 0.9,
+   "checked": 14,
+   "chosen_because": "always"
+  },
+  "play:far_corn": {
+   "status": "passed",
+   "seconds": 88.4,
+   "checked": 60,
+   "chosen_because": "how the corn is drawn, near and far"
+  },
+  "test_keys": {
+   "status": "passed",
+   "seconds": 80.5,
+   "checked": 61,
+   "chosen_because": "tests/test_keys.gd changed"
+  },
+  "test_upgrades": {
+   "status": "passed",
+   "seconds": 71.4,
+   "checked": 140,
+   "chosen_because": "tests/test_upgrades.gd changed"
+  },
+  "web:drops": {
+   "status": "passed",
+   "seconds": 69.3,
+   "checked": 12,
+   "chosen_because": "the thumbs or the keys changed"
+  },
+  "web:smoke": {
+   "status": "passed",
+   "seconds": 79.3,
+   "checked": 8,
+   "chosen_because": "a real browser, a mouse and a keyboard as far as the first corn, and a reload"
+  },
+  "test_guide": {
+   "status": "passed",
+   "seconds": 58.3,
+   "checked": 74,
+   "chosen_because": "it speaks of guide_at, mission, nearest_left, \"ten\""
+  },
+  "test_robot": {
+   "status": "passed",
+   "seconds": 54.1,
+   "checked": 77,
+   "chosen_because": "it speaks of \"half_m\", _solid, \"state\", robot_wanted"
+  },
+  "play:glass_frames": {
+   "status": "passed",
+   "seconds": 39.9,
+   "checked": 3,
+   "chosen_because": "the field's block, the map and what is given for good"
+  },
+  "test_rocket": {
+   "status": "passed",
+   "seconds": 39.8,
+   "checked": 75,
+   "chosen_because": "it speaks of \"land_ticks\", PEN_STANDS, \"bridge\", \"dummies\""
+  },
+  "test_porter": {
+   "status": "passed",
+   "seconds": 33.5,
+   "checked": 75,
+   "chosen_because": "tests/test_porter.gd changed"
+  },
+  "play:card_frames": {
+   "status": "passed",
+   "seconds": 31.5,
+   "checked": 23,
+   "chosen_because": "the page of upgrades is drawn; who reviews the step looks at the pictures"
+  },
+  "play:bag_frames": {
+   "status": "passed",
+   "seconds": 30.5,
+   "checked": 5,
+   "chosen_because": "the glass is drawn; who reviews the step looks at the pictures"
+  },
+  "play:feel": {
+   "status": "passed",
+   "seconds": 28.7,
+   "checked": 1,
+   "chosen_because": "the field and the farm are drawn; who reviews the step looks at the pictures"
+  },
+  "test_hub": {
+   "status": "passed",
+   "seconds": 28.5,
+   "checked": 24,
+   "chosen_because": "it speaks of plate_of_bags, popcorn_text, \"coin\", cash"
+  },
+  "test_controls": {
+   "status": "passed",
+   "seconds": 21.7,
+   "checked": 88,
+   "chosen_because": "the thumbs or the keys changed"
+  },
+  "test_pen": {
+   "status": "passed",
+   "seconds": 21.4,
+   "checked": 83,
+   "chosen_because": "it speaks of \"pen_key\", tempts, \"ten\", GUIDE"
+  },
+  "test_robot_seen": {
+   "status": "passed",
+   "seconds": 21.0,
+   "checked": 53,
+   "chosen_because": "tests/test_robot_seen.gd changed"
+  },
+  "test_still": {
+   "status": "passed",
+   "seconds": 20.8,
+   "checked": 16,
+   "chosen_because": "it speaks of _breath, _front, pin, \"needs\""
+  },
+  "test_gates": {
+   "status": "passed",
+   "seconds": 19.0,
+   "checked": 88,
+   "chosen_because": "tests/test_gates.gd changed"
+  },
+  "test_terrain": {
+   "status": "passed",
+   "seconds": 17.2,
+   "checked": 55,
+   "chosen_because": "it speaks of \"height_m\", \"radius\", \"hill\", \"terrain\""
+  },
+  "test_gifts": {
+   "status": "passed",
+   "seconds": 16.5,
+   "checked": 51,
+   "chosen_because": "it speaks of REVEAL, _found_since, _rules, colour"
+  },
+  "test_drops": {
+   "status": "passed",
+   "seconds": 15.8,
+   "checked": 74,
+   "chosen_because": "it speaks of _shown, \"broken\", \"land_ticks\", \"lying\""
+  },
+  "test_flow": {
+   "status": "passed",
+   "seconds": 15.6,
+   "checked": 35,
+   "chosen_because": "it speaks of Flow, \"coin\", cash, corn_text"
+  },
+  "play:porter_frames": {
+   "status": "passed",
+   "seconds": 15.2,
+   "checked": 9,
+   "chosen_because": "tests/play/porter_frames.gd changed"
+  },
+  "test_map": {
+   "status": "passed",
+   "seconds": 15.4,
+   "checked": 43,
+   "chosen_because": "the field's block, the map and what is given for good"
+  },
+  "test_world": {
+   "status": "passed",
+   "seconds": 14.7,
+   "checked": 40,
+   "chosen_because": "it speaks of \"region\", \"ridge\", LANE, luck"
+  },
+  "play:robot_frames": {
+   "status": "passed",
+   "seconds": 13.2,
+   "checked": 10,
+   "chosen_because": "tests/play/robot_frames.gd changed"
+  },
+  "test_shop": {
+   "status": "passed",
+   "seconds": 12.4,
+   "checked": 94,
+   "chosen_because": "the numbers of the game changed: prices and the pace"
+  },
+  "test_sideways": {
+   "status": "passed",
+   "seconds": 11.1,
+   "checked": 20,
+   "chosen_because": "it speaks of LYING, _upright, \"new_game\", \"settings\""
+  },
+  "test_glass": {
+   "status": "passed",
+   "seconds": 11.0,
+   "checked": 25,
+   "chosen_because": "the field's block, the map and what is given for good"
+  },
+  "test_edges": {
+   "status": "passed",
+   "seconds": 8.9,
+   "checked": 17,
+   "chosen_because": "it speaks of FEAST, Bonuses, \"half_x\", WATER"
+  },
+  "test_hurt": {
+   "status": "passed",
+   "seconds": 8.5,
+   "checked": 41,
+   "chosen_because": "how the corn is drawn, near and far"
+  },
+  "test_save": {
+   "status": "passed",
+   "seconds": 8.8,
+   "checked": 48,
+   "chosen_because": "tests/test_save.gd changed"
+  },
+  "test_field": {
+   "status": "passed",
+   "seconds": 7.8,
+   "checked": 67,
+   "chosen_because": "how the corn is drawn, near and far"
+  },
+  "test_walk": {
+   "status": "passed",
+   "seconds": 7.3,
+   "checked": 26,
+   "chosen_because": "it speaks of WHOLE, slips, \"one\", fence_high"
+  },
+  "test_landmarks": {
+   "status": "passed",
+   "seconds": 6.3,
+   "checked": 29,
+   "chosen_because": "it speaks of \"boulder\", \"palm\", \"pine\", region_of"
+  },
+  "test_ways": {
+   "status": "passed",
+   "seconds": 5.5,
+   "checked": 24,
+   "chosen_because": "tests/test_ways.gd changed"
+  },
+  "test_art": {
+   "status": "passed",
+   "seconds": 5.8,
+   "checked": 31,
+   "chosen_because": "tests/test_art.gd changed"
+  },
+  "test_buffs": {
+   "status": "passed",
+   "seconds": 4.2,
+   "checked": 65,
+   "chosen_because": "tests/test_buffs.gd changed"
+  },
+  "test_popcorn": {
+   "status": "passed",
+   "seconds": 4.0,
+   "checked": 42,
+   "chosen_because": "tests/test_popcorn.gd changed"
+  },
+  "test_pacing": {
+   "status": "passed",
+   "seconds": 3.8,
+   "checked": 50,
+   "chosen_because": "the numbers of the game changed: prices and the pace"
+  },
+  "test_far": {
+   "status": "passed",
+   "seconds": 3.0,
+   "checked": 18,
+   "chosen_because": "how the corn is drawn, near and far"
+  },
+  "test_tabs": {
+   "status": "passed",
+   "seconds": 1.6,
+   "checked": 37,
+   "chosen_because": "it speaks of \"tabs\", \"reserved\", ECON, came_from"
+  }
+ },
+ "deferred": {
+  "play:session": "tests/play/session.gd changed; too long for the fast lane",
+  "test_whole": "a long check: it belongs to the batch checkpoint",
+  "test_title": "it speaks of \"continue\", \"exit\", \"new_game\", \"settings\"; too long for the fast lane",
+  "test_migration": "it speaks of \"half\", shut_in, \"feet\", econ, but others are nearer to the change",
+  "test_workers": "it speaks of \"home\", \"high\", \"porter\", late, but others are nearer to the change",
+  "test_music": "it speaks of \"stopped\", yes, MOST, closed, but others are nearer to the change",
+  "test_range": "it speaks of \"empty\", \"dummies\", ammo, clip, but others are nearer to the change",
+  "test_carry": "it speaks of \"one\", pen_key, \"hit\", falling, but others are nearer to the change",
+  "test_reach": "it speaks of \"reach\", pen_key, _fallen, keys_held, but others are nearer to the change",
+  "test_again": "it speaks of _held, _text, paused, holding, but others are nearer to the change",
+  "web:sound": "a long check: it belongs to the batch checkpoint",
+  "web:thumbs": "a long check: it belongs to the batch checkpoint",
+  "gate:all": "a long check: it belongs to the batch checkpoint",
+  "play:robot_sounds": "a long check: it belongs to the batch checkpoint",
+  "web (the others)": "24 of 28 are not of what changed",
+  "play (the others)": "26 of 35 are not of what changed"
+ },
+ "earlier": [
+  {
+   "result": "failed",
+   "ended": "2026-12-31T16:09:28Z",
+   "wall": 96.2,
+   "tree": "01587a3bd3e411c8ec9fecbe4b5ea615426e90c7",
+   "not_passed": {
+    "play:glass_frames": "exit 1; FAIL three sums are given for good, and nothing at all is drawn at the top in the middle"
+   }
+  },
+  {
+   "result": "passed",
+   "ended": "2026-12-31T16:43:24Z",
+   "wall": 89.2,
+   "tree": "b4daac7474a6ac3e2530bf73d3fe9b5443166f71",
+   "not_passed": {}
+  },
+  {
+   "result": "passed",
+   "ended": "2026-12-31T17:34:41Z",
+   "wall": 128.9,
+   "tree": "b5aec4d893c1d9bbc17a06829a5a0db44fac000d",
+   "not_passed": {}
+  }
+ ]
+}

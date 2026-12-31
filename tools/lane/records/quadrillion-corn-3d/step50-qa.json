@@ -1,0 +1,303 @@
+{
+ "format": "gamo-lane",
+ "kind": "step",
+ "game": "quadrillion-corn-3d",
+ "step": 50,
+ "issue": 283,
+ "role": "qa",
+ "result": "passed",
+ "budget_s": 120.0,
+ "began": "2026-12-31T15:59:27Z",
+ "ended": "2026-12-31T16:02:26Z",
+ "seconds": {
+  "wall": 88.9,
+  "waited_for_another_lane": 89.5,
+  "import": 0,
+  "until_the_checks_began": 3.8,
+  "checks_wall": 85.0,
+  "checks_added_up": 645.9,
+  "of_them_drawn_or_in_a_browser": 201.2,
+  "longest_check": 77.1
+ },
+ "import_kept_from_before": true,
+ "import_tries": 0,
+ "commit": "85dc4c1e539ffd0618c4e694a1924a294f5b7980",
+ "base": null,
+ "of": [
+  "b52fd875ee301952e8f499014ab9e00abb168cb7"
+ ],
+ "tree": "01587a3bd3e411c8ec9fecbe4b5ea615426e90c7",
+ "studio_tree": "8f061297911b198aab922632f6e9a7c30a45ea46",
+ "engine": "4.7.stable.official.5b4e0cb0f",
+ "host": {
+  "idle_cores": 14.3,
+  "load": 31.1,
+  "at_once": 8
+ },
+ "exception": null,
+ "changed": [
+  "PLAYTEST.md",
+  "PROGRESS.md",
+  "TESTS.md",
+  "assets/sounds/crate_1.wav",
+  "assets/sounds/crate_1.wav.import",
+  "assets/sounds/crate_2.wav",
+  "assets/sounds/crate_2.wav.import",
+  "assets/sounds/crate_3.wav",
+  "assets/sounds/crate_3.wav.import",
+  "assets/sounds/motor.wav",
+  "assets/sounds/motor.wav.import",
+  "assets/sounds/reel.wav",
+  "assets/sounds/reel.wav.import",
+  "assets/sounds/says_full.wav",
+  "assets/sounds/says_full.wav.import",
+  "assets/sounds/says_home.wav",
+  "assets/sounds/says_home.wav.import",
+  "assets/sounds/says_rests.wav",
+  "assets/sounds/says_rests.wav.import",
+  "assets/sounds/says_waits.wav",
+  "assets/sounds/says_waits.wav.import",
+  "assets/sounds/says_wakes.wav",
+  "assets/sounds/says_wakes.wav.import",
+  "assets/sounds/snip_1.wav",
+  "assets/sounds/snip_1.wav.import",
+  "assets/sounds/snip_2.wav",
+  "assets/sounds/snip_2.wav.import",
+  "assets/sounds/snip_3.wav",
+  "assets/sounds/snip_3.wav.import",
+  "assets/sounds/tip.wav",
+  "assets/sounds/tip.wav.import",
+  "data/voices.json",
+  "design/DESIGN.md",
+  "evidence/step50/README.md",
+  "evidence/step50/heard_in_the_browser.json",
+  "evidence/step50/heard_in_the_film.json",
+  "evidence/step50/robot_with_its_sound.mp4",
+  "evidence/step50/s23.json",
+  "evidence/step50/the_crate_goes_up.jpg",
+  "gamo-studio/adapters/quadrillion-corn-3d/studio.json",
+  "src/main.gd",
+  "src/view/robot_view.gd",
+  "src/view/sound.gd",
+  "src/view/worker.gd",
+  "src/view/worker.gd.uid",
+  "src/view/world_view.gd",
+  "tests/e2e/lib.mjs",
+  "tests/e2e/robot_save.gd",
+  "tests/e2e/workers.mjs",
+  "tests/play/robot_frames.gd",
+  "tests/play/robot_heard.py",
+  "tests/play/robot_sounds.gd",
+  "tests/play/robot_sounds.gd.uid",
+  "tests/test_art.gd",
+  "tests/test_music.gd",
+  "tests/test_robot_seen.gd",
+  "tests/test_workers.gd",
+  "tests/test_workers.gd.uid",
+  "tools/build_sfx.py",
+  "tools/studio_inventory.py"
+ ],
+ "checks": {
+  "boot": {
+   "status": "passed",
+   "seconds": 5.0,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "compile": {
+   "status": "passed",
+   "seconds": 3.0,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "test_economy": {
+   "status": "passed",
+   "seconds": 2.0,
+   "checked": 66,
+   "chosen_because": "always"
+  },
+  "studio": {
+   "status": "passed",
+   "seconds": 1.9,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "test_tools": {
+   "status": "passed",
+   "seconds": 1.4,
+   "checked": 42,
+   "chosen_because": "always"
+  },
+  "test_loop": {
+   "status": "passed",
+   "seconds": 1.6,
+   "checked": 40,
+   "chosen_because": "always"
+  },
+  "test_rules": {
+   "status": "passed",
+   "seconds": 0.9,
+   "checked": 14,
+   "chosen_because": "always"
+  },
+  "web:smoke": {
+   "status": "passed",
+   "seconds": 77.1,
+   "checked": 8,
+   "chosen_because": "a real browser, a mouse and a keyboard as far as the first corn, and a reload"
+  },
+  "web:workers": {
+   "status": "passed",
+   "seconds": 76.3,
+   "checked": 19,
+   "chosen_because": "what the page sends to the speakers is measured"
+  },
+  "test_guide": {
+   "status": "passed",
+   "seconds": 58.8,
+   "checked": 74,
+   "chosen_because": "it speaks of _want, \"one\", aim, wanted"
+  },
+  "test_robot": {
+   "status": "passed",
+   "seconds": 58.0,
+   "checked": 77,
+   "chosen_because": "it speaks of \"called\", \"bought\", \"carries\", \"cuts\""
+  },
+  "test_rocket": {
+   "status": "passed",
+   "seconds": 40.7,
+   "checked": 75,
+   "chosen_because": "it speaks of _flights, _from_afar, steers, \"bonk\""
+  },
+  "test_porter": {
+   "status": "passed",
+   "seconds": 36.2,
+   "checked": 71,
+   "chosen_because": "it speaks of \"since\", \"home\", \"idle\", \"got\""
+  },
+  "play:feel": {
+   "status": "passed",
+   "seconds": 29.0,
+   "checked": 1,
+   "chosen_because": "the field and the farm are drawn; who reviews the step looks at the pictures"
+  },
+  "test_music": {
+   "status": "passed",
+   "seconds": 31.5,
+   "checked": 36,
+   "chosen_because": "what the page sends to the speakers is measured"
+  },
+  "test_pen": {
+   "status": "passed",
+   "seconds": 29.3,
+   "checked": 83,
+   "chosen_because": "it speaks of \"pen_down\", \"pen_fell\", \"pen_key\", \"pen_locked\""
+  },
+  "test_hub": {
+   "status": "passed",
+   "seconds": 29.1,
+   "checked": 24,
+   "chosen_because": "it speaks of \"pop_1\", \"pop_2\", \"pop_3\", \"pop_4\""
+  },
+  "test_drops": {
+   "status": "passed",
+   "seconds": 24.7,
+   "checked": 74,
+   "chosen_because": "it speaks of Drops, drops, paint, \"picked\""
+  },
+  "test_gates": {
+   "status": "passed",
+   "seconds": 24.0,
+   "checked": 88,
+   "chosen_because": "it speaks of \"armed\", NEAR, \"key\", \"locked\""
+  },
+  "test_robot_seen": {
+   "status": "passed",
+   "seconds": 21.8,
+   "checked": 51,
+   "chosen_because": "tests/test_robot_seen.gd changed"
+  },
+  "test_flow": {
+   "status": "passed",
+   "seconds": 17.4,
+   "checked": 35,
+   "chosen_because": "it speaks of \"feed_2\", \"feed_3\", \"load\", Flow"
+  },
+  "play:robot_frames": {
+   "status": "passed",
+   "seconds": 18.8,
+   "checked": 10,
+   "chosen_because": "the robots are drawn; who reviews the step looks at the pictures"
+  },
+  "test_shop": {
+   "status": "passed",
+   "seconds": 16.1,
+   "checked": 94,
+   "chosen_because": "it speaks of \"free\", _stands, wheel, \"empty\""
+  },
+  "test_sideways": {
+   "status": "passed",
+   "seconds": 13.7,
+   "checked": 20,
+   "chosen_because": "it speaks of lens, sideways, camera, rolled"
+  },
+  "test_carry": {
+   "status": "passed",
+   "seconds": 12.9,
+   "checked": 59,
+   "chosen_because": "it speaks of \"picked\", \"fired\", \"one\", \"blast\""
+  },
+  "test_hurt": {
+   "status": "passed",
+   "seconds": 7.7,
+   "checked": 41,
+   "chosen_because": "it speaks of \"every\", block, resync, \"full\""
+  },
+  "test_art": {
+   "status": "passed",
+   "seconds": 5.4,
+   "checked": 31,
+   "chosen_because": "tests/test_art.gd changed"
+  },
+  "test_tabs": {
+   "status": "passed",
+   "seconds": 1.6,
+   "checked": 37,
+   "chosen_because": "it speaks of TOOLS, \"blast\", \"robot\", robot"
+  }
+ },
+ "deferred": {
+  "play:robot_sounds": "a long check: it belongs to the batch checkpoint",
+  "test_workers": "tests/test_workers.gd changed; no time for it in the fast lane together with the others",
+  "test_title": "it speaks of SAVE_EVERY, BEFORE, \"held\", loud; too long for the fast lane",
+  "test_whole": "a long check: it belongs to the batch checkpoint",
+  "test_range": "it speaks of \"armed\", \"bonk\", \"empty\", \"shot\"; NO TIME for it in the fast lane together with the others",
+  "test_gifts": "it speaks of _rules, \"found\", mesh, \"cleared\"; NO TIME for it in the fast lane together with the others",
+  "test_edges": "it speaks of FAR, shed_at, MOST, wanted; NO TIME for it in the fast lane together with the others",
+  "test_landmarks": "it speaks of NEAR, \"high\", shed, mesh; NO TIME for it in the fast lane together with the others",
+  "test_keys": "it speaks of \"held\", \"key\", \"full\", \"gate\"; NO TIME for it in the fast lane together with the others",
+  "test_save": "it speaks of BEFORE, \"waits\", \"buy\", begun; NO TIME for it in the fast lane together with the others",
+  "test_terrain": "it speaks of drops, CornView, camera, eye; NO TIME for it in the fast lane together with the others",
+  "test_walk": "it speaks of \"far\", \"one\", runs, along; NO TIME for it in the fast lane together with the others",
+  "test_glass": "it speaks of block, share, resync, take; NO TIME for it in the fast lane together with the others",
+  "test_upgrades": "it speaks of share, head, \"buy\", gain; NO TIME for it in the fast lane together with the others",
+  "test_controls": "it speaks of block, head, settings, \"hit\"; NO TIME for it in the fast lane together with the others",
+  "test_map": "it speaks of \"locked\", settings, paused, \"tick\"; NO TIME for it in the fast lane together with the others",
+  "test_popcorn": "it speaks of \"picked\", \"buy\", bot, popping_until; NO TIME for it in the fast lane together with the others",
+  "test_field": "it speaks of CornView, \"cleared\", build, moved; NO TIME for it in the fast lane together with the others",
+  "test_migration": "it speaks of \"found\", titled, build, take; NO TIME for it in the fast lane together with the others",
+  "test_ways": "it speaks of \"gate\", eye, moved, grow; NO TIME for it in the fast lane together with the others",
+  "test_buffs": "it speaks of \"hit\", \"cleared\", \"tick\", \"seq\"; NO TIME for it in the fast lane together with the others",
+  "test_reach": "it speaks of aim, room, turned, walked; NO TIME for it in the fast lane together with the others",
+  "test_world": "it speaks of played, along, home, said; NO TIME for it in the fast lane together with the others",
+  "test_pacing": "it speaks of \"robot\", take, tree, robot; NO TIME for it in the fast lane together with the others",
+  "test_again": "it speaks of paused, set_paused, grow; NO TIME for it in the fast lane together with the others",
+  "test_still": "it speaks of wanted, tree; NO TIME for it in the fast lane together with the others",
+  "web:sound": "a long check: it belongs to the batch checkpoint",
+  "web:thumbs": "a long check: it belongs to the batch checkpoint",
+  "gate:all": "a long check: it belongs to the batch checkpoint",
+  "web (the others)": "24 of 28 are not of what changed",
+  "play (the others)": "32 of 35 are not of what changed"
+ }
+}
