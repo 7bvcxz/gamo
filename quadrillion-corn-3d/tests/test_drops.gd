@@ -5,10 +5,13 @@ extends "res://tests/kit.gd"
 ## of corn costs no more. FIXTURES are named where they are.
 
 const Robot := preload("res://src/robot.gd")
-const PARTS := ["falls", "direct", "full", "few", "again", "once", "fences", "walls", "midair", "old", "broken", "long", "together", "reckoned", "many"]
+const Drops := preload("res://src/view/drops.gd")
+const PARTS := ["falls", "standing_still", "table", "direct", "full", "few", "again", "once", "fences", "walls", "midair", "old", "broken", "long", "together", "reckoned", "many"]
 
 func _init() -> void:
 	falls()
+	standing_still()
+	table()
 	direct()
 	full()
 	few()
@@ -111,6 +114,87 @@ func falls() -> void:
 	steps(r, 60)
 	ok(r.corn == 9 and r.field.lying == 0 and r.harvested == 9 and told(r, since).count("picked") == 9, "a step further the rest: nine were cut, nine picked up, each once")
 	part("falls")
+
+## Who stands still while it comes down about them has it, though the rules had looked before and found nothing in reach; and what stands between is asked
+## again where one comes to, not only where one was.
+func standing_still() -> void:
+	var r := farm()
+	var id := inside(r, "f01")
+	for dz in range(-3, 4):                             # FIXTURE: a bare place
+		for dx in range(-3, 4):
+			r.field.hit(id + dz * r.field.grid + dx, 100000)
+	put(r, r.field.centre(id))
+	lay(r, [id + 3])                                     # 2.4 m off: it is looked at, and nothing is in reach
+	steps(r, 30)
+	ok(r.corn == 0 and r.field.lying == 1, "corn 2.4 m off lies there")
+	r.falling.append([id + 1, r.tick + 5])               # FIXTURE: what a rocket cut 0.8 m from the one who stands there
+	steps(r, 6)
+	ok(r.corn == 1 and r.field.lying == 1, "what comes down 0.8 m from one who does not move is picked up in that tick (bag %d, on the ground %d)" % [r.corn, r.field.lying])
+	# a locked region's is not taken, fence or no fence
+	var far: int = r.field.cells_of(range(r.field.clusters.size()).filter(func(k: int) -> bool: return not r.open_land(r.field.cells_of(k)[0]) and not r.unlocked(r.plan.region_at(r.field.cells_of(k)[0])))[0])[0]
+	r.fences = []                                        # FIXTURE: no fence stands anywhere
+	lay(r, [far])
+	put(r, r.field.centre(far))
+	r._about_at = Vector2.INF
+	steps(r, 30)
+	ok(r.field.lies[far] == 1, "corn of a region that is locked stays there, though nothing stands between")
+	# from one place to another: the machine is found where one comes to
+	r = farm()
+	r.data["player"]["pickup_cm"] = 400
+	var m := Vector2(float(r.data["machine"]["x"]), float(r.data["machine"]["z"]))
+	var behind: int = r.field.at(m - Vector2(0, 1.6))
+	r.field.cluster_of[behind] = 1                       # FIXTURE: corn behind the machine, and more in a field, that is picked up first
+	put(r, r.field.centre(id))
+	lay(r, [id])
+	steps(r, 3)
+	r.field.lay(behind)
+	put(r, m + Vector2(0, 1.4))
+	r._none_at = Vector2.INF
+	steps(r, 30)
+	ok(r.corn == 1 and r.field.lies[behind] == 1, "nothing comes through the machine for one who came from a field (bag %d)" % r.corn)
+	part("standing_still")
+
+## What the picture has in its squares, and what each field counts, is what lies: as it falls and is picked up in any order.
+func table() -> void:
+	var r := farm()
+	var paint := StandardMaterial3D.new()
+	var d := Drops.new()
+	d.build(r.field, paint)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 9
+	var cells: PackedInt32Array = r.field.cells_of(k_of(r, "f01"))
+	var there: Array = []
+	var wrong := ""
+	for i in 1500:
+		if there.size() < 5 or dice.randf() < 0.6:
+			var id: int = cells[dice.randi_range(0, 700)]
+			r.field.hit(id, 100000)
+			if r.field.lay(id):
+				there.append(id)
+				d.told({"kind": "lies", "plants": [id]})
+		else:
+			var id: int = there.pop_at(dice.randi_range(0, there.size() - 1))
+			r.field.pick(id)
+			d.told({"kind": "picked", "plant": id})
+		if i % 50 == 0:
+			d.show_tick(r.field.centre(cells[dice.randi_range(0, 700)]))
+		var n := 0
+		for q: Dictionary in d._squares.values():
+			n += q["ids"].size()
+			for j in q["ids"].size():
+				if r.field.lies[q["ids"][j]] == 0 or q["at"].get(q["ids"][j], -1) != j:
+					wrong = "step %d: plant %d" % [i, q["ids"][j]]
+			if q["node"] != null and q["node"].multimesh.visible_instance_count != q["ids"].size():
+				wrong = "step %d: %d are drawn of %d" % [i, q["node"].multimesh.visible_instance_count, q["ids"].size()]
+		if n != r.field.lying or n != d._shown:
+			wrong = "step %d: %d in the squares, %d lie" % [i, n, r.field.lying]
+		if wrong != "":
+			break
+	ok(wrong == "" and there.size() > 100, "1,500 times one comes down or is picked up: the picture's squares hold what lies, each in its place (%d) %s" % [there.size(), wrong])
+	var by_field := range(r.field.clusters.size()).map(func(k: int) -> int: return Array(r.field.cells_of(k)).filter(func(id: int) -> bool: return r.field.lies[id] != 0).size())
+	ok(Array(r.field.lies_in) == by_field, "and each field has counted its own")
+	d.free()
+	part("table")
 
 func direct() -> void:
 	for tool: String in ["hand", "vacuum"]:

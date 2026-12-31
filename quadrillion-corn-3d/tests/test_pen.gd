@@ -304,6 +304,16 @@ func saves() -> void:
 	steps(r, 20, {"move": Vector2(1, 0)})
 	var a := again(r)
 	ok(a.penned() and not a.pen_key() and a.pos == r.pos and not a.before_pen, "a new farm that is read again stands as it stood")
+	# who leans on the boards is in them by a rounding: they are not taken for one who was put into a fence
+	var moved := []
+	for i in 16:
+		r = farm()
+		steps(r, 400, {"move": Vector2.from_angle(TAU * i / 16.0)})
+		a = again(r)
+		if a.pos != r.pos:
+			moved.append("%s: %.2f m" % [r.place(), a.place().distance_to(r.place())])
+	ok(moved.is_empty(), "nor is one who walked against the boards, whichever way, somewhere else after it (%s)" % ", ".join(moved))
+	r = farm()
 	cut_first(r, 40)
 	a = again(r)
 	ok(a.penned() and a.field.cut[a.pen_field()] == r.field.cut[r.pen_field()] and not a.pen_key(), "with %d plants cut too" % a.field.cut[a.pen_field()])

@@ -27,6 +27,14 @@ func at(p: Vector2, yaw: float, pitch: float) -> void:
 	r.ready_at = 0
 	main.view.resync()
 
+## Every corn that is drawn, where it is drawn: only with a screen, a headless engine keeps no transforms.
+func in_place() -> String:
+	for q: Dictionary in main.view.drops._squares.values():
+		for i in (q["ids"].size() if q["node"] != null else 0):
+			if not q["node"].multimesh.get_instance_transform(i).origin.is_equal_approx(main.view.drops.rest(r.field, q["ids"][i]).origin):
+				return "(plant %d is not)" % q["ids"][i]
+	return ""
+
 func inside(id: String, deep: int) -> int:
 	var k: int = r.field.clusters.find_custom(func(c: Dictionary) -> bool: return c["id"] == id)
 	for c: int in r.field.cells_of(k):
@@ -75,6 +83,7 @@ func run() -> void:
 	await h.ticks(40)
 	h.key(KEY_W, false)
 	ok(r.corn >= 5 and r.corn + r.field.lying == 9, "a walk over them with W: %d in the bag" % r.corn)
+	ok(in_place() == "", "what is left is drawn where it lies %s" % in_place())
 	# a rocket's circle, from the player's eye and later
 	r.hold("rocket")
 	at(r.field.centre(id) + Vector2(0, 5.8), 0.0, -0.10)
@@ -105,6 +114,12 @@ func run() -> void:
 	await h.ticks(5)
 	await still("31_at_the_feet")
 	print("PLAY %s" % [main.view.drops.drawn()])
+	r.corn = 0
+	h.key(KEY_W, true)
+	await h.ticks(60)
+	h.key(KEY_W, false)
+	await h.ticks(20)
+	ok(r.corn > 10 and in_place() == "", "a second's walk through it: %d picked up, and all the rest is drawn where it lies %s" % [r.corn, in_place()])
 	# on a hill
 	r.corn = 0
 	var hill := -1

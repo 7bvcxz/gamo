@@ -1541,7 +1541,7 @@ func _read_pen(s: Dictionary) -> void:
 			guide_at = -100000
 	elif pen_at < PEN_STANDS or pen_at > tick or (pen_at == PEN_STANDS and (not tools.is_empty() or not (ledger["opened"] as Array).is_empty() or range(field.cut.size()).any(func(k: int) -> bool: return field.cut[k] > 0 and k != pen_field()))):
 		pen_at = PEN_GONE
-	if penned() and (not in_pen(place()) or _deepest(place()) != Vector2.ZERO):
+	if penned() and (not in_pen(place()) or _deepest(place()).length() > 0.01):      # (who leans on the boards is in them by a rounding)
 		_to_spawn()
 
 ## Beside the thing one stands in, by its nearest side; before the house if that is no place to stand either.

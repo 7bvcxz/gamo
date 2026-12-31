@@ -465,6 +465,32 @@ func by_itself(r: RefCounted) -> void:
 			finger(0, at, true)
 			await ticks(3)
 			finger(0, beside, false)],
+		["a tap of a second finger on it, while the thumb that rested beside goes", 1, func(at: Vector2) -> void:
+			finger(0, beside, true)
+			await ticks(4)
+			finger(1, at, true)
+			await ticks(3)
+			finger(0, beside, false)
+			await ticks(4)
+			finger(1, at, false)],
+		["a second finger that lets go somewhere else, though nobody told of its way there", 0, func(at: Vector2) -> void:
+			finger(0, beside, true)
+			await ticks(4)
+			finger(1, at, true)
+			await ticks(3)
+			finger(1, at + Vector2(0, 200), false)
+			await ticks(3)
+			finger(0, beside, false)],
+		["a mouse button held on it, and Enter, held from before, let go", 0, func(at: Vector2) -> void:
+			await strike(KEY_E)
+			key(KEY_ENTER, true)
+			await ticks(2)
+			await strike(KEY_Q)
+			await ticks(20)
+			await click_down(at)
+			key(KEY_ENTER, false)
+			await ticks(3)
+			mouse(false, root.get_final_transform() * beside)],
 		["a mouse button held on it, and an arrow key", 0, func(at: Vector2) -> void:
 			await click_down(at)
 			await strike(KEY_RIGHT)

@@ -1,8 +1,11 @@
 // Step 39 (#272): the thrown rocket in the Web build, with a key and with a thumb (emulated: a desktop browser with touch, not a phone). FIXTURE: a changed
 // save puts the rocket into the hand and the eye up. Where it lands is the game's own word, from its save.   tests/web.sh rocket
+import zlib from 'node:zlib';
 import { open, flush, judge, fingers, glassOf, num, real, KEY } from './lib.mjs';
 const [folder, out] = process.argv.slice(2);
 const { ok, end } = judge();
+// how many corn lie on the ground (#279), from the save: a byte for each plant of a field
+const lie = (s) => Object.values(s.lying ?? {}).reduce((n, f) => { const b = Buffer.from(f.bytes, 'base64'); return n + zlib.zstdDecompressSync(b.subarray(8, 8 + b.readUInt32LE(4))).reduce((a, one) => a + (one ? 1 : 0), 0); }, 0);
 for (const phone of [false, true]) {
   const size = phone ? { width: 844, height: 390 } : { width: 1280, height: 720 }, who = phone ? 'thumb' : 'key';
   const g = await open(folder, phone ? { size, phone, scale: 1, query: '?pen=open' } : { size, query: '?pen=open' }), wait = (ms) => g.page.waitForTimeout(ms);
@@ -33,8 +36,8 @@ for (const phone of [false, true]) {
   s = await until((n) => n.flying.length === 0 && n.harvested > was.harvested);
   await g.page.screenshot({ path: `${out}/${who}_2_down.png` });
   const cut = s.harvested - was.harvested;
-  await wait(1500); s = await flush(g.page);
-  ok(cut === 69 && s.harvested - was.harvested === cut && s.corn === cut, `${who}: it came down once and cut ${cut}, all of them in the bag`);
+  s = await until((n) => n.falling.length === 0); await wait(300); s = await flush(g.page);
+  ok(cut === 69 && s.harvested - was.harvested === cut && s.corn === 0 && s.falling.length === 0 && lie(s) === cut, `${who}: it came down once and cut ${cut}, all of them on the ground (${lie(s)}) and none in the bag (${s.corn})`);
 
   // pressed while the game is paused: nothing goes, not then and not afterwards
   s = await until((n) => n.tick > n.ready_at);

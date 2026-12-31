@@ -169,8 +169,10 @@ export async function five(io, { seconds = 300, tool = 'rocket', until = '' } = 
     const had = s.harvested; const a = id++, b = id++;
     await turn(0); if (tool === 'rocket') ok(await tilt(0.16 * (rounds % 3)), `the head is raised to ${(0.16 * (rounds % 3)).toFixed(2)}: over what was cut in the round before`);
     await put(a, ...stick); await put(a, stick[0], stick[1] - 60); await put(b, ...strike);
-    for (const from = Date.now(); Date.now() - from < 14000 && s.corn < holds() && left() > 40;) { await wait(250); await tick(); if (s.harvested - had >= 30) await put(a, ...stick); }
-    await lift(a); await lift(b); await tick(); if (s.corn >= holds()) full++;
+    // what a rake and a rocket cut lies where it stood (#279): enough is cut, the striking thumb goes, and the other walks on over it until the bag is full
+    let strikes = true;
+    for (const from = Date.now(); Date.now() - from < 40000 && s.corn < holds() && left() > 40;) { await wait(250); await tick(); if (strikes && s.harvested - had >= 30) { strikes = false; await lift(b); } }
+    await lift(a); if (strikes) await lift(b); await tick(); if (s.corn >= holds()) full++;
     if (rounds === 0) { note('large harvest'); await shot('five_04_harvest'); }
     if (tool === 'rocket') await tilt(0);
     await to_machine();

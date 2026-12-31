@@ -33,6 +33,8 @@ var _pressed := ""                         # the node that is pressed now, and
 var _void := true                          # whether that press can still buy
 var _lifted := false                       # whether what is heard now lets something go: a button that is hidden, or that loses the focus, is let go by the engine as well
 var _by_finger := false                    # what presses: a finger, or a mouse or a key; and
+var _by_key := false                       # or a key;
+var _by_first := false                     # the first finger, of which the engine makes a mouse; and
 var _touch := -1                           # which finger
 var _press_from := Vector2.ZERO            # where it came down, and
 var _press_tick := 0                       # when
@@ -235,14 +237,15 @@ func pin(id: String) -> void:
 ## What a press is made of. It comes here before the node hears it. Of the first finger the engine makes a mouse, and tells of the finger after that;
 ## a second one reaches the nodes as a finger.
 func _watch(event: InputEvent) -> void:
-	_lifted = event.is_action_released("ui_accept") or ((event is InputEventMouseButton or event is InputEventScreenTouch) and not event.is_pressed())
+	_lifted = event.is_action_released("ui_accept") if _by_key else ((event is InputEventMouseButton or event is InputEventScreenTouch) and not event.is_pressed())      # (a key that was held from before does not let go of what the mouse holds)
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var made: bool = event.device == InputEvent.DEVICE_ID_EMULATION
 		if event.pressed and _pressed != "":
 			_void = true                       # (the first finger, back while a second one is on a node)
 		elif event.pressed:
 			_begin(event.position, made)
-		elif event.canceled or _strayed(event.position):
+			_by_first = made
+		elif event.canceled or ((_by_first or not _by_finger) and _strayed(event.position)):      # (a thumb that rested and goes says nothing of a second finger that is on a node)
 			_void = true
 	elif event is InputEventMouseMotion:
 		_void = _void or (not _by_finger and event.button_mask & MOUSE_BUTTON_MASK_LEFT != 0 and _strayed(event.position))
@@ -258,8 +261,11 @@ func _watch(event: InputEvent) -> void:
 		elif event.pressed:
 			_begin(event.position, true)       # (a thumb may rest on the glass meanwhile)
 			_touch = event.index
+		elif event.index == _touch and _strayed(event.position):
+			_void = true                       # let go away from where it came down, though no move was told
 	elif event.is_action_pressed("ui_accept"):
 		_begin(Vector2.ZERO, false)
+		_by_key = true
 
 func _strayed(to: Vector2) -> bool:
 	return to.distance_to(_press_from) > SLOP      # (what comes to _input is in the canvas's units already)
@@ -268,6 +274,8 @@ func _begin(at: Vector2, by_finger: bool) -> void:
 	_void = false
 	_press_from = at
 	_by_finger = by_finger
+	_by_key = false
+	_by_first = false
 	_touch = -1
 
 ## The node under the mouse, or the one the keys have come to; "" under a finger, which does not hover.
