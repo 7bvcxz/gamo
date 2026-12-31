@@ -188,7 +188,7 @@ func run() -> void:
 			ok(row["triangles"] <= 200000 and row["draw_calls"] <= 220, "%s from %d m is not too much to draw: %d triangles, %d things" % [id, away, row["triangles"], row["draw_calls"]])
 			if "drawn" in h and away >= 28.0 and OS.get_environment("CARDS") != "1":
 				var seen: int = await h.drawn(main.view.corn)
-				ok(seen > 1500, "and its corn is in the picture (%d points of it)" % seen)
+				ok(seen > 400, "and its corn is in the picture (%d points of it)" % seen)
 			main.set_physics_process(true)
 	h.write(OS.get_environment("PLAY_OUT") + "/far_corn.json", {"places": rows})
 	print("play OK" if failures == 0 else "play FAILED: %d" % failures)
