@@ -31,6 +31,7 @@ var _seen := 0
 ## A panel along +x from 0, its outer side to +z: a post with a cap, broad planks with pointed heads, and on the inner side two rails and a brace.
 static func panel(tall: float, kind: int) -> RefCounted:
 	var s := Shapes.new()
+	s.of("wood")
 	s.box(Vector3(0, (tall + 0.16) * 0.5, 0), Vector3(0.24, tall + 0.16, 0.24), Farm.BEAM.lightened(0.18 + 0.05 * kind), Basis.IDENTITY, 63 - 8 - 4 - 48 - 3)
 	s.block(Vector3(0, tall + 0.20, 0), Vector3(0.34, 0.09, 0.34), Farm.CREAM.darkened(0.10), 0.02)
 	s.lump(Vector3(0, tall + 0.30, 0), Vector3(0.11, 0.11, 0.11), 8, 5, Farm.CREAM.darkened(0.04))
@@ -65,6 +66,7 @@ static func panel(tall: float, kind: int) -> RefCounted:
 ## The gate, along +x from 0 to `wide`, its outer side to +z: two high posts under a beam, two leaves, and the lock post between them.
 static func gate(wide: float, tall: float) -> RefCounted:
 	var s := Shapes.new()
+	s.of("wood")
 	for x: float in [0.0, wide]:
 		s.block(Vector3(x, (tall + 0.62) * 0.5, 0), Vector3(0.34, tall + 0.62, 0.34), Farm.BEAM.lightened(0.04), 0.03)
 		s.block(Vector3(x, tall + 0.92, 0), Vector3(0.46, 0.10, 0.46), Farm.CREAM.darkened(0.10), 0.02)
@@ -77,7 +79,9 @@ static func gate(wide: float, tall: float) -> RefCounted:
 		for i in planks:
 			var x := x0 + half * (i + 0.5) / planks
 			var arch := 0.42 * (1.0 - absf(x - wide * 0.5) / (wide * 0.5))      # the leaves rise to the middle
+			s.of("painted")
 			s.box(Vector3(x, (tall + arch) * 0.5 + 0.03, 0.02), Vector3(half / planks - 0.014, tall + arch - 0.10, 0.07), Farm._aged(Farm.TEAL.lerp(Farm.WOOD, 0.25), 1200 + i + int(side) * 7, 0.18))
+		s.of("wood")
 		for y: float in [0.45, tall - 0.45]:
 			s.box(Vector3(x0 + half * 0.5, y, -0.045), Vector3(half - 0.03, 0.18, 0.07), Farm.CREAM.darkened(0.12))
 			s.box(Vector3(x0 + half * (0.24 if side == 0.0 else 0.76), y, -0.087), Vector3(half * 0.46, 0.075, 0.02), DARK)      # iron straps
@@ -87,10 +91,12 @@ static func gate(wide: float, tall: float) -> RefCounted:
 	s.box(Vector3(mid, tall * 0.5 + 0.16, 0.07), Vector3(0.22, tall + 0.20, 0.03), Farm.TEAL.darkened(0.30))      # no light between the leaves
 	s.block(Vector3(mid, 0.80, -0.14), Vector3(0.34, 1.60, 0.20), Farm.BEAM.lightened(0.10), 0.03)      # the lock post stands on the ground, before where the leaves meet
 	s.block(Vector3(mid, 1.64, -0.14), Vector3(0.42, 0.09, 0.28), Farm.CREAM.darkened(0.10), 0.02)
+	s.of("metal")
 	s.block(Vector3(mid, HOLE, -0.25), Vector3(0.29, 0.42, 0.035), Color(0.80, 0.62, 0.25, 0.35), 0.015)
 	for p: Vector2 in [Vector2(-0.11, 0.17), Vector2(0.11, 0.17), Vector2(-0.11, -0.17), Vector2(0.11, -0.17)]:
 		s.lump(Vector3(mid + p.x, HOLE + p.y, -0.27), Vector3(0.017, 0.017, 0.010), 6, 4, Farm.BEAM)
 	var black := Color(0.05, 0.04, 0.04)
+	s.of("plain")
 	s.bar(Vector3(mid, HOLE + 0.045, -0.262), Vector3(mid, HOLE + 0.045, -0.272), 0.056, 0.056, 16, black)      # the keyhole
 	s.quad(Vector3(mid + 0.028, HOLE + 0.04, -0.272), Vector3(mid - 0.028, HOLE + 0.04, -0.272), Vector3(mid - 0.052, HOLE - 0.12, -0.272), Vector3(mid + 0.052, HOLE - 0.12, -0.272), black, Vector3.FORWARD)
 	s.shade(0, func(p: Vector3, _out: Vector3, c: Color) -> Color: return Farm._dim(c, 0.74 + 0.26 * smoothstep(0.0, 0.7, p.y)))
@@ -99,6 +105,7 @@ static func gate(wide: float, tall: float) -> RefCounted:
 ## The key: a steel ring, a shaft, two teeth, and a red ribbon. It lies along +z from its ring at 0, its teeth down: another key than the regions' golden one.
 static func key(steel := STEEL, ribbon := Color("d8492f")) -> RefCounted:
 	var s := Shapes.new()
+	s.of("metal")
 	for i in 12:
 		var a := TAU * i / 12.0
 		var b := TAU * (i + 1) / 12.0
@@ -107,6 +114,7 @@ static func key(steel := STEEL, ribbon := Color("d8492f")) -> RefCounted:
 	s.block(Vector3(0.33, -0.055, 0), Vector3(0.036, 0.10, 0.026), steel, 0.005)
 	s.block(Vector3(0.385, -0.045, 0), Vector3(0.036, 0.08, 0.026), steel, 0.005)
 	s.lump(Vector3(0.115, 0, 0), Vector3(0.022, 0.032, 0.032), 8, 4, steel.darkened(0.2))
+	s.of("cloth")
 	for side: float in [-1.0, 1.0]:
 		s.quad(Vector3(-0.08, 0.0, 0.012 * side), Vector3(-0.10, -0.03, 0.012 * side), Vector3(-0.17, -0.20 + 0.05 * side, 0.03 * side), Vector3(-0.12, -0.17 + 0.05 * side, 0.03 * side), ribbon)
 		s.quad(Vector3(-0.10, -0.03, 0.012 * side), Vector3(-0.08, 0.0, 0.012 * side), Vector3(-0.12, -0.17 + 0.05 * side, 0.03 * side), Vector3(-0.17, -0.20 + 0.05 * side, 0.03 * side), ribbon)

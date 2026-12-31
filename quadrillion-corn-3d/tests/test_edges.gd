@@ -93,6 +93,10 @@ func stones() -> void:
 			wrong += 1
 		high = maxf(high, absf(t.origin.y - r.ground(at)))
 	ok(node.stones.size() > 900 and wrong == 0 and high < 0.03 and node.stones.all(func(t: Transform3D) -> bool: return r.plan.ground[f.at(Vector2(t.origin.x, t.origin.z))] != r.plan.WATER), "%d stones, each beside where a field ends and on none of its plants, on the ground (%.3f m) and none in the water" % [node.stones.size(), high])
+	var under := 0                                          # the delivery robot slept with its wheels in one (#287)
+	for p: Array in [r.data["porter"]["home"], r.data["robot"]["intake"], r.data["robot"]["shed"]] + r.data["porter"]["at_tray"] + r.data["porter"]["at_stall"]:
+		under += int(node.stones.any(func(t: Transform3D) -> bool: return Vector2(t.origin.x, t.origin.z).distance_to(Vector2(p[0], p[1])) < 0.6))
+	ok(under == 0, "%d places where a robot stands have a stone under it" % under)
 	var most := 0
 	for i in 400:
 		var t: Transform3D = node.stones[i * node.stones.size() / 400]

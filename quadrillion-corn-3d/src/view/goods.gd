@@ -24,15 +24,17 @@ func build(rules: RefCounted, paint: Material, many: Callable, heap: Node3D) -> 
 	_rules = rules
 	_heap = heap
 	var cob := Shapes.new()
+	cob.of("cob")
 	cob.lump(Vector3.ZERO, Vector3(0.055, 0.15, 0.055), 7, 5, Color("ffcf3f"))
+	cob.of("leaf")
 	cob.leaf(Vector3(0.0, -0.12, 0.0), Vector3(1, 0, 0), 0.09, 0.045, 0.14, 0.0, 2, Color("5f9a3a"), Color("9ccb57"))
 	var kernel := Shapes.new()
-	preload("res://src/view/world_view.gd").popcorn_piece(kernel, Vector3.ZERO, 0.10)
+	preload("res://src/view/farm.gd").popcorn(kernel, Vector3.ZERO, 0.10)
 	var coin := Shapes.new()
 	coin.bar(Vector3(0, -0.012, 0), Vector3(0, 0.012, 0), 0.085, 0.085, 12, Color("ffcf3f"), Color("e6a817"))
 	coin.bar(Vector3(0, 0.012, 0), Vector3(0, 0.014, 0), 0.055, 0.055, 10, Color("ffe89a"))
 	var large := Shapes.new()
-	preload("res://src/view/world_view.gd").popcorn_piece(large, Vector3.ZERO, 0.13)
+	preload("res://src/view/farm.gd").popcorn(large, Vector3.ZERO, 0.13)
 	var cob_mesh := cob.mesh(paint)
 	_air = {"cob": many.call(cob_mesh, MOST), "kernel": many.call(kernel.mesh(Shapes.bright()), MOST), "coin": many.call(coin.mesh(Shapes.bright()), MOST)}
 	_waiting = many.call(cob_mesh, PILE)

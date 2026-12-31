@@ -25,7 +25,10 @@ const MOST_FALLING := 128                 # plants and cobs in the air at once, 
 const FALL_TICKS := 34
 const PICK_TICKS := 16                    # that a corn takes from the ground into the bag (#279)
 const FALLS: Array[String] = ["harvested", "mown"]      # what a plant that fell is called in the news: by the player, and by the robot (#275)
+const CROWD := 24                         # more than so many falling or flying at once are drawn coarser
 const MOST_LOOSE := 243                   # corn on its way to the ground or from it: what three rockets cut
+const HOUSE_TO := 66.0                     # and the house with every plank of its own
+const SMALL_TO := 45.0                     # metres up to which small things in the yard are drawn
 const LATE := 9.0                          # ticks at most that a plant falls after the blow: a burst and a rake reach one after the other (#272)
 const MOST_BITS := 160                    # leaf and kernel in the air at once
 const BIT_TICKS := 32
@@ -73,6 +76,9 @@ var _done: Mesh = null                    # what is on a stand whose tool is the
 var _cobs: MultiMesh = null
 var _loose: MultiMesh = null              # corn that falls to the ground, and that goes from there into the bag (#279)
 var _stems: MultiMesh = null
+var _fallen_looks: Array = []              # what falls and what flies, as few and as many (_as_many)
+var _loose_looks: Array = []
+var _cob_looks: Array = []
 var _bits: MultiMesh = null
 var _earth: Image = null                  # the ground, a texel a cell
 var _ground_of: ImageTexture = null
@@ -210,6 +216,9 @@ func pace(delta: float) -> void:
 
 func _reach(much: float) -> void:
 	corn.reach = much
+	if landmarks != null:
+		landmarks.reach = much
+		landmarks._eye = Vector2.INF
 
 ## Everything anew from the rules: after a save or a checkpoint was read.
 func resync() -> void:
@@ -347,6 +356,7 @@ func _ground() -> void:
 ## two beams, with a post at each corner down to the bed; its rails and the water under it are Step 29's.
 func _decks(plan: RefCounted) -> void:
 	var s := Shapes.new()
+	s.of("wood")
 	var top: float = plan.ground_is("bridge_m")
 	for b: Dictionary in plan.data["reserved"]:
 		if b["kind"] != "bridge":
@@ -517,16 +527,28 @@ func _at_place(what: RefCounted, id: String) -> RefCounted:
 
 func _house(paint: Material) -> void:
 	var house: RefCounted = Farm.house(_rules.data)
+	var shop := Shapes.new()                                   # what stands and hangs in it, which from the fields is nothing but triangles
 	var back := Farm.set_back(_rules.data)
-	for t: Dictionary in _rules.data["tools"]:                 # the stands of the shop are of one piece with it
+	for t: Dictionary in _rules.data["tools"]:                 # the stands of the shop, all of one piece
 		if t.has("stand"):
 			var at := Vector3(_rules.stand(t).x, 0.06, _rules.stand(t).y - back)
-			house.box(at + Vector3(0, 0.28, 0), Vector3(0.86, 0.56, 0.86), Color("7c4f2a"))
-			house.box(at + Vector3(0, 0.60, 0), Vector3(0.96, 0.08, 0.96), Color("e8c287"))
-			Farm.board(house, _rules.data, t["id"], Vector3(at.x, 2.42, float(_rules.data["house"]["z1"]) - back - 0.06))
-	var stands := _piece(house.mesh(paint))
-	stands.layers |= INDOORS
-	stands.position.z = back
+			shop.of("wood")
+			shop.box(at + Vector3(0, 0.28, 0), Vector3(0.80, 0.56, 0.80), Color("6a4324"))
+			for side in 4:                                      # boards on each side, and a plate with no sharp edge
+				for i in 4:
+					shop.box(at + Basis(Vector3.UP, PI * 0.5 * side) * Vector3(-0.3225 + i * 0.215, 0.28, 0.415), Vector3(0.205, 0.54, 0.03), Farm._aged(Color("8a5a32"), 520 + side * 4 + i, 0.18), Basis(Vector3.UP, PI * 0.5 * side))
+			shop.block(at + Vector3(0, 0.60, 0), Vector3(0.98, 0.08, 0.98), Color("e8c287"), 0.02)
+			Farm.board(shop, _rules.data, t["id"], Vector3(at.x, 2.42, float(_rules.data["house"]["z1"]) - back - 0.06))
+	for whole: RefCounted in [house, shop, Farm.house_from_afar(_rules.data)]:
+		var node := _piece(whole.mesh(paint))
+		node.layers |= INDOORS
+		node.position.z = back
+		if whole == shop:
+			node.visibility_range_end = SMALL_TO
+		elif whole == house:
+			node.visibility_range_end = HOUSE_TO
+		else:
+			node.visibility_range_begin = HOUSE_TO
 
 func _over(plant: int) -> Vector3:
 	var c: Vector2 = _rules.field.centre(plant)
@@ -546,14 +568,15 @@ func _machine(paint: Material) -> void:
 	pane.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_piece(Farm.glass().mesh(pane), _maker)
 	var pop := Shapes.new()
-	popcorn_piece(pop, Vector3.ZERO, 0.11)
+	Farm.popcorn(pop, Vector3.ZERO, 0.11)
 	_kettle = _many(pop.mesh(Shapes.bright()), 14)
 	var heap := Shapes.new()
-	for i in 40:
+	for i in 36:
 		var a := i * 2.4
-		var r := 0.72 * sqrt(i / 40.0)
-		popcorn_piece(heap, Vector3(cos(a) * r, 0.30 * (1.0 - r), sin(a) * r), 0.13)
+		var r := 0.72 * sqrt(i / 36.0)
+		Farm.popcorn(heap, Vector3(cos(a) * r, 0.30 * (1.0 - r), sin(a) * r), 0.13)
 	_tray = _piece(heap.mesh(Shapes.bright()))
+	_tray.visibility_range_end = SMALL_TO
 	_tray.position = at + Vector3(0, 1.0, 0)
 	var lamp := Shapes.new()
 	lamp.lump(Vector3.ZERO, Vector3(0.12, 0.12, 0.12), 8, 5, Color.WHITE)
@@ -563,11 +586,6 @@ func _machine(paint: Material) -> void:
 		_lamps.set_instance_transform(i, Transform3D(Basis(), at + Vector3(1.08, 2.52, -0.5 + i * 0.5)))
 		_lamps.set_instance_color(i, Color("6b4a3a"))
 	_lamps.visible_instance_count = 3
-
-static func popcorn_piece(s: RefCounted, at: Vector3, size: float) -> void:
-	for i in 4:
-		var a := i * 2.1 + at.x * 7.0
-		s.lump(at + Vector3(cos(a), 0.4 * sin(a * 1.7), sin(a)) * size * 0.45, Vector3.ONE * size * 0.55, 5, 3, [Color("fffaf0"), Color("fff0d2"), Color("f0dcb4"), Color("ffd77a")][i])
 
 ## A stand for each tool, before the back wall of the house: seen from the middle of the hub through the open front.
 func _shop(paint: Material) -> void:
@@ -614,6 +632,7 @@ func _shop(paint: Material) -> void:
 		free.position = price.position + Vector3(0, -0.30, 0)
 		add_child(free)
 		var tag := Shapes.new()                           # a wooden tag behind the two: over the stand's edge they were written into each other
+		tag.of("wood")
 		tag.block(Vector3(0, -0.13, 0.035), Vector3(1.10, 0.66, 0.035), Color("d9b98a"), 0.02)
 		tag.block(Vector3(0, -0.13, 0.05), Vector3(1.18, 0.74, 0.02), Color("8a5a32"), 0.02)
 		for side: float in [-1.0, 1.0]:
@@ -623,6 +642,8 @@ func _shop(paint: Material) -> void:
 		board.layers |= INDOORS
 		var shape: Mesh = Gear.mesh(t["id"], paint)
 		_stands[t["id"]] = {"tool": _piece(shape), "shape": shape, "price": price, "free": free, "board": board, "at": at}
+		for small: GeometryInstance3D in [_stands[t["id"]]["tool"], board]:      # inside the house, a finger wide from the first field: from there it is not drawn
+			small.visibility_range_end = SMALL_TO
 		_stands[t["id"]]["tool"].layers |= INDOORS
 
 ## What can be paid is bright, what is looked at turns to the player and grows, what is owned is gone from its stand.
@@ -667,13 +688,19 @@ func _make_hand(paint: Material) -> void:
 		part.layers |= INDOORS
 
 func _make_falling(paint: Material) -> void:
-	var cob := Shapes.new()
-	cob.lump(Vector3.ZERO, Vector3(0.06, 0.17, 0.06), 8, 6, Color("ffcf3f"))
-	cob.leaf(Vector3(0.0, -0.14, 0.0), Vector3(1, 0, 0), 0.10, 0.05, 0.16, 0.0, 2, Color("5f9a3a"), Color("9ccb57"))
-	cob.leaf(Vector3(0.0, -0.14, 0.0), Vector3(-1, 0, 0), 0.10, 0.05, 0.16, 0.0, 2, Color("5f9a3a"), Color("9ccb57"))
-	_cobs = _many(cob.mesh(paint))
-	_loose = _many(Drops.cob_mesh(paint), MOST_LOOSE)
-	_stems = _many(CornView.corn_mesh(corn.material), MOST_FALLING, true, true)      # with what the plant had lost before: it falls from the way it stood (#271)
+	for crowd: bool in [false, true]:
+		var cob := Shapes.new()
+		cob.of("cob")
+		cob.lump(Vector3.ZERO, Vector3(0.06, 0.17, 0.06), 6 if crowd else 10, 4 if crowd else 7, Color("ffcf3f"))
+		cob.of("leaf")
+		for side: float in [-1.0, 1.0]:
+			cob.leaf(Vector3(0.0, -0.14, 0.0), Vector3(side, 0, 0), 0.10, 0.05, 0.16, 0.0, 1 if crowd else 2, Color("5f9a3a"), Color("9ccb57"))
+		_cob_looks.append(cob.mesh(paint))
+	_cobs = _many(_cob_looks[0])
+	_loose_looks = [Drops.cob_mesh(paint), Drops.cob_mesh(paint, true, false)]
+	_loose = _many(_loose_looks[0], MOST_LOOSE)
+	_fallen_looks = [corn.looks["whole"], corn.looks["plain"]]
+	_stems = _many(_fallen_looks[0], MOST_FALLING, true, true)      # with what the plant had lost before: it falls from the way it stood (#271)
 	var bit := Shapes.new()
 	for face: Vector3 in [Vector3.UP, Vector3.DOWN]:                   # a torn piece of leaf: folded, with a point at either end
 		bit.tri(Vector3(0, 0, 0.085), Vector3(-0.036, 0.014, 0.01), Vector3(0, -0.004, -0.10), Color(0.90, 0.90, 0.90), face)
@@ -903,7 +930,7 @@ func show_tick() -> void:
 	corn.near(_rules.place())
 	edges.near(_rules.place())
 	if landmarks != null:
-		landmarks.near(_rules.place())
+		landmarks.near(_rules.place(), _rules.ahead())
 		landmarks.turn(_rules.tick)
 	corn.refresh(false, _rules.tick)
 	_was = _is
@@ -1059,7 +1086,9 @@ func _show_falling() -> void:
 	if count == 0 and not corn._fell.is_empty():
 		corn._fell.clear()
 	_stems.visible_instance_count = count
+	_as_many(_stems, _fallen_looks)
 	_cobs.visible_instance_count = cobs
+	_as_many(_cobs, _cob_looks)
 	_show_loose(bag)
 
 ## Where the bag is: below the hand, so that no corn flies through the eye.
@@ -1089,6 +1118,14 @@ func _show_loose(bag: Vector3) -> void:
 			_loose.set_instance_transform(count, Drops.fall(_rules.field, int(n["plant"]), CornView.stand(_rules.field, int(n["plant"])).origin + Vector3(0, 1.25, 0), maxf(0.0, (age - after) / (lands - after)), 0.35 + 0.65 * _hard(n) if String(n["by"]) == "rocket" else 0.0))
 			count += 1
 	_loose.visible_instance_count = count
+	_as_many(_loose, _loose_looks)
+
+## A few are looked at one by one. Of a rocket's sixty-nine nobody sees more than that they are many, and with the finest shape they were a quarter of the
+## picture's triangles: they get the coarser one until the last of them lies (#287).
+func _as_many(all: MultiMesh, of: Array) -> void:
+	var now: Mesh = of[1] if all.visible_instance_count > CROWD else (of[0] if all.visible_instance_count == 0 else all.mesh)
+	if all.mesh != now:
+		all.mesh = now
 
 ## A plant that was cut, at a part of its fall: how it lies, where, and how large it still is.
 func stem_at(n: Dictionary, t: float) -> Transform3D:

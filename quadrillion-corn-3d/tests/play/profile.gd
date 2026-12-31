@@ -105,9 +105,21 @@ func run() -> void:
 		r.yaw = 0.0
 		r.pen_at = r.tick
 		await measure("the enclosure falls", 3.5)
+		for i in 60:                            # (a machine that draws on one core is not there yet)
+			if r.shut_in():
+				await h.ticks(10)
 		ok(not r.shut_in(), "and is down")
 		main.set_qa(true)
 	await measure("a new game, standing", 4.0)
+	if OS.get_environment("SOME") == "1":       # for the fast lane: the two places where most is in the picture
+		var first: Dictionary = f.clusters.filter(func(c: Dictionary) -> bool: return int(c["size"]) == 5000)[0]
+		await place(Vector2(first["x"], first["z"]), 0.0)
+		await rockets(8.0)
+		first = f.clusters.filter(func(c: Dictionary) -> bool: return int(c["size"]) == 10000)[0]
+		await place(Vector2(first["x"], first["z"]), 0.0)
+		await measure("in the middle of 10,000, turning", 4.0, func() -> void: r.yaw = wrapf(r.yaw + 0.03, -PI, PI))
+		await limits()
+		return
 	saves("a new game's save")
 	await place(Vector2(0.4, -48.0), 0.0)
 	r.hold("vacuum")
@@ -121,11 +133,7 @@ func run() -> void:
 	ok(all["cut"] > (100 if r.plan == null else 60) and all["fields"] >= (2 if r.plan == null else 1), "%d plants of %d fields" % [all["cut"], all["fields"]])      # (in the world of regions the fields do not touch: twenty seconds of mowing stay in one)
 	var open_field: Dictionary = f.clusters.filter(func(c: Dictionary) -> bool: return int(c["size"]) == 5000)[0]      # the first field of 5,000: in the world of regions it is in the first region, where corn can be struck from the first moment
 	await place(Vector2(59.0, -63.0) if r.plan == null else Vector2(float(open_field["x"]), float(open_field["z"])), 0.0)
-	r.hold("rocket")
-	h.button(true)
-	began = r.tick
-	all = await measure("a rocket every two seconds, 12 s", 12.0, func() -> void: r.yaw = (r.tick - began) / 120 * 0.9)      # (from the tick it began at: by the game's own the first throw went another way in every run, and the largest one once found only what this one had cut)
-	h.button(false)
+	all = await rockets(12.0)
 	await h.shot("2_rockets")
 	ok(all["cut"] >= 5 * 40, "%d plants by rockets" % all["cut"])
 	if r.data["rocket"].has("most"):                       # (#272) the whole page of the rocket: a round patch of 97, more often than one flight lasts, thrown high
@@ -177,12 +185,24 @@ func run() -> void:
 	await h.ticks(20)
 	await measure("all 62,000 cut, turning", 6.0, func() -> void: r.yaw = wrapf(r.yaw + 0.03, -PI, PI))
 	await h.shot("4_all_cut")
+	await limits()
+
+func rockets(long: float) -> Dictionary:
+	var r: RefCounted = main.rules
+	r.hold("rocket")
+	h.button(true)
+	var began: int = r.tick
+	var all := await measure("a rocket every two seconds", long, func() -> void: r.yaw = (r.tick - began) / 120 * 0.9)      # (from the tick it began at: by the game's own the first throw went another way in every run)
+	h.button(false)
+	return all
+
+func limits() -> void:
 	var most := 0.0
 	for row: Dictionary in rows:
 		if row.has("nodes"):
 			most = maxf(most, row["nodes"])
 			ok(row["draw_calls"] <= 220 and row["triangles"] <= 200000, "%s: %d draw calls, %d triangles" % [row["what"], row["draw_calls"], row["triangles"]])      # 220 since Step 31 (#264): 0.1.10 itself drew 199 to 214 in the three dense scenes here, and the S23 holds 60 frames a second at these counts
-	ok(most <= 705, "never more than %d nodes" % most)      # 705 since #276: 5 more, the players of the two pieces and the button and slider of the music. 700 since #275: 18 of the robot and 11 of its page, most of them hidden until it is bought. 670 since #271, which added none: 661 was measured before and after it, the first enclosure and what came with it (#265 to #270) are the rest. 650 since Step 31: the world is 2.7 times the area, and what is not in the picture is a node that is not drawn (0.1.10: 429)
+	ok(most <= 780, "never more than %d nodes" % most)      # 780 since #287: a farm of 0.1.12 begins with 646, of Steps 45 to 53 with 681 (14 of the second robot, 7 of its page and the field's block, 7 sounds, 7 of the drops and what flies) and now with 692 (what is seen from near alone is a node of its own, so that it is not drawn from afar: +11 nodes, -40,000 triangles); 760 was the most in a dense field. 705 since #276: 5 more, the players of the two pieces and the button and slider of the music. 700 since #275: 18 of the robot and 11 of its page, most of them hidden until it is bought. 670 since #271, which added none: 661 was measured before and after it, the first enclosure and what came with it (#265 to #270) are the rest. 650 since Step 31: the world is 2.7 times the area, and what is not in the picture is a node that is not drawn (0.1.10: 429)
 	print("play %s" % ("OK" if failures == 0 else "FAILED"))
 	var out := FileAccess.open(OS.get_environment("PLAY_OUT") + "/profile.json", FileAccess.WRITE)
 	out.store_string(JSON.stringify({"card": RenderingServer.get_video_adapter_name(), "size": str(root.size), "rows": rows}, "  "))

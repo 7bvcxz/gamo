@@ -38,7 +38,7 @@
           "fps_p50_min": 45,
           "cpu_cores_max": 8,
           "rss_mb_max": 1024,
-          "nodes_max": 660,
+          "nodes_max": 720,
           "draw_calls_p95_max": 220,
           "texture_mb_max": 64,
           "startup_ms_max": 90000,

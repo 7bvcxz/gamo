@@ -112,9 +112,40 @@ func _stones(n: int) -> PackedFloat32Array:
 						a[k] = clampf(own_light * (1.0 - 0.55 * pow(d, 4.0)) - 0.14 * (x + y) / r, 0.05, 1.0)
 	return a
 
-## How far every half cell of the world is inside a road or a trail of the plan (world_plan.ways): 0 is 1.2 m beside one, 255 is 1.6 m inside.
+## How far every half cell of the world is inside a road or a trail of the plan (world_plan.ways): 0 is 1.2 m beside one, 255 is 1.6 m inside. That is the
+## red of the picture; its green is the shade that trees, rocks and towers throw (#287): they never move, and nor does the sun.
 static func ways_from(plan: Dictionary) -> String:
-	return JSON.stringify([plan["paths"]["list"], plan["grid"], plan["cell_m"]]).md5_text()
+	return JSON.stringify([plan["paths"]["list"], plan["grid"], plan["cell_m"], plan["landmarks"], str(Farm.SUN), SHADES]).md5_text()
+
+## What throws shade: discs over the foot, [metres up, how wide there]. The shade of each lies where the sun puts it.
+const SHADES := {
+	"oak": [[0.0, 0.55], [1.2, 0.30], [2.2, 0.28], [3.3, 1.9], [4.1, 2.2], [4.9, 1.5]],
+	"great_oak": [[0.0, 1.2], [1.5, 0.6], [3.0, 0.6], [4.5, 2.6], [5.6, 3.9], [6.8, 3.8], [8.4, 2.1]],
+	"pine": [[0.0, 0.5], [1.3, 1.7], [2.5, 1.45], [3.7, 1.15], [5.0, 0.8], [6.2, 0.45]],
+	"palm": [[0.0, 0.4], [1.0, 0.24], [2.0, 0.22], [3.0, 0.22], [4.0, 0.22], [5.0, 1.7]],
+	"boulder": [[0.0, 1.62], [0.6, 1.45], [1.2, 1.0]],
+	"windmill": [[0.0, 2.6], [1.0, 2.25], [2.0, 2.0], [3.0, 1.9], [4.0, 1.75], [5.0, 1.65], [6.0, 1.6], [7.0, 1.5], [8.0, 0.95]],
+	"lighthouse": [[0.0, 2.8], [1.0, 2.2], [2.0, 1.95], [3.0, 1.85], [4.0, 1.75], [5.0, 1.65], [6.0, 1.6], [7.0, 1.5], [8.0, 1.45], [9.0, 1.4], [10.0, 1.4], [11.0, 1.8], [12.0, 1.0], [13.0, 1.25], [14.0, 0.4]],
+}
+
+## Every place's shade from what stands there, 0 to 1, soft at its edge and softer the higher up it comes from.
+static func shade_of(landmarks: Array, n: int, dot: float) -> PackedFloat32Array:
+	var sun := Farm.to_sun()
+	var off := Vector2(-sun.x, -sun.z) / sun.y            # for a metre up
+	var out := PackedFloat32Array()
+	out.resize(n * n)
+	for l: Dictionary in landmarks:
+		for d: Array in SHADES[l["kind"]]:
+			var size: float = l["size"]
+			var at := Vector2(l["x"], l["z"]) + off * float(d[0]) * size
+			var r: float = float(d[1]) * size
+			var soft := 0.30 + 0.09 * float(d[0])
+			for y in range(floori((at.y - r - soft) / dot), ceili((at.y + r + soft) / dot) + 1):
+				for x in range(floori((at.x - r - soft) / dot), ceili((at.x + r + soft) / dot) + 1):
+					var k := (y + n / 2) * n + x + n / 2
+					if x + n / 2 >= 0 and x + n / 2 < n and k >= 0 and k < out.size():
+						out[k] = maxf(out[k], 1.0 - smoothstep(r - soft, r + soft, (Vector2(x + 0.5, y + 0.5) * dot).distance_to(at)))
+	return out
 
 func _ways() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world_regions.json"))
@@ -135,9 +166,16 @@ func _ways() -> void:
 					var k := (y + n / 2) * n + x + n / 2
 					if inside > -1.2 and k >= 0 and k < out.size():
 						out[k] = maxi(out[k], clampi(roundi((inside + 1.2) / 2.8 * 255.0), 0, 255))
-	print("ways ", error_string(Image.create_from_data(n, n, false, Image.FORMAT_L8, out).save_png("res://assets/ground/ways.png")))
+	var world: RefCounted = preload("res://tools/build_robot_ways.gd").rules_of()
+	var shade := shade_of(world.landmarks, n, dot)
+	var both := PackedByteArray()
+	both.resize(n * n * 3)
+	for k in n * n:
+		both[k * 3] = out[k]
+		both[k * 3 + 1] = roundi(shade[k] * 255.0)
+	print("ways ", error_string(Image.create_from_data(n, n, false, Image.FORMAT_RGB8, both).save_png("res://assets/ground/ways.png")))
 	var f := FileAccess.open("res://assets/ground/ways.json", FileAccess.WRITE)
-	f.store_string(JSON.stringify({"note": "tools/build_ground.gd drew ways.png from the paths of data/world_regions.json", "drawn_from": ways_from(data)}) + "\n")
+	f.store_string(JSON.stringify({"note": "tools/build_ground.gd drew ways.png from the paths and the landmarks of data/world_regions.json", "drawn_from": ways_from(data)}) + "\n")
 
 func _stroke(a: PackedFloat32Array, at: Vector2, way: float, long: float, much: float, wide: float) -> void:
 	var n := GRAIN

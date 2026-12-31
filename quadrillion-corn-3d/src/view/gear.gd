@@ -49,34 +49,53 @@ const HOLDS := {"hand": "open", "rake": "pole", "vacuum": "grip", "gun": "grip",
 # ---- the tools -----------------------------------------------------------------------------------------------------------------
 
 static func _rake(s: RefCounted) -> void:
-	s.bar(Vector3(0, -0.12, 0.46), Vector3(0, 0.09, -0.58), 0.023, 0.020, 10, WOOD.darkened(0.08), WOOD.lightened(0.06))
+	s.of("wood")
+	s.bar(Vector3(0, -0.12, 0.46), Vector3(0, 0.09, -0.58), 0.023, 0.020, 14, WOOD.darkened(0.08), WOOD.lightened(0.06))
+	s.of("enamel")
 	s.lump(Vector3(0, -0.12, 0.465), Vector3(0.025, 0.025, 0.018), 10, 5, RED)
+	s.of("cloth")
 	for z: float in [0.10, 0.16]:
-		s.bar(Vector3(0, -0.047 - z * 0.05, z + 0.012), Vector3(0, -0.043 - z * 0.05, z - 0.012), 0.0265, 0.0265, 10, CUFF)
-	s.bar(Vector3(0, 0.074, -0.50), Vector3(0, 0.10, -0.65), 0.030, 0.034, 10, METAL)
+		s.bar(Vector3(0, -0.047 - z * 0.05, z + 0.012), Vector3(0, -0.043 - z * 0.05, z - 0.012), 0.0265, 0.0265, 14, CUFF)
+	s.of("metal")
+	s.bar(Vector3(0, 0.074, -0.50), Vector3(0, 0.10, -0.65), 0.030, 0.034, 14, METAL)
+	for z: float in [-0.53, -0.59]:                   # two rivets hold it to the handle
+		s.lump(Vector3(0, 0.112 - z * 0.02, z), Vector3(0.008, 0.006, 0.008), 8, 5, METAL.lightened(0.2))
 	for side: float in [-1.0, 1.0]:                   # two stays from the handle to the bar
-		s.bar(Vector3(0, 0.082, -0.54), Vector3(side * 0.17, 0.10, -0.66), 0.010, 0.010, 6, METAL)
+		s.bar(Vector3(0, 0.082, -0.54), Vector3(side * 0.17, 0.10, -0.66), 0.010, 0.010, 8, METAL)
+	s.of("enamel")
 	s.block(Vector3(0, 0.10, -0.67), Vector3(0.60, 0.050, 0.044), RED, 0.012)
+	s.of("metal")
 	for i in 9:
 		var x := -0.272 + i * 0.068
-		s.bar(Vector3(x, 0.095, -0.685), Vector3(x * 1.06, 0.035, -0.775), 0.0115, 0.0105, 6, METAL)
-		s.bar(Vector3(x * 1.06, 0.035, -0.775), Vector3(x * 1.07, -0.075, -0.755), 0.0105, 0.003, 6, METAL)
+		s.bar(Vector3(x, 0.095, -0.685), Vector3(x * 1.06, 0.035, -0.775), 0.0115, 0.0105, 8, METAL)
+		s.bar(Vector3(x * 1.06, 0.035, -0.775), Vector3(x * 1.07, -0.075, -0.755), 0.0105, 0.003, 8, METAL)
 
 static func _vacuum(s: RefCounted) -> void:
 	var teal := Color(0.16, 0.60, 0.55, 0.40)
-	s.lump(Vector3(0, 0.02, 0.15), Vector3(0.128, 0.128, 0.205), 16, 10, teal)
-	s.bar(Vector3(0, 0.02, 0.105), Vector3(0, 0.02, 0.145), 0.1325, 0.1325, 18, CREAM)                      # a band, and the grille behind
-	s.bar(Vector3(0, 0.02, 0.30), Vector3(0, 0.02, 0.37), 0.088, 0.066, 14, DARK)
+	s.of("enamel")
+	s.lump(Vector3(0, 0.02, 0.15), Vector3(0.128, 0.128, 0.205), 24, 15, teal)
+	s.bar(Vector3(0, 0.02, 0.105), Vector3(0, 0.02, 0.145), 0.1325, 0.1325, 24, CREAM)                      # a band, and the grille behind
+	s.of("rubber")
+	s.bar(Vector3(0, 0.02, 0.30), Vector3(0, 0.02, 0.37), 0.088, 0.066, 20, DARK)
+	s.of("metal")
 	for i in 5:
 		s.box(Vector3(0, -0.018 + i * 0.019, 0.372), Vector3(0.09, 0.007, 0.006), METAL)
+	for i in 4:                                       # screws in the band
+		var a := TAU * i / 4.0 + 0.785
+		s.lump(Vector3(cos(a) * 0.133, 0.02 + sin(a) * 0.133, 0.125), Vector3(0.007, 0.007, 0.007), 6, 4, METAL)
 	s.bar(Vector3(0, 0.02, -0.02), Vector3(0, 0.03, -0.36), 0.050, 0.050, 12, Color(0.93, 0.95, 0.95, 0.5))
-	for i in 6:                                       # the hose
-		s.bar(Vector3(0, 0.022, -0.050 - i * 0.050), Vector3(0, 0.022, -0.075 - i * 0.050), 0.064, 0.064, 12, DARK)
-	s.pipe(Vector3(0, 0.03, -0.35), Vector3(0, 0.03, -0.53), 0.056, 0.130, 18, YELLOW)                      # the horn: wide, and hollow
-	s.pipe(Vector3(0, 0.03, -0.53), Vector3(0, 0.03, -0.63), 0.130, 0.215, 18, YELLOW)
-	s.pipe(Vector3(0, 0.03, -0.63), Vector3(0, 0.03, -0.655), 0.215, 0.222, 18, CREAM)
-	s.pipe(Vector3(0, 0.03, -0.655), Vector3(0, 0.03, -0.53), 0.208, 0.120, 18, YELLOW.darkened(0.35), true)
-	s.pipe(Vector3(0, 0.03, -0.53), Vector3(0, 0.03, -0.355), 0.120, 0.045, 18, DARK.darkened(0.4), true)
+	s.of("rubber")
+	for i in 11:                                      # the hose, ring by ring
+		var z := -0.040 - i * 0.027
+		s.pipe(Vector3(0, 0.022, z), Vector3(0, 0.022, z - 0.0135), 0.054, 0.064, 16, DARK)
+		s.pipe(Vector3(0, 0.022, z - 0.0135), Vector3(0, 0.022, z - 0.027), 0.064, 0.054, 16, DARK.lightened(0.05))
+	s.of("metal")
+	s.pipe(Vector3(0, 0.03, -0.35), Vector3(0, 0.03, -0.53), 0.056, 0.130, 26, YELLOW)                      # the horn: wide, and hollow
+	s.pipe(Vector3(0, 0.03, -0.53), Vector3(0, 0.03, -0.63), 0.130, 0.215, 26, YELLOW)
+	s.pipe(Vector3(0, 0.03, -0.63), Vector3(0, 0.03, -0.655), 0.215, 0.222, 26, CREAM)
+	s.pipe(Vector3(0, 0.03, -0.655), Vector3(0, 0.03, -0.53), 0.208, 0.120, 26, YELLOW.darkened(0.35), true)
+	s.pipe(Vector3(0, 0.03, -0.53), Vector3(0, 0.03, -0.355), 0.120, 0.045, 26, DARK.darkened(0.4), true)
+	s.of("rubber")
 	s.block(Vector3(0, 0.182, 0.13), Vector3(0.036, 0.034, 0.23), DARK, 0.010)
 	for z: float in [0.045, 0.215]:
 		s.block(Vector3(0, 0.150, z), Vector3(0.034, 0.055, 0.030), DARK, 0.008)
@@ -84,19 +103,26 @@ static func _vacuum(s: RefCounted) -> void:
 	s.bar(Vector3(0.105, 0.075, 0.19), Vector3(0.135, 0.092, 0.19), 0.022, 0.022, 10, YELLOW)
 
 static func _gun(s: RefCounted) -> void:
+	s.of("enamel")
 	s.block(Vector3(0, 0.02, 0.05), Vector3(0.118, 0.136, 0.36), RED, 0.022)
 	s.block(Vector3(0, 0.02, 0.05), Vector3(0.126, 0.030, 0.30), CREAM, 0.008)
+	s.of("rubber")
 	s.block(Vector3(0, -0.13, 0.13), Vector3(0.058, 0.18, 0.082), DARK, 0.014, Basis(Vector3.RIGHT, 0.25))
+	s.of("metal")
+	for side: float in [-1.0, 1.0]:                   # screws in its sides
+		for z: float in [-0.095, 0.195]:
+			s.lump(Vector3(side * 0.060, 0.062, z), Vector3(0.004, 0.008, 0.008), 8, 4, METAL)
 	s.bar(Vector3(0, -0.055, 0.03), Vector3(0, -0.105, 0.045), 0.010, 0.010, 6, METAL)                      # its trigger, and the guard round it
 	s.bar(Vector3(0, -0.055, -0.03), Vector3(0, -0.125, 0.0), 0.008, 0.008, 6, DARK)
 	s.bar(Vector3(0, -0.125, 0.0), Vector3(0, -0.125, 0.09), 0.008, 0.008, 6, DARK)
-	s.bar(Vector3(0, 0.03, -0.12), Vector3(0, 0.03, -0.42), 0.044, 0.044, 14, METAL)
+	s.bar(Vector3(0, 0.03, -0.12), Vector3(0, 0.03, -0.42), 0.044, 0.044, 20, METAL)
 	for z: float in [-0.19, -0.27, -0.35]:
-		s.bar(Vector3(0, 0.03, z), Vector3(0, 0.03, z - 0.022), 0.054, 0.054, 14, RED)
-	s.pipe(Vector3(0, 0.03, -0.42), Vector3(0, 0.03, -0.55), 0.050, 0.105, 18, YELLOW)
-	s.pipe(Vector3(0, 0.03, -0.55), Vector3(0, 0.03, -0.42), 0.100, 0.038, 18, DARK.darkened(0.4), true)
+		s.bar(Vector3(0, 0.03, z), Vector3(0, 0.03, z - 0.022), 0.054, 0.054, 20, RED)
+	s.pipe(Vector3(0, 0.03, -0.42), Vector3(0, 0.03, -0.55), 0.050, 0.105, 24, YELLOW)
+	s.pipe(Vector3(0, 0.03, -0.55), Vector3(0, 0.03, -0.42), 0.100, 0.038, 24, DARK.darkened(0.4), true)
 	preload("res://src/view/farm.gd").bag(s, Vector3(0, 0.085, 0.03), 0.112, 0.185)                         # popcorn on top, in stripes
 	s.bar(Vector3(0.052, 0.020, 0.120), Vector3(0.084, 0.020, 0.120), 0.024, 0.019, 8, METAL)             # and a fuse on its right side (#282): a brass nipple, a cord that stands up, a burnt end. Fuse.gd lets it glow while the gun is held
+	s.of("cloth")
 	var was := Vector3(0.080, 0.020, 0.120)
 	for i in 7:
 		var t := (i + 1) / 7.0
@@ -110,16 +136,24 @@ static func _fuse(t: float) -> Vector3:
 
 static func _rocket(s: RefCounted) -> void:
 	var green := Color(0.40, 0.53, 0.27, 0.65)
-	s.pipe(Vector3(0, 0.08, 0.46), Vector3(0, 0.08, -0.40), 0.113, 0.113, 18, green)
-	s.pipe(Vector3(0, 0.08, -0.40), Vector3(0, 0.08, 0.46), 0.104, 0.104, 18, DARK.darkened(0.3), true)
+	s.of("enamel")
+	s.pipe(Vector3(0, 0.08, 0.46), Vector3(0, 0.08, -0.40), 0.113, 0.113, 28, green)
+	s.pipe(Vector3(0, 0.08, -0.40), Vector3(0, 0.08, 0.46), 0.104, 0.104, 28, DARK.darkened(0.3), true)
 	for z: float in [0.47, 0.10, -0.36]:              # bands, and the rim at either end
-		s.pipe(Vector3(0, 0.08, z), Vector3(0, 0.08, z - 0.055), 0.127, 0.127, 18, YELLOW if z > 0.4 else green.darkened(0.38))
-		s.pipe(Vector3(0, 0.08, z), Vector3(0, 0.08, z + 0.001), 0.127, 0.104, 18, green.darkened(0.38))
-	s.pipe(Vector3(0, 0.08, -0.12), Vector3(0, 0.08, -0.16), 0.1155, 0.1155, 18, CREAM)
+		s.pipe(Vector3(0, 0.08, z), Vector3(0, 0.08, z - 0.055), 0.127, 0.127, 28, YELLOW if z > 0.4 else green.darkened(0.38))
+		s.pipe(Vector3(0, 0.08, z), Vector3(0, 0.08, z + 0.001), 0.127, 0.104, 28, green.darkened(0.38))
+	s.pipe(Vector3(0, 0.08, -0.12), Vector3(0, 0.08, -0.16), 0.1155, 0.1155, 28, CREAM)
+	s.of("metal")
+	for z: float in [0.443, 0.073, -0.387]:           # and bolts in the bands
+		for i in 6:
+			var a := TAU * i / 6.0 + 0.5
+			s.lump(Vector3(cos(a) * 0.127, 0.08 + sin(a) * 0.127, z), Vector3(0.008, 0.008, 0.008), 6, 4, METAL)
+	s.of("rubber")
 	s.block(Vector3(0, -0.12, 0.22), Vector3(0.050, 0.25, 0.070), DARK, 0.012)
 	s.block(Vector3(0, -0.09, -0.12), Vector3(0.046, 0.19, 0.060), DARK, 0.012)
 	s.block(Vector3(0, 0.225, -0.06), Vector3(0.030, 0.060, 0.13), DARK, 0.008)
 	s.bar(Vector3(0, 0.255, -0.115), Vector3(0, 0.285, -0.115), 0.007, 0.007, 6, YELLOW)
+	s.of("plain")
 	s.lump(Vector3(0, 0.08, -0.46), Vector3(0.082, 0.082, 0.255), 12, 9, Color("eda91f"))                    # what it fires is a corncob
 	for ring in 5:
 		var z := -0.46 - 0.03 - ring * 0.044

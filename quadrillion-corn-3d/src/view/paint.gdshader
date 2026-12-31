@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_lambert, ambient_light_disabled;
+#include "res://src/view/matter.gdshaderinc"
 // Everything that is made of shapes.gd and is not corn: the corner's colour, in the sun and in the light of the sky above and the ground below it. What it
 // takes to work that out is done for a corner and not for a dot. The colour's alpha is how dull it is: 1 has no shine at all.
 
@@ -11,6 +12,7 @@ varying vec3 around;
 varying float shine;
 
 void vertex() {
+	grain = grain_of(UV, UV2.x);
 	tone = COLOR.rgb;                    // as it is: this renderer wants no other curve (measured, evidence/step11)
 	shine = 1.0 - COLOR.a;
 	vec3 out_way = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -18,8 +20,9 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = tone;
-	EMISSION = tone * around;
+	vec3 seen = tone * grain_seen(grain, texture(grains, vec3(grain.xy, floor(grain.z + 0.5))).r);
+	ALBEDO = seen;
+	EMISSION = seen * around;
 	ROUGHNESS = 1.0 - 0.72 * shine;
 	SPECULAR = 0.55 * shine;
 }

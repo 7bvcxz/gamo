@@ -78,13 +78,16 @@ static func house(data: Dictionary) -> RefCounted:
 		var put := func(from: float, to: float, y: float, high: float, thick: float, c: Color) -> void:
 			var at := (from + to) * 0.5
 			s.box(Vector3(a.x + at if along_x else mid.x, y, mid.y if along_x else a.y + at), Vector3(to - from if along_x else thick, high, thick if along_x else to - from), c, Basis.IDENTITY, hidden)
+		s.of("wood")
 		put.call(0.0, long, 1.9, 3.2, 0.16, BEAM)               # behind the joints of the planks
 		var x := 0.0
+		s.of("stone")
 		while x < long - 0.01:                                  # stones to stand on
 			var to := minf(long, x + 0.42 + 0.5 * some(n))
 			put.call(x, to if long - to > 0.25 else long, 0.16, 0.30 + 0.05 * some(n + 1), 0.42, _aged(Color("a59c8d"), n, 0.28))
 			x = to if long - to > 0.25 else long
 			n += 1
+		s.of("wood")
 		for row in 8:                                         # planks, each of its own wood, none as long as the wall
 			var y := 0.53 + row * 0.40
 			x = 0.0
@@ -98,11 +101,14 @@ static func house(data: Dictionary) -> RefCounted:
 	var inside := func(p: Vector3, out: Vector3, c: Color) -> Color:      # the sun does not come in, and it is darker towards the floor and the back
 		var in_room := absf(p.x) < 5.86 and p.z > 2.55 and p.z < 10.86
 		var faces := out.x * p.x < -0.1 or out.z * (p.z - 6.7) < -0.1
+		if out.y > 0.9 and p.y > 0.4 and p.y < 3.5 and p.z > 2.0 and p.z < 11.4 and absf(p.x) > 5.9 - 3.8 * float(p.z < 2.8):      # the tops of the planks: the sun on them shone through the joints as a row of white dots
+			return _dim(c, 0.42)
 		if in_room and faces:
 			return _dim(c, 0.50 + 0.07 * p.y)
 		return _dim(c, 0.80 + 0.20 * smoothstep(0.0, 1.4, p.y) - 0.22 * smoothstep(2.7, 3.5, p.y))      # near the ground, and under the eaves
 	s.shade(0, inside)
 	var from: int = s.corners()
+	s.of("wood")
 	s.box(Vector3(0, 0.008, 6.7), Vector3(11.4, 0.016, 8.4), _dim(BEAM, 0.35), Basis.IDENTITY, 63 - 8)      # no grass between the boards of the floor
 	for i in 12:                                              # the floor
 		var x := -5.7 + i * 0.95
@@ -122,9 +128,60 @@ static func house(data: Dictionary) -> RefCounted:
 	_roof(s, data)
 	_gable(s)
 	from = s.corners()
+	s.of("metal")
 	s.bar(Vector3(0, 3.55, 6.2), Vector3(0, 3.10, 6.2), 0.012, 0.012, 6, IRON)      # the lamp over what is for sale
 	s.bar(Vector3(0, 3.12, 6.2), Vector3(0, 2.94, 6.2), 0.05, 0.26, 12, Color(TEAL, 0.6))
+	s.of("plain")
 	s.lump(Vector3(0, 2.93, 6.2), Vector3(0.10, 0.10, 0.10), 10, 6, Color("fff3c0"))
+	return s
+
+## The house as it is seen from the fields: the same walls, roof, windows and sign in the same places and colours, without a plank or a shingle of its own.
+## Eight thousand triangles stood in every picture that looked that way (#287).
+static func house_from_afar(data: Dictionary) -> RefCounted:
+	var s := Shapes.new()
+	var back := Vector2(0, set_back(data))
+	for w: Dictionary in data["walls"]:
+		var a := Vector2(w["x0"], w["z0"]) - back
+		var b := Vector2(w["x1"], w["z1"]) - back
+		var along_x := b.x - a.x > b.y - a.y
+		var mid := (a + b) * 0.5
+		var long := b.x - a.x if along_x else b.y - a.y
+		s.of("stone")
+		s.box(Vector3(mid.x, 0.17, mid.y), Vector3(long, 0.34, 0.42) if along_x else Vector3(0.42, 0.34, long), Color("978e80"))
+		s.of("wood")
+		s.box(Vector3(mid.x, 1.95, mid.y), Vector3(long, 3.24, 0.30) if along_x else Vector3(0.30, 3.24, long), _dim(WOOD, 0.90))
+	s.box(Vector3(0, 0.03, 6.7), Vector3(11.4, 0.06, 8.4), _dim(Color("c4935c"), 0.55))
+	for x: float in [-6.0, -2.2, 2.2, 6.0]:
+		s.box(Vector3(x, 1.80, 2.5), Vector3(0.34, 3.6, 0.42), BEAM.lightened(0.05))
+	s.box(Vector3(0.0, 3.35, 2.42), Vector3(12.5, 0.42, 0.40), BEAM.lightened(0.05))
+	for x: float in [-4.1, 4.1]:
+		s.of("plain")
+		s.box(Vector3(x, 1.95, 2.35), Vector3(1.24, 1.24, 0.06), CREAM.lerp(PANE, 0.62))
+		for side: float in [-1.0, 1.0]:
+			s.box(Vector3(x + side * 0.88, 1.95, 2.33), Vector3(0.44, 1.16, 0.07), TEAL)
+		s.box(Vector3(x, 1.27, 2.25), Vector3(1.30, 0.36, 0.28), BEAM.lerp(Color("5d9440"), 0.45))
+	var r: Dictionary = data["house"]["roof"]
+	var ridge := float(r["ridge_m"])
+	var eave := float(r["eave_m"])
+	var half := float(r["half_x"])
+	var front := float(r["z0"]) - back.y
+	var end := float(r["z1"]) - back.y
+	for side: float in [-1.0, 1.0]:
+		var out := Vector3(side * (ridge - eave), half, 0.0).normalized()
+		s.of("shingle")
+		s.quad(Vector3(side * half, eave, front) + out * 0.07, Vector3(side * half, eave, end) + out * 0.07, Vector3(0, ridge, end) + out * 0.07, Vector3(0, ridge, front) + out * 0.07, Color("b8523d").darkened(0.04), out)
+		s.quad(Vector3(side * half, eave, front), Vector3(0, ridge, front), Vector3(0, ridge, end), Vector3(side * half, eave, end), _dim(BEAM, 0.62), -out)
+		s.of("painted")
+		for z: float in [front + 0.01, end - 0.01]:
+			s.box(Vector3(side * 3.52, (ridge + eave) * 0.5 - 0.05, z), Vector3(7.72, 0.24, 0.10), CREAM.darkened(0.06), Basis(Vector3.BACK, -side * atan2(ridge - eave, half)))
+	s.of("wood")
+	for z: float in [2.30, 10.90]:
+		s.tri(Vector3(-6.2, 3.4, z), Vector3(6.2, 3.4, z), Vector3(0.0, 6.35, z), WOOD.lightened(0.08).darkened(0.07), Vector3(0, 0, -1 if z < 5.0 else 1))
+	s.of("stone")
+	s.box(Vector3(3.3, 5.60, 8.7), Vector3(0.70, 2.30, 0.80), Color("9b5d49"))
+	s.of("plain")
+	s.bar(Vector3(0, 4.62, 2.28), Vector3(0, 4.62, 2.17), 0.88, 0.88, 12, CREAM.darkened(0.05))
+	s.lump(Vector3(0, 4.60, 2.12), Vector3(0.21, 0.55, 0.10), 6, 4, Color("ffc93c"), Basis(Vector3.BACK, -0.28))
 	return s
 
 ## What a tool takes with one blow, as cells of a field on a board behind its stand, the player at the lower edge. No word says what a tool is for, so
@@ -132,7 +189,9 @@ static func house(data: Dictionary) -> RefCounted:
 static func board(s: RefCounted, data: Dictionary, id: String, at: Vector3) -> void:
 	const CELL := 0.112
 	const FRONT := 63 - 16                                    # only the side that is seen
+	s.of("wood")
 	s.block(at, Vector3(1.24, 1.12, 0.06), _dim(BEAM.lightened(0.12), 0.95), 0.02)
+	s.of("plain")
 	s.box(at + Vector3(0, 0, -0.032), Vector3(1.12, 1.00, 0.01), Color("1f4a34"), Basis.IDENTITY, FRONT)
 	var rows: Array = Rules.disc(int(data[id]["across"])) if data[id].has("across") else data[id].get("rows", [])
 	var foot := at + Vector3(0, -0.29, -0.042)
@@ -171,18 +230,23 @@ static func _board_thrown(s: RefCounted, rows: Array, at: Vector3) -> void:
 static func _windows(s: RefCounted) -> void:
 	for x: float in [-4.1, 4.1]:
 		var at := Vector3(x, 1.95, 2.385)
+		s.of("painted")
 		s.box(at, Vector3(1.24, 1.14, 0.06), Color(CREAM, 0.9))
+		s.of("plain")
 		for i in 2:
 			for j in 2:                                      # four panes, the upper ones with the sky in them
 				var p := at + Vector3(-0.275 + 0.55 * i, -0.25 + 0.5 * j, -0.02)
 				s.box(p, Vector3(0.47, 0.42, 0.06), PANE.lightened(0.18 * j))
 				s.quad(p + Vector3(-0.17, -0.16, -0.032), p + Vector3(-0.08, -0.16, -0.032), p + Vector3(0.14, 0.16, -0.032), p + Vector3(0.05, 0.16, -0.032), PANE.lightened(0.55), Vector3(0, 0, -1))
+		s.of("painted")
 		s.box(at + Vector3(0, 0.62, -0.05), Vector3(1.44, 0.11, 0.18), Color(CREAM, 0.9))
 		for side: float in [-1.0, 1.0]:                       # shutters
 			s.block(at + Vector3(side * 0.88, 0, -0.03), Vector3(0.44, 1.16, 0.07), TEAL, 0.02)
 			for i in 6:
 				s.box(at + Vector3(side * 0.88, -0.42 + 0.168 * i, -0.075), Vector3(0.32, 0.075, 0.03), TEAL.lightened(0.14))
+		s.of("wood")
 		s.block(at + Vector3(0, -0.74, -0.13), Vector3(1.30, 0.24, 0.28), BEAM.lightened(0.12), 0.03)      # and flowers under them
+		s.of("plain")
 		for i in 11:
 			var a := at + Vector3(-0.56 + 0.112 * i, -0.60 + 0.07 * some(i + 90), -0.14 + 0.05 * (some(i * 3) - 0.5))
 			s.lump(a, Vector3(0.075, 0.075, 0.075), 5, 3, Color("5d9440").lightened(0.18 * some(i)))
@@ -197,6 +261,7 @@ static func _roof(s: RefCounted, data: Dictionary) -> void:
 	var half := float(r["half_x"])
 	var front := float(r["z0"]) - set_back(data)
 	var back := float(r["z1"]) - set_back(data)
+	s.of("shingle")
 	const ROWS := 9
 	for side: float in [-1.0, 1.0]:
 		var up := Vector3(-side * half, ridge - eave, 0.0)
@@ -214,9 +279,12 @@ static func _roof(s: RefCounted, data: Dictionary) -> void:
 				s.quad(low + Vector3(0, 0, a), low + Vector3(0, 0, b - 0.012), low - out * 0.08 + Vector3(0, 0, b - 0.012), low - out * 0.08 + Vector3(0, 0, a), _dim(c, 0.55), -up.normalized())
 				z += 0.60
 		s.quad(Vector3(side * (half - 0.05), eave, front + 0.05), Vector3(0.0, ridge - 0.02, front + 0.05), Vector3(0.0, ridge - 0.02, back - 0.05), Vector3(side * (half - 0.05), eave, back - 0.05), _dim(BEAM, 0.62), -out)
+		s.of("painted")
 		for z: float in [front + 0.01, back - 0.01]:                         # the boards at its ends
 			s.box(Vector3(side * 3.52, (ridge + eave) * 0.5 - 0.05, z), Vector3(7.72, 0.24, 0.10), CREAM.darkened(0.06), Basis(Vector3.BACK, -side * atan2(ridge - eave, half)))
+	s.of("shingle")
 	s.bar(Vector3(0, ridge + 0.06, front - 0.03), Vector3(0, ridge + 0.06, back + 0.03), 0.12, 0.12, 6, Color("9a4030"))
+	s.of("stone")
 	for row in 9:                                             # the chimney
 		for i in 2:
 			var c := _aged(Color("a8624c"), 700 + row * 2 + i, 0.22)
@@ -225,6 +293,7 @@ static func _roof(s: RefCounted, data: Dictionary) -> void:
 
 ## The triangle over the front: upright boards, and a corncob for whoever wonders what is done here.
 static func _gable(s: RefCounted) -> void:
+	s.of("wood")
 	for i in 25:
 		var x := -6.0 + i * 0.5
 		var high := (6.30 - 3.30) * (1.0 - absf(x) / 6.7)
@@ -245,6 +314,7 @@ static func _gable(s: RefCounted) -> void:
 
 ## A corncob as a sign: rows of kernels, and its leaves.
 static func cob(s: RefCounted, at: Vector3, thick: float, high: float, turn := Basis.IDENTITY) -> void:
+	var was: String = s.of("plain")
 	s.lump(at, Vector3(thick * 0.92, high * 0.98, thick * 0.92), 10, 8, Color("eda91f"), turn)
 	for row in 9:
 		var y := -0.80 + row * 0.20
@@ -255,27 +325,34 @@ static func cob(s: RefCounted, at: Vector3, thick: float, high: float, turn := B
 	for side: float in [-1.0, 1.0]:
 		var out := turn * Vector3(side, 0, -0.25).normalized()
 		s.leaf(at + turn * Vector3(side * thick * 0.35, -high * 0.95, -thick * 0.5), out, thick * 2.1, thick * 0.62, high * 1.5, high * 0.45, 5, Color("4f8a34"), Color("9ccb57"))
+	s.of(was)
 
 # ---- the popcorn maker -------------------------------------------------------------------------------------------------------
 
 ## A cart with a glass box on it, a kettle in the box and a striped roof over it. Around its own middle.
 static func machine() -> RefCounted:
 	var s := Shapes.new()
+	s.of("painted")
 	var red := Color(RED, 0.55)
 	s.block(Vector3(0, 0.56, 0), Vector3(1.84, 0.62, 1.84), red, 0.05)
 	s.block(Vector3(0, 0.92, 0), Vector3(2.04, 0.12, 2.04), Color(CREAM, 0.7), 0.03)
+	s.of("metal")
 	s.block(Vector3(0, 0.27, 0), Vector3(1.92, 0.09, 1.92), GOLD, 0.03)
 	for side: float in [-1.0, 1.0]:                           # wheels, and a panel with a popcorn on each side one walks past
 		for x: float in [-0.56, 0.56]:
 			var hub := Vector3(x, 0.36, side * 0.99)
 			var out := Vector3(0, 0, side)
+			s.of("rubber")
 			_ring(s, hub, out, 0.36, 0.29, 0.07, Color(0.27, 0.24, 0.22, 0.8), 15)
+			s.of("metal")
 			s.bar(hub, hub + out * 0.07, 0.085, 0.07, 10, GOLD)
 			for i in 6:
 				var a := Basis(Vector3.BACK, TAU * i / 6.0) * Vector3.UP
 				s.pipe(hub + out * 0.03 + a * 0.06, hub + out * 0.03 + a * 0.31, 0.020, 0.020, 4, CREAM)
+		s.of("painted")
 		_medal(s, Vector3(0, 0.62, side * 0.925), Vector3(0, 0, side), 0.24)
 	_medal(s, Vector3(-0.925, 0.62, 0), Vector3(-1, 0, 0), 0.24)
+	s.of("metal")
 	for x: float in [-0.90, 0.90]:                            # posts of brass, and the bars of the glass
 		for z: float in [-0.90, 0.90]:
 			s.pipe(Vector3(x, 0.96, z), Vector3(x, 2.46, z), 0.050, 0.050, 8, GOLD)
@@ -285,6 +362,7 @@ static func machine() -> RefCounted:
 		s.bar(Vector3(-0.90, 1.0, side * 0.90), Vector3(0.90, 1.0, side * 0.90), 0.026, 0.026, 6, GOLD)
 		s.bar(Vector3(side * 0.90, 1.0, -0.90), Vector3(side * 0.90, 1.0, 0.90), 0.026, 0.026, 6, GOLD)
 	# the roof: a striped cloth in twelve pieces, its hem in scallops
+	s.of("cloth")
 	var top := Vector3(0, 3.16, 0)
 	for i in 16:
 		var a := TAU * i / 16.0
@@ -309,11 +387,11 @@ static func machine() -> RefCounted:
 		s.quad(h0, h1, h1 - Vector3(0, 0.13, 0), h0 - Vector3(0, 0.13, 0), c, face)
 		s.tri(h0 - Vector3(0, 0.13, 0), h1 - Vector3(0, 0.13, 0), (h0 + h1) * 0.5 - Vector3(0, 0.24, 0), c, face)
 	s.box(Vector3(0, 2.49, 0), Vector3(1.94, 0.05, 1.94), Color("f7e9c8"))
-	for i in 5:                                               # and a popcorn on the top
-		var a := i * 2.4
-		s.lump(top + Vector3(cos(a) * 0.10, 0.06 + 0.05 * (i % 3), sin(a) * 0.10), Vector3.ONE * 0.115, 8, 5, [Color("fffaf0"), Color("fff0d2"), Color("ffe39a")][i % 3])
+	s.of("plain")
+	popcorn(s, top + Vector3(0, 0.12, 0), 0.24)               # and a popcorn on the top
 	# the kettle hangs from the roof and tips over the tray
 	for side: float in [-1.0, 1.0]:
+		s.of("metal")
 		s.bar(Vector3(side * 0.46, 2.46, 0), Vector3(side * 0.46, 1.92, 0), 0.022, 0.022, 6, IRON)
 	s.bar(Vector3(-0.50, 1.92, 0), Vector3(0.50, 1.92, 0), 0.020, 0.020, 6, IRON)
 	s.bar(Vector3(0, 1.74, 0), Vector3(0, 2.06, 0), 0.27, 0.37, 16, IRON)
@@ -323,6 +401,7 @@ static func machine() -> RefCounted:
 		s.block(Vector3(1.24, 0.82, z), Vector3(0.54, 0.48, 0.07), IRON, 0.02)
 	s.block(Vector3(1.50, 0.82, 0), Vector3(0.07, 0.48, 1.55), IRON.lightened(0.10), 0.02)
 	s.box(Vector3(1.24, 0.62, 0), Vector3(0.52, 0.06, 1.44), IRON.darkened(0.3))
+	s.of("wood")
 	for z: float in [-0.62, 0.62]:
 		s.bar(Vector3(1.42, 0.60, z), Vector3(1.05, 0.30, z), 0.03, 0.03, 6, BEAM)
 	s.shade(0, func(p: Vector3, out: Vector3, c: Color) -> Color:
@@ -356,17 +435,21 @@ static func _ring(s: RefCounted, at: Vector3, way: Vector3, r_out: float, r_in: 
 		s.quad(at + way * deep + a * r_in, at + way * deep + b * r_in, at + way * deep + b * r_out, at + way * deep + a * r_out, c, way)
 
 static func _medal(s: RefCounted, at: Vector3, way: Vector3, r: float) -> void:
+	var was: String = s.of("metal")
 	s.bar(at, at + way * 0.02, r, r, 16, GOLD)
 	s.bar(at + way * 0.02, at + way * 0.032, r * 0.84, r * 0.84, 16, CREAM)
 	var x := way.cross(Vector3.UP).normalized()
+	s.of("plain")
 	for i in 5:
 		var a := i * TAU / 5.0 + 0.3
 		s.lump(at + way * 0.05 + (x * cos(a) + Vector3.UP * sin(a)) * r * 0.32, Vector3.ONE * r * 0.30, 6, 4, [Color("fffdf4"), Color("fff0d2"), Color("ffd977")][i % 3])
+	s.of(was)
 
 # ---- the stall ---------------------------------------------------------------------------------------------------------------
 
 static func stall() -> RefCounted:
 	var s := Shapes.new()
+	s.of("wood")
 	for i in 9:                                               # the counter: upright boards all round
 		var x := -1.2 + i * 0.30
 		for side: float in [-1.0, 1.0]:
@@ -379,6 +462,7 @@ static func stall() -> RefCounted:
 	for x: float in [-1.34, 1.34]:
 		for z: float in [-0.74, 0.74]:
 			s.block(Vector3(x, 1.72, z), Vector3(0.11, 1.40, 0.11), BEAM.lightened(0.08), 0.02)
+	s.of("cloth")
 	const PARTS := 11
 	var wide := 3.40 / PARTS
 	for i in PARTS:                                           # the striped roof, hanging a little between its beams, and its scallops
@@ -400,16 +484,20 @@ static func stall() -> RefCounted:
 				var mid := at + hem + to * 0.5 - low
 				s.tri(mid, mid + Vector3(-cos(a) * wide * 0.5, -sin(a) * 0.12, 0), mid + Vector3(-cos(b) * wide * 0.5, -sin(b) * 0.12, 0), _dim(c, 0.94), Vector3(0, 0, side))
 			s.quad(at + hem, at + hem + to, at + ridge + to, at + ridge, _dim(c, 0.55), Vector3(0, -0.93, -side * 0.37))      # from below
+	s.of("wood")
 	s.bar(Vector3(-1.72, 2.95, 0), Vector3(1.72, 2.95, 0), 0.045, 0.045, 8, BEAM)
 	# over it a coin as large as a wheel: this is where money is
 	s.bar(Vector3(0, 2.95, 0), Vector3(0, 3.30, 0), 0.05, 0.05, 8, BEAM)
 	for side: float in [-1.0, 1.0]:
+		s.of("metal")
 		s.bar(Vector3(0, 3.62, 0), Vector3(0, 3.62, side * 0.06), 0.40, 0.38, 24, GOLD)
 		_ring(s, Vector3(0, 3.62, side * 0.06), Vector3(0, 0, side), 0.36, 0.29, 0.03, GOLD.lightened(0.2), 24)
 		s.lump(Vector3(0, 3.62, side * 0.07), Vector3(0.10, 0.20, 0.035), 10, 6, GOLD.lightened(0.35))
+	s.of("plain")
 	for i in 3:                                               # on the counter: bags of popcorn, and money
 		bag(s, Vector3(0.36 + i * 0.36, 1.08, 0.12 * (i % 2) - 0.12), 0.16, 0.34)
 	for i in 3:
+		s.of("metal")
 		for k in 2 + i * 2:
 			var on := Vector3(-1.02 + i * 0.23, 1.08 + k * 0.032, -0.42 + 0.05 * i)
 			if k == 1 + i * 2:                        # the uppermost has a face, the others only an edge
@@ -419,23 +507,40 @@ static func stall() -> RefCounted:
 	s.shade(0, func(p: Vector3, _out: Vector3, c: Color) -> Color: return _dim(c, (0.66 + 0.34 * smoothstep(0.0, 0.8, p.y)) * (0.86 if p.y > 0.9 and p.y < 2.3 else 1.0)))
 	return s
 
+## One popcorn, `size` from its middle to its rim. A heap that is seen from a way off is made of pieces with fewer clouds.
+static func popcorn(s: RefCounted, at: Vector3, size: float, clouds := 4) -> void:
+	var from: int = s.corners()
+	var turned := at.x * 7.0 + at.z * 3.0
+	for i: int in Array(range(clouds)) + ([4] if clouds > 2 else []):      # four clouds that burst out of one skin, none like the next, and a bit of the skin
+		var a := i * 1.75 + turned
+		var way := Vector3(cos(a), [0.35, -0.25, 0.75, 0.05, -0.55][i], sin(a) * 0.9)
+		var big: float = [0.62, 0.55, 0.52, 0.47, 0.30][i]
+		s.knob(at + way * size * [0.40, 0.44, 0.38, 0.50, 0.34][i], Vector3(big, big * 0.88, big) * size, 7, 4, Color("fffaf0") if i < 4 else Color("e0a23c"), 0.22, i + 3)
+	s.shade(from, func(p: Vector3, out: Vector3, c: Color) -> Color:      # it is drawn without light: white where it swells, butter in the folds and underneath
+		var folds := 1.0 - smoothstep(0.42, 0.88, p.distance_to(at) / size)
+		return c.lerp(Color("eec778"), 0.80 * folds).lerp(Color("d9b98a"), 0.38 * smoothstep(0.05, -0.9, out.y)))
+	s.to_the_sky(from, 1.0)                                # and where it is drawn in the light, light comes through it: its underside is no stone's
+
 ## A paper bag in stripes, full to the top and over it.
 static func bag(s: RefCounted, at: Vector3, wide: float, high: float) -> void:
+	var was: String = s.of("plain")
 	for i in 12:
 		var a := TAU * i / 12.0
 		var b := TAU * (i + 1) / 12.0
 		var low := func(t: float) -> Vector3: return at + Vector3(cos(t) * wide * 0.66, 0, sin(t) * wide * 0.66)
 		var top := func(t: float) -> Vector3: return at + Vector3(cos(t) * wide, high, sin(t) * wide)
 		s.quad(low.call(a), low.call(b), top.call(b), top.call(a), RED if i % 2 == 0 else CREAM.lightened(0.3), Vector3(cos((a + b) * 0.5), -0.1, sin((a + b) * 0.5)).normalized())
-	for i in 9:
+	for i in 8:
 		var a := i * 2.4
-		var r := wide * 0.72 * sqrt(i / 9.0)
-		s.lump(at + Vector3(cos(a) * r, high + 0.05 * (1.0 - r / wide) + 0.02, sin(a) * r), Vector3.ONE * wide * 0.40, 5, 3, [Color("fffdf4"), Color("fff0d2"), Color("ffe39a")][i % 3])
+		var r := wide * 0.72 * sqrt(i / 8.0)
+		popcorn(s, at + Vector3(cos(a) * r, high + wide * (0.36 * (1.0 - r / wide) - 0.04), sin(a) * r), wide * 0.48, 2)
+	s.of(was)
 
 # ---- the edge of the world --------------------------------------------------------------------------------------
 
 static func fence(long: float) -> RefCounted:
 	var s := Shapes.new()
+	s.of("wood")
 	s.bar(Vector3(0, 0, 0), Vector3(0, 1.28, 0), 0.10, 0.085, 7, BEAM.lightened(0.06), BEAM.lightened(0.20))
 	for i in 3:
 		var y := 0.38 + i * 0.36

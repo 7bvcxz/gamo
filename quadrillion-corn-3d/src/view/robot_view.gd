@@ -46,16 +46,24 @@ var cobs_seen := 0                         # for a test
 ## The body: what never moves on it. It looks to -z.
 static func hull() -> RefCounted:
 	var s := Shapes.new()
+	s.of("enamel")
 	s.block(Vector3(0, 0.27, 0.02), Vector3(0.50, 0.20, 0.74), TEAL.darkened(0.12), 0.05)      # the tub
+	s.of("metal")
+	for side: float in [-1.0, 1.0]:                                                             # rivets along the tub, and its seam
+		for i in 5:
+			s.lump(Vector3(side * 0.252, 0.335, -0.26 + i * 0.14), Vector3(0.008, 0.012, 0.012), 6, 4, Farm.IRON)
 	s.block(Vector3(0, 0.165, 0.02), Vector3(0.44, 0.05, 0.62), DARK, 0.02)
+	s.of("enamel")
 	s.block(Vector3(0, 0.30, -0.345), Vector3(0.52, 0.10, 0.06), Farm.CREAM, 0.025)              # a bumper
 	for side: float in [-1.0, 1.0]:                                                             # and the arms of the reel
-		s.box(Vector3(side * 0.27, 0.21, -0.40), Vector3(0.035, 0.07, 0.17), DARK, Basis(Vector3.RIGHT, 0.35))
+		s.of("metal")
+		s.block(Vector3(side * 0.27, 0.21, -0.40), Vector3(0.035, 0.07, 0.17), DARK, 0.01, Basis(Vector3.RIGHT, 0.35))
 	return s
 
 ## The crate, of wood, open at the top.
 static func box() -> RefCounted:
 	var s := Shapes.new()
+	s.of("wood")
 	var c := Vector3(0, 0.45, 0.24)
 	var wood: Color = Farm.WOOD.lightened(0.10)
 	s.box(c + Vector3(0, -0.085, 0), Vector3(0.46, 0.03, 0.36), wood.darkened(0.25))      # over the tub, not in it
@@ -72,11 +80,16 @@ static func box() -> RefCounted:
 ## The head, on a short neck. Its middle is where the neck meets the tub.
 static func head() -> RefCounted:
 	var s := Shapes.new()
-	s.pipe(Vector3(0, 0.34, -0.10), Vector3(0, 0.46, -0.10), 0.07, 0.07, 8, DARK)
-	s.lump(Vector3(0, 0.55, -0.10), Vector3(0.235, 0.19, 0.185), 12, 8, TEAL)
-	s.lump(Vector3(0, 0.525, -0.155), Vector3(0.195, 0.135, 0.145), 12, 8, Farm.CREAM)          # its face
+	s.of("rubber")
+	for i in 3:                                                                                  # a neck that bends
+		s.bar(Vector3(0, 0.34 + i * 0.04, -0.10), Vector3(0, 0.375 + i * 0.04, -0.10), 0.072, 0.066, 12, DARK)
+	s.of("enamel")
+	s.lump(Vector3(0, 0.55, -0.10), Vector3(0.235, 0.19, 0.185), 20, 13, TEAL)
+	s.lump(Vector3(0, 0.525, -0.155), Vector3(0.195, 0.135, 0.145), 18, 12, Farm.CREAM)          # its face
 	for side: float in [-1.0, 1.0]:                                                             # ears like two bolts
-		s.bar(Vector3(side * 0.215, 0.56, -0.10), Vector3(side * 0.268, 0.56, -0.10), 0.052, 0.045, 8, Color("e9a23b"))
+		s.of("metal")
+		s.bar(Vector3(side * 0.215, 0.56, -0.10), Vector3(side * 0.268, 0.56, -0.10), 0.052, 0.045, 14, Color("e9a23b"))
+		s.bar(Vector3(side * 0.262, 0.56, -0.10), Vector3(side * 0.276, 0.56, -0.10), 0.024, 0.020, 6, DARK)
 	s.pipe(Vector3(0, 0.72, -0.08), Vector3(0, 0.87, -0.06), 0.012, 0.010, 5, DARK)
 	for a: float in [0.0, 1.0]:                                                                  # two leaves of corn for hair
 		s.leaf(Vector3(0, 0.72, -0.08), Vector3(cos(a * PI + 0.5), 0, 0.3), 0.17, 0.035, 0.10, 0.10, 4, Color("5f9a3a"), Color("8fc653"))
@@ -85,7 +98,7 @@ static func head() -> RefCounted:
 static func eyes() -> RefCounted:
 	var s := Shapes.new()
 	for side: float in [-1.0, 1.0]:
-		s.lump(EYES + Vector3(side * 0.082, 0.02, 0), Vector3(0.050, 0.062, 0.036), 10, 7, Color("23282c"))
+		s.lump(EYES + Vector3(side * 0.082, 0.02, 0), Vector3(0.050, 0.062, 0.036), 14, 9, Color(0.14, 0.16, 0.17, 0.35))
 		s.lump(EYES + Vector3(side * 0.082 + 0.016, 0.045, -0.029), Vector3(0.017, 0.020, 0.012), 6, 4, Color("ffffff"))
 	return s
 
@@ -104,42 +117,63 @@ static func lids() -> RefCounted:
 
 static func wheel() -> RefCounted:
 	var s := Shapes.new()
-	s.bar(Vector3(-0.055, 0, 0), Vector3(0.055, 0, 0), WHEEL, WHEEL, 12, DARK)
+	s.of("rubber")
+	s.bar(Vector3(-0.040, 0, 0), Vector3(0.040, 0, 0), WHEEL, WHEEL, 18, DARK)
+	for side: float in [-1.0, 1.0]:                                                             # round at its shoulders
+		s.pipe(Vector3(side * 0.040, 0, 0), Vector3(side * 0.057, 0, 0), WHEEL, WHEEL - 0.022, 18, DARK.lightened(0.06))
+		s.pipe(Vector3(side * 0.057, 0, 0), Vector3(side * 0.050, 0, 0), WHEEL - 0.022, 0.05, 18, DARK.darkened(0.1))
 	for i in 8:                                                                                  # treads
 		var turn := Basis(Vector3.RIGHT, TAU * i / 8.0)
-		s.box(turn * Vector3(0, WHEEL, 0), Vector3(0.115, 0.026, 0.045), DARK.darkened(0.3), turn)
+		s.block(turn * Vector3(0, WHEEL, 0), Vector3(0.105, 0.026, 0.045), DARK.darkened(0.3), 0.008, turn)
+	s.of("enamel")
 	for side: float in [-1.0, 1.0]:
-		s.bar(Vector3(side * 0.055, 0, 0), Vector3(side * 0.066, 0, 0), 0.066, 0.055, 8, Farm.CREAM)
+		s.bar(Vector3(side * 0.050, 0, 0), Vector3(side * 0.066, 0, 0), 0.070, 0.055, 14, Farm.CREAM)
+		s.bar(Vector3(side * 0.064, 0, 0), Vector3(side * 0.072, 0, 0), 0.020, 0.016, 6, Farm.IRON)
 	return s
 
 static func reel() -> RefCounted:
 	var s := Shapes.new()
-	s.bar(Vector3(-0.27, 0, 0), Vector3(0.27, 0, 0), 0.026, 0.026, 6, DARK)
+	s.of("metal")
+	s.bar(Vector3(-0.27, 0, 0), Vector3(0.27, 0, 0), 0.026, 0.026, 10, DARK)
+	for side: float in [-1.0, 1.0]:                                                             # a plate at either end holds the blades
+		s.bar(Vector3(side * 0.250, 0, 0), Vector3(side * 0.258, 0, 0), 0.105, 0.105, 16, Farm.IRON.darkened(0.15))
 	for i in 5:
 		var turn := Basis(Vector3.RIGHT, TAU * i / 5.0)
 		s.box(turn * Vector3(0, 0.075, 0), Vector3(0.50, 0.085, 0.012), Color("dfe5e8"), turn)
 		s.box(turn * Vector3(0, 0.122, 0.008), Vector3(0.50, 0.018, 0.030), Color("f0b43c"), turn)
 	return s
 
+const SHED_TALL := 1.18
+
+## The height of the roof's underside over the shed's floor, `x` from the middle: as high as the back wall is sawn, and a finger into the shingles.
+static func under(half: Vector2, x: float) -> float:
+	return SHED_TALL - 0.02 + 0.63 * (1.0 - absf(x) / (half.x + 0.20))
+
 ## The shed: open to the north, a red roof like the house's, a sill it drives over.
 static func shed(half: Vector2) -> RefCounted:
 	var s := Shapes.new()
-	var tall := 1.18
+	s.of("wood")
+	var tall := SHED_TALL
 	var wood: Color = Farm.WOOD
 	s.box(Vector3(0, 0.02, 0), Vector3(half.x * 2.0, 0.05, half.y * 2.0), Farm.BEAM.lightened(0.10), Basis.IDENTITY, Shapes.BOTTOM)
 	for side: float in [-1.0, 1.0]:
+		s.of("wood")
 		for i in 5:
 			var z := -half.y + (i + 0.5) * half.y * 2.0 / 5.0
 			s.box(Vector3(side * (half.x - 0.05), tall * 0.5, z), Vector3(0.07, tall, half.y * 2.0 / 5.0 - 0.012), Farm._aged(wood, 200 + i + int(side) * 7, 0.20))
 		s.box(Vector3(side * (half.x - 0.05), tall * 0.5, -half.y + 0.03), Vector3(0.13, tall, 0.10), Farm.CREAM.darkened(0.06))
-	for i in 6:
-		var x := -half.x + (i + 0.5) * half.x * 2.0 / 6.0
-		var top := tall + 0.50 * (1.0 - absf(x) / half.x)
-		s.box(Vector3(x, top * 0.5, half.y - 0.05), Vector3(half.x * 2.0 / 6.0 - 0.012, top, 0.07), Farm._aged(wood, 220 + i, 0.20))
+	for i in 6:                                                                                  # the back wall: each plank is sawn off along the roof
+		var x0 := -half.x + i * half.x / 3.0
+		var x1 := x0 + half.x / 3.0
+		var c: Color = Farm._aged(wood, 220 + i, 0.20)
+		for face: float in [-1.0, 1.0]:
+			var z := half.y - 0.05 + face * 0.035
+			s.quad(Vector3(x0, 0, z), Vector3(x1, 0, z), Vector3(x1, under(half, x1), z), Vector3(x0, under(half, x0), z), c.darkened(0.04 * (i % 2)), Vector3(0, 0, face))
 	s.box(Vector3(0, tall - 0.02, -half.y + 0.03), Vector3(half.x * 2.0, 0.12, 0.10), Farm.CREAM.darkened(0.06))
 	var ridge := tall + 0.58
 	var out := half.x + 0.20
 	var rows := 4
+	s.of("shingle")
 	for side: float in [-1.0, 1.0]:
 		var slope := Vector2(out, ridge - tall + 0.05)
 		for i in rows:                                                                           # shingles, row over row
@@ -147,6 +181,7 @@ static func shed(half: Vector2) -> RefCounted:
 			var tilt := atan2(slope.y, slope.x)
 			s.box(Vector3(side * out * (1.0 - t), tall - 0.05 + slope.y * t + 0.03 + 0.012 * (rows - i), 0), Vector3(slope.length() / rows + 0.05, 0.05, half.y * 2.0 + 0.34), Farm._aged(Farm.RED, 240 + i, 0.14), Basis(Vector3.BACK, -side * tilt))
 	s.box(Vector3(0, ridge + 0.06, 0), Vector3(0.14, 0.09, half.y * 2.0 + 0.40), Farm.RED.darkened(0.25))
+	s.of("wood")
 	for side: float in [-1.0, 1.0]:                                                              # the gable to the front
 		s.tri(Vector3(side * half.x, tall + 0.03, -half.y + 0.02), Vector3(0, ridge, -half.y + 0.02), Vector3(0, tall + 0.03, -half.y + 0.02), wood.lightened(0.08), Vector3.FORWARD)
 		s.tri(Vector3(side * half.x, tall + 0.03, -half.y + 0.02), Vector3(0, tall + 0.03, -half.y + 0.02), Vector3(0, ridge, -half.y + 0.02), wood.lightened(0.08), Vector3.FORWARD)
@@ -221,6 +256,7 @@ func build(rules: RefCounted, paint: Material) -> void:
 static func tag(cents: int, paint: Material) -> Node3D:
 	var out := Node3D.new()
 	var post := Shapes.new()
+	post.of("wood")
 	post.box(Vector3(0, 0.42, 0.05), Vector3(0.07, 0.84, 0.07), Farm.BEAM.lightened(0.10))
 	post.block(Vector3(0, 0.86, 0.02), Vector3(0.72, 0.34, 0.04), Color("d9b98a"), 0.02)
 	post.block(Vector3(0, 0.86, 0.035), Vector3(0.80, 0.42, 0.02), Color("8a5a32"), 0.02)
@@ -248,6 +284,7 @@ static func part(mesh: Mesh, parent: Node) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = mesh
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.visibility_range_end = 110.0                    # a robot is half a metre high: from there it is a point or two
 	parent.add_child(m)
 	return m
 

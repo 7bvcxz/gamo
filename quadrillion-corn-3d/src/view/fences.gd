@@ -35,6 +35,7 @@ var chunks := 0                            # and in how many stretches
 ## 600 panels, and all of them were 120,000 triangles in every picture before they were cut down and before the far ones became boards (build()).
 static func low_panel(low: float) -> RefCounted:
 	var s := Shapes.new()
+	s.of("wood")
 	s.pipe(Vector3(0, 0, 0), Vector3(0, low + 0.06, 0), 0.10, 0.085, 5, Farm.BEAM.lightened(0.12))
 	s.box(Vector3(0, low + 0.06, 0), Vector3(0.15, 0.02, 0.15), Farm.BEAM.lightened(0.22), Basis.IDENTITY, 63 - 8)
 	for i in 2:
@@ -45,6 +46,7 @@ static func low_panel(low: float) -> RefCounted:
 ## The upper part: the post goes on, two rails, and pointed pickets from the low part up to `tall`.
 static func upper_panel(low: float, tall: float) -> RefCounted:
 	var s := Shapes.new()
+	s.of("wood")
 	s.pipe(Vector3(0, low, 0), Vector3(0, tall + 0.1, 0), 0.085, 0.07, 5, Farm.BEAM.lightened(0.16))
 	s.box(Vector3(LONG * 0.5, tall - 0.32, 0.0), Vector3(LONG, 0.12, 0.05), Farm._aged(Farm.WOOD, 971, 0.2), Basis.IDENTITY, 3)
 	s.box(Vector3(LONG * 0.5, low + 0.30, 0.0), Vector3(LONG, 0.12, 0.05), Farm._aged(Farm.WOOD, 972, 0.2), Basis.IDENTITY, 3)
@@ -68,12 +70,14 @@ static func upper_panel(low: float, tall: float) -> RefCounted:
 ## The same from far away, where nobody tells a picket from the gap beside it: the rails as they are, and one board for the pickets.
 static func far_low(low: float) -> RefCounted:
 	var s := Shapes.new()
+	s.of("wood")
 	for i in 2:
 		s.box(Vector3(LONG * 0.5, low * (0.36 + 0.50 * i), 0.0), Vector3(LONG, 0.13, 0.06), Farm._aged(Farm.WOOD, 960 + i, 0.2), Basis.IDENTITY, 3 + 12)
 	return s
 
 static func far_upper(low: float, tall: float) -> RefCounted:
 	var s := Shapes.new()
+	s.of("wood")
 	s.box(Vector3(LONG * 0.5, (low + 0.12 + tall - 0.1) * 0.5, 0.045), Vector3(LONG, tall - 0.1 - low - 0.12, 0.035), Farm.WOOD.lightened(0.02).darkened(0.16), Basis.IDENTITY, 3 + 12)
 	return s
 
@@ -158,6 +162,7 @@ func _gate(g: int, paint: Material, tall: float) -> Dictionary:
 	var wide: float = where["wide_m"]
 	var turn := Basis.looking_at(-through, Vector3.UP)      # the gate's own +z is the way through it, its +x along it
 	var frame := Shapes.new()
+	frame.of("wood")
 	for side: float in [-1.0, 1.0]:
 		frame.bar(Vector3(side * wide * 0.5, 0, 0), Vector3(side * wide * 0.5, tall + 1.25, 0), 0.19, 0.16, 8, Farm.BEAM, Farm.BEAM.lightened(0.16))
 		var up := Vector2(0.72, 0.72)                    # a brace under each end of the beam
@@ -172,6 +177,7 @@ func _gate(g: int, paint: Material, tall: float) -> Dictionary:
 	var leaves: Array = []
 	for side: float in [-1.0, 1.0]:                     # each leaf is its own hinge: it turns about the post it hangs on, and its free end is at -side * half
 		var leaf := Shapes.new()
+		leaf.of("painted")
 		var planks := 6
 		for i in planks:
 			var x := -side * half * (i + 0.5) / planks
@@ -180,17 +186,20 @@ func _gate(g: int, paint: Material, tall: float) -> Dictionary:
 			leaf.box(Vector3(-side * half * 0.5, y, 0.0), Vector3(half - 0.02, 0.17, 0.12), Farm.CREAM.darkened(0.14))
 		var lean := Vector2(half - 0.16, tall - 0.80)
 		leaf.box(Vector3(-side * half * 0.5, tall * 0.5, 0.0), Vector3(lean.length(), 0.14, 0.10), Farm.CREAM.darkened(0.18), Basis(Vector3.BACK, side * lean.angle()))
+		leaf.of("metal")
 		for face: float in [1.0, -1.0]:                 # the irons the timber lies in: one near each end of the leaf
 			for far: float in [0.62, 0.90]:
 				leaf.box(Vector3(-side * half * far, HOLE - 0.36, 0.13 * face), Vector3(0.07, 0.28, 0.16), Farm.IRON.darkened(0.35))
 		if side > 0.0:                                  # the lock: a case over the seam, with a brass plate and a keyhole on either face
 			for face: float in [1.0, -1.0]:
 				var x := -half
+				leaf.of("metal")
 				leaf.block(Vector3(x, HOLE, 0.075 * face), Vector3(0.44, 0.52, 0.10), Farm.IRON.darkened(0.45), 0.02)
 				leaf.block(Vector3(x, HOLE, 0.135 * face), Vector3(0.33, 0.42, 0.03), BRASS, 0.012)
 				for p: Vector2 in [Vector2(-0.13, 0.17), Vector2(0.13, 0.17), Vector2(-0.13, -0.17), Vector2(0.13, -0.17)]:
 					leaf.lump(Vector3(x + p.x, HOLE + p.y, 0.152 * face), Vector3(0.018, 0.018, 0.012), 6, 4, Farm.BEAM)
 				var black := Color(0.05, 0.04, 0.04)
+				leaf.of("plain")
 				leaf.bar(Vector3(x, HOLE + 0.05, 0.150 * face), Vector3(x, HOLE + 0.05, 0.156 * face), 0.062, 0.062, 16, black)
 				leaf.quad(Vector3(x - 0.03, HOLE + 0.04, 0.156 * face), Vector3(x + 0.03, HOLE + 0.04, 0.156 * face), Vector3(x + 0.058, HOLE - 0.13, 0.156 * face), Vector3(x - 0.058, HOLE - 0.13, 0.156 * face), black, Vector3(0, 0, face))
 		var hinge := _mesh(leaf, paint, node)
@@ -198,7 +207,9 @@ func _gate(g: int, paint: Material, tall: float) -> Dictionary:
 		leaves.append(hinge)
 	var timber := Shapes.new()                          # it hangs on the left leaf, and slides along it
 	for face: float in [1.0, -1.0]:
+		timber.of("wood")
 		timber.block(Vector3(half, HOLE - 0.36, 0.14 * face), Vector3(half * 0.92, 0.15, 0.09), Farm._aged(Farm.WOOD.lightened(0.16), 1021, 0.1), 0.02)
+		timber.of("metal")
 		for x: float in [-0.44, 0.44]:
 			timber.box(Vector3(half + x * half, HOLE - 0.36, 0.14 * face), Vector3(0.05, 0.17, 0.11), Farm.IRON.darkened(0.35))
 	var bolt := _mesh(timber, paint, leaves[0])

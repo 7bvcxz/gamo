@@ -9,7 +9,7 @@ render_mode unshaded, fog_disabled;
 uniform sampler2D cells : source_color, filter_linear, repeat_disable;
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;      // r blades, g clods and furrows, b straw, a the stones of a road
 uniform sampler2D edges : filter_linear_mipmap, repeat_disable;     // how far it is to where a field ends (edges.gd)
-uniform sampler2D ways : filter_linear_mipmap, repeat_disable;      // how far a place is inside a road or a trail: 0 is 1.2 m beside it, 1 is 1.6 m inside (tools/build_ground.gd)
+uniform sampler2D ways : filter_linear_mipmap, repeat_disable;      // green: the shade of what stands there and never moves. Red: how far a place is inside a road or a trail: 0 is 1.2 m beside it, 1 is 1.6 m inside (tools/build_ground.gd)
 uniform bool ways_there = false;
 uniform sampler2D yard : source_color, filter_linear_mipmap, repeat_disable;      // the colour, and in the alpha the light that falls there
 uniform vec4 yard_box;               // x, z, its width and its depth
@@ -46,7 +46,9 @@ void fragment() {
 	shade = mix(1.0, y.a, on);
 	// roads and trails (#274): worn grass, then trodden earth, and where a road is broad gravel in its middle with two ruts
 	if (ways_there) {
-		float inside = texture(ways, at / wide + 0.5).r * 2.8 - 1.2 + (broad.g - 0.5) * 0.7 + (fine.r - 0.5) * 0.5;
+		vec2 way = texture(ways, at / wide + 0.5).rg;
+		shade *= 1.0 - 0.80 * way.g;
+		float inside = way.r * 2.8 - 1.2 + (broad.g - 0.5) * 0.7 + (fine.r - 0.5) * 0.5;
 		c = mix(c, vec3(0.36, 0.36, 0.13) * (0.6 + 0.8 * fine.r), 0.55 * smoothstep(-0.55, 0.05, inside));
 		c = mix(c, mix(vec3(0.47, 0.33, 0.175), here.rgb, 0.12) * (0.66 + 0.68 * fine.g), smoothstep(-0.08, 0.20, inside));
 		float gravel = smoothstep(0.66, 0.92, inside + (grains.a - 0.4) * 0.5);

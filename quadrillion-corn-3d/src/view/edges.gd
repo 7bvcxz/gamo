@@ -7,7 +7,7 @@ extends MultiMeshInstance3D
 const Shapes := preload("res://src/view/shapes.gd")
 const FAR := 1.2                           # metres on either side of an edge that the picture knows
 const EVERY := 3                           # of the edges (a cell long each), one in so many has a stone
-const NEAR := 46.0                         # metres up to which stones are drawn
+const NEAR := 32.0                         # metres up to which stones are drawn
 const TILE := 6.4                          # they are chosen anew when the player has come into another square of this size
 const MOST := 320
 
@@ -95,10 +95,13 @@ func build(rules: RefCounted, edges: Array, paint: Material) -> void:
 			continue                                         # a field that ends at the creek has its bank there
 		var between: bool = beyond >= 0 and beyond < f.cluster_of.size() and f.cluster_of[beyond] != 0      # two fields touch: the stone lies on the line between them
 		var at: Vector2 = f.centre(e[0]) + out * (f.cell * 0.5 + (0.0 if between else 0.24 + 0.22 * ((dice >> 4) % 100) / 100.0)) + out.orthogonal() * f.cell * 0.9 * (((dice >> 11) % 100) / 100.0 - 0.5)
+		if in_the_way(rules, at):
+			continue
 		var size := 0.65 + 0.75 * pow(((dice >> 18) % 100) / 100.0, 2.0)
 		stones.append(Transform3D(Basis(Vector3.UP, (dice >> 7) % 628 / 100.0).scaled(Vector3(size, size * (0.8 + 0.4 * ((dice >> 15) % 100) / 100.0), size)), Vector3(at.x, rules.ground(at) + 0.02, at.y)))
 	var s := Shapes.new()
-	s.lump(Vector3.ZERO, Vector3(0.20, 0.13, 0.15), 7, 4, Color("b9b0a0"))
+	s.of("stone")
+	s.knob(Vector3.ZERO, Vector3(0.21, 0.14, 0.16), 8, 5, Color("b9b0a0"), 0.26, 3, 0.45)
 	s.shade(0, func(p: Vector3, _out: Vector3, c: Color) -> Color: return c.darkened(0.35 * (1.0 - smoothstep(0.0, 0.12, p.y))))
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -108,6 +111,14 @@ func build(rules: RefCounted, edges: Array, paint: Material) -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3(-1000, -100, -1000), Vector3(2000, 200, 2000))
 	_tile = Vector2i(1 << 20, 0)
+
+const ROOM := 0.75                       # metres about a place where a robot stands in which no stone lies
+## Where a robot sleeps, is filled or empties itself: its wheels would stand in the stone.
+static func in_the_way(rules: RefCounted, at: Vector2) -> bool:
+	var stands: Array = [rules.shed_at(), rules.shed_at() - Vector2(0, 1.2)]
+	for p: Array in [rules.data["porter"]["home"], rules.data["robot"]["intake"]] + rules.data["porter"]["at_tray"] + rules.data["porter"]["at_stall"]:
+		stands.append(Vector2(p[0], p[1]))
+	return stands.any(func(p: Vector2) -> bool: return p.distance_to(at) < ROOM)
 
 ## Those near the player, chosen when they have walked on a little.
 func near(at: Vector2) -> void:

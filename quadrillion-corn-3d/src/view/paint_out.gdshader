@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled;
 #include "res://src/view/air.gdshaderinc"
+#include "res://src/view/matter.gdshaderinc"
 // The paint of what stands outside and is large in the picture (the machine, the stall, the gates, the fence): the same light as paint.gdshader gets, worked
 // out for a corner and not for a dot, as the corn's is. No lamp reaches it and it has no shine: what is held, and the house with its lamp, keep the other one.
 // The renderer adds the sun and the air to light and not to sRGB, and so does this (read off cards: tests/play/paints.gd).
@@ -19,11 +20,12 @@ vec3 to_srgb(vec3 c) {
 }
 
 void vertex() {
+	grain = grain_of(UV, UV2.x);
 	vec3 out_way = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 lit = to_light(COLOR.rgb * mix(below, above, out_way.y * 0.5 + 0.5)) + to_light(COLOR.rgb) * SUN * max(dot(out_way, TO_SUN), 0.0);
 	shade = to_srgb(through_the_air(lit, distance((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD)));
 }
 
 void fragment() {
-	ALBEDO = shade;
+	ALBEDO = shade * grain_seen(grain, texture(grains, vec3(grain.xy, floor(grain.z + 0.5))).r);
 }

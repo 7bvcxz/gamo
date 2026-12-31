@@ -8,6 +8,7 @@ extends Node3D
 const Shapes := preload("res://src/view/shapes.gd")
 const SIDE := 16                           # cells along one side of a square
 const WHOLE_WITHIN := 5.0                  # metres to a square in which its corn is drawn whole; beyond it a few triangles
+const CROWD := Vector2i(24, 40)            # where more than 40 lie in a square they are drawn a little simpler, until fewer than 24 are left: a rocket leaves sixty-nine (#287)
 const SEEN := 44.0                         # and from which it is not drawn: there it is as high as two dots
 const GIVEN_UP := 54.0                     # and from which its mesh is given up
 const BIG := 1.25                          # how much larger than on the plant: it is looked down on from the height of a man
@@ -19,11 +20,13 @@ var _squares: Dictionary = {}              # number -> {box, ids: what lies in i
 var _shown := 0                            # how many the squares have
 var _eye := Vector2.INF
 var _whole: Mesh = null
+var _many: Mesh = null
 var _far: Mesh = null
 
 func build(field: RefCounted, paint: Material) -> void:
 	_field = field
 	_whole = cob_mesh(paint)
+	_many = cob_mesh(paint, true, true)
 	var s := Shapes.new()
 	s.lump(Vector3.ZERO, Vector3(THICK, 0.17, THICK), 4, 3, Color("ffd34d"))
 	s.tri(Vector3(0.0, -0.10, 0.0), Vector3(0.09, -0.24, 0.02), Vector3(-0.09, -0.24, 0.02), Color("86b64c"), Vector3.BACK)
@@ -31,15 +34,19 @@ func build(field: RefCounted, paint: Material) -> void:
 	resync()
 
 ## A corn with its husk open, along y; what is under it when it lies is on its -z side, and there is a dark spot for its shadow.
-static func cob_mesh(paint: Material) -> Mesh:
+static func cob_mesh(paint: Material, crowd := false, lies := true) -> Mesh:      # `crowd`: one of very many. One that flies has no shade under it
 	var s := Shapes.new()
-	s.lump(Vector3.ZERO, Vector3(THICK, 0.17, THICK), 8, 6, Color("ffcf3f"))
+	s.of("cob")
+	s.lump(Vector3.ZERO, Vector3(THICK, 0.17, THICK), 6 if crowd else 10, 4 if crowd else 7, Color("ffcf3f"))
+	s.of("leaf")
 	for i in 3:                                       # the husk, opened like a hand behind it
 		var side := (i - 1) * 0.95
-		s.leaf(Vector3(sin(side) * 0.02, -0.12, -0.01), Vector3(sin(side), -cos(side), 0.12).normalized(), 0.17, 0.075, 0.03, 0.0, 2, Color("5f9a3a"), Color("a6d35f"))
-	for i in 10:
-		var a := TAU * i / 10.0
-		var b := TAU * (i + 1) / 10.0
+		s.leaf(Vector3(sin(side) * 0.02, -0.12, -0.01), Vector3(sin(side), -cos(side), 0.12).normalized(), 0.17, 0.075, 0.03, 0.0, 1 if crowd else 2, Color("5f9a3a"), Color("a6d35f"))
+	s.of("plain")
+	var round := 6 if crowd else 10
+	for i in round if lies or not crowd else 0:
+		var a := TAU * i / round
+		var b := TAU * (i + 1) / round
 		s.tri(Vector3(0.012, -0.01, UNDER), Vector3(0.012 + cos(a) * 0.088, sin(a) * 0.205 - 0.01, UNDER), Vector3(0.012 + cos(b) * 0.088, sin(b) * 0.205 - 0.01, UNDER), Color("9a7a41"), Vector3.BACK)
 	return s.mesh(paint)
 
@@ -94,7 +101,7 @@ func _add(id: int) -> void:
 	var n := _square(id)
 	if not _squares.has(n):
 		var corner: Vector2 = Vector2(id % _field.grid / SIDE * SIDE - _field.grid / 2, id / _field.grid / SIDE * SIDE - _field.grid / 2) * _field.cell
-		_squares[n] = {"box": Rect2(corner, Vector2.ONE * SIDE * _field.cell), "ids": PackedInt32Array(), "at": {}, "node": null}
+		_squares[n] = {"box": Rect2(corner, Vector2.ONE * SIDE * _field.cell), "ids": PackedInt32Array(), "at": {}, "node": null, "near": false}
 		_eye = Vector2.INF                              # it may be one that is near
 	var s: Dictionary = _squares[n]
 	if s["at"].has(id):
@@ -106,6 +113,7 @@ func _add(id: int) -> void:
 		var many: MultiMesh = s["node"].multimesh
 		many.set_instance_transform(s["ids"].size() - 1, rest(_field, id))
 		many.visible_instance_count = s["ids"].size()
+		_look(s)
 
 ## One is gone: the last of its square takes its place.
 func _lose(id: int) -> void:
@@ -126,6 +134,16 @@ func _lose(id: int) -> void:
 		if last != id:
 			many.set_instance_transform(i, rest(_field, last))
 		many.visible_instance_count = ids.size()
+		_look(s)
+
+## The shape of all that lies in a square, by how near it is and how many they are.
+func _look(s: Dictionary) -> void:
+	var many: MultiMesh = s["node"].multimesh
+	var mesh := _far
+	if s["near"]:
+		mesh = _many if s["ids"].size() > CROWD.y or many.mesh == _many and s["ids"].size() >= CROWD.x else _whole
+	if many.mesh != mesh:
+		many.mesh = mesh
 
 ## What the rules told since the last tick: what came down, and what was picked up.
 func told(n: Dictionary) -> void:
@@ -156,9 +174,8 @@ func show_tick(eye: Vector2) -> void:
 			s["node"] = _make(s)
 		if s["node"] != null:
 			(s["node"] as Node3D).visible = away < SEEN
-			var mesh := _whole if away < WHOLE_WITHIN else _far
-			if s["node"].multimesh.mesh != mesh:
-				s["node"].multimesh.mesh = mesh
+			s["near"] = away < WHOLE_WITHIN
+			_look(s)
 
 func _make(s: Dictionary) -> MultiMeshInstance3D:
 	var many := MultiMesh.new()

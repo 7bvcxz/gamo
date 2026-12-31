@@ -1,6 +1,8 @@
 extends Node3D
 ## The corn as it is seen, by how far it is. What a frame costs goes by its triangles, and most corn is far and behind other corn:
-## - near, a plant as it is; a few steps away the same plant with a fifth of the corners, and then with a few. In small squares of cells, one multimesh each;
+## - near, a plant as it is; a few steps away the same plant with a fifth of the corners, and then with a few. In small squares of cells, one multimesh each,
+##   and a second one in the squares round the player for the plants within a few steps: a square is ten metres wide, and all of it as fine as what
+##   stands before the eye was most of what a picture cost (#287);
 ## - far, two plants by two as one clump of a few triangles, in big squares of four small ones; the farther, the fewer.
 ## Each shape has the outline of the one before it: stems, leaves that hang and tassels over a dark foot, down to a wall with a rough top (#286).
 ## A plant that falls leaves its squares' lists, and a square is written anew once a tick, however many fell in it. The small squares are made when
@@ -14,6 +16,7 @@ const NEAR_LOOKS: Array[String] = ["whole", "plain", "thin"]       # the shapes 
 const FAR_LOOKS: Array[String] = ["clump", "bare", "hedge"]        # those of four of them, in big ones. From where each is used: data/corn.json
 const TALLEST := 2.9                      # metres over the ground that no plant is higher than
 const MAKE_A_TICK := 1                    # small squares made in one tick
+const STEP := 1.0                         # metres the eye goes before those within a few steps are chosen anew
 const WRITE_A_TICK := 12                  # squares written anew in one tick, the nearest first
 
 var material: ShaderMaterial = null        # of the corn that is near
@@ -73,23 +76,28 @@ static func of(c: Color, part: int) -> Color:
 
 static func corn_mesh(paint: Material) -> ArrayMesh:
 	var s := Shapes.new()
+	s.of("leaf")                                      # a stem runs in the same fine lines
 	s.pipe(Vector3.ZERO, Vector3(0.0, BREAKS, 0.0), 0.034, 0.021, 4, STEM)
 	s.pipe(Vector3(0.0, BREAKS, 0.0), Vector3(0.0, 2.05, 0.0), 0.021, 0.016, 4, STEM)
 	for i in 7:
 		var a := i * 2.4
 		var up := i / 6.0
 		s.blade(Vector3(0.0, 0.20 + 1.62 * up, 0.0), Vector3(cos(a), 0.0, sin(a)), 0.62 + 0.18 * sin(PI * up), 0.062 - 0.016 * up, 0.56 + 0.10 * up, 0.66 - 0.12 * up, 3 if i in [1, 2, 3, 4] else 2, of(DARK, i), of(LIGHT, i), of(RIB, i))
+	s.of("plain")
 	for i in 6:                                       # the tassel: a feather and not a crown
 		var a := i * TAU / 6.0 + 0.4
 		var out := Vector3(cos(a), 0.0, sin(a))
 		var far := 0.05 + 0.09 * (i % 3) / 2.0
 		s.tri(Vector3(0.0, 1.97, 0.0) + out * 0.004, Vector3(0.0, 2.38 - 0.10 * (i % 3) / 2.0, 0.0) + out * far, Vector3(0.0, 2.16, 0.0) + out * far * 0.7 + out.cross(Vector3.UP) * 0.022, TASSEL.lightened(0.10 * (i % 2)), Vector3.UP)
 	var turn := Basis(Vector3.FORWARD, 0.30)
+	s.of("cob")
 	s.lump(Vector3(0.080, 1.22, 0.02), Vector3(0.047, 0.150, 0.047), 5, 4, of(KERNEL, COB), turn)
+	s.of("leaf")
 	for i in 2:                                       # its husk, opened, and the silk at its tip
 		var a := i * PI + 0.9
 		var out := turn * Vector3(cos(a), 0.0, sin(a))
 		s.leaf(Vector3(0.045, 1.05, 0.02) + out * 0.022, (out + Vector3(0.25, 0, 0)).normalized(), 0.085, 0.052, 0.25, 0.05, 2, of(DARK, COB), of(LIGHT, COB))
+	s.of("plain")
 	s.tri(Vector3(0.120, 1.35, 0.02), Vector3(0.175, 1.45, 0.035), Vector3(0.150, 1.40, -0.01), of(Color("b5763a"), COB), Vector3.UP)
 	return s.mesh(paint)
 
@@ -196,6 +204,7 @@ func grow(field: RefCounted) -> void:
 	_across = ceili(float(field.grid) / BIG)
 	material = ShaderMaterial.new()
 	material.shader = preload("res://src/view/corn.gdshader")
+	Shapes.dress(material)
 	far = ShaderMaterial.new()
 	far.shader = Shader.new()
 	far.shader.code = material.shader.code.replace("#define NEAR\n", "")
@@ -211,7 +220,7 @@ func grow(field: RefCounted) -> void:
 			continue
 		var n := small_of(id)
 		if not _small.has(n):
-			_small[n] = {"cells": PackedInt32Array(), "node": null, "box": _box(id, SIDE), "look": 1}
+			_small[n] = {"cells": PackedInt32Array(), "node": null, "fine": null, "close": PackedByteArray(), "from": Vector2(INF, INF), "box": _box(id, SIDE), "look": 1}
 			var b := big_of(id)
 			if not _big.has(b):
 				_big[b] = {"blocks": PackedInt32Array(), "node": null, "box": _box(id, BIG), "near": false, "hid": false, "top": -INF, "stand": 0, "small": [], "look": 0}
@@ -277,6 +286,8 @@ func _make(n: int) -> void:
 		rows.append_array(WHOLE)
 	s["rows"] = rows
 	s["node"] = _many(looks["plain"], s["cells"].size(), s["box"], true)
+	s["fine"] = null
+	s["close"] = PackedByteArray()
 	s["look"] = 1
 	(s["node"] as Node3D).visible = false
 	_old[n] = true
@@ -285,6 +296,7 @@ func _give_up(n: int) -> void:
 	if _small[n]["node"] != null:
 		(_small[n]["node"] as Node).queue_free()
 		_small[n]["node"] = null
+		_no_longer_fine(_small[n])
 		_small[n].erase("rows")
 		_old.erase(n)
 
@@ -351,12 +363,25 @@ func near(eye: Vector2, now := false) -> void:
 			for n in big["small"]:
 				if _small[n]["node"] != null:
 					(_small[n]["node"] as Node3D).visible = big["near"]
+					if _small[n]["fine"] != null:
+						(_small[n]["fine"] as Node3D).visible = big["near"]
 		if big["near"]:
 			for n in big["small"]:
 				var many: MultiMesh = _small[n]["node"].multimesh
 				var far_off := _away(_small[n]["box"], eye)
 				_small[n]["look"] = _look_for(far_off, _small[n]["look"], NEAR_LOOKS)
-				var mesh: Mesh = looks[NEAR_LOOKS[_small[n]["look"]]]
+				if _small[n]["look"] == 0:
+					if _small[n]["fine"] == null:
+						_small[n]["fine"] = _many(looks["whole"], _small[n]["cells"].size(), _small[n]["box"], true)
+						_small[n]["from"] = Vector2(INF, INF)
+					if not eye.distance_to(_small[n]["from"]) < STEP:
+						_old[n] = true
+				elif _small[n]["fine"] != null and not _old.has(n):      # what was near is written among the others first, and then its own is not needed
+					if (_small[n]["fine"] as MultiMeshInstance3D).multimesh.visible_instance_count > 0:
+						_old[n] = true
+					else:
+						_no_longer_fine(_small[n])
+				var mesh: Mesh = looks[NEAR_LOOKS[maxi(1, _small[n]["look"])]]
 				if many.mesh != mesh:
 					many.mesh = mesh
 
@@ -422,14 +447,36 @@ func refresh(all := false, tick := 0) -> void:
 			_write(t[1])
 			_old.erase(t[1])
 
+func _no_longer_fine(s: Dictionary) -> void:
+	if s["fine"] != null:
+		(s["fine"] as Node).queue_free()
+	s["fine"] = null
+	s["close"] = PackedByteArray()
+
+## A small square: each plant that stands, as it is when it is within a few steps, and else in the square's own shape. Who sways at that line sees no plant
+## go back and forth: it is let go a little later than it came.
 func _write(n: int) -> void:
-	var cells: PackedInt32Array = _small[n]["cells"]
-	var rows: PackedFloat32Array = _small[n]["rows"]
-	var out := PackedFloat32Array()
+	var s: Dictionary = _small[n]
+	var cells: PackedInt32Array = s["cells"]
+	var rows: PackedFloat32Array = s["rows"]
+	var others := PackedFloat32Array()
+	var fine := PackedFloat32Array()
+	var comes := -1.0 if s["look"] > 0 or s["fine"] == null else from("plain")
+	var goes := comes if comes < 0.0 else comes + float(_by["slack_m"]) * 0.5
+	var was: PackedByteArray = s["close"]
+	if comes >= 0.0 and was.is_empty():
+		was.resize(cells.size())
+	s["from"] = _eye
 	for i in cells.size():
 		var id := cells[i]
 		var left: int = _field.hp[id]
 		if left > 0:
+			var close := false
+			if comes >= 0.0:
+				var off := Vector2(rows[i * ROW + 3], rows[i * ROW + 11]).distance_to(_eye)
+				close = off < comes or was[i] > 0 and off < goes
+				was[i] = int(close)
+			var out := fine if close else others
 			out.append_array(rows.slice(i * ROW, i * ROW + ROW))
 			if left == _field.full:
 				continue
@@ -447,7 +494,10 @@ func _write(n: int) -> void:
 				out[says + 1] = swing[0]
 				out[says + 2] = (int(swing[1]) % 512) / 512.0
 				_settles[n] = maxi(int(_settles.get(n, 0)), int(swing[1]))
-	_put(_small[n]["node"], out, cells.size() * ROW, ROW)
+	s["close"] = was
+	_put(s["node"], others, cells.size() * ROW, ROW)
+	if s["fine"] != null:
+		_put(s["fine"], fine, cells.size() * ROW, ROW)
 
 func _write_big(b: int) -> void:
 	var out := PackedFloat32Array()
@@ -495,11 +545,14 @@ func says(id: int) -> Array:
 			row += 1 if maxi(maxi(_field.hp[first], _field.hp[first + 1]), maxi(_field.hp[first + g], _field.hp[first + g + 1])) > 0 else 0
 		return []
 	var s: Dictionary = _small[small_of(id)]
-	for one: int in s["cells"]:
+	var close := PackedByteArray(s["close"])
+	var mine: bool = not close.is_empty() and close[s["cells"].find(id)] > 0
+	for i: int in s["cells"].size():
+		var one: int = s["cells"][i]
 		if one == id:
-			var all: PackedFloat32Array = (s["node"] as MultiMeshInstance3D).multimesh.buffer
+			var all: PackedFloat32Array = (s["fine" if mine else "node"] as MultiMeshInstance3D).multimesh.buffer
 			return [snappedf(all[row * ROW + 16], 0.001), snappedf(all[row * ROW + 17], 0.001), all[row * ROW + 18]]
-		row += 1 if _field.hp[one] > 0 else 0
+		row += 1 if _field.hp[one] > 0 and (not close.is_empty() and close[i] > 0) == mine else 0
 	return []
 
 ## How many plants the picture stands for: a test compares it with how many stand.
@@ -508,7 +561,8 @@ func drawn() -> int:
 	for b in _big:
 		if _big[b]["near"]:
 			for n in _big[b]["small"]:
-				sum += (_small[n]["node"] as MultiMeshInstance3D).multimesh.visible_instance_count
+				for node: String in ["node", "fine"]:
+					sum += (_small[n][node] as MultiMeshInstance3D).multimesh.visible_instance_count if _small[n][node] != null else 0
 		else:
 			sum += _big[b]["stand"]
 	return sum

@@ -142,6 +142,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/play/looks.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/play/paints.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -2739,9 +2744,14 @@
       "note": "Write squares that changed, the nearest first; `all` of them for a new picture"
     },
     {
+      "where": "src/view/corn_view.gd:_no_longer_fine",
+      "class": "presentation",
+      "note": "no longer fine"
+    },
+    {
       "where": "src/view/corn_view.gd:_write",
       "class": "presentation",
-      "note": "write"
+      "note": "A small square"
     },
     {
       "where": "src/view/corn_view.gd:_write_big",
@@ -2804,6 +2814,11 @@
       "note": "One is gone"
     },
     {
+      "where": "src/view/drops.gd:_look",
+      "class": "presentation",
+      "note": "The shape of all that lies in a square, by how near it is and how many they are"
+    },
+    {
       "where": "src/view/drops.gd:told",
       "class": "presentation",
       "note": "What the rules told since the last tick"
@@ -2837,6 +2852,11 @@
       "where": "src/view/edges.gd:build",
       "class": "presentation",
       "note": "build"
+    },
+    {
+      "where": "src/view/edges.gd:in_the_way",
+      "class": "presentation",
+      "note": "Where a robot sleeps, is filled or empties itself"
     },
     {
       "where": "src/view/edges.gd:near",
@@ -2887,6 +2907,11 @@
       "where": "src/view/farm.gd:house",
       "class": "presentation",
       "note": "The house, as if its front wall stood at 2.4"
+    },
+    {
+      "where": "src/view/farm.gd:house_from_afar",
+      "class": "presentation",
+      "note": "The house as it is seen from the fields"
     },
     {
       "where": "src/view/farm.gd:board",
@@ -2942,6 +2967,11 @@
       "where": "src/view/farm.gd:stall",
       "class": "presentation",
       "note": "stall"
+    },
+    {
+      "where": "src/view/farm.gd:popcorn",
+      "class": "presentation",
+      "note": "One popcorn, `size` from its middle to its rim"
     },
     {
       "where": "src/view/farm.gd:bag",
@@ -3466,7 +3496,12 @@
     {
       "where": "src/view/landmarks.gd:oak",
       "class": "presentation",
-      "note": "oak"
+      "note": "Each kind is three meshes"
+    },
+    {
+      "where": "src/view/landmarks.gd:_crown_light",
+      "class": "presentation",
+      "note": "The light in a crown"
     },
     {
       "where": "src/view/landmarks.gd:great_oak",
@@ -3486,12 +3521,22 @@
     {
       "where": "src/view/landmarks.gd:boulder",
       "class": "presentation",
-      "note": "A rock of two lumps, wider than it is high, grey with a little moss on top"
+      "note": "A rock as it broke off, a smaller one that leans on it, chips at their feet, moss where rain stays"
     },
     {
       "where": "src/view/landmarks.gd:windmill",
       "class": "presentation",
       "note": "A windmill (#274)"
+    },
+    {
+      "where": "src/view/landmarks.gd:_stones",
+      "class": "presentation",
+      "note": "Stones round a foot, course over course, none quite as large or as far out as the next"
+    },
+    {
+      "where": "src/view/landmarks.gd:_door",
+      "class": "presentation",
+      "note": "A door of boards in a frame, `out` metres before the middle of what it is in"
     },
     {
       "where": "src/view/landmarks.gd:sails",
@@ -3516,7 +3561,7 @@
     {
       "where": "src/view/landmarks.gd:near",
       "class": "presentation",
-      "note": "The eye is here"
+      "note": "The eye is here and looks there (ZERO"
     },
     {
       "where": "src/view/map.gd:build",
@@ -3909,6 +3954,11 @@
       "note": "reel"
     },
     {
+      "where": "src/view/robot_view.gd:under",
+      "class": "presentation",
+      "note": "The height of the roof's underside over the shed's floor, `x` from the middle"
+    },
+    {
       "where": "src/view/robot_view.gd:shed",
       "class": "presentation",
       "note": "The shed"
@@ -3959,9 +4009,39 @@
       "note": "Where its corn goes"
     },
     {
+      "where": "src/view/shapes.gd:looks",
+      "class": "presentation",
+      "note": "looks"
+    },
+    {
+      "where": "src/view/shapes.gd:of",
+      "class": "presentation",
+      "note": "What is added from here on is made of this"
+    },
+    {
+      "where": "src/view/shapes.gd:_add",
+      "class": "presentation",
+      "note": "add"
+    },
+    {
+      "where": "src/view/shapes.gd:_seen_from",
+      "class": "presentation",
+      "note": "Where a place of a flat side is, across and along"
+    },
+    {
       "where": "src/view/shapes.gd:tri",
       "class": "presentation",
       "note": "tri"
+    },
+    {
+      "where": "src/view/shapes.gd:_side",
+      "class": "presentation",
+      "note": "Four corners of a piece that is sawn or cut"
+    },
+    {
+      "where": "src/view/shapes.gd:_own",
+      "class": "presentation",
+      "note": "own"
     },
     {
       "where": "src/view/shapes.gd:quad",
@@ -3974,6 +4054,11 @@
       "note": "box"
     },
     {
+      "where": "src/view/shapes.gd:_along",
+      "class": "presentation",
+      "note": "A place of a side across `axis` of a piece of that size"
+    },
+    {
       "where": "src/view/shapes.gd:bar",
       "class": "presentation",
       "note": "A round bar from one place to another, thick `r0` where it begins and `r1` where it ends; closed at both"
@@ -3984,6 +4069,11 @@
       "note": "A bar open at both ends, for what is seen only from the side"
     },
     {
+      "where": "src/view/shapes.gd:_round",
+      "class": "presentation",
+      "note": "Round a bar and along it"
+    },
+    {
       "where": "src/view/shapes.gd:_corners",
       "class": "presentation",
       "note": "corners"
@@ -3992,6 +4082,31 @@
       "where": "src/view/shapes.gd:lump",
       "class": "presentation",
       "note": "A lump"
+    },
+    {
+      "where": "src/view/shapes.gd:uneven",
+      "class": "presentation",
+      "note": "Soft hills and hollows of space, -1 to 1"
+    },
+    {
+      "where": "src/view/shapes.gd:knob",
+      "class": "presentation",
+      "note": "A lump as it grew or broke"
+    },
+    {
+      "where": "src/view/shapes.gd:twigs",
+      "class": "presentation",
+      "note": "Twigs with leaves that stand out of a crown all round"
+    },
+    {
+      "where": "src/view/shapes.gd:skirt",
+      "class": "presentation",
+      "note": "A skirt of needles or shingles round `axis`"
+    },
+    {
+      "where": "src/view/shapes.gd:frond",
+      "class": "presentation",
+      "note": "A palm's leaf"
     },
     {
       "where": "src/view/shapes.gd:leaf",
@@ -4024,6 +4139,11 @@
       "note": "The light that never moves, put into the colours of what was added since corner `from`"
     },
     {
+      "where": "src/view/shapes.gd:to_the_sky",
+      "class": "presentation",
+      "note": "What light goes through is lit as if it lay open to the sky, more so the more `much` is"
+    },
+    {
       "where": "src/view/shapes.gd:block",
       "class": "presentation",
       "note": "A box with its edges cut off"
@@ -4042,6 +4162,11 @@
       "where": "src/view/shapes.gd:paint",
       "class": "presentation",
       "note": "paint"
+    },
+    {
+      "where": "src/view/shapes.gd:dress",
+      "class": "presentation",
+      "note": "The grains and how each matter shows its own (matter.gdshaderinc)"
     },
     {
       "where": "src/view/sky.gd:_way",
@@ -4874,11 +4999,6 @@
       "note": "machine"
     },
     {
-      "where": "src/view/world_view.gd:popcorn_piece",
-      "class": "presentation",
-      "note": "popcorn piece"
-    },
-    {
       "where": "src/view/world_view.gd:_shop",
       "class": "presentation",
       "note": "A stand for each tool, before the back wall of the house"
@@ -5012,6 +5132,11 @@
       "where": "src/view/world_view.gd:_show_loose",
       "class": "presentation",
       "note": "Corn on its way to the ground, from the tick in which its plant was cut to the one in which it lies there (drops.gd has it from then on), and corn that is picked up, from where it lay into the bag"
+    },
+    {
+      "where": "src/view/world_view.gd:_as_many",
+      "class": "presentation",
+      "note": "A few are looked at one by one"
     },
     {
       "where": "src/view/world_view.gd:stem_at",
@@ -5578,6 +5703,14 @@
         ],
         "how": "cache",
         "why": "which corn, popcorn and money of the last two seconds is still seen on its way through the hub, read from the rules' own news, and data/flow.json: the rules moved all of it already and ask it nothing; another list, or a shorter one, is read anew"
+      },
+      {
+        "in": "src/view/shapes.gd",
+        "names": [
+          "_looks"
+        ],
+        "how": "cache",
+        "why": "data/looks.json, read once: how each material looks. It is the same file for every run, no rule reads it, and nothing of a run is in it"
       },
       {
         "in": "src/view/told.gd",

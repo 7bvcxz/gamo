@@ -2,6 +2,9 @@ shader_type spatial;
 render_mode skip_vertex_transform, cull_disabled, unshaded, fog_disabled;
 #include "res://src/view/air.gdshaderinc"
 #define NEAR
+#ifdef NEAR
+#include "res://src/view/matter.gdshaderinc"      // veins on a leaf, kernels on a cob: only what is a few steps away has them
+#endif
 // Corn: every plant of a chunk is one instance of one mesh. The wind and what a blow does to the plants around it are here, so a field that
 // moves costs nothing on the processor. NEAR is taken out for the clumps (corn_view.gd): no blow reaches them. What the wind and a blow need is said once a tick for all plants (world_view.gd).
 
@@ -64,6 +67,7 @@ void vertex() {
 	vec3 local = VERTEX;
 	float dry = 0.0;
 #ifdef NEAR
+	grain = grain_of(UV, UV2.x);
 	if (INSTANCE_CUSTOM.x + INSTANCE_CUSTOM.y > 0.0) {      // from what it was to what it is as a stem swings that was struck: there, past it, and back
 		float since = fract(beat - INSTANCE_CUSTOM.z) * 512.0 / 60.0;
 		float hurt = INSTANCE_CUSTOM.x + (INSTANCE_CUSTOM.y - INSTANCE_CUSTOM.x) * exp(-since * 11.0) * cos(since * 24.0);
@@ -113,4 +117,9 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = shade;
+#ifdef NEAR
+	if (grain.w > 0.0) {
+		ALBEDO *= grain_seen(grain, texture(grains, vec3(grain.xy, floor(grain.z + 0.5))).r);
+	}
+#endif
 }

@@ -19,9 +19,10 @@ func run() -> void:
 	outlines()
 	lines()
 	slow_device()
+	few_are_fine()
 	all_there()
 	v.free()
-	done("far", ["outlines", "lines", "slow_device", "all_there"])
+	done("far", ["outlines", "lines", "slow_device", "few_are_fine", "all_there"])
 
 ## How much of each tenth of a metre of height a shape covers for an eye beside it, seen from eight sides. Of four plants in one shape only the first is
 ## looked at (the first part of its triangles): side by side four firs are as broad above as below.
@@ -141,6 +142,34 @@ func slow_device() -> void:
 	ok(said.size() == 3 and said.back() == 1.0, "a device that shows thirty a second to save its battery keeps the finer shapes: less was tried once and gained nothing %s" % [said])
 	main.free()
 	part("slow_device")
+
+## In the middle of the largest field: only what is within a few steps is drawn with all its leaves, plant by plant. By squares of ten metres it was eight
+## hundred plants and half of what a picture may cost (#287). And who goes there and back has the same picture, wherever the line went.
+func few_are_fine() -> void:
+	var f: RefCounted = r.field
+	var big: Dictionary = f.clusters.filter(func(c: Dictionary) -> bool: return int(c["size"]) == 10000)[0]
+	var at := Vector2(float(big["x"]), float(big["z"]))
+	var most := 0
+	var far_one := 0.0
+	for i in 40:
+		v.near(at + Vector2(0.45 * i, 0.2 * i), i == 0)
+		v.refresh(i == 0, i)
+		var fine := 0
+		for b in v._big:
+			if not v._big[b]["near"]:
+				continue
+			for n in v._big[b]["small"]:
+				for id: String in ["node", "fine"]:
+					var node: MultiMeshInstance3D = v._small[n].get(id)
+					if node == null or node.multimesh.mesh != v.looks["whole"]:
+						continue
+					fine += node.multimesh.visible_instance_count
+					var all: PackedFloat32Array = node.multimesh.buffer
+					for k in node.multimesh.visible_instance_count:
+						far_one = maxf(far_one, Vector2(all[k * v.ROW + 3], all[k * v.ROW + 11]).distance_to(at + Vector2(0.45 * i, 0.2 * i)))
+		most = maxi(most, fine)
+	ok(most > 100 and most <= 340 and far_one < v.from("plain") + 2.0, "in the middle of 10,000 at most %d plants are drawn with every leaf, none of them more than %.1f m away" % [most, far_one])
+	part("few_are_fine")
 
 func all_there() -> void:
 	var f: RefCounted = r.field

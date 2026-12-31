@@ -4,7 +4,7 @@ extends Node3D
 
 const Shapes := preload("res://src/view/shapes.gd")
 const Told := preload("res://src/view/told.gd")
-const World := preload("res://src/view/world_view.gd")
+const Farm := preload("res://src/view/farm.gd")
 const MOST_SHOTS := 24                     # popcorn in flight and popcorn that has just hit something
 const TRAIL := 26                          # ticks a puff of the trail stays
 const EVERY := 2                           # ticks from one puff of it to the next
@@ -25,13 +25,13 @@ var shake := 0.0                           # how much the burst shakes the pictu
 func build(rules: RefCounted, paint: Material, many: Callable) -> void:
 	_rules = rules
 	var pop := Shapes.new()
-	World.popcorn_piece(pop, Vector3.ZERO, 0.075)
+	Farm.popcorn(pop, Vector3.ZERO, 0.075)
 	_shots = many.call(pop.mesh(Shapes.bright()), MOST_SHOTS)
 	var puff := Shapes.new()
-	World.popcorn_piece(puff, Vector3.ZERO, 0.16)
+	Farm.popcorn(puff, Vector3.ZERO, 0.16, 2)                # a hundred of them for a moment: two clouds each (#287)
 	_puffs = many.call(puff.mesh(Shapes.bright()), int(rules.data["rocket"]["most"]) * (TRAIL / EVERY) + BURSTS * (TRAIL / EVERY + SPRAY))
 	var cob := Shapes.new()                           # a corncob with its leaves for fins, nose to -z
-	cob.lump(Vector3(0, 0, -0.10), Vector3(0.10, 0.10, 0.30), 10, 8, Color("ffcf3f"))
+	cob.lump(Vector3(0, 0, -0.10), Vector3(0.10, 0.10, 0.30), 14, 10, Color("ffcf3f"))
 	for i in 5:
 		var a := TAU * i / 5.0
 		cob.leaf(Vector3(cos(a) * 0.05, sin(a) * 0.05, 0.10), Vector3(cos(a), sin(a), 1.2).normalized(), 0.30, 0.07, 0.0, 0.05, 2, Color("5f9a3a"), Color("9ccb57"))
@@ -55,6 +55,7 @@ func build(rules: RefCounted, paint: Material, many: Callable) -> void:
 	for d: Dictionary in rules.data["dummies"]:
 		var node := _piece(_dummy(float(d["height_m"])).mesh(paint))
 		node.position = Vector3(d["x"], 0.0, d["z"])
+		node.visibility_range_end = 90.0              # from there it is four points high
 		_dummies[d["id"]] = node
 
 func _piece(mesh: Mesh) -> MeshInstance3D:
@@ -68,13 +69,18 @@ func _piece(mesh: Mesh) -> MeshInstance3D:
 static func _dummy(high: float) -> RefCounted:
 	var s := Shapes.new()
 	var straw := Color("e6c36a")
+	s.of("wood")
 	s.lump(Vector3(0, 0.20, 0), Vector3(0.36, 0.22, 0.36), 12, 6, Color("8a5a30"))
-	s.lump(Vector3(0, high * 0.45, 0), Vector3(0.32, 0.40, 0.30), 12, 8, straw)
-	s.lump(Vector3(0, high * 0.80, 0), Vector3(0.21, 0.21, 0.21), 10, 7, straw.lightened(0.12))
-	s.pipe(Vector3(0, high * 0.90, 0), Vector3(0, high * 0.90 + 0.24, 0), 0.23, 0.16, 12, Color("5c8fb8"))
-	s.bar(Vector3(0, high * 0.90 + 0.235, 0), Vector3(0, high * 0.90 + 0.245, 0), 0.16, 0.16, 12, Color("7fb0d6"))
+	s.of("bark")                               # straw, bound upright
+	s.lump(Vector3(0, high * 0.45, 0), Vector3(0.32, 0.40, 0.30), 18, 11, straw)
+	s.lump(Vector3(0, high * 0.80, 0), Vector3(0.21, 0.21, 0.21), 16, 10, straw.lightened(0.12))
+	s.of("metal")
+	s.pipe(Vector3(0, high * 0.90, 0), Vector3(0, high * 0.90 + 0.24, 0), 0.23, 0.16, 18, Color("5c8fb8"))
+	s.bar(Vector3(0, high * 0.90 + 0.235, 0), Vector3(0, high * 0.90 + 0.245, 0), 0.16, 0.16, 18, Color("7fb0d6"))
+	s.of("wood")
 	for side: float in [-1.0, 1.0]:
 		s.bar(Vector3(side * 0.24, high * 0.52, 0), Vector3(side * 0.50, high * 0.62, 0), 0.05, 0.035, 6, Color("8a5a30"))
+	s.of("painted")
 	for face: float in [-1.0, 1.0]:                   # rings and eyes, to the front and to the back
 		for i in 3:
 			s.bar(Vector3(0, high * 0.45, face * (0.285 + 0.012 * i)), Vector3(0, high * 0.45, face * (0.297 + 0.012 * i)), 0.19 - 0.065 * i, 0.19 - 0.065 * i, 14, [Color("d8412f"), Color("fff3d8"), Color("d8412f")][i])

@@ -263,21 +263,26 @@ func in_the_scene() -> void:
 		same = same and v.landmarks.places[i] == [r.landmarks[i]["kind"], r.landmarks[i]["x"], r.landmarks[i]["z"]]
 	ok(same and v.landmarks.shown == {"great_oak": 3, "windmill": 1, "lighthouse": 1, "oak": 66, "boulder": 37, "pine": 22, "palm": 16}, "what is drawn is the rules' own list: 146 things, each of its kind at its place. None is seen that is not solid, and none is solid that is not seen")
 	var Marks: GDScript = load("res://src/view/landmarks.gd")
-	var faces := func(shape: RefCounted) -> int: return (shape.mesh() as ArrayMesh).get_faces().size() / 3
-	var near: Array = ["oak", "great_oak", "pine", "palm", "boulder", "windmill", "lighthouse"].map(func(k: String) -> int: return faces.call(Marks.call(k, false)))
-	var far: Array = ["oak", "great_oak", "pine", "palm", "boulder", "windmill", "lighthouse"].map(func(k: String) -> int: return faces.call(Marks.call(k, true)))
 	var close := 0
 	v.landmarks._eye = Vector2.INF
 	v.landmarks.near(r.place())
 	for l: Dictionary in r.landmarks:
-		close += int(Vector2(l["x"], l["z"]).distance_to(r.place()) < Marks.NEAR)
-	ok(near.slice(0, 5).max() <= 700 and far.slice(0, 5).max() <= 140 and near.max() <= 1300 and far.max() <= 300 and v.landmarks.get_child_count() == 15 and v.landmarks.turning.size() == 1 and v.landmarks.drawn_near == close and close > 0 and close < 60, "a tree or a rock is at most %d triangles as it is and %d as a trunk and a crown, and the two buildings, of which there is one each, at most 1300 and 300 (oak, great oak, pine, palm, boulder, windmill, lighthouse: %s, %s); all of them are fourteen meshes drawn many times and the mill's sails, and the %d within %d m of the eye are the ones drawn as they are (%d are)" % [near.slice(0, 5).max(), far.slice(0, 5).max(), near, far, close, Marks.NEAR, v.landmarks.drawn_near])
+		close += int(Vector2(l["x"], l["z"]).distance_to(r.place()) < Marks.NEAR[0])
+	ok(v.landmarks.get_child_count() == 7 * 3 + 1 and v.landmarks.turning.size() == 1 and v.landmarks.drawn_near == close and close > 0 and close < 60, "three meshes for each of the seven kinds and the sails; the %d that are near are drawn as they are (what they cost: tests/test_looks.gd)" % close)
+	var drawn := func() -> int: return v.landmarks._kinds.values().reduce(func(n: int, k: Dictionary) -> int: return n + k["levels"].reduce(func(m: int, l: MultiMesh) -> int: return m + l.visible_instance_count, 0), 0)
+	ok(drawn.call() == 146, "asked all round, every one of them is drawn once")
+	v.landmarks.near(r.place(), Vector2(0, -1))
+	var before_it: int = r.landmarks.filter(func(l: Dictionary) -> bool: return l["z"] <= r.place().y or Vector2(l["x"], l["z"]).distance_to(r.place()) <= Marks.BESIDE).size()
+	ok(drawn.call() == before_it and before_it < 146 and before_it > 20, "to who looks north the %d are drawn that are not behind them" % before_it)
+	v.landmarks.near(r.place(), Vector2(0, 1))
+	ok(drawn.call() != before_it, "and who turns round has the others, without a step")
+	v.landmarks._eye = Vector2.INF
 	var stood: Vector3 = r.pos
 	r.pos = Vector3(-120.0, 0.0, 40.0)
 	v.landmarks.near(r.place())
 	var there := 0
 	for l: Dictionary in r.landmarks:
-		there += int(Vector2(l["x"], l["z"]).distance_to(r.place()) < Marks.NEAR)
+		there += int(Vector2(l["x"], l["z"]).distance_to(r.place()) < Marks.NEAR[0])
 	ok(v.landmarks.drawn_near == there and there > 0, "and after a walk to the hills it is the %d near there (%d are)" % [there, v.landmarks.drawn_near])
 	r.pos = stood
 	v.landmarks.near(r.place())

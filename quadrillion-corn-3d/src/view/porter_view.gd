@@ -7,7 +7,6 @@ const Shapes := preload("res://src/view/shapes.gd")
 const Farm := preload("res://src/view/farm.gd")
 const Worker := preload("res://src/view/worker.gd")
 const Other := preload("res://src/view/robot_view.gd")      # whose face, lamp colours and price tag it has
-const World := preload("res://src/view/world_view.gd")
 const WHEEL := 0.16                        # metres: a wheel's radius
 const NECK := Vector3(0, 0.46, 0.02)       # where the neck comes out of the body
 const GROWS := 0.36                        # metres by which it does
@@ -41,26 +40,31 @@ var seen := 0                              # popcorn that is drawn in the bucket
 
 static func body() -> RefCounted:
 	var s := Shapes.new()
-	s.lump(Vector3(0, 0.33, 0.02), Vector3(0.215, 0.205, 0.20), 18, 12, RED)
-	s.lump(Vector3(0, 0.315, -0.105), Vector3(0.140, 0.140, 0.110), 16, 10, PALE)                # an apron
-	s.bar(Vector3(-0.20, WHEEL, 0.03), Vector3(0.20, WHEEL, 0.03), 0.035, 0.035, 8, DARK)          # the axle
+	s.of("enamel")
+	s.lump(Vector3(0, 0.33, 0.02), Vector3(0.215, 0.205, 0.20), 22, 14, RED)
+	s.lump(Vector3(0, 0.315, -0.105), Vector3(0.140, 0.140, 0.110), 18, 12, PALE)                # an apron
+	s.of("metal")
+	s.bar(Vector3(-0.20, WHEEL, 0.03), Vector3(0.20, WHEEL, 0.03), 0.035, 0.035, 12, DARK)          # the axle
 	s.lump(Vector3(0, 0.055, 0.20), Vector3(0.05, 0.055, 0.05), 8, 6, DARK)                        # the small wheel behind
 	s.pipe(Vector3(0, 0.10, 0.19), Vector3(0, 0.22, 0.12), 0.022, 0.030, 6, DARK)
+	s.of("cloth")
 	for side: float in [-1.0, 1.0]:
-		s.lump(Vector3(side * 0.048, 0.475, -0.150), Vector3(0.048, 0.034, 0.022), 7, 5, Color("ffcf3f"))      # a bow
-		s.lump(Vector3(side * 0.225, 0.40, 0.0), Vector3(0.045, 0.055, 0.055), 8, 6, RED.darkened(0.12))
+		s.lump(Vector3(side * 0.048, 0.475, -0.150), Vector3(0.048, 0.034, 0.022), 12, 8, Color("ffcf3f"))      # a bow
+		s.lump(Vector3(side * 0.225, 0.40, 0.0), Vector3(0.045, 0.055, 0.055), 12, 8, RED.darkened(0.12))
 	s.lump(Vector3(0, 0.475, -0.158), Vector3(0.017, 0.020, 0.020), 6, 4, Color("e6a817"))
 	return s
 
 ## The head and the bucket on it. Their middle is where the neck ends.
 static func top() -> RefCounted:
 	var s := Shapes.new()
-	s.lump(Vector3(0, 0.64, 0.0), Vector3(0.205, 0.150, 0.165), 18, 12, RED)
-	s.lump(Vector3(0, 0.632, -0.090), Vector3(0.160, 0.098, 0.096), 16, 10, PALE)
+	s.of("enamel")
+	s.lump(Vector3(0, 0.64, 0.0), Vector3(0.205, 0.150, 0.165), 22, 14, RED)
+	s.lump(Vector3(0, 0.632, -0.090), Vector3(0.160, 0.098, 0.096), 18, 12, PALE)
 	for side: float in [-1.0, 1.0]:
 		s.lump(Vector3(side * 0.112, 0.600, -0.152), Vector3(0.024, 0.016, 0.012), 6, 4, Color("f2a08e"))      # its cheeks
-		s.bar(Vector3(side * 0.190, 0.65, 0.0), Vector3(side * 0.232, 0.65, 0.0), 0.040, 0.034, 8, Color("ffcf3f"))
-	var stripes := 12
+		s.bar(Vector3(side * 0.190, 0.65, 0.0), Vector3(side * 0.232, 0.65, 0.0), 0.040, 0.034, 14, Color("ffcf3f"))
+	s.of("plain")
+	var stripes := 16
 	for i in stripes:                                                                            # the bucket: wider above, red and white by turns
 		var a := TAU * i / stripes
 		var b := TAU * (i + 1) / stripes
@@ -73,14 +77,19 @@ static func top() -> RefCounted:
 		s.quad(low_a, low_b, top_b, top_a, tone, out)
 		s.quad(low_a * Vector3(0.93, 1, 0.93), low_b * Vector3(0.93, 1, 0.93), top_b * Vector3(0.93, 1, 0.93), top_a * Vector3(0.93, 1, 0.93), Color("e9d9b8"), -out)
 		s.bar(top_a, top_b, 0.011, 0.011, 5, Color("fffaf0"))
-	s.bar(Vector3(0, 0.775, 0), Vector3(0, 0.79, 0), 0.150, 0.150, 12, Color("e9d9b8"))
+	s.bar(Vector3(0, 0.775, 0), Vector3(0, 0.79, 0), 0.150, 0.150, 16, Color("e9d9b8"))
 	return s
 
 static func wheels() -> RefCounted:
 	var s := Shapes.new()
+	s.of("rubber")
 	for side: float in [-1.0, 1.0]:
-		s.bar(Vector3(side * 0.235, 0, 0), Vector3(side * 0.300, 0, 0), WHEEL, WHEEL, 14, DARK)
-		s.bar(Vector3(side * 0.300, 0, 0), Vector3(side * 0.312, 0, 0), 0.105, 0.095, 10, Color("ffcf3f"))
+		s.of("rubber")
+		s.bar(Vector3(side * 0.243, 0, 0), Vector3(side * 0.292, 0, 0), WHEEL, WHEEL, 22, DARK)
+		s.pipe(Vector3(side * 0.292, 0, 0), Vector3(side * 0.304, 0, 0), WHEEL, WHEEL - 0.020, 22, DARK.lightened(0.06))
+		s.pipe(Vector3(side * 0.304, 0, 0), Vector3(side * 0.300, 0, 0), WHEEL - 0.020, 0.10, 22, DARK.darkened(0.1))
+		s.of("enamel")
+		s.bar(Vector3(side * 0.300, 0, 0), Vector3(side * 0.312, 0, 0), 0.105, 0.095, 18, Color("ffcf3f"))
 		for i in 5:                                                                              # spokes, so that it is seen to roll
 			var turn := Basis(Vector3.RIGHT, TAU * i / 5.0)
 			s.box(Vector3(side * 0.314, 0, 0) + turn * Vector3(0, 0.055, 0), Vector3(0.008, 0.085, 0.022), RED, turn)
@@ -96,7 +105,8 @@ func build(rules: RefCounted, paint: Material) -> void:
 	_wheels = Other.part(wheels().mesh(paint), _body)
 	_wheels.position = Vector3(0, WHEEL, 0.03)
 	var pipe := Shapes.new()
-	pipe.pipe(Vector3.ZERO, Vector3(0, 1, 0), 0.042, 0.042, 8, Color("c9c2b4"))
+	pipe.of("metal")
+	pipe.pipe(Vector3.ZERO, Vector3(0, 1, 0), 0.042, 0.042, 14, Color("c9c2b4"))
 	_neck = Other.part(pipe.mesh(paint), _body)
 	_neck.position = NECK
 	_top = Node3D.new()
@@ -112,7 +122,7 @@ func build(rules: RefCounted, paint: Material) -> void:
 	light.lump(Vector3(0, 0.355, -0.205), Vector3(0.036, 0.036, 0.020), 8, 6, Color.WHITE)
 	_lamp = Other.part(light.mesh(_lamp_paint), _body)
 	var one := Shapes.new()
-	World.popcorn_piece(one, Vector3.ZERO, 0.092)
+	Farm.popcorn(one, Vector3.ZERO, 0.092)
 	_heap = MultiMesh.new()
 	_heap.transform_format = MultiMesh.TRANSFORM_3D
 	_heap.mesh = one.mesh(Shapes.bright())

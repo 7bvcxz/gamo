@@ -187,8 +187,10 @@ func skin(lo: Vector3, hi: Vector3, turn: Basis, shift: Vector3) -> Array:
 
 func _arm(s: RefCounted, elbow: Vector3, wrist: Vector3, r: float) -> void:
 	var way := (wrist - elbow).normalized()
+	s.of("cloth")
 	s.pipe(elbow, wrist - way * 0.05, r * 1.75, r * 1.16, 20, SLEEVE)
 	s.bar(wrist - way * 0.088, wrist - way * 0.045, r * 1.33, r * 1.36, 20, SLEEVE.lightened(0.22))      # the sleeve is turned up
+	s.of("hide")
 	s.bar(wrist - way * 0.052, wrist + way * 0.030, r * 1.12, r * 1.05, 20, CUFF)
 	s.bar(wrist - way * 0.014, wrist + way * 0.008, r * 1.17, r * 1.16, 20, CUFF.lightened(0.30))
 
@@ -206,6 +208,11 @@ func make(name: String, turn: Basis, shift: Vector3, elbow: Vector3, lo: Vector3
 	var index: PackedInt32Array = got[3]
 	var skin_triangles := index.size() / 3
 	var base := at.size()
+	var metres := PackedVector2Array()                    # the skin has no grain: its folds are its shape
+	metres.resize(base)
+	var which := metres.duplicate()
+	metres.append_array(arm[Mesh.ARRAY_TEX_UV])
+	which.append_array(arm[Mesh.ARRAY_TEX_UV2])
 	at.append_array(arm[Mesh.ARRAY_VERTEX])
 	normal.append_array(arm[Mesh.ARRAY_NORMAL])
 	tint.append_array(arm[Mesh.ARRAY_COLOR])
@@ -216,6 +223,8 @@ func make(name: String, turn: Basis, shift: Vector3, elbow: Vector3, lo: Vector3
 	a[Mesh.ARRAY_VERTEX] = at
 	a[Mesh.ARRAY_NORMAL] = normal
 	a[Mesh.ARRAY_COLOR] = tint
+	a[Mesh.ARRAY_TEX_UV] = metres
+	a[Mesh.ARRAY_TEX_UV2] = which
 	a[Mesh.ARRAY_INDEX] = index
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)

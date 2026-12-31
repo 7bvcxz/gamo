@@ -196,6 +196,12 @@
    "source": "#286; tests/test_far.gd; tests/play/far_corn.gd"
   },
   {
+   "id": "REQ-LOOKS",
+   "risk": "medium",
+   "text": "Every part of a shape names what it is made of, and how that looks is one table of data; the grain makes a colour lighter and darker about its mean and never another colour. What is drawn of a tree, a rock or a tower is where the rules say it is solid, the same outline at each distance. No view of the tour costs more than 200,000 triangles or 220 draw calls",
+   "source": "#287; tests/test_looks.gd; tests/play/looks.gd"
+  },
+  {
    "id": "REQ-GLASS",
    "risk": "medium",
    "text": "The field one is in is one block at the upper left: how much of it is cut and, once it is known, what it gives, in words. What is given for good is on the page of upgrades alone, every kind with its sum as the rules have it, to be read and not pressed; while one plays nothing of it is on the glass, and no room is kept for it. The map has the land, the ways, the gates, the player and the corn as it stands, and no sign of what a field gives, known or not. The lower left has the corn and the popcorn that are carried, and no more.",

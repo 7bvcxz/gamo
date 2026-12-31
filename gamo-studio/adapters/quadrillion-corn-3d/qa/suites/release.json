@@ -34,7 +34,7 @@
           "design/",
           "evidence/"
         ],
-        "max_pck_bytes": 5242880
+        "max_pck_bytes": 6291456
       }
     }
   ]

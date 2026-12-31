@@ -1,6 +1,6 @@
 {
   "_why": "How the corn is drawn by how far it is (#286, src/view/corn_view.gd): the metres from which each shape is used. Only the picture: no rule reads it. A theme may bring shapes of its own for the same levels; the distances and the reach belong to the device and not to a theme.",
-  "levels": { "whole": 0, "plain": 6, "thin": 13, "clump": 16, "bare": 34, "hedge": 58, "none": 170 },
+  "levels": { "whole": 0, "plain": 7, "thin": 13, "clump": 16, "bare": 34, "hedge": 58, "none": 170 },
   "slack_m": 2.0,
   "made_ahead_m": 8,
   "kept_for_m": 12,
