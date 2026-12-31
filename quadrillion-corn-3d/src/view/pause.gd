@@ -13,7 +13,8 @@ const ROWS := [["move_forward", "jump"], ["move_left", "harvest"], ["move_back",
 var settings: RefCounted = null
 var asks := ""                              # the action whose key the next key press will be
 var slider: HSlider = null                  # how fast the head turns
-var loud: HSlider = null                    # and how loud it all is
+var loud: HSlider = null                    # how loud the sounds are,
+var music_loud: HSlider = null              # and the music, each with its own button to silence it (#276)
 var _keys: Dictionary = {}                  # action -> its button
 var _grid: Control = null
 var _again: Button = null                   # a new farm
@@ -22,6 +23,7 @@ var _held := 0.0                            # how long it has been held down
 var _swap: Button = null
 var _speed: TextureRect = null
 var _sound: Button = null
+var _music: Button = null
 var _buzz: Button = null                    # a phone shakes at a blow, or it does not
 var _qa: Button = null                      # only in builds under test: into the QA run and back
 
@@ -65,7 +67,11 @@ func build(of: RefCounted) -> void:
 	_sound = _button("sound", 64)
 	_sound.pressed.connect(_change_sound)
 	line.add_child(_sound)
-	loud = _slider(line, 0.0, _louder)
+	loud = _slider(line, 0.0, _louder, 176.0)
+	_music = _button("music", 64)
+	_music.pressed.connect(_change_music)
+	line.add_child(_music)
+	music_loud = _slider(line, 0.0, _more_music, 176.0)
 	_buzz = _button("buzz", 64)
 	_buzz.pressed.connect(_change_buzz)
 	line.add_child(_buzz)
@@ -88,9 +94,9 @@ func _line(parent: Node) -> HBoxContainer:
 	parent.add_child(line)
 	return line
 
-func _slider(parent: Node, least: float, slides: Callable) -> HSlider:
+func _slider(parent: Node, least: float, slides: Callable, wide := 270.0) -> HSlider:
 	var s := HSlider.new()
-	s.custom_minimum_size = Vector2(270, 56)          # with every button beside it the row stays on an upright glass, 720 wide
+	s.custom_minimum_size = Vector2(wide, 56)          # with every button beside it the row stays on an upright glass, 720 wide
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	s.min_value = least
 	s.max_value = 1.0
@@ -188,6 +194,19 @@ func _change_sound() -> void:
 	show_now()
 	changed.emit()
 
+func _more_music(v: float) -> void:
+	settings.music = v > 0.0
+	settings.music_loud = v
+	show_now()
+	changed.emit()
+
+func _change_music() -> void:
+	settings.music = not settings.music
+	if settings.music and settings.music_loud == 0.0:
+		settings.music_loud = 0.5
+	show_now()
+	changed.emit()
+
 func _change_buzz() -> void:
 	settings.buzz = not settings.buzz
 	show_now()
@@ -214,6 +233,8 @@ func show_now() -> void:
 	slider.set_value_no_signal(log(settings.look) / log(settings.LOOK_MOST))
 	_sound.icon = load("res://assets/icons/%s.svg" % ("sound" if settings.sound else "mute"))
 	loud.set_value_no_signal(settings.loud if settings.sound else 0.0)
+	_music.icon = load("res://assets/icons/%s.svg" % ("music" if settings.music else "no_music"))
+	music_loud.set_value_no_signal(settings.music_loud if settings.music else 0.0)
 	_buzz.modulate = Color.WHITE if settings.buzz else Color(1, 1, 1, 0.35)
 	_swap.modulate = Color("ffd23f") if settings.swapped else Color.WHITE
 	for a in _keys:

@@ -11,6 +11,7 @@ const Pause := preload("res://src/view/pause.gd")
 const Upgrades := preload("res://src/view/upgrades.gd")
 const WorldMap := preload("res://src/view/map.gd")
 const Sound := preload("res://src/view/sound.gd")
+const Music := preload("res://src/view/music.gd")
 const Settings := preload("res://src/settings.gd")
 const Words := preload("res://src/words.gd")
 const Title := preload("res://src/view/title.gd")
@@ -47,6 +48,7 @@ var sheet: Control = null                 # view/pause.gd
 var tree: Control = null                  # view/upgrades.gd
 var map: Control = null                   # view/map.gd: the map of the whole world (the world of regions, #263)
 var sound: Node = null                    # view/sound.gd
+var music: Node = null                    # view/music.gd: one piece on the title, another in the game (#276)
 var page := ""                            # what lies over the world while it goes on: "" or "upgrades". The hands rest, the machine does not
 var _turned := Vector2.ZERO               # what the mouse has turned since the last tick, in radians, before the player's own speed
 var _sprints := false                     # the key of running went down on the world, and nothing let it go since
@@ -69,6 +71,7 @@ func _ready() -> void:
 		# a tab that is closed tells the game nothing: the page does, just before
 		_on_leave = JavaScriptBridge.create_callback(func(_args: Array) -> void:
 			sound.hush()                      # the page's speakers go on without the game; the next tick lets the wind in again
+			music.hush(true)                  # and the next frame, which only comes when the page is looked at, the music
 			if touch.tracing:
 				JavaScriptBridge.eval("window.__touch_traced = %d; window.__touch_trace = %s" % [touch.traced, touch.trace_text()])
 			save())
@@ -101,6 +104,9 @@ func _ready() -> void:
 	sound = Sound.new()
 	add_child(sound)
 	sound.build()
+	music = Music.new()
+	add_child(music)
+	music.build()
 	tree = Upgrades.new()
 	glass.add_child(tree)
 	tree.build()
@@ -122,6 +128,7 @@ func _ready() -> void:
 	sheet.title_wanted.connect(to_title)
 	sheet.qa_wanted.connect(func() -> void: set_qa(not rules.qa))
 	sound.gain = settings.gain()
+	music.gain = settings.music_gain()
 	hud.name_keys(settings)
 	get_window().size_changed.connect(_fit)
 	_fit()
@@ -237,6 +244,7 @@ func _into_the_game(by_key := false) -> void:
 func _settings_changed() -> void:
 	settings.apply()
 	settings.write()
+	music.gain = settings.music_gain()
 	if sound.gain != settings.gain():
 		sound.gain = settings.gain()
 		sound.play("pop_2", 0.7)          # so loud it is now
@@ -425,6 +433,10 @@ func _physics_process(_delta: float) -> void:
 		_look()
 
 func _process(delta: float) -> void:
+	music.hush(false)
+	music.wants = ("" if title.state == "stopped" else "title") if titled else "rows"      # after Exit the page may be closed: nothing plays on in it
+	music.soft = paused and not titled
+	sound.beside = music.peak()
 	if titled:
 		view.vista(delta)
 	elif smooth and not paused:
@@ -483,6 +495,8 @@ func _notification(what: int) -> void:
 		go_back()
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		if is_node_ready():
+			if what == NOTIFICATION_APPLICATION_PAUSED:
+				music.hush(true)              # the phone rings, or another app is opened
 			_holds = false
 			_sprints = false
 			touch.let_go()

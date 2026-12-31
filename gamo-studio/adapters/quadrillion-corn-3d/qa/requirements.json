@@ -331,6 +331,11 @@
    "id": "REQ-STILL",
    "risk": "medium",
    "text": "A page that stands still is not drawn again. The page of upgrades and its card are drawn when something that is on them is another, and in no other tick; what glows round a node that can be bought is drawn by itself."
+  },
+  {
+   "id": "REQ-MUSIC",
+   "risk": "medium",
+   "text": "One piece of music plays on the title and another in the game, both of this game's own making (tools/build_music.py). Each closes without a seam; they change places without ever being louder together than one; one that was left goes on from where it was, and no number of comings and goings makes a second player of it. Music and sounds have a loudness and an off of their own, kept in the settings; who had silence before there was music keeps it. Nothing is sent before the first finger or key of a browser, nothing from a page that is put away, softer music while the game stands. With both at their loudest nothing clips, and the loudest single sound is not made softer for the music."
   }
  ]
 }

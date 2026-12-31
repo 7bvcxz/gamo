@@ -689,6 +689,28 @@
       "with": {
         "script": "res://tests/test_still.gd"
       }
+    },
+    {
+      "id": "music",
+      "type": "godot-script",
+      "title": "The music: two files that close without a seam, who plays when, its own loudness and off, kept, and room for the sounds (tests/test_music.gd)",
+      "requirements": [
+        "REQ-MUSIC"
+      ],
+      "paths": [
+        "src/**",
+        "assets/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 300,
+      "with": {
+        "script": "res://tests/test_music.gd"
+      }
     }
   ]
 }

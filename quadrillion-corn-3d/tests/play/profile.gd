@@ -182,7 +182,7 @@ func run() -> void:
 		if row.has("nodes"):
 			most = maxf(most, row["nodes"])
 			ok(row["draw_calls"] <= 220 and row["triangles"] <= 200000, "%s: %d draw calls, %d triangles" % [row["what"], row["draw_calls"], row["triangles"]])      # 220 since Step 31 (#264): 0.1.10 itself drew 199 to 214 in the three dense scenes here, and the S23 holds 60 frames a second at these counts
-	ok(most <= 700, "never more than %d nodes" % most)      # 700 since #275: 29 more, 18 of the robot and 11 of its page, most of them hidden until it is bought. 670 since #271, which added none: 661 was measured before and after it, the first enclosure and what came with it (#265 to #270) are the rest. 650 since Step 31: the world is 2.7 times the area, and what is not in the picture is a node that is not drawn (0.1.10: 429)
+	ok(most <= 705, "never more than %d nodes" % most)      # 705 since #276: 5 more, the players of the two pieces and the button and slider of the music. 700 since #275: 18 of the robot and 11 of its page, most of them hidden until it is bought. 670 since #271, which added none: 661 was measured before and after it, the first enclosure and what came with it (#265 to #270) are the rest. 650 since Step 31: the world is 2.7 times the area, and what is not in the picture is a node that is not drawn (0.1.10: 429)
 	print("play %s" % ("OK" if failures == 0 else "FAILED"))
 	var out := FileAccess.open(OS.get_environment("PLAY_OUT") + "/profile.json", FileAccess.WRITE)
 	out.store_string(JSON.stringify({"card": RenderingServer.get_video_adapter_name(), "size": str(root.size), "rows": rows}, "  "))

@@ -1,5 +1,5 @@
 // What the page really sends to the speakers, measured on the audio thread: that a batch and a sale are heard, that turned off nothing is, and that it
-// never clips. "play() was called" says none of this.   FIXTURE: a changed save stands the player before the machine with ten corn.
+// never clips. "play() was called" says none of this. (The music is tests/e2e/music.mjs's and is off here.)   FIXTURE: a changed save stands the player before the machine with ten corn.
 import fs from 'fs';
 import { open, flush, judge, TAP } from './lib.mjs';
 const [folder] = process.argv.slice(2);
@@ -9,7 +9,7 @@ const place = (x, z) => { const b = Buffer.alloc(16); b.writeInt32LE(9, 0); b.wr
 const machine = JSON.parse(fs.readFileSync(new URL('../../data/rules.json', import.meta.url))).machine;
 const run = async (name, set) => {
   // the player stands a step outside the machine's ring and walks in after the first click, so that the browser lets sound out before the first one
-  const init = `(${TAP})(); if (!sessionStorage.getItem('f')) { sessionStorage.setItem('f', '1'); localStorage.setItem('${SET}', '${JSON.stringify({ look: 1, ...set })}'); }`;
+  const init = `(${TAP})(); if (!sessionStorage.getItem('f')) { sessionStorage.setItem('f', '1'); localStorage.setItem('${SET}', '${JSON.stringify({ look: 1, music: false, ...set })}'); }`;
   const g = await open(folder, { size: { width: 640, height: 360 }, init });
   await flush(g.page);
   const save = JSON.parse(await g.page.evaluate((k) => localStorage.getItem(k), SAVE)); delete save.sum;

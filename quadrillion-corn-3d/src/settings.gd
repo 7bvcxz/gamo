@@ -19,6 +19,8 @@ var look := 1.0                            # times the ordinary speed of the mou
 var keys: Dictionary = KEYS.duplicate()    # action -> key
 var sound := true
 var loud := 1.0                            # how far the slider beside it is to the right
+var music := true                          # the same two for the music, which is a thing of its own (#276)
+var music_loud := 0.8
 var buzz := true                           # a phone may shake a little at a blow
 var swapped := false                       # for whoever has no mouse: the keys of walking turn the head, and the arrows walk
 
@@ -29,11 +31,14 @@ func read() -> void:
 	var got: Dictionary = json.data
 	if got.get("look") is float:
 		look = clampf(got["look"], LOOK_LEAST, LOOK_MOST)
-	swapped = got.get("swapped") == true
-	sound = got.get("sound", true) == true
-	buzz = got.get("buzz", true) == true
+	swapped = _yes(got.get("swapped"), false)
+	sound = _yes(got.get("sound"), true)
+	buzz = _yes(got.get("buzz"), true)
 	if got.get("loud") is float:
 		loud = clampf(got["loud"], 0.0, 1.0)
+	music = _yes(got.get("music"), sound)      # who had silenced the game before there was music has silenced that too
+	if got.get("music_loud") is float:
+		music_loud = clampf(got["music_loud"], 0.0, 1.0)
 	if got.get("keys") is Dictionary:
 		var mine := KEYS.duplicate()
 		for a in KEYS:
@@ -51,8 +56,12 @@ func read() -> void:
 		if each.size() == mine.size():     # a file with one key for two things is not believed
 			keys = mine
 
+## A yes or a no of the file. Anything else there is not believed: to compare a word with a yes ends the function, and what comes after it would not be read.
+static func _yes(v: Variant, otherwise: bool) -> bool:
+	return v if v is bool else otherwise
+
 func write() -> void:
-	Save._keep(PATH, JSON.stringify({"look": look, "swapped": swapped, "sound": sound, "loud": loud, "buzz": buzz, "keys": keys}))
+	Save._keep(PATH, JSON.stringify({"look": look, "swapped": swapped, "sound": sound, "loud": loud, "music": music, "music_loud": music_loud, "buzz": buzz, "keys": keys}))
 
 ## A key for an action. What had that key gets the one this action had: no key ever does two things, and none is lost.
 func bind(action: String, key: Key) -> void:
@@ -66,6 +75,9 @@ func bind(action: String, key: Key) -> void:
 ## What the slider means to the ear: the middle is a quarter of the power.
 func gain() -> float:
 	return loud * loud if sound else 0.0
+
+func music_gain() -> float:
+	return music_loud * music_loud if music else 0.0
 
 ## The engine's own table of keys, made from this.
 func apply() -> void:

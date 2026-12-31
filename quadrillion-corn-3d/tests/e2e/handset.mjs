@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import os from 'node:os';
-import { judge, num, TAP, fingers, glassOf } from './lib.mjs';
+import { judge, num, TAP, TAPE, listened, fingers, glassOf } from './lib.mjs';
 const [folder, out] = process.argv.slice(2);
 const { ok, end } = judge();
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8' }).trim();
@@ -47,7 +47,7 @@ try {
   session = (await cdp('Target.attachToTarget', { targetId: target, flatten: true }, false)).sessionId;
   await cdp('Runtime.enable'); await cdp('Page.enable');
   // the phone lies beside somebody: what it is asked to shake is written down and not done. And the page's own signal is listened to, however low the phone is turned
-  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${TAP})(); window.__felt = []; Navigator.prototype.vibrate = function (ms) { window.__felt.push([].concat(ms)[0]); return true; };` });
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${process.env.MUSIC ? TAPE : TAP})(); window.__felt = []; Navigator.prototype.vibrate = function (ms) { window.__felt.push([].concat(ms)[0]); return true; };` });
   // FIXTURE: a browser that refuses the whole glass, as an iPhone's does and a page inside another's page that was not given it
   if (process.env.REFUSE) await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `Element.prototype.requestFullscreen = function () { return Promise.reject(new DOMException('refused: a fixture of the test', 'NotAllowedError')); };` });
   if (process.env.MUTE) await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('user://quadrillion-corn-3d_settings.json', '{"look":1,"sound":false}')` });      // to tell whether a long frame is the sound's
@@ -202,21 +202,6 @@ try {
     ok(Math.hypot(at(s)[0] - before[0], at(s)[1] - before[1]) > 2.0, `a tap on the map's own button shuts it, and the stick walks again (${Math.hypot(at(s)[0] - before[0], at(s)[1] - before[1]).toFixed(1)} m)`);
     fs.writeFileSync(`${out}/world.json`, JSON.stringify({ kind: `REAL PHONE: ${adb('shell', 'getprop', 'ro.product.model')}, Chrome, touches through Chrome's own touch input; scripted thumbs, not a person. FIXTURE save: the key was not earned in this run`, page, rows }, null, 1));
   }
-  if (process.env.UP) {      // the upgrade page alone, on a phone that has done nothing before it: the farm as it stands behind it, then the page, then the farm again. FIXTURE: every upgrade bought
-    const full = JSON.parse(await run(`localStorage.getItem('${KEY}')`)); delete full.sum;
-    const fixture = JSON.parse(process.env.UP === '1' ? 'null' : fs.readFileSync(process.env.UP, 'utf8')) ?? RULES;
-    full.rules.owned = Object.fromEntries(fixture.upgrades.map((u) => [u.id, u.cents.length])); full.rules.tools = { rake: true, vacuum: true, gun: true, rocket: true };
-    const more = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(full))})` });
-    await boot(full.rules.tick); await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: more.identifier }); page = await look(); measure();
-    console.log('PHONE', JSON.stringify({ page }));
-    for (const n of [1, 2]) {
-      await frames(`the farm, turning (${n})`, turning); await lift(9); await wait(300);
-      await put(1, W - 60, 118); await wait(60); await lift(1); await wait(2500);
-      await frames(`the upgrade page, a finger on it (${n})`, async (i) => { await put(1, 190 + 60 * Math.sin(i / 9), H - 200); await wait(12); }); await lift(1);
-      await frames(`the upgrade page, nothing touched (${n})`); if (n === 1) shot('up_page');
-      await put(1, W - 58, 58); await wait(60); await lift(1); await wait(800);
-    }
-  }
   if (process.env.ROBOT) {      // Step 42 (#275): the robot bought by a thumb, and what it costs the phone: the same place and the same turning head before it and with it. FIXTURE: before its shed with $410 (tests/e2e/robot_save.gd)
     const farm = (...args) => {
       const home = path.join(out, 'made'); fs.mkdirSync(home, { recursive: true });
@@ -244,7 +229,43 @@ try {
     s = await flush(); ok(num(s.bot.cargo) >= 9, `FIXTURE: it cuts three metres before the player (${num(s.bot.cargo)} in its crate)`); await frames('the robot cutting three metres off'); shot('robot_06_beside');
     fs.writeFileSync(`${out}/robot.json`, JSON.stringify({ kind: `REAL PHONE: ${adb('shell', 'getprop', 'ro.product.model')}, Chrome; FIXTURE: a farm before the shed with $410`, page, rows }, null, 1));
   }
-  if (!process.env.UP && !process.env.FIVE && !process.env.PEN && !process.env.LOCK && !process.env.HELD && !process.env.WORLD && !process.env.ROBOT) {
+  if (process.env.UP) {      // the upgrade page alone, on a phone that has done nothing before it: the farm as it stands behind it, then the page, then the farm again. FIXTURE: every upgrade bought
+    const full = JSON.parse(await run(`localStorage.getItem('${KEY}')`)); delete full.sum;
+    const fixture = JSON.parse(process.env.UP === '1' ? 'null' : fs.readFileSync(process.env.UP, 'utf8')) ?? RULES;
+    full.rules.owned = Object.fromEntries(fixture.upgrades.map((u) => [u.id, u.cents.length])); full.rules.tools = { rake: true, vacuum: true, gun: true, rocket: true };
+    const more = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(full))})` });
+    await boot(full.rules.tick); await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: more.identifier }); page = await look(); measure();
+    console.log('PHONE', JSON.stringify({ page }));
+    for (const n of [1, 2]) {
+      await frames(`the farm, turning (${n})`, turning); await lift(9); await wait(300);
+      await put(1, W - 60, 118); await wait(60); await lift(1); await wait(2500);
+      await frames(`the upgrade page, a finger on it (${n})`, async (i) => { await put(1, 190 + 60 * Math.sin(i / 9), H - 200); await wait(12); }); await lift(1);
+      await frames(`the upgrade page, nothing touched (${n})`); if (n === 1) shot('up_page');
+      await put(1, W - 58, 58); await wait(60); await lift(1); await wait(800);
+    }
+  }
+  if (process.env.MUSIC) {      // Step 43 (#276): what the phone's page sends to its speakers, written down on its audio thread, while two thumbs play; then Home, and back. The phone itself is silent: this is before its volume
+    const hear = async (what, ms) => { await run('window.__take()'); await wait(ms); const b = Buffer.from(await run('window.__take()'), 'base64'), rate = await run('window.__rate || 44100'); const x = new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+      const row = { what, ...listened(x, rate) }; rows.push(row); console.log('PHONE', JSON.stringify(row)); fs.writeFileSync(`${out}/music_${rows.length}.s16`, Buffer.from(x.buffer)); return row; };
+    await wait(2500); const still = await hear('in the game, standing', 8000);
+    { const [x, y] = spot.stick(); await put(1, x, y); await put(1, x, y - 90); await put(2, ...spot.strike()); }
+    const busy = await hear('in the game, walking and cutting', 12000); await lift(1); await lift(2);
+    ok(still.peak > 0.03 && still.holes + busy.holes === 0, `the music is there and never stops for a moment (${still.holes}, ${busy.holes} holes, the longest ${Math.max(still.longest_ms, busy.longest_ms)} ms)`);
+    ok(busy.peak < 0.98 && busy.rms > 0.01, `with the blows and the steps on it nothing clips (peak ${busy.peak})`);
+    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME'); await wait(2500); const away = await hear('from Home', 4000).catch(() => null);
+    adb('shell', 'monkey', '-p', 'com.android.chrome', '-c', 'android.intent.category.LAUNCHER', '1'); await wait(3500); down.clear(); const back = await hear('back again', 6000);
+    if (process.env.MUSIC === 'long') {      // the game's piece twice round and a little more, on the phone: it never stops, and the second round is the first
+      const parts = []; await run('window.__take()'); for (let i = 0; i < 470; i += 5) { await wait(5000); parts.push(Buffer.from(await run('window.__take()'), 'base64')); }
+      const b = Buffer.concat(parts), rate = await run('window.__rate || 44100'), x = new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), n = Math.round(228 * rate);
+      let k = -1; const at = Math.floor(rate * 4); for (let d = -600; d <= 600; d++) { let xy = 0, xx = 0, yy = 0; for (let i = 0; i < rate; i += 3) { const a = x[at + i], c = x[at + n + d + i] ?? 0; xy += a * c; xx += a * a; yy += c * c; } k = Math.max(k, xy / Math.sqrt(xx * yy || 1)); }
+      const row = { what: 'the game\'s piece, on and on', ...listened(x, rate), rounds: +(x.length / n).toFixed(2), alike: +k.toFixed(3) }; rows.push(row); console.log('PHONE', JSON.stringify(row));
+      ok(row.holes === 0 && row.rounds > 2, `${row.rounds} times round without a moment's stop`);
+    }
+    ok((away === null || away.peak === 0) && back.peak > 0.02 && back.holes === 0, `silent from Home, and there again after it (peak ${away?.peak ?? 'the page sleeps'}, ${back.peak})`);
+    await frames('with music, turning', turning); await lift(9);
+    fs.writeFileSync(`${out}/music.json`, JSON.stringify({ kind: `REAL PHONE: ${adb('shell', 'getprop', 'ro.product.model')}, Chrome; the page's own signal, the phone silent`, page, rows }, null, 1));
+  }
+  if (!process.env.UP && !process.env.MUSIC && !process.env.FIVE && !process.env.PEN && !process.env.LOCK && !process.env.HELD && !process.env.WORLD && !process.env.ROBOT) {
   await frames('hub, the first seconds, turning', turning); await lift(9);
   shot('01_hub');
   // where the page is on the glass: one touch from Android tells. The glass is as large as Android says, turned with the page

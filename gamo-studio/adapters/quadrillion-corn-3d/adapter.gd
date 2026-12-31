@@ -45,6 +45,7 @@ const LEFT := {
 	"robot.gd:_of": "which field that table is of",
 	"robot.gd:_box": "and its cells",
 	"main.gd:sound": "what is heard: Studio listens to nothing",
+	"main.gd:music": "and the music, which no rule knows of",
 	# The map of the world: it follows from the data and the world's seed alone, the rebuilt scene has made the same one, and no tick changes it.
 	# With the world of regions (0.1.11, #264) these tables are two megabytes, more than one answer carries. What does change, every plant (field.gd:hp)
 	# and what was cut of each field, is carried to the bit.

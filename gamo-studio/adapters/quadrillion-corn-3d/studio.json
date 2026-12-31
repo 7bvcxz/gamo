@@ -77,6 +77,11 @@
       "consumer": "the voices: which sound at which tick follows from the rules' news, how long it sounds is wall time; no rule asks"
     },
     {
+      "where": "src/view/music.gd:*",
+      "domain": "presentation-free",
+      "consumer": "the two pieces of music and how one gives way to the other: wall time, and no rule asks"
+    },
+    {
       "where": "tests/play/art_frames.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -198,6 +203,11 @@
     },
     {
       "where": "tests/test_migration.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/test_music.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
@@ -2162,6 +2172,11 @@
       "note": "read"
     },
     {
+      "where": "src/settings.gd:_yes",
+      "class": "io",
+      "note": "A yes or a no of the file"
+    },
+    {
       "where": "src/settings.gd:write",
       "class": "io",
       "note": "write"
@@ -2175,6 +2190,11 @@
       "where": "src/settings.gd:gain",
       "class": "io",
       "note": "What the slider means to the ear"
+    },
+    {
+      "where": "src/settings.gd:music_gain",
+      "class": "io",
+      "note": "music gain"
     },
     {
       "where": "src/settings.gd:apply",
@@ -3047,6 +3067,36 @@
       "note": "stamp"
     },
     {
+      "where": "src/view/music.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/music.gd:_exit_tree",
+      "class": "presentation",
+      "note": "exit tree"
+    },
+    {
+      "where": "src/view/music.gd:hush",
+      "class": "presentation",
+      "note": "Stands still at once, or goes on"
+    },
+    {
+      "where": "src/view/music.gd:_process",
+      "class": "presentation",
+      "note": "process"
+    },
+    {
+      "where": "src/view/music.gd:level",
+      "class": "presentation",
+      "note": "How loud a piece is now, of its own file"
+    },
+    {
+      "where": "src/view/music.gd:peak",
+      "class": "presentation",
+      "note": "What the music may reach together with nothing else, of full scale"
+    },
+    {
       "where": "src/view/pause.gd:build",
       "class": "presentation",
       "note": "build"
@@ -3105,6 +3155,16 @@
       "where": "src/view/pause.gd:_change_sound",
       "class": "presentation",
       "note": "change sound"
+    },
+    {
+      "where": "src/view/pause.gd:_more_music",
+      "class": "presentation",
+      "note": "more music"
+    },
+    {
+      "where": "src/view/pause.gd:_change_music",
+      "class": "presentation",
+      "note": "change music"
     },
     {
       "where": "src/view/pause.gd:_change_buzz",

@@ -6,6 +6,7 @@ extends Node
 const Told := preload("res://src/view/told.gd")
 const PEAK := 0.5
 const MOST := 0.85                         # of full scale, for all that sound at once
+const BRIM := 0.97                         # and with the music, which has its room first (#276): it cannot give way to every blow
 const VOICES := 12
 const FAR := 26.0                          # metres at which a building is hardly heard
 ## Kind of news -> [files, how loud (of the file's own level), the building it comes from or ""].
@@ -58,6 +59,7 @@ const POPS := ["pop_1", "pop_2", "pop_3", "pop_4"]
 const POP_EVERY := 5                       # ticks; about three of four are heard, so that it never ticks like a clock
 
 var gain := 1.0                            # the player's own: 0 is silence
+var beside := 0.0                          # what the music can reach now, of full scale (music.gd peak)
 var buzz := false                          # whether there is a phone in the hand, and it may
 var felt := 0                              # how often it did: for tests
 var _files: Dictionary = {}
@@ -206,7 +208,7 @@ func peak() -> float:
 func play(id: String, loud: float) -> void:
 	if gain <= 0.0 or loud < 0.02:
 		return
-	var room := (MOST - peak()) / PEAK
+	var room := (minf(MOST, (BRIM - beside) / gain) - peak()) / PEAK      # (peak is told before the player's own loudness)
 	loud = minf(loud, room)
 	if loud < 0.04:
 		return

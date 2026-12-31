@@ -99,3 +99,24 @@ export const TAP = () => {
   };
   window.__read = () => Promise.all(window.__meters.map((m) => new Promise((r) => { m.port.onmessage = (e) => r(e.data); m.port.postMessage(0); })));
 };
+/** Put into a page before it loads: all that it sends to the speakers is written down as it is (TAP only measures it). window.__take() gives what came since the last time. */
+export const TAPE = () => {
+  const code = `registerProcessor('tape', class extends AudioWorkletProcessor { constructor() { super(); this.b = new Float32Array(4096); this.n = 0; }
+    process(i) { const c = i[0]; for (let k = 0; k < 128; k++) { this.b[this.n++] = c?.[0] ? (c[0][k] + (c[1] ?? c[0])[k]) / 2 : 0; if (this.n === 4096) { this.port.postMessage(this.b); this.b = new Float32Array(4096); this.n = 0; } } return true; } });`;
+  const real = AudioNode.prototype.connect; window.__tape = []; window.__rate = 0;
+  AudioNode.prototype.connect = function (to, ...more) {
+    if (!(to instanceof AudioDestinationNode)) return real.call(this, to, ...more);
+    const c = this.context;
+    if (!c.__tap) { c.__tap = c.createGain(); window.__rate = c.sampleRate; window.__audio = c; real.call(c.__tap, to);
+      c.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))).then(() => { const m = new AudioWorkletNode(c, 'tape'); real.call(c.__tap, m); m.port.onmessage = (e) => window.__tape.push(e.data); }); }
+    return real.call(this, c.__tap);
+  };
+  // what the page has recorded since the last time, as sixteen-bit numbers in base64
+  window.__take = () => { const all = window.__tape; window.__tape = []; const n = all.reduce((a, b) => a + b.length, 0), s = new Int16Array(n); let at = 0;
+    for (const b of all) for (const v of b) s[at++] = Math.max(-32768, Math.min(32767, Math.round(v * 32767))); const u = new Uint8Array(s.buffer); let t = ''; for (let i = 0; i < u.length; i += 32768) t += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(t); };
+};
+/** Of a recording: how loud, and how often it stopped for five milliseconds or more in the middle. */
+export const listened = (x, rate) => { let top = 0, sum = 0; for (const v of x) { const a = Math.abs(v) / 32767; top = Math.max(top, a); sum += a * a; }
+  // a hole: five milliseconds or more of nothing at all, with sound before and after it
+  let run = 0, holes = 0, longest = 0, had = false; for (const v of x) { if (v === 0) run++; else { if (had && run > rate * 0.005) { holes++; longest = Math.max(longest, run / rate); } run = 0; had = true; } }
+  return { s: +(x.length / rate).toFixed(2), peak: +top.toFixed(3), rms: +Math.sqrt(sum / Math.max(1, x.length)).toFixed(4), holes, longest_ms: Math.round(longest * 1000) }; };

@@ -11,6 +11,8 @@
 | 손가락, 멈춘 화면, 플레이어의 설정 | `src/view/touch.gd`, `src/view/pause.gd`, `src/settings.gd` |
 | 그림 | `src/view/` (모양은 모두 `shapes.gd`가 수로 만든다. 남의 모델이나 그림은 없다) |
 | 소리 | `assets/sounds/`, `tools/build_sfx.py`가 만든다(남의 소리는 없다). 무엇이 언제 나는지는 `src/view/sound.gd` |
+| 음악 | `assets/music/`, `tools/build_music.py`에 음표와 악기가 모두 있다. 누가 언제 울리는지는 `src/view/music.gd` |
+| 표지 | `cover/`(게임의 묶음에는 들어가지 않는다) |
 | 진행 기록 | `PROGRESS.md` |
 | 시험 | `TESTS.md` |
 | 직접 해 볼 때 볼 것 | `PLAYTEST.md` |
