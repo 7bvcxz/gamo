@@ -113,6 +113,14 @@ node bin/gstudio content.apply --project paper-boat --expected-revision <revisio
 
 ## 4. 확인하고 내보내기
 
+기능을 하나 더할 때마다 아래를 다 돌리지는 않는다. 템플릿은 어댑터에 `qa/lane.json`도 쓴다: 바뀐 것에 어느 검사가 붙고 묶음 관문이 무엇을 돌리는지 적는 파일이다. `tests/test_*.gd`는 바뀐 이름으로 저절로 걸리고, 어떤 파일이 바뀔 때 반드시 돌아야 하는 검사와 렌더·브라우저 검사는 여기에 더한다. 언제 어느 쪽을 돌리는지는 루트 [AGENTS.md](../../AGENTS.md)의 "검증의 박자"가, 쓰는 법은 [tools/lane](../../tools/lane/README.md)이 말한다.
+
+```bash
+python3 -I ../tools/lane/lane.py check paper-boat --step 1 --dry             # 지금의 변경에 무엇이 걸리나. --dry를 떼면 돌린다
+```
+
+묶음 관문과 공개 전에는 전부 돌린다.
+
 ```bash
 node bin/gstudio qa.run --project paper-boat --allow capture,input,control   # 단위·기능·시간·저장·성능·내보내기
 node bin/gstudio build.export --project paper-boat                           # 깨끗한 커밋에서, Studio의 폴더로

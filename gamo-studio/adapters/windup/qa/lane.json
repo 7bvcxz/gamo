@@ -1,7 +1,7 @@
 {
   "format": "gamo-lane-manifest",
   "_why": "Which checks a change of this game asks for in the fast lane, and what its batch checkpoint runs (AGENTS.md, 검증의 박자; tools/lane/README.md)",
-  "tests": {"glob": "tests/[iu]*/test_*.gd", "run": ["godot", "--headless", "--path", ".", "--script", "res://tests/framework/runner.gd", "--", "--suite", "all", "--filter", "/{name}.gd"], "pass": "^\\d+ passed, 0 failed", "count": "(\\d+) checks"},
+  "tests": {"glob": "tests/[iu]*/test_*.gd", "run": ["godot", "--headless", "--path", ".", "--script", "res://tests/framework/runner.gd", "--", "--suite", "all", "--filter", "/{name}.gd"], "pass": "^\\d+ passed, 0 failed", "count": "(\\d+) checks", "fail": "leaked at exit|ObjectDB instances leaked"},
   "always": ["boot", "studio", "test_project", "smoke"],
   "long": ["test_long_runs"],
   "impact": [

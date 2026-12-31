@@ -20,9 +20,9 @@
 
 ## 저장소
 
-- **GAMO Studio**(`gamo-studio/`): 로드맵 Step 00–36을 2026-12-26에 모두 닫았다. 기록은 `gamo-studio/Progress.md`, 게임별 적용은 `gamo-studio/architecture/ADOPTION.md`. 게임 폴더의 파일을 바꾸면(`game.toml`과 `ABOUT.md` 말고) 그 게임의 어댑터를 다시 확인해야 한다: 커밋한 뒤 `gstudio adapter.conformance`, `adapter.conform`.
+- **GAMO Studio**(`gamo-studio/`): 로드맵 Step 00–36을 2026-12-26에 모두 닫았다. Step 37(#307, 빠른 레인과 묶음 관문: `AGENTS.md`의 "검증의 박자", `tools/lane/`)은 QA가 찾은 거짓 통과를 고쳐 쓰고 있다. 첫 묶음 관문은 Corn 3D Step 62다. 기록은 `gamo-studio/Progress.md`, 게임별 적용은 `gamo-studio/architecture/ADOPTION.md`. 게임 폴더의 파일을 바꾸면(`game.toml`과 `ABOUT.md` 말고) 그 게임의 어댑터를 다시 확인해야 한다: 커밋한 뒤 `gstudio adapter.conformance`, `adapter.conform`.
 - **글·결정·게임 정보**는 HeyDive에서 읽고 정한다(아래 두 절).
-- **열린 GitHub 이슈**: `quadrillion-corn-3d`의 Step 45–62(#278–#295). 번호 차례로 하나씩 하고 닫는다.
+- **열린 GitHub 이슈**: Studio Step 37(#307), `quadrillion-corn-3d`의 Step 45–73(#278–#306). 번호 차례로 하나씩 하고 닫는다.
 - **남은 일**: 소유자가 정하면 `docs/`의 옛 사이트 쪽과 `web/vercel.json`을 지운다.
 
 ## 정리 (2026-12-28)

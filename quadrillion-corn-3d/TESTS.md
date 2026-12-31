@@ -1,5 +1,8 @@
 # 시험
 
+무엇을 언제 돌리는지는 루트 [AGENTS.md](../AGENTS.md)의 "검증의 박자"가 정한다. 기능 Step에서는 저장소 루트의 `python3 -I tools/lane/lane.py check quadrillion-corn-3d --step <번호>`가 바뀐 것에 걸리는 것만 고르고, 헤드리스·브라우저·놀이·관문의 전체 목록은 묶음 관문(다음은 Step 62, #295)과 공개 전에 돈다.
+어느 변경에 무엇이 걸리고 관문이 무엇을 돌리는지는 `gamo-studio/adapters/quadrillion-corn-3d/qa/lane.json`에 있다. 실제 폰(`handset`, `tests/android.sh`)과 `frames`, `profile`, `art_frames`, `fence_frames`, `ground_frames`는 거기에 없다. 필요할 때 손으로 부르고 결과를 따로 적는다.
+
 모두 임시 저장 폴더에서 돈다. 무거운 산출물의 자리는 `SCRATCH`로 정한다(큰 디스크에 둔다).
 
 | 명령 | 무엇을 보나 |

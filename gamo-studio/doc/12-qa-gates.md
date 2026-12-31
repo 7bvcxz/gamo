@@ -10,7 +10,12 @@ id: qa-gates
 ## 어디에 있나
 
 - 게임 어댑터의 `qa` 폴더(`studio.json`의 `qa.dir`): `requirements.json`, `suites/<스위트>.json`, `quarantine.json`
+- 그 폴더에 함께 있는 `lane.json`은 스위트가 아니다. 빠른 레인과 묶음 관문이 이 게임에서 무엇을 돌리는지 적는다([tools/lane](../../tools/lane/README.md))
 - 실행·기준선·결함 기록: Studio 홈의 `qa/<프로젝트>/`
+
+## 언제 돌리나
+
+게이트 전체는 묶음 관문과 공개 전에 돌린다. 기능 Step마다 돌리지 않는다. 그 규칙은 루트 [AGENTS.md](../../AGENTS.md)의 "검증의 박자"에 있다. 레인의 상태 이름은 아래의 다섯 가지와 다르다: 시간 초과가 여기서는 `blocked`이고 레인에서는 `timeout`이다. 어느 쪽도 통과가 아니다.
 
 ## 열 가지 스위트
 
@@ -24,7 +29,7 @@ unit, functional, real play, visual, time, save, regression, performance, audio,
 | failed | 끝까지 돌았고 판정이 틀림: 제품 결함 | `E_CHECK_FAILED` (1) |
 | blocked | 게임 밖 이유로 끝내지 못함: 런타임 실패, 시간 초과, 측정하기엔 너무 붐비는 호스트 | `E_RUNTIME` (5) |
 | unsupported | 게임·런타임·호스트에 필요한 것이 없음(헤드리스에서 픽셀 등) | `E_UNSUPPORTED` (3) |
-| not-run | 선택됐지만 돌지 않음(선택되지 않은 것은 따로 셈) | `E_TIMEOUT` (6) |
+| not-run | 선택됐지만 돌지 않음(선택되지 않은 것은 따로 셈) | `E_NOT_RUN` (7) |
 
 - 게이트 상태는 선택된 필수 검사 중 가장 나쁜 상태다. 선택 검사(optional)와 선택되지 않은 검사는 게이트를 정하지 않는다.
 - **조용한 재시도는 없다.** 재실행은 첫 실행 옆의 새 실행(`rerun_of`)이고 첫 판정을 덮어쓰지 않는다.

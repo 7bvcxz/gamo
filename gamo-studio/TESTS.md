@@ -480,7 +480,7 @@ Normative: `architecture/TEAM.md`. Evidence of the independent review of a broke
 
 | Test | Protects | Fails when |
 |---|---|---|
-| unit T-TEAM-ROLES | the 19 contracts are valid (2 leads, 7 builders, 9 independent QA, a release manager); a QA role that sees the author's notes, writes, or is not independent is refused | a contract lets QA see the author or change the work |
+| unit T-TEAM-ROLES | the 20 contracts are valid (2 leads, 8 builders with the documentation writer of #307, 9 independent QA, a release manager); a QA role that sees the author's notes, writes, or is not independent is refused | a contract lets QA see the author or change the work |
 | unit T-TEAM-SELECT | roles follow paths, kinds and risk; functional and regression QA for every non-trivial change; none for a trivial one, saying why; no builder selected | every role forced on a typo, or a risky change under-reviewed |
 | unit T-TEAM-PACKET | an independent packet has the requirements, the build and the artifacts, never the author's notes | QA is handed the author's conclusions |
 | unit T-TEAM-REVIEW | self-review refused by identity or context; unselected role, over budget, no commands, a defect without a reproduction refused; a fix verified only by someone other than its author | the author passes its own gate |
@@ -1005,6 +1005,22 @@ last look (FINAL.md, L2) took out four parts that this had not, and nothing noti
 | unit adapters30 T-TS-WHOLE | what a checkpoint holds belongs to a dimension of the matrix | a matrix that fails for its own list (Popcorn's, since the random hand's answers) |
 | integration T-GATE-DEFECT | a planted defect in each of seven games is refused by its gate, by name; without it the same checks pass | a gate that passes a broken game |
 | integration T-TS-PROBE | a matrix whose probe falls in a tick in which the game cannot be read whole is stopped with that tick and the game's own reason | an answer that says a checkpoint is refused, and not where, after which one looks for the tick by hand |
+
+## Step 37 — the fast lane and the batch checkpoint (#307)
+
+Which of all these checks run when is said in the root `AGENTS.md` ("검증의 박자"): a step runs what `tools/lane/lane.py check` chooses, everything else waits
+for the batch checkpoint and the release. The lane itself, its manifest and its records: `tools/lane/README.md`. Both checks here start no game and are run
+from the repository's root. The changed T-TEAM-ROLES is in Step 20's table.
+
+| Check | Protects | Fails when |
+|---|---|---|
+| `python3 -I tools/lane/lane.py --check` (a toy game in a scratch repository, a false engine) | nothing that did not pass is called passed: an exit code, a script error or an error line beside a PASS and exit 0, a warning where the game lets none pass, a FAIL line, no word of passing, nothing checked, a script that broke off; what does not end is `timeout` and is ended with all it started; nothing changed and a check that does not exist are `blocked` | a red, broken or unfinished check counts as green |
+| the same: choice | only what speaks of the change is chosen, a touched save has its own check, and the rest is written down as put off | a check is left out without a word |
+| the same: copies | the same tree is imported once and another anew, and what a check built likewise; a check that writes in the shared tree without saying so fails; the repository's index is not touched | an old import or build is used for a new tree |
+| the same: count | due at 18 and stopped at 20; the reviewer's failure is not undone by the developer's pass, and an earlier run that did not pass is still told; a red checkpoint, a part of one or one of an unclean tree does not begin the count anew | steps go on past a red checkpoint, or a part passes for the whole |
+| the same: what the review of #307 found | a test that speaks of what a changed function does, and not of its name, is chosen, and a slow check does not push it out; a file that nothing looks at is told of; nothing imported is left of a file that is gone; a test taken away, a manifest's key that nobody reads and a revision without the step's commit are `blocked`; a checkpoint in whose folder somebody writes is of no commit, `--resume` takes the last word of a check, and a step verified meanwhile waits for the next one; a stopped lane leaves no process | a broken build is called passed again |
+| the same: the real manifests | each game's `lane.json` has only keys that are read and paths that some file has | a row of a manifest is dropped without a word |
+| `python3 -I tools/steps/took.py --check` | every moment of a session is counted once; commands side by side are not added up; what a command only writes down does not count as run; a helper's time is apart from the session's; the lane has a kind of its own. Not covered: finding the helpers' files, and the lines that `--lane` prints | the table of a step's report adds up to more than the time that passed |
 
 ## Not yet built
 Nothing of a step.

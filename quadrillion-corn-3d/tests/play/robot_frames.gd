@@ -91,6 +91,8 @@ func run() -> void:
 	await look(r.bot.at + Vector2(0.8, -3.0), r.bot.at, "03_out_of_the_shed", -0.32)
 	ok(until(func() -> bool: return r.bot.cargo >= 9 and r.bot.aim >= 0 and r.bot.path.is_empty() and r.tick >= r.bot.ready - 20), "it is at its work")
 	await look(r.bot.at + Vector2(1.6, 2.6), r.bot.at, "04_at_work", -0.32, 2)
+	var seen: int = await h.drawn(main.view.robot)
+	ok(seen > 1000, "and is really in the picture (%d points of it)" % seen)
 	for i in 3:
 		await h.ticks(14)
 		main.set_physics_process(false)

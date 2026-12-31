@@ -2,7 +2,7 @@
   "format": "gamo-lane-manifest",
   "_why": "Which checks a change of this game asks for in the fast lane, and what its batch checkpoint runs (AGENTS.md, 검증의 박자; tools/lane/README.md)",
   "leave_out": ["graphic", "test-results", "design", "tools/sprite", "tools/art", "tools/*.ttc", "tools/*.ttc.import"],
-  "tests": {"glob": "tests/test_*.gd", "run": ["godot", "--headless", "--path", ".", "--script", "res://{file}"], "pass": "\\bPASS\\b"},
+  "tests": {"glob": "tests/test_*.gd", "run": ["godot", "--headless", "--path", ".", "--script", "res://{file}"], "pass": "\\bPASS\\b", "count": "^ +ok "},
   "always": ["boot", "studio"],
   "impact": [
     {"paths": ["scripts/SaveMigration.gd"], "checks": ["test_save", "test_save_keeps_what_was_carried"], "why": "what is kept for the player changed"}

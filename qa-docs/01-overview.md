@@ -10,6 +10,7 @@ id: overview
 ## 무엇이 원본인가
 
 - 저장소 공통 규칙의 원본은 루트 `AGENTS.md`다(Claude Code는 `CLAUDE.md`의 import로 같은 내용을 읽는다). 이 묶음은 그 규칙을 **복사하지 않고** 가리킨다: [AGENTS.md](../AGENTS.md).
+- 무엇을 언제 돌리는지도 `AGENTS.md`의 "검증의 박자"가 원본이다. 이 묶음의 페이지가 전체를 돌리라고 하면 그것은 기능 Step마다가 아니라 묶음 관문과 공개 전의 일이다. 도구의 쓰는 법은 [tools/lane](../tools/lane/README.md)에 있다.
 - 게임별 테스트 목록은 각 게임의 `TESTS.md`가 원본이다(예: [motorio/TESTS.md](../motorio/TESTS.md)).
 - 지금까지의 결함 이력은 Studio 감사가 정리한 카탈로그가 원본이다: [defect-history.md](../gamo-studio/architecture/audit/defect-history.md)(H-001…H-083). 이 묶음의 [교훈 색인](02-lessons.md)은 그 카탈로그에서 **빌드 때마다 생성**된다.
 

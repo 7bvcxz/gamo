@@ -6,6 +6,11 @@ statuses, kept apart, and with its evidence. Defects found by a run carry everyt
 close only with a root cause and a permanent regression check. Commands: `COMMANDS.md` (`qa.*`). Contract:
 `contracts/qa-suite.schema.json`. Tests: `TESTS.md` Step 21. Evidence: `~/Workspace/gamo-studio-artifacts/step21/`.
 
+**When.** A whole gate runs at a batch checkpoint and before a release, not at every step. The root `AGENTS.md`
+("검증의 박자") says when, and wins over anything here that reads otherwise. An ordinary step runs the fast lane
+(`tools/lane/README.md`), whose statuses are its own: what ran out of time is `timeout` there and `blocked` here (§4),
+and passed in neither.
+
 ## 1. Where a gate lives
 
 | File | Where | What |
@@ -13,6 +18,7 @@ close only with a root cause and a permanent regression check. Commands: `COMMAN
 | `requirements.json` | the adapter's `qa` folder (`studio.json` `qa.dir`) | what the game must do: id, text, risk, source |
 | `suites/<suite>.json` | same | one suite: its kind and its checks (`contracts/qa-suite.schema.json`) |
 | `quarantine.json` | same | quarantined checks: owner, reason, start and expiry |
+| `lane.json` | same | no suite: which checks a change asks for in the fast lane, and what the batch checkpoint runs (#307) |
 | local suites and requirements | `<Studio home>/qa/<project>/` | the same files, for local or experimental checks (as scenarios and timescale suites have) |
 | runs, baselines, defects | `<Studio home>/qa/<project>/{runs,baselines,defects}/` | reports and artifacts; this host's baselines; defect records |
 

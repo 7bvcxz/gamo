@@ -1647,6 +1647,82 @@ side effect **input** · timeout 30000 ms · runs in the daemon · session requi
 
 Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
 
+## game:quadrillion-corn-3d
+
+### `game.quadrillion-corn-3d.new_game` (v0.1.0)
+
+Begin again from nothing: the save is put aside (.kept) and a new one begins.
+
+side effect **fixture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.quadrillion-corn-3d.open_enclosure` (v0.1.0)
+
+The first enclosure is gone, as a farm that has been out of it has it: for a session about something else.
+
+side effect **fixture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.quadrillion-corn-3d.own_porter` (v0.1.0)
+
+The delivery robot is the player's, without its price: for a session about it. It needs the harvest robot.
+
+side effect **fixture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.quadrillion-corn-3d.own_robot` (v0.1.0)
+
+The harvest robot is the player's, without its price: for a session about the robot.
+
+side effect **fixture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.quadrillion-corn-3d.pause` (v0.1.0)
+
+Let the game stand, or go on.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--on` | boolean | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.quadrillion-corn-3d.qa_tools` (v0.1.0)
+
+QA access: every tool can be held, none is owned or paid by it.
+
+side effect **fixture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--on` | boolean | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
 ## game:snowball-relay
 
 ### `game.snowball-relay.buy` (v0.1.0)

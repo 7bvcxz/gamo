@@ -110,6 +110,8 @@ func run() -> void:
 	at(r.field.centre(id) + Vector2(0, 9.0), 0.3, -0.16)
 	await h.ticks(10)
 	await still("30_much")
+	var seen: int = await h.drawn(main.view.drops)
+	ok(seen > 400, "what lies there is really in the picture (%d points of it)" % seen)
 	r.pitch = -0.75
 	await h.ticks(5)
 	await still("31_at_the_feet")

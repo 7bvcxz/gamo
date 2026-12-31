@@ -1,7 +1,7 @@
 {
   "format": "gamo-lane-manifest",
   "_why": "Which checks a change of this game asks for in the fast lane, and what its batch checkpoint runs (AGENTS.md, 검증의 박자; tools/lane/README.md)",
-  "tests": {"glob": "tests/test_*.gd", "pass": "^FAILS: +0$"},
+  "tests": {"glob": "tests/test_*.gd", "pass": "^FAILS: +0$", "count": "^ok "},
   "always": ["boot", "studio", "test_sim"],
   "checks": {
     "studio": {"run": ["node", "../gamo-studio/bin/gstudio", "adapter.conformance", "--project", "bubble-wrap-empire"], "pass": "\"ok\": ?true", "s": 2}
@@ -9,9 +9,9 @@
   "batch": {
     "every": 18,
     "latest": 20,
-    "always_later": ["web:all", "gate:all"],
+    "always_later": ["gate:all"],
     "runs": [
-      {"id": "gate", "run": ["node", "../gamo-studio/bin/gstudio", "qa.run", "--project", "bubble-wrap-empire", "--allow", "capture,input,control,fixture"], "pass": "\"status\": ?\"passed\"", "covers": ["gate:*", "studio"], "limit_s": 14400}
+      {"id": "gate", "run": ["node", "../gamo-studio/bin/gstudio", "qa.run", "--project", "bubble-wrap-empire", "--allow", "capture,input,control,fixture"], "pass": "\"status\": ?\"passed\"", "covers": ["gate:*", "test_*", "boot", "studio"], "limit_s": 14400}
     ]
   }
 }

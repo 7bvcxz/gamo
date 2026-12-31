@@ -44,6 +44,30 @@ func shot(id: String) -> void:
 	await RenderingServer.frame_post_draw
 	tree.root.get_texture().get_image().save_jpg("%s/%s.jpg" % [out, id], 0.88)
 
+## How much of the picture is this thing: the points (every second one of every second line) that are others while it is hidden, and the same before and after:
+## the wind and the clouds go on, and what they move is not counted.
+## A picture that is only taken says nothing: a check that counted what lay on the ground passed while none of it was drawn (#307).
+func drawn(thing: Node3D) -> int:
+	if DisplayServer.get_name() == "headless":
+		return -1
+	main.set_physics_process(false)
+	main.set_process(false)
+	var seen: Array[Image] = []
+	for there: bool in [true, false, true]:
+		thing.visible = there
+		await tree.process_frame
+		await tree.process_frame
+		await RenderingServer.frame_post_draw
+		seen.append(tree.root.get_texture().get_image())
+	main.set_process(true)
+	main.set_physics_process(true)
+	var other := 0
+	for y in range(0, seen[0].get_height(), 2):
+		for x in range(0, seen[0].get_width(), 2):
+			var with := seen[0].get_pixel(x, y)
+			other += 1 if with == seen[2].get_pixel(x, y) and with != seen[1].get_pixel(x, y) else 0
+	return other
+
 func key(code: Key, down: bool) -> void:
 	if bool(_down.get(code, false)) == down:
 		return

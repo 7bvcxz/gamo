@@ -3,6 +3,30 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 37 — a fast lane for every step, and a count of what waits for the checkpoint (#307) — 2026-12-31, **open**
+
+- **One rule**, the owner's: how much is verified when stands in the root `AGENTS.md` ("검증의 박자") and nowhere else. A step is checked near what it changed, within two minutes; everything runs at a
+  batch checkpoint after 15 to 20 steps; nothing is published without a green one. The shared QA pages, the Studio's documents and Corn 3D's test list point there now. No check was taken away.
+- **The lane** (`tools/lane/lane.py`; how to use it: `tools/lane/README.md`) chooses by what changed, runs on a read-only copy of one exact tree, and calls nothing passed that ran out of time, could not run or
+  wrote an engine's error. What it did not run is in the step's record with a reason, and the next checkpoint owes it. At 18 steps a checkpoint is due; at 20, or after a red one, the next step is refused.
+- **Every adopted game** has its checks in `adapters/<game>/qa/lane.json` (nine), and the template writes one (1.1.0). A game without one gets the import, a start and the tests that name what changed. No line of any game was changed.
+- **The team** has a twentieth role, the documentation writer. A reviewer's packet names a command that takes a copy of the commit; it named a worktree before. `tools/steps/took.py` tells the helpers' time and the lane's own parts beside the
+  session's table, and adds neither to it.
+- **On record** (`tools/lane/records/quadrillion-corn-3d/`, as committed in `a8590167`): the lanes of Corn 3D's Steps 45 to 50, run by their developer after the fact, all six on `b52fd875` with each step's own commits named. All six passed, in
+  44, 114, 103, 109, 113 and 92 s of 120, with 9 to 24 checks run and 35 to 45 put off. All six began from an import kept from before, so none of them measures a new one. Two runs before them did not pass and are told in the records: Step 45's was
+  asked for a browser test that is none (`web:page`), Step 47's ran out of time at 114 s with six checks unfinished or not begun.
+- **Not on record**: a lane of any other game, a batch checkpoint, a comparison with what a step cost before (#272, #277). Nothing is claimed of them here.
+- **Independent QA** (another agent, on `a8590167`, in a clone of its own; 2026-12-31): **the lane could call a broken build passed, and so could the checkpoint.** Of the 19 rows of its report 4 failed, 2 were in doubt (a killed lane left processes; a damaged build was never made anew) and 3 were not run. A shot that cost no corn passed,
+  corn on the ground that was never drawn passed, a deleted picture passed with a used import; a checkpoint could be of a folder that somebody wrote in, `--resume` could take a pass from before a failure, and a step verified while a checkpoint ran was lost.
+  Repaired by the developer, each with a case in `lane.py --check` or a check of the game: the names in the whole function that a change stands in choose tests, and a slow check no longer pushes out what runs beside it (that second cause was found only when the
+  repaired lane still missed the shot); nothing imported is kept of a file that is gone; `drawn()` in Corn 3D's plays counts the points of a thing in the picture; a test that was taken away, a key of the manifest that nobody reads and a revision without the
+  step's commit are `blocked`; what a stopped lane began ends with it. The four defects of the report that had passed were tried again and fail now, each in a check that is about it. **The reviewer has not seen the repairs**, and did not run: a hand-over
+  in this repository, a part of a real game's checkpoint, the Studio's own suite. (The developer ran that suite afterwards: 435 of 436 unit tests passed. The one that did not, T-CLI-DOCS, was older than this step: Corn 3D's commands had never been written into `architecture/COMMANDS.md`. They are now.)
+- **What the repair showed at once**: all of Corn 3D's headless tests, run for once, had three red ones since Step 51 (`test_workers`, `test_edges`, `test_pacing`): the tests did not know the second robot. Step 51 had been committed with its own checks only; its lane had not been run yet.
+- **Open**: the browser tests of Corn, Momonium, the Fun Lab and Popcorn Glory open the build in `docs/`. Their checkpoint runs them only when that build is not older than the game, and is `blocked` otherwise: deploy, commit without pushing, run it.
+  Snowball Relay's and Bubble Wrap Empire's browser scripts judge nothing, so no checkpoint has them. The deploy scripts do not read the records: that a release follows a green checkpoint is a rule, not a lock.
+- **Next**: Corn 3D's steps go on in the lane. Its first checkpoint is planned at Step 62 (#295).
+
 ## Step 36 — data, settings and a gate for every game (#233) — 2026-12-26
 
 - **Numbers.** Popcorn & Glory, Windup and Momonium: every value of their data files is read, planned, changed and undone by `content.*`, and by the editor. A schema leaves to the file what it

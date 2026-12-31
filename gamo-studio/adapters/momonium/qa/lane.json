@@ -18,6 +18,7 @@
     "always_later": ["web:all", "gate:all"],
     "runs": [
       {"id": "check", "run": ["tools/check.sh"], "pass": "check.sh.*OK|^── .*OK", "covers": ["test_*", "look", "boot"], "limit_s": 7200},
+      {"id": "web", "run": ["sh", "-c", "cd tests/e2e && npx playwright test"], "pass": "^\\s+\\d+ passed", "covers": ["web:*"], "of_docs": true, "limit_s": 14400},
       {"id": "gate", "run": ["node", "../gamo-studio/bin/gstudio", "qa.run", "--project", "momonium", "--allow", "capture,input,control,fixture"], "pass": "\"status\": ?\"passed\"", "covers": ["gate:*", "studio"], "limit_s": 14400}
     ]
   }

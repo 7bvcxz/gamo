@@ -19,7 +19,7 @@
     "always_later": ["web:all", "gate:all"],
     "runs": [
       {"id": "check", "run": ["tools/check.sh"], "pass": "check.sh.*: OK", "covers": ["test_*", "look", "boot"], "limit_s": 3600},
-      {"id": "web", "run": ["tools/e2e.sh"], "pass": "^\\s+\\d+ passed", "covers": ["web:*"], "limit_s": 7200},
+      {"id": "web", "run": ["tools/e2e.sh"], "pass": "^\\s+\\d+ passed", "covers": ["web:*"], "of_docs": true, "limit_s": 7200},
       {"id": "gate", "run": ["node", "../gamo-studio/bin/gstudio", "qa.run", "--project", "popcorn-glory", "--allow", "capture,input,control,fixture"], "pass": "\"status\": ?\"passed\"", "covers": ["gate:*", "studio"], "limit_s": 14400}
     ]
   }

@@ -56,6 +56,7 @@ Phases: **A** design · **B** foundation (workspace, registry, gateway, CLI, SDK
 | 34 | [#231](https://github.com/7bvcxz/gamo/issues/231) | Touch Sessions - Phone Input, Layout and Wall-Clock Rules under Studio | — | 07, 29, 30 | **closed** 2026-12-25: a session can be a phone, emulated; no real phone was tried; two looks of a reviewer |
 | 35 | [#232](https://github.com/7bvcxz/gamo/issues/232) | Quadrillion Corn - The Picture After a Restore | — | 28, 29 | **closed** 2026-12-25: a checkpoint brings its picture back; fourteen situations compared in pixels; two looks of a reviewer; PILOT_CORN §10 |
 | 36 | [#233](https://github.com/7bvcxz/gamo/issues/233) | Game Data, Settings and a Quality Gate by Command for the Remaining Games | — | 17, 21, 24, 26, 30, 32 | **closed** 2026-12-26: the data of three more games by command, the settings of every game that has a screen for them, a quality gate for each of the seven games that had none; numbers in code are read, not changed (ADOPTION §6); and the answers to the fifth round of #224 (SDK 0.2.3). Two reviewers, five looks |
+| 37 | [#307](https://github.com/7bvcxz/gamo/issues/307) | K12-Only Fast Development Lane - Parallel Agents, 2-Minute Feature QA and Batch Gates | — | 20, 21, 36 | **in review** (`a8590167`, 2026-12-31): one rule of how much is verified when (the root `AGENTS.md`, "검증의 박자"); `tools/lane` with a manifest for each of the nine adapters and in the template; a twentieth role. The independent QA found that a broken build could pass; repaired, each with a check (`gamo-studio/Progress.md`) |
 
 The numeric order is a valid topological order of the dependency lists above (checked:
 every dependency number is lower than the step that names it), so the default execution
@@ -202,7 +203,7 @@ of editor surface.
    is never called independent.
 7. **Scoped writes and isolated saves.** No production save touched; no external deployment,
    spending, credential exposure or HeyDive registration without authorization.
-8. **Root rules apply** (`AGENTS.md`): relevant files only, no force-push, verify before push,
+8. **Root rules apply** (`AGENTS.md`): relevant files only, no force-push, verify before push (how much, and when: its "검증의 박자"),
    Korean completion report on the exact issue, close only when acceptance is verified.
 9. **Autonomy with a record.** Reversible decisions need no routine human approval; each is
    logged as a draft or an ADR. Unresolved `[질문]` items in a game's design documents,

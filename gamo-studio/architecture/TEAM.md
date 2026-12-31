@@ -24,9 +24,16 @@ passed. Commands: `COMMANDS.md` (`team.*`). Contracts: `agents/roles/*.json` (`c
 | Kind | Roles | Independent | Returns |
 |---|---|---|---|
 | lead | technical director, game designer | no | a decision with its reason |
-| builder | engine, gameplay, tools, graphics, animation, audio and performance engineers | no | a change with its own evidence |
+| builder | engine, gameplay, tools, graphics, animation, audio and performance engineers; documentation writer | no | a change with its own evidence |
 | qa | functional, visual, gameplay, balance, performance, time, save, regression and release QA | **yes** | a review: a verdict and defects |
 | release | release manager | no | a release decision |
+
+The **documentation writer** (#307) writes the progress entry, the test list and the report of a step from the diff,
+the records and the reviews. It states no result that no record holds, and closes nothing. Like every builder it is not
+selected (§3): whoever orchestrates calls it.
+
+How much of this an ordinary step takes, and what waits for the batch checkpoint, is said in the root `AGENTS.md`
+("검증의 박자") and only there.
 
 Every contract states:
 - its mission;
@@ -397,9 +404,9 @@ Studio does not start agents and assumes no paid API. Any orchestrator can run a
 - another tool.
 
 It opens a run, hands each role its packet, and records the results through the CLI. In this repository the author
-session launches reviewers with Claude Code's Agent tool. Each reviewer runs in its own context and worktree, records
-its review through `team.review.record`, and is identified by the honest label "separate context, same model family,
-launched by the author session".
+session launches reviewers with Claude Code's Agent tool. Each reviewer runs in its own context, on its own copy of the
+commit (a worktree until #307), records its review through `team.review.record`, and is identified by the honest label
+"separate context, same model family, launched by the author session".
 
 Budgets:
 - three attempts per role, then escalation (enforced);
@@ -407,8 +414,8 @@ Budgets:
   agents. Studio starts none, so it does not enforce it (review L-7).
 
 **The assignment token is a binding, not a secret.** The orchestrator issues it, so it proves which packet a review
-answered, not that the author could not have read it. Independence rests on the reviewer's separate context, worktree
-and identity, as ADR-0012 states.
+answered, not that the author could not have read it. Independence rests on the reviewer's separate context, copy of the
+commit and identity, as ADR-0012 states.
 
 ## 7. The acceptance: a real independent review of a deliberately broken change
 
