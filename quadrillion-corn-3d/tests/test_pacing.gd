@@ -100,7 +100,7 @@ func order() -> void:
 func every_tool() -> void:
 	var data := rows()
 	for u: Dictionary in data["upgrades"]:
-		var mine: bool = u["adds"].keys().all(func(k: String) -> bool: return k.begins_with(u["tab"] + "."))
+		var mine: bool = u["adds"].keys().all(func(k: String) -> bool: return k.begins_with(u["tab"] + ".") or u["tab"] == "robot" and k.begins_with("porter."))      # one page for both robots (#284)
 		var none: bool = not u["adds"].keys().any(func(k: String) -> bool: return CUTS.has(k.get_slice(".", 0)) or k.begins_with("gun."))
 		ok(none if u["tab"] == "common" else mine, "%s is on the page of what it changes: %s" % [u["id"], u["tab"]])
 		if u["tab"] == "hand":

@@ -7,6 +7,7 @@ const Robot := preload("res://src/robot.gd")
 const Worker := preload("res://src/view/worker.gd")
 const Sound := preload("res://src/view/sound.gd")
 const EVENTS: Array[String] = ["cuts", "loads", "tips", "wakes", "rests", "full", "waits", "home"]
+const CARRIER: Array[String] = ["takes", "sells", "wakes", "rests", "blocked", "home"]      # and those of the one that brings the popcorn to the stall (#284)
 var table: Dictionary = {}
 var ends := true
 
@@ -83,10 +84,10 @@ func the_table() -> void:
 		for id: String in table[kind]["events"]:
 			for file: String in table[kind]["events"][id]["files"]:
 				var wav: AudioStreamWAV = load("res://assets/sounds/%s.wav" % file)
-				if wav == null or wav.loop_mode != AudioStreamWAV.LOOP_DISABLED or not id in EVENTS:
+				if wav == null or wav.loop_mode != AudioStreamWAV.LOOP_DISABLED or not id in (CARRIER if kind == "porter" else EVENTS):
 					bad.append(file)
 	ok(bad.is_empty(), "each loop goes round, each other sound does not, and all belong to a word that is said %s" % [bad])
-	ok(EVENTS.all(func(id: String) -> bool: return table["harvester"]["events"].has(id)), "and the robot has a sound for each of the words")
+	ok(EVENTS.all(func(id: String) -> bool: return table["harvester"]["events"].has(id)) and CARRIER.all(func(id: String) -> bool: return table["porter"]["events"].has(id)), "and each robot has a sound for each of its words")
 	part("the_table")
 
 func each_once() -> void:
