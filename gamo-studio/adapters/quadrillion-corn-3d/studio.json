@@ -117,6 +117,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/play/glass_frames.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/play/ground_frames.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -188,6 +193,11 @@
     },
     {
       "where": "tests/test_gifts.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/test_glass.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
@@ -2534,9 +2544,9 @@
       "note": "30 -> +0.3%, 125 -> +1.25%"
     },
     {
-      "where": "src/view/bonuses.gd:row",
+      "where": "src/view/bonuses.gd:here",
       "class": "presentation",
-      "note": "The height of the row of what is given for good, as it will be laid in this tick"
+      "note": "What the field the player is in gives, in words; \"\" where there is none, or while it is not known"
     },
     {
       "where": "src/view/bonuses.gd:show_tick",
@@ -2544,9 +2554,14 @@
       "note": "show tick"
     },
     {
-      "where": "src/view/bonuses.gd:_middle",
+      "where": "src/view/bonuses.gd:arrived",
       "class": "presentation",
-      "note": "The middle of the row of what is given for good"
+      "note": "1 in the tick in which a feast arrives at the upgrades, 0 a third of a second later"
+    },
+    {
+      "where": "src/view/bonuses.gd:swell",
+      "class": "presentation",
+      "note": "How much larger what is written is now"
     },
     {
       "where": "src/view/bonuses.gd:_found_since",
@@ -2557,11 +2572,6 @@
       "where": "src/view/bonuses.gd:_feasts",
       "class": "presentation",
       "note": "The fields whose feast is on"
-    },
-    {
-      "where": "src/view/bonuses.gd:_chip",
-      "class": "presentation",
-      "note": "`from`"
     },
     {
       "where": "src/view/bonuses.gd:_draw",
@@ -3394,11 +3404,6 @@
       "note": "Where the keys begin, from the left; the whole glass's width when there are none"
     },
     {
-      "where": "src/view/keys.gd:row",
-      "class": "presentation",
-      "note": "The height of the middle of their row"
-    },
-    {
       "where": "src/view/keys.gd:_gauge_wide",
       "class": "presentation",
       "note": "gauge wide"
@@ -3526,7 +3531,7 @@
     {
       "where": "src/view/map.gd:fields",
       "class": "presentation",
-      "note": "What stands for a field on the map"
+      "note": "The fields as the map has them"
     },
     {
       "where": "src/view/map.gd:gates",
@@ -3557,6 +3562,11 @@
       "where": "src/view/map.gd:_light",
       "class": "presentation",
       "note": "light"
+    },
+    {
+      "where": "src/view/map.gd:_contour",
+      "class": "presentation",
+      "note": "Half a ring of a hill, from an angle on; what would be over the edge of the paper is not drawn"
     },
     {
       "where": "src/view/map.gd:_peak",
@@ -4112,6 +4122,26 @@
       "where": "src/view/sound.gd:play",
       "class": "presentation",
       "note": "`high` is how many times as fast it is played, and so how much higher it is; `at` the place it is heard from, when it has one"
+    },
+    {
+      "where": "src/view/sums.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/sums.gd:_label",
+      "class": "presentation",
+      "note": "label"
+    },
+    {
+      "where": "src/view/sums.gd:told",
+      "class": "presentation",
+      "note": "Every kind that has a sum"
+    },
+    {
+      "where": "src/view/sums.gd:show_tick",
+      "class": "presentation",
+      "note": "show tick"
     },
     {
       "where": "src/view/title.gd:build",

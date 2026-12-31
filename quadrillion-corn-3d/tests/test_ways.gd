@@ -262,7 +262,6 @@ func on_the_map() -> void:
 	var x: int = lane % r.field.grid - r.plan.half - m._first.x
 	var y: int = lane / r.field.grid - r.plan.half - m._first.y
 	ok(r.plan.ground[lane] == r.plan.LANE and img.get_pixel(x, y).g > img.get_pixel(x, y).r, "what is only kept free for walking is grass on the map; the roads are drawn over it")
-	ok(m.fields().all(func(f: Dictionary) -> bool: return f["badge"] == "unknown"), "and every field still has its question mark")
 	var mills: Array = main.view.landmarks.turning
 	var was: Transform3D = mills[0][0].transform
 	main.view.landmarks.turn(r.tick + 165)

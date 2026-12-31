@@ -296,7 +296,6 @@ func on_the_glass() -> void:
 	main.touch.visible = true                          # FIXTURE: thumbs on the glass
 	var over := ""
 	var widest := 0.0
-	var moved := 0
 	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1560, 720), Vector2i(1280, 960), Vector2i(844, 390)]:
 		for thumbs: bool in [true, false]:
 			for cents: int in [0, 999999900, 99999999900, 99999999999900]:      # $0, $9,999,999, $999.99M, $999.99B: the money's row is as long as it gets
@@ -306,19 +305,17 @@ func on_the_glass() -> void:
 				await ticks(5)
 				var t: Control = main.touch
 				var glass := Rect2(Vector2.ZERO, main.hud.size)
-				var row: Rect2 = main.hud.bonuses.row_box
 				widest = maxf(widest, main.hud.purse.size.x)
-				moved += 1 if absf(row.get_center().x - glass.size.x * 0.5) > 1.0 else 0
-				var others: Array = [main.hud.purse.get_rect(), main.hud.upgrade.get_rect(), main.hud.guide.box, main.hud.bonuses.here_box, row, main.hud.field_box.get_rect(), main.hud.bags.get_rect(), main.hud.bar.get_rect()]
+				var others: Array = [main.hud.purse.get_rect(), main.hud.upgrade.get_rect(), main.hud.guide.box, main.hud.field_box.get_rect(), main.hud.bags.get_rect(), main.hud.bar.get_rect()]
 				if thumbs:
 					others.append_array([t._stop.get_rect(), t._hand.get_rect(), t._jump.get_rect(), t._base.get_rect()])
 				for mine: Rect2 in [k.box, k.held_box]:
 					if mine.size.x < 40.0 or not glass.encloses(mine) or others.any(func(o: Rect2) -> bool: return o.size.x > 0.0 and o.intersects(mine)):
 						over += " %s %s $%d %s" % [size, "thumbs" if thumbs else "mouse", cents / 100, mine]
-				if k.box.intersects(k.held_box) or absf(k.box.end.x - (main.hud.purse.position.x - 22.0)) > 0.5 or row.position.x < main.hud.field_box.get_rect().end.x:
+				if k.box.intersects(k.held_box) or absf(k.box.end.x - (main.hud.purse.position.x - 22.0)) > 0.5 or k.held_box.position.x < main.hud.field_box.get_rect().end.x:
 					over += " %s $%d apart" % [size, cents / 100]
-	ok(over == "", "on four glasses, with thumbs and with a mouse, with $999 billions and all three sums given for good: the gauge and the key are beside the money and on nothing: not the money, the upgrade button, the first run's panel, what the field gives, what is given for good, the pause button, the thumbs' buttons, the bags or the tools%s" % over)
-	ok(main.hud.bonuses.row_box.size.x > 300.0 and widest > 150.0 and moved > 0, "the row of what is given for good is there, all three sums of it; the longest money is %d wide, and on %d of the 32 glasses the row has moved to the left to make room" % [widest, moved])
+	ok(over == "", "on four glasses, with thumbs and with a mouse, with $999 billions and all three sums given for good: the gauge and the key are beside the money and on nothing: not the money, the upgrade button, the first run's panel, what the field has and gives, the pause button, the thumbs' buttons, the bags or the tools%s" % over)
+	ok(r.lasting.size() == 3 and widest > 150.0, "all three sums are given for good, and none of them is on this glass (#285); the longest money is %d wide" % widest)
 	root.size = Vector2i(1280, 720)
 	r.cents = 5000
 	r._tell("sold", {"count": 10, "cents": 2500})      # FIXTURE: a sale, so that what it brought is written beside the money

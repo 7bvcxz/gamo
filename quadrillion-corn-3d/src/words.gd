@@ -7,6 +7,7 @@ const WORDS := {
 	"harvest": {"en": "Harvest Speed", "ko": "수확 속도"},
 	"price": {"en": "Sale Price", "ko": "판매 값"},
 	"walk": {"en": "Walk Speed", "ko": "걷는 속도"},
+	"for_good": {"en": "Permanent Bonuses", "ko": "누적 효과"},
 	"demo_free": {"en": "DEMO  FREE", "ko": "체험판 무료"},
 	"continue": {"en": "Continue", "ko": "이어하기"},
 	"new_game": {"en": "New Game", "ko": "새 게임"},

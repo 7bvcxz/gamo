@@ -167,7 +167,7 @@ func run() -> void:
 		r.pos = Vector3(big["x"], 0, big["z"])
 		main.show_now()
 		await ticks(3)
-		var chip := Rect2(main.hud.bonuses._beside + Vector2(0, -21), Vector2(150, 42))      # as wide as +12.25% makes it
+		var chip := Rect2(main.hud.field_box.position, Vector2(250, 86))      # the count and, under it, as wide as "Harvest Speed +12.25%" makes it
 		var stop: Rect2 = main.touch._stop.get_global_rect()
 		var bags: Rect2 = main.hud.bags.get_global_rect()
 		ok(r.zone >= 0 and not chip.intersects(stop) and not chip.intersects(bags) and Rect2(Vector2.ZERO, main.hud.size).encloses(chip), "at %s a field's bonus lies on nothing else" % size)

@@ -126,7 +126,7 @@ func it_is_the_world() -> void:
 	ok(near(dot.call(11.2, -120.0), m.KINDS["water"]) and near(dot.call(11.2, -72.0), m.KINDS["bridge"]) and near(dot.call(-80.0, -160.0), m.KINDS["rock"]) and near(dot.call(120.0, -120.0), m.KINDS["sand"]) and near(dot.call(135.0, -120.0), m.KINDS["water"]) and near(dot.call(100.0, 50.0), m.KINDS["trees"]), "the dots are the plan's ground: water in the creek and the sea, wood on the bridge, rock on the ridge, sand on the beach, trees in the grove")
 	var first: int = r.field.cells_of(place_of(r, "f01"))[0]
 	var where: Vector2 = r.field.centre(first)
-	ok(near(dot.call(where.x, where.y), m.CORN) or near(dot.call(where.x, where.y), m.CORN.lightened(0.10)), "and the corn: a plant that stands is a green dot")
+	ok([0.0, 0.10, 0.26].any(func(dark: float) -> bool: return near(dot.call(where.x, where.y), m.CORN.darkened(dark))), "and the corn: a plant that stands is a green dot")
 	var me: Dictionary = m.player()
 	ok(me["at"].distance_to(m.to_map(r.place())) < 0.001 and (me["way"] as Vector2).distance_to(Vector2(-sin(r.yaw), -cos(r.yaw))) < 0.001, "the player's mark is where the player is, and points the way they look")
 	await key(KEY_M)
@@ -148,7 +148,7 @@ func what_is_known() -> void:
 	var m: Control = main.map
 	await key(KEY_M)
 	var all: Array = m.fields()
-	ok(all.size() == 14 and all.all(func(f: Dictionary) -> bool: return f["badge"] == "unknown" and not f["done"] and f["part"] == 0.0), "a new farm: fourteen fields on the map, each with the same question mark")
+	ok(all.size() == 14 and all.all(func(f: Dictionary) -> bool: return not f["done"] and f["part"] == 0.0), "a new farm: fourteen fields on the map, and nothing is cut")
 	ok(all.filter(func(f: Dictionary) -> bool: return f["locked"]).size() == 10 and r.found.is_empty(), "ten of them in regions that are locked, drawn paler; and the map being open has found none")
 	ok(m.gates().map(func(x: Dictionary) -> String: return x["state"]) == ["locked", "locked", "locked"] and m.gates().all(func(x: Dictionary) -> bool: return not x["next"]) and r.keys_held() == 0, "three gates, locked; with no key none is marked as the one to go to")
 	var truth: Dictionary = r.gives.duplicate()
@@ -162,24 +162,25 @@ func what_is_known() -> void:
 	all = m.fields()
 	var f00: Dictionary = all.filter(func(f: Dictionary) -> bool: return f["id"] == "f00")[0]
 	var f01: Dictionary = all.filter(func(f: Dictionary) -> bool: return f["id"] == "f01")[0]
-	ok(f00["badge"] == "harvest" and f01["badge"] == "unknown" and absf(float(f01["part"]) - 0.5) < 0.001 and all.filter(func(f: Dictionary) -> bool: return f["badge"] != "unknown").size() == 1, "after standing at the first field, and half of another cut from afar: the first field's gift is on the map, the other's is not, and its half is")
+	ok(r.known(place_of(r, "f00")) and absf(float(f01["part"]) - 0.5) < 0.001 and not str(all).contains("harvest"), "after standing at the first field, and half of another cut from afar: the half is on the map, and the gift of neither, though the first one's is known (#285)")
 	var cells: PackedInt32Array = r.field.cells_of(place_of(r, "f01"))
 	var dot := func(c: int) -> Color:
 		var at: Vector2 = r.field.centre(c) / r.plan.cell - Vector2(m._first)
 		return m.image.get_pixel(int(at.x), int(at.y))
-	ok(near(dot.call(cells[0]), m.CUT) and not near(dot.call(cells[-1]), m.CUT), "its cut cells are straw on the map and its standing ones green")
+	var straw := func(c: int) -> bool: return [0.0, 0.10, 0.26].any(func(dark: float) -> bool: return near(dot.call(c), m.CUT.darkened(dark)))
+	ok(straw.call(cells[0]) and not straw.call(cells[-1]), "its cut cells are straw on the map and its standing ones green")
 	await key(KEY_M)
 	cut(r, "f01")
 	await key(KEY_M)
 	f01 = m.fields().filter(func(f: Dictionary) -> bool: return f["id"] == "f01")[0]
-	ok(f01["done"] and f01["badge"] == r.gives["f01"] and near(dot.call(cells[-1]), m.CUT), "cut to the end: it is done on the map, and what it gave is shown")
+	ok(f01["done"] and straw.call(cells[-1]), "cut to the end: it is done on the map")
 	await key(KEY_M)
 	main.save()
 	main.new_game(false)
 	await ticks(3)
 	await key(KEY_M)
 	var again: Array = main.map.fields()
-	ok(again.filter(func(f: Dictionary) -> bool: return f["badge"] != "unknown").map(func(f: Dictionary) -> String: return f["id"]) == ["f01", "f00"] and again.filter(func(f: Dictionary) -> bool: return f["done"]).size() == 1, "saved and read: the map shows the same two gifts and the same field done, and no other")
+	ok(again.filter(func(f: Dictionary) -> bool: return f["done"]).map(func(f: Dictionary) -> String: return f["id"]) == ["f01"], "saved and read: the same field is done on the map, and no other")
 	await key(KEY_M)
 	part("what_is_known")
 
@@ -221,7 +222,7 @@ func on_every_glass() -> void:
 			await ticks(4)
 			var glass := Rect2(Vector2.ZERO, main.hud.size)
 			var b: Rect2 = main.hud.map_button.get_rect()
-			var others: Array = [main.hud.purse.get_rect(), main.hud.upgrade.get_rect(), main.hud.guide.box, main.hud.bonuses.here_box, main.hud.bonuses.row_box, main.hud.field_box.get_rect(), main.hud.bags.get_rect(), main.hud.bar.get_rect(), main.hud.keys.box, main.hud.keys.held_box]
+			var others: Array = [main.hud.purse.get_rect(), main.hud.upgrade.get_rect(), main.hud.guide.box, main.hud.field_box.get_rect(), main.hud.bags.get_rect(), main.hud.bar.get_rect(), main.hud.keys.box, main.hud.keys.held_box]
 			if thumbs:
 				others.append_array([main.touch._stop.get_rect(), main.touch._hand.get_rect(), main.touch._jump.get_rect(), main.touch._base.get_rect()])
 			if not glass.encloses(b) or others.any(func(o: Rect2) -> bool: return o.size.x > 0.0 and o.intersects(b)):

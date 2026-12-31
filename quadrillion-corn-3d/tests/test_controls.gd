@@ -363,9 +363,10 @@ func upright() -> void:
 				await process_frame
 				await process_frame
 				var box: Rect2 = main.hud.bonuses.here_box
-				var count: Rect2 = main.hud.field_box.get_rect()
+				var block: Rect2 = main.hud.field_box.get_rect()
+				var count: Rect2 = Rect2(block.position + main.hud.field_text.get_parent().position, main.hud.field_text.get_parent().size)
 				var others: Array = [t._stop.get_rect(), t._wide.get_rect(), main.hud.upgrade.get_rect(), main.hud.bags.get_rect(), main.hud.bar.get_rect(), t._base.get_rect(), t._hand.get_rect(), t._jump.get_rect()]
-				if box.size.x < 100.0 or absf(box.position.x - count.position.x) > 1.0 or box.position.y < count.end.y or box.position.y > count.end.y + 12.0 or not room.encloses(box) or others.any(func(o: Rect2) -> bool: return o.intersects(box)):
+				if box.size.x < 100.0 or absf(box.position.x - count.position.x) > 1.0 or box.position.y < count.end.y - 6.0 or box.position.y > count.end.y + 12.0 or not block.encloses(box) or not room.encloses(box) or others.any(func(o: Rect2) -> bool: return o.intersects(box)):
 					over += " %s %s %s" % [lang, "cut" if cut else "standing", box]
 		r.field.cut[k] = 0
 		r.pos = was

@@ -11,6 +11,7 @@ signal wanted(id: String)
 signal robot_told(which: String)          # "robot" or "porter": to stand still, or to go on (#275, #284)
 
 const Card := preload("res://src/view/upgrade_card.gd")
+const Sums := preload("res://src/view/sums.gd")
 
 const NODE := 104.0                        # a node's circle at full size
 const UNIT := Vector2(172, 190)            # between two places of the data's `at`
@@ -27,6 +28,7 @@ var _rules: RefCounted = null
 var _nodes: Dictionary = {}                # id -> Button
 var _born: Dictionary = {}                 # id -> the tick at which it was first seen here
 var _money: Label = null
+var sums: Control = null                   # sums.gd: what is given for good, in the lower left corner
 var card: Control = null                   # upgrade_card.gd: of the node that is looked at
 var _pinned := ""                          # the node whose card a finger has brought: it stays until the next press
 var _pressed := ""                         # the node that is pressed now, and
@@ -99,6 +101,9 @@ func build() -> void:
 	_front.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_front.draw.connect(_draw_front)
 	add_child(_front)
+	sums = Sums.new()
+	sums.build()
+	add_child(sums)
 	card = Card.new()
 	card.build()
 	add_child(card)
@@ -305,7 +310,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _room() -> Rect2:
 	var top := 106.0 + (_side + 12.0 if _low else 0.0)      # under the money, the tabs and the way out
-	return Rect2(Vector2(16, top), size - Vector2(32, top + 16 + _foot()))
+	return Rect2(Vector2(16, top), size - Vector2(32, top + 16 + _foot() + (sums.size.y + 12.0 if sums.visible and size.y > size.x else 0.0)))      # on an upright glass what is given for good has a strip of its own
 
 ## The tabs lie between the money and the way out; where there is no room for that, under them.
 func _place_tabs() -> void:
@@ -428,7 +433,7 @@ func _show_card() -> void:
 	if card.id != id:
 		_slide = Vector2.INF
 	card.show_for(_rules, u, _what(u, _rules.level(id), _rules.price(id) < 0), id == _pinned or _keys())
-	var to: Vector2 = Card.beside(_place(u), Vector2(maxf(NODE * 0.5 * _big + 16.0, 92.0 * _big), NODE * 0.3 * _big), card.size, _room())
+	var to: Vector2 = Card.beside(_place(u), Vector2(maxf(NODE * 0.5 * _big + 16.0, 92.0 * _big), NODE * 0.3 * _big), card.size, _room(), sums.get_rect() if sums.visible else Rect2())
 	_slide = to if _slide == Vector2.INF else _slide.lerp(to, 0.2)
 	card.position = _slide
 
@@ -448,6 +453,10 @@ func _fit() -> void:
 	var room := _room()
 	var big := minf(1.25, minf(room.size.x / box.size.x, room.size.y / box.size.y))
 	var mid := room.get_center() - box.get_center() * big
+	if sums.visible and not _upright and _on_page().any(func(u: Dictionary) -> bool: return Rect2(mid + (_at(u) - Vector2(84, 66)) * big, Vector2(168, 194) * big).intersects(sums.get_rect())):
+		room = room.grow_side(SIDE_LEFT, -sums.size.x - 8.0)      # a tree that would lie on what is given for good makes room for it
+		big = minf(1.25, minf(room.size.x / box.size.x, room.size.y / box.size.y))
+		mid = room.get_center() - box.get_center() * big
 	var soft := 1.0 if _mid == Vector2.ZERO else 0.14            # the tree draws back a little as it grows
 	_big = lerpf(_big, big, soft) if absf(big - _big) > 0.0005 else big
 	_mid = _mid.lerp(mid, soft) if _mid.distance_to(mid) > 0.1 else mid          # it arrives: then the page stands still
@@ -461,6 +470,8 @@ func show_tick() -> void:
 	_set_tabs()
 	_place_tabs()
 	_place_robot()
+	sums.show_tick(_rules)
+	sums.position = Vector2(16.0, size.y - 16.0 - _foot() - sums.size.y)
 	_fit()
 	_money.text = preload("res://src/view/hud.gd").money(_rules.cents)
 	for u: Dictionary in _rules.data["upgrades"]:

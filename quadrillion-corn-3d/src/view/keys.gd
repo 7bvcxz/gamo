@@ -97,10 +97,6 @@ func left() -> float:
 			x = minf(x, r.position.x)
 	return x
 
-## The height of the middle of their row.
-func row() -> float:
-	return _right.y
-
 func _gauge_wide(s: Dictionary) -> float:
 	var pips: float = int(s["need"]) * 18.0 + 4.0 if int(s["need"]) <= MOST_PIPS else 0.0
 	return 46.0 + pips + _font.get_string_size("%d/%d" % [s["have"], s["need"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 14.0

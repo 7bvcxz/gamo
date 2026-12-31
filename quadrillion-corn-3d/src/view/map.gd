@@ -2,12 +2,11 @@ extends Control
 ## The map of the whole world (#263), in the world of regions: M, or its button on a thumb's glass. It is drawn from what the rules have, and
 ## from nothing else: the plan's regions and ground, the corn as it stands and is cut, the fences and gates as they are, the trees and rocks of
 ## the rules' own list, where the player stands and which way they look. One transform takes a place of the world to a place of the map
-## (to_map), and everything on it goes through that. What a field gives is on it only once the player knows it (rules.shown_gift): until then
-## every field has the same question mark. Looking at the map finds nothing, opens nothing and moves nobody.
+## (to_map), and everything on it goes through that. A field is its rows of corn, green where it stands and straw where it is cut, and no sign more: what
+## it gives is not on the map, known or not (#285). Looking at the map finds nothing, opens nothing and moves nobody.
 
 signal closed
 
-const Bonuses := preload("res://src/view/bonuses.gd")
 const PAPER := Color("f4e6c2")
 const INK := Color("4a3a24")
 const GRASS := [Color("b9cf7c"), Color("a6cf86"), Color("c2c489"), Color("c9d68a")]      # Homestead, the Hills, the Ridge, the Coast: paler than the world, as on paper
@@ -37,7 +36,7 @@ func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP              # nothing under it hears a click
 	visible = false
-	for id: String in ["lock", "key", "unknown", "home", "machine", "coin", "quick", "feet"]:
+	for id: String in ["lock", "key", "home", "machine", "coin"]:
 		_icons[id] = load("res://assets/icons/%s.svg" % id)
 	_live = Control.new()
 	_live.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -116,6 +115,9 @@ func _dots() -> void:
 	if image == null:
 		image = Image.create(_cells.x, _cells.y, false, Image.FORMAT_RGBA8)
 		var names: Array = _plan.NAMES
+		var WATER: int = names.find("water")
+		var BRIDGE: int = names.find("bridge")
+		var wide: int = _plan.id(0, 1) - _plan.id(0, 0)
 		var out := PackedByteArray()
 		out.resize(_cells.x * _cells.y * 4)
 		for row in _cells.y:
@@ -125,7 +127,13 @@ func _dots() -> void:
 				if region >= 0:
 					var paint: Color = GRASS[mini(region, 3)]
 					var kind := int(_plan.ground[c])
-					if kind != 0 and kind != _plan.LANE:       # (what is kept free for walking is grass; where people walk is drawn over it, #274)
+					if kind == WATER:                           # a pale line along the shore, and small waves
+						paint = KINDS["water"]
+						if [c - 1, c + 1, c - wide, c + wide].any(func(n: int) -> bool: return n >= 0 and n < _plan.ground.size() and int(_plan.region_of[n]) > 0 and int(_plan.ground[n]) not in [WATER, BRIDGE]):
+							paint = Color("d3eef0")
+						elif row % 7 == 0 and (col + row * 5) % 15 < 4:
+							paint = paint.lightened(0.28)
+					elif kind != 0 and kind != _plan.LANE:     # (what is kept free for walking is grass; where people walk is drawn over it, #274)
 						paint = KINDS[names[kind]]
 					elif (col + row) % 7 == 0:
 						paint = paint.darkened(0.035)          # a little grain, as of a pencil
@@ -148,7 +156,14 @@ func _dots() -> void:
 		for c in f.cells_of(k):
 			var col: int = c % f.grid - _plan.half - _first.x
 			var row: int = c / f.grid - _plan.half - _first.y
-			image.set_pixel(col, row, (CORN if (col + row) % 2 == 0 else CORN.lightened(0.10)) if f.hp[c] > 0 else (LYING if f.lies[c] != 0 else CUT))
+			var paint: Color = CORN if f.hp[c] > 0 else CUT                       # rows, as it is planted, with a line round all of it
+			if f.hp[c] == 0 and f.lies[c] != 0:
+				paint = LYING
+			elif f.cluster_of[c - 1] != k + 1 or f.cluster_of[c + 1] != k + 1 or f.cluster_of[c - f.grid] != k + 1 or f.cluster_of[c + f.grid] != k + 1:
+				paint = paint.darkened(0.26)
+			elif row % 3 == 0:
+				paint = paint.darkened(0.10)
+			image.set_pixel(col, row, paint)
 	if drawn_ms == 0:
 		drawn_ms = maxi(1, Time.get_ticks_msec() - from)
 	if _picture == null:
@@ -156,13 +171,12 @@ func _dots() -> void:
 	else:
 		_picture.update(image)
 
-## What stands for a field on the map: {id, at, badge: a stat's name or "unknown", done, part}. For the drawing, and for a test.
+## The fields as the map has them: {id, at, done, part, locked}. For the mark of what is drawn, and for a test.
 func fields() -> Array:
 	var out: Array = []
 	for k in _rules.field.clusters.size():
 		var c: Dictionary = _rules.field.clusters[k]
-		var gift: String = _rules.shown_gift(k)["stat"]
-		out.append({"id": c["id"], "at": to_map(Vector2(float(c["x"]), float(c["z"]))), "badge": gift if gift != "" else "unknown", "done": _rules.cleared(k), "part": float(_rules.field.cut[k]) / float(c["size"]),
+		out.append({"id": c["id"], "at": to_map(Vector2(float(c["x"]), float(c["z"]))), "done": _rules.cleared(k), "part": float(_rules.field.cut[k]) / float(c["size"]),
 			"locked": not _rules.unlocked(_plan.place(c["region"]))})
 	return out
 
@@ -198,9 +212,9 @@ func _draw() -> void:
 		match String(t["kind"]):
 			"hill":
 				var mid := to_map(Vector2(float(t["at"][0]), float(t["at"][1])) * _plan.cell)
-				for ring: float in [0.82, 0.52, 0.24]:
-					draw_arc(mid, float(t["radius"]) * each * ring, 0.0, TAU, 48, Color(INK, 0.20 + 0.10 * (1.0 - ring)), 1.5, true)
-				draw_circle(mid, float(t["radius"]) * each * 0.5, Color(1, 1, 1, 0.10))
+				for ring: float in [0.82, 0.52, 0.24]:      # lit from the upper left, and in its own shade on the other side
+					_contour(mid, float(t["radius"]) * each * ring, -PI * 1.25, Color(1.0, 1.0, 0.92, 0.42))
+					_contour(mid, float(t["radius"]) * each * ring, -PI * 0.25, Color(INK, 0.26))
 			"ridge":
 				var r: Array = t["rect"]
 				var z := (float(r[1]) + float(r[3])) * 0.5
@@ -220,6 +234,13 @@ func _draw() -> void:
 				line.append(to_map(p))
 			var wide := maxf(2.0, 2.0 * float(w["half"]) / _plan.cell * each * (1.25 if w["kind"] == "gravel" else 1.0))
 			draw_polyline(line, Color("8d7449") if under else Color("f0e2bd") if w["kind"] == "gravel" else Color("d9bd86"), wide + (2.5 if under else 0.0), true)
+	for a: Dictionary in _plan.data["reserved"]:                # a bridge: its deck over the water, and its planks
+		if a["kind"] == "bridge":
+			var deck := Rect2(to_map(Vector2(float(a["rect"][0]), float(a["rect"][1])) * _plan.cell), Vector2(float(a["rect"][2]) - float(a["rect"][0]), float(a["rect"][3]) - float(a["rect"][1])) * each).grow(1.5)
+			draw_rect(deck, KINDS["bridge"])
+			for i in range(1, 6):
+				draw_line(Vector2(lerpf(deck.position.x, deck.end.x, i / 6.0), deck.position.y), Vector2(lerpf(deck.position.x, deck.end.x, i / 6.0), deck.end.y), Color(INK, 0.45), 1.0)
+			draw_rect(deck, INK, false, 1.5)
 	# trees and rocks, each where it stands
 	for l: Dictionary in _rules.landmarks:
 		var at := to_map(Vector2(l["x"], l["z"]))
@@ -273,18 +294,6 @@ func _draw() -> void:
 	_stamp("home", to_map(Vector2(float(d["house"]["x0"]) + float(d["house"]["x1"]), float(d["house"]["z0"]) + float(d["house"]["z1"])) * 0.5), 30.0)
 	_stamp("machine", to_map(Vector2(float(d["machine"]["x"]), float(d["machine"]["z"]))), 24.0)
 	_stamp("coin", to_map(Vector2(float(d["stall"]["x"]), float(d["stall"]["z"]))), 20.0)
-	# the fields: what each gives, if that is known, and how far it is cut
-	for f: Dictionary in fields():
-		var at: Vector2 = f["at"]
-		var side := 30.0 if f["id"] != "f00" else 22.0
-		draw_circle(at, side * 0.5 + 3.0, Color(0, 0, 0, 0.28))
-		draw_circle(at, side * 0.5 + 1.0, Color("ffd23f") if f["done"] else Color("fff8e6"))
-		if float(f["part"]) > 0.0 and not f["done"]:
-			draw_arc(at, side * 0.5 + 2.0, -PI * 0.5, -PI * 0.5 + TAU * float(f["part"]), 40, Color("e39b1c"), 4.0, true)
-		_stamp(Bonuses.ICONS[f["badge"]] if f["badge"] != "unknown" else "unknown", at, side * 0.78, 0.55 if f["locked"] else 1.0)
-		if f["done"]:
-			draw_circle(at + Vector2(side * 0.42, -side * 0.42), 7.0, Color("3a8a3a"))
-			draw_polyline(PackedVector2Array([at + Vector2(side * 0.42 - 3.5, -side * 0.42), at + Vector2(side * 0.42 - 1.0, -side * 0.42 + 3.0), at + Vector2(side * 0.42 + 4.0, -side * 0.42 - 3.0)]), Color.WHITE, 2.0, true)
 	# the gates: a lock, an open gate, or a gate that was passed
 	for g: Dictionary in gates():
 		var at: Vector2 = g["at"]
@@ -352,6 +361,15 @@ func _light(at: Vector2, side: float) -> void:
 	draw_rect(Rect2(at + Vector2(-0.12, -0.42) * side, Vector2(0.24, 0.16) * side), Color("ffd860"))
 	draw_colored_polygon(PackedVector2Array([at + Vector2(-0.17, -0.42) * side, at + Vector2(0, -0.62) * side, at + Vector2(0.17, -0.42) * side]), Color("b5402c"))
 	draw_polyline(PackedVector2Array([at + Vector2(-0.13, -0.28) * side, at + Vector2(-0.22, 0.5) * side, at + Vector2(0.22, 0.5) * side, at + Vector2(0.13, -0.28) * side]), INK, 1.5, true)
+
+## Half a ring of a hill, from an angle on; what would be over the edge of the paper is not drawn.
+func _contour(mid: Vector2, far: float, from: float, colour: Color) -> void:
+	var line := PackedVector2Array()
+	for i in 25:
+		line.append(mid + Vector2.from_angle(from + PI * i / 24.0) * far)
+	for part: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(line, PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])):
+		if part.size() > 1:
+			draw_polyline(part, colour, 1.8, true)
 
 func _peak(at: Vector2, wide: float, high: float) -> void:
 	draw_colored_polygon(PackedVector2Array([at + Vector2(-wide * 0.5, high * 0.4), at + Vector2(0, -high * 0.6), at + Vector2(wide * 0.5, high * 0.4)]), Color("8f8b80"))

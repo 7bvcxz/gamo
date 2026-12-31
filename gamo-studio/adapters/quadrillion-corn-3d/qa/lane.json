@@ -25,9 +25,11 @@
     {"paths": ["src/view/sound.gd", "data/voices.json", "assets/sounds/*"], "checks": ["test_music", "web:workers"], "why": "what the page sends to the speakers is measured"},
     {"paths": ["src/view/music.gd", "assets/music/*"], "checks": ["test_music"], "why": "the music changed"},
     {"paths": ["src/*", "data/*", "assets/*", "scenes/*", "project.godot"], "checks": ["web:smoke"], "why": "a real browser, a mouse and a keyboard as far as the first corn, and a reload"},
+    {"paths": ["tests/e2e/lib.mjs"], "checks": ["web:smoke"], "why": "every browser test begins with it"},
     {"paths": ["tests/play/*.gd"], "checks": ["play:{stem}"]},
     {"paths": ["tests/e2e/*.mjs"], "checks": ["web:{stem}"]}
   ],
+  "helpers": ["web:lib", "web:page", "web:five_play", "web:handset", "web:drops_save", "web:flow_save", "web:gate_save", "web:robot_save", "play:hands", "play:draw_map", "play:plan_keys", "play:profile", "play:frames", "play:art_frames", "play:fence_frames", "play:ground_frames"],
   "checks": {
     "compile": {"run": ["godot", "--headless", "--path", ".", "--script", "res://tests/compile.gd"], "pass": "^compile OK", "s": 3},
     "boot": {"run": ["godot", "--headless", "--path", ".", "--quit-after", "300"], "pass": "Godot Engine", "s": 6},

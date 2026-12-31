@@ -642,12 +642,14 @@ func fits() -> void:
 		r.owned[u["id"]] = u["cents"].size() - 1 if u["cents"].size() > 1 else 1
 	r._add_up()
 	r.cents = 123456789
+	r.lasting = {"harvest": 1225, "price": 90, "walk": 30}      # and with all that is given for good in its corner (#285)
 	for s: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390), Vector2i(390, 844), Vector2i(1024, 768), Vector2i(800, 360)]:
 		root.size = s
 		await ticks(3)
 		main._press("upgrades")
 		main.show_now()
-		await ticks(3)
+		await ticks(5)
+		var corner: Rect2 = main.tree.sums.get_global_rect()
 		var glass := root.get_visible_rect()
 		var close: Rect2 = main.tree.get_child(1).get_global_rect()
 		var purse: Rect2 = main.tree._money.get_global_rect()
@@ -668,6 +670,9 @@ func fits() -> void:
 				boxes.append(Rect2(at - Vector2(side * 0.72, side * 0.62), Vector2(side * 1.44, side * 1.80)))
 			var apart := not range(boxes.size()).any(func(n: int) -> bool: return range(n).any(func(k: int) -> bool: return boxes[n].intersects(boxes[k])))
 			var pixels: float = main.tree.NODE * main.tree._big * s.y / glass.size.y
+			corner = main.tree.sums.get_global_rect()
+			if corner.size.x < 100.0 or not glass.encloses(corner) or (tabs + boxes + [close, purse]).any(corner.intersects):
+				out.append([t, "on what is given for good", corner])
 			if not apart or pixels < 40.0 or on_page().size() != mine.size() or not boxes.all(func(b: Rect2) -> bool: return glass.encloses(b) and not tabs.any(b.intersects) and not b.intersects(close)):
 				out.append([t, apart, pixels])
 			for u: Dictionary in mine:
@@ -680,12 +685,12 @@ func fits() -> void:
 					var c := Rect2(card().position, card().size)
 					var node: Vector2 = main.tree._place(u)
 					var ring: float = main.tree.NODE * main.tree._big * 0.5
-					if not glass.grow(-8.0).encloses(c) or c.grow(ring - 1.0).has_point(node) or c.intersects(close) or c.intersects(purse) or tabs.any(c.intersects) or card()._wide(preload("res://src/words.gd").say("up_" + u["id"]), 30) > 210.0:
+					if not glass.grow(-8.0).encloses(c) or c.grow(ring - 1.0).has_point(node) or c.intersects(close) or c.intersects(purse) or c.intersects(corner) or tabs.any(c.intersects) or card()._wide(preload("res://src/words.gd").say("up_" + u["id"]), 30) > 210.0:
 						bad.append([u["id"], n, c, node])
 					least = minf(least, card().TALL - card().size.y)
 				r.owned[u["id"]] = full
 			main.tree.let_go()
 		ok(out.is_empty(), "%s: on each page all of it is on the glass, apart, off the tabs and the way out, and large enough for a thumb %s" % [s, out])
-		ok(bad.is_empty() and least == 0.0, "%s: every card is whole on the glass, off its own node, the tabs, the money and the way out %s" % [s, bad.slice(0, 3)])
+		ok(bad.is_empty() and absf(least) < 0.01, "%s: every card is whole on the glass, off its own node, the tabs, the money and the way out %s" % [s, bad.slice(0, 3)])
 		main._go_on()
 	root.size = Vector2i(1280, 720)

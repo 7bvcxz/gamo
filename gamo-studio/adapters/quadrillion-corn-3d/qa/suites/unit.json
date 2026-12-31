@@ -737,6 +737,28 @@
       }
     },
     {
+      "id": "glass",
+      "type": "godot-script",
+      "title": "One block for the field, nothing of what is given for good while one plays, and all of it on the page of upgrades (tests/test_glass.gd)",
+      "requirements": [
+        "REQ-GLASS"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_glass.gd"
+      }
+    },
+    {
       "id": "robot-seen",
       "type": "godot-script",
       "title": "The robots in the scene: shed, place and prices, the press, the key and the button that call the first, their page, drawn where the rules have them (tests/test_robot_seen.gd)",

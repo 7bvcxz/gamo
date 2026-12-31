@@ -52,11 +52,12 @@ func leave() -> void:
 	id = ""
 	visible = false
 
-## Where it goes: beside the node, down and to the right of it; where there is no room for that, to the other side, or up. Always whole on the glass.
-static func beside(node: Vector2, gap: Vector2, card: Vector2, glass: Rect2) -> Vector2:
+## Where it goes: beside the node, down and to the right of it; where there is no room for that, to the other side, or up. Always whole on the glass, and not
+## on what is given for good (`off`).
+static func beside(node: Vector2, gap: Vector2, card: Vector2, glass: Rect2, off := Rect2()) -> Vector2:
 	for way: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 		var at := Vector2(node.x + gap.x if way.x > 0 else node.x - gap.x - card.x, node.y - gap.y if way.y > 0 else node.y + gap.y - card.y)
-		if glass.encloses(Rect2(at, card)):
+		if glass.encloses(Rect2(at, card)) and not Rect2(at, card).intersects(off):
 			return at
 	# a narrow glass has no room at either side: under it, or over it
 	var under := node.y + gap.x + card.y <= glass.end.y

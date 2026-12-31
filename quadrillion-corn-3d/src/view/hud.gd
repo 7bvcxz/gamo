@@ -9,12 +9,14 @@ const Guide := preload("res://src/view/guide.gd")
 const Keys := preload("res://src/view/keys.gd")
 const Told := preload("res://src/view/told.gd")
 const Flow := preload("res://src/view/flow.gd")
+const UNDER := 112.0                       # where the bags begin on a thumb's glass: under the field's two lines
 const GAIN_STAYS := 90                     # ticks that what a sale brought stands beside the money
 const HINT_AFTER := 20 * 60               # ticks without a first blow before the mouse is drawn (the repository's rule: help comes late, or never)
 
 var field_box: Control = null
 var field_icon: TextureRect = null
 var field_text: Label = null
+var field_gives: Label = null             # under the count, on the same plate: what the field gives, once that is known (#285)
 var cash: Label = null
 var corn_text: Label = null
 var popcorn_box: Control = null
@@ -67,9 +69,18 @@ var _swell := 0.0                          # how much larger the money is writte
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	field_box = _row(Control.PRESET_TOP_LEFT, Vector2(20, 16))
-	field_icon = _icon("field", 44, field_box)
-	field_text = _text(30, field_box)
+	field_box = VBoxContainer.new()
+	field_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	field_box.add_theme_constant_override("separation", -2)
+	field_box.position = Vector2(20, 16)
+	add_child(field_box)
+	var count := HBoxContainer.new()
+	count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	count.add_theme_constant_override("separation", 10)
+	field_box.add_child(count)
+	field_icon = _icon("field", 44, count)
+	field_text = _text(30, count)
+	field_gives = _text(23, field_box)
 	var right := _row(Control.PRESET_TOP_RIGHT, Vector2(-20, 16))
 	purse = right
 	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -258,13 +269,18 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 		field_icon.texture = load("res://assets/icons/%s.svg" % icon)
 	_say(field_text, "%s / %s" % [number(rules.field.cut[c]), number(int(rules.field.clusters[c]["size"]))] if c >= 0 else "")
 	field_text.modulate = Color("ffd23f") if c >= 0 and rules.cleared(c) else Color.WHITE
+	_say(field_gives, Bonuses.here(rules))
+	field_gives.visible = field_gives.text != ""
+	field_gives.modulate = Color("ffe680") if c >= 0 and rules.cleared(c) else Color("c8f7a0")      # green while it counts here, gold when it is cut and counts everywhere
+	field_gives.pivot_offset = Vector2(0.0, field_gives.size.y * 0.5)
+	field_gives.scale = Vector2.ONE * bonuses.swell()
+	field_box.size = Vector2.ZERO                          # as large as what is written, and no larger than that when it is less
 	keys.show_tick(rules, purse, paused, fingers)
 	map_button.visible = rules.keyed() and not rules.shut_in()      # the world of two rings has no map, and in the enclosure a farm begins in there is nothing yet to look up
 	robot_button.visible = rules.robot_wanted() >= 0
 	robot_button.pivot_offset = robot_button.size * 0.5
 	robot_button.scale = Vector2.ONE * (1.06 + 0.08 * sin(rules.tick * 0.11) if robot_button.visible and rules.bot.work == "" else 1.0)      # it breathes while the robot has nothing to do
-	bonuses.room_right = keys.left() if absf(keys.row() - bonuses.row(fingers)) < 42.0 else INF      # on the same row: what is given for good ends where the keys begin
-	bonuses.show_tick(rules, field_box, paused, fingers)
+	bonuses.show_tick(rules, Rect2(field_box.position + field_gives.position, field_gives.size) if field_gives.visible else Rect2(), upgrade.get_rect().get_center(), paused)
 	var plates := "%s %s %s %s %s" % [field_box.get_rect(), field_text.text != "", purse.get_rect(), _held(), size]
 	if plates != _plates:
 		_plates = plates
@@ -291,7 +307,7 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 		_asked_with = rules.cents
 		_asked_at = rules.tick
 		call_out = rules.data["upgrades"].any(func(u: Dictionary) -> bool: return rules.can_buy(u["id"]))
-	upgrade.scale = Vector2.ONE * (1.05 + 0.07 * sin(rules.tick * 0.11) if call_out else 1.0)      # it breathes while there is something in it for this money
+	upgrade.scale = Vector2.ONE * ((1.05 + 0.07 * sin(rules.tick * 0.11) if call_out else 1.0) + 0.35 * bonuses.arrived())      # it breathes while there is something in it for this money, and hops when what a field gave for good comes to it
 	upgrade.modulate = Color.WHITE if call_out else Color(0.86, 0.90, 0.88)
 	dot.position = size * 0.5 - dot.size * 0.5
 	dot.color = Color("ffe066") if lit or (rules.held == "gun" and rules.ammo + rules.corn > 0) or (rules.held == "rocket" and rules.tick >= rules.ready_at) else Color(1, 1, 1, 0.75)
@@ -395,7 +411,7 @@ func _show_turn(rules: RefCounted, fingers: bool) -> void:
 
 ## The left thumb has the lower corner: then the bags are under the field's count.
 func for_fingers(yes: bool) -> void:
-	bags.position = Vector2(20, 76 + Bonuses.UNDER) if yes else Vector2(20, size.y - 76)      # a thumb's glass: under the count and what the field gives
+	bags.position = Vector2(20, UNDER) if yes else Vector2(20, size.y - 76)      # a thumb's glass: under the count and what the field gives
 	upgrade.size = Vector2.ONE * (92.0 if yes else 72.0)
 	upgrade.position = Vector2(size.x - upgrade.size.x - 14.0, 72.0)
 	upgrade_key.visible = not yes

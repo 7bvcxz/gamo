@@ -527,7 +527,7 @@ func in_the_scene() -> void:
 	Input.action_release("move_forward")
 	var k: Control = main.hud.keys
 	ok(r.gate_state(0) == r.CROSSED and r.region() == "hills" and f.sunk_part(0) > 0.0 and f.sunk_part(0) < 1.0 and (f._uppers[0] as Node3D).position.y < 0.0 and k.over_box.size.x > 100.0, "forward through it: passed, the fence's upper part is on its way into the ground (%.2f), and the glass shows the jump over a fence" % f.sunk_part(0))
-	var others: Array = [main.hud.purse.get_rect(), main.hud.upgrade.get_rect(), main.hud.guide.box, main.hud.bonuses.here_box, main.hud.bonuses.row_box, main.hud.field_box.get_rect(), main.hud.bags.get_rect(), main.hud.bar.get_rect(), k.box, k.held_box]
+	var others: Array = [main.hud.purse.get_rect(), main.hud.upgrade.get_rect(), main.hud.guide.box, main.hud.field_box.get_rect(), main.hud.bags.get_rect(), main.hud.bar.get_rect(), k.box, k.held_box]
 	var on := ""
 	for size: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390), Vector2i(1280, 960)]:
 		for thumbs: bool in [false, true]:
@@ -535,12 +535,12 @@ func in_the_scene() -> void:
 			main.touch.visible = thumbs
 			await ticks(3)
 			var mine: Rect2 = k.over_box
-			var all: Array = [main.hud.purse.get_rect(), main.hud.upgrade.get_rect(), main.hud.guide.box, main.hud.bonuses.here_box, main.hud.bonuses.row_box, main.hud.field_box.get_rect(), main.hud.bags.get_rect(), main.hud.bar.get_rect(), k.box, k.held_box]
+			var all: Array = [main.hud.purse.get_rect(), main.hud.upgrade.get_rect(), main.hud.guide.box, main.hud.field_box.get_rect(), main.hud.bags.get_rect(), main.hud.bar.get_rect(), k.box, k.held_box]
 			if thumbs:
 				all.append_array([main.touch._stop.get_rect(), main.touch._hand.get_rect(), main.touch._jump.get_rect(), main.touch._base.get_rect()])
 			if mine.size.x < 100.0 or all.any(func(o: Rect2) -> bool: return o.size.x > 0.0 and o.intersects(mine)):
 				on += " %s %s" % [size, "thumbs" if thumbs else "mouse"]
-	ok(on == "" and others.size() == 10, "that sign lies on nothing else of the glass, on three glasses with thumbs and without%s" % on)
+	ok(on == "" and others.size() == 8, "that sign lies on nothing else of the glass, on three glasses with thumbs and without%s" % on)
 	root.size = Vector2i(1280, 720)
 	main.touch.visible = false
 	await ticks(f.SINKS + 4)
