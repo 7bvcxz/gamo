@@ -51,6 +51,7 @@ var sound: Node = null                    # view/sound.gd
 var music: Node = null                    # view/music.gd: one piece on the title, another in the game (#276)
 var page := ""                            # what lies over the world while it goes on: "" or "upgrades". The hands rest, the machine does not
 var _opening: Tween = null                # a page that is just coming
+var glides := DisplayServer.get_name() != "headless"      # where nothing is drawn a page stands where it belongs at once: whoever measures it on a busy machine met it on its way
 var _turned := Vector2.ZERO               # what the mouse has turned since the last tick, in radians, before the player's own speed
 var _down := {"sprint": false, "jump": false, "harvest": false}      # these keys went down on the world, and nothing let them go since
 var _holds := false                       # the mouse button is down on the world
@@ -612,6 +613,8 @@ func _opens(page_of: Control) -> void:
 		return
 	if page_of != sheet:                       # (behind the pause page the farm stands, and is still)
 		sound.says("page")
+	if not glides:
+		return
 	if _opening != null:
 		_opening.custom_step(1.0)              # another one was on its way: it is there
 	_opening = create_tween().set_parallel()

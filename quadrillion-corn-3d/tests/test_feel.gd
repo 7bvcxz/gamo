@@ -15,6 +15,7 @@ func run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	main.world_open = true
 	main.title_first = false
+	main.glides = true                         # as on a glass
 	root.add_child(main)
 	await ticks(3)
 	r = main.rules
