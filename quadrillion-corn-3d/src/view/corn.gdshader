@@ -19,6 +19,8 @@ uniform float gust_round[4];        // 1 for a burst: it pushes away from its mi
 uniform sampler2D aims : filter_nearest, repeat_disable;       // a texel a cell round the aimed plant: white for each plant the next blow strikes
 uniform ivec2 aims_at = ivec2(-99999);                         // the cell of its first texel
 
+uniform vec3 dry_colour = vec3(0.86, 0.60, 0.17);              // of a leaf that has lost its water
+uniform float differ = 1.0;         // how far the plants are of greens of their own
 uniform float beat = 0.0;           // the clock again, as a part of 512 ticks: what an instance says of a time is kept in half a number, and has to be small
 uniform vec2 body;                  // where the player stands: leaves give way, and none goes through the eye
 
@@ -108,8 +110,8 @@ void vertex() {
 	float far = length(look);
 	float through = max(0.0, dot(look, TO_SUN) / far);
 	through *= through * smoothstep(0.5, 1.8, high);
-	vec3 of_plant = mix(vec3(0.80, 0.94, 0.80), vec3(1.14, 1.06, 0.90), own);
-	shade = mix(COLOR.rgb, vec3(0.86, 0.60, 0.17), dry) * of_field * of_plant * (0.34 + 0.70 * smoothstep(0.0, 1.8, high)) * (1.0 + 0.38 * lit) * (vec3(1.0) + vec3(0.42, 0.34, 0.05) * through);
+	vec3 of_plant = mix(vec3(1.0), mix(vec3(0.80, 0.94, 0.80), vec3(1.14, 1.06, 0.90), own), differ);
+	shade = mix(COLOR.rgb, dry_colour, dry) * of_field * of_plant * (0.34 + 0.70 * smoothstep(0.0, 1.8, high)) * (1.0 + 0.38 * lit) * (vec3(1.0) + mix(vec3(0.27), vec3(0.42, 0.34, 0.05), differ) * through);
 	vec3 way = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	shade = through_the_air(in_the_light(shade, dot(way, look) > 0.0 ? -way : way), far);      // a leaf is flat: which side is seen is known at its corners
 	VERTEX = (VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;

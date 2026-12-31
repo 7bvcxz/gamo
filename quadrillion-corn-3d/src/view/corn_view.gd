@@ -8,6 +8,7 @@ extends Node3D
 ## A plant that falls leaves its squares' lists, and a square is written anew once a tick, however many fell in it. The small squares are made when
 ## the player comes near, a few a tick, and the clumps stay until they are ready: neither a walk nor a cleared field costs one long frame.
 
+const Look := preload("res://src/theme/look.gd")
 const Shapes := preload("res://src/view/shapes.gd")
 const SIDE := 12                          # cells along one side of a small square
 const BIG := 24                           # and of a big one
@@ -60,12 +61,18 @@ static func stand(field: RefCounted, id: int) -> Transform3D:
 	var lean := Vector3(((h >> 4) & 31) / 31.0 - 0.5, 0.0, ((h >> 12) & 31) / 31.0 - 0.5) * 0.13      # none stands quite straight
 	return Transform3D(Basis.from_euler(lean) * Basis(Vector3.UP, TAU * ((h >> 24) & 255) / 256.0).scaled(Vector3(1.0, tall, 1.0)), Vector3(at.x, field.high(at), at.y))      # its foot is on the ground, wherever the ground is (#261)
 
-const STEM := Color("6f8c3a")
-const DARK := Color("2f6b2a")
-const LIGHT := Color("7fb046")
-const RIB := Color("a3c26a")
-const TASSEL := Color("d9b56a")
-const KERNEL := Color("ffc935")
+static var STEM: Color:
+	get: return Look.paint(&"corn.stem", Color("6f8c3a"))
+static var DARK: Color:
+	get: return Look.paint(&"corn.dark", Color("2f6b2a"))
+static var LIGHT: Color:
+	get: return Look.paint(&"corn.light", Color("7fb046"))
+static var RIB: Color:
+	get: return Look.paint(&"corn.rib", Color("a3c26a"))
+static var TASSEL: Color:
+	get: return Look.paint(&"corn.tassel", Color("d9b56a"))
+static var KERNEL: Color:
+	get: return Look.paint(&"corn.kernel", Color("ffc935"))
 
 const COB := 11
 const REED := 13                           # a stem without a joint, for far away: where the others break it only gets shorter
@@ -76,6 +83,7 @@ static func of(c: Color, part: int) -> Color:
 
 static func corn_mesh(paint: Material) -> ArrayMesh:
 	var s := Shapes.new()
+	s.own_alpha = true
 	s.of("leaf")                                      # a stem runs in the same fine lines
 	s.pipe(Vector3.ZERO, Vector3(0.0, BREAKS, 0.0), 0.034, 0.021, 4, STEM)
 	s.pipe(Vector3(0.0, BREAKS, 0.0), Vector3(0.0, 2.05, 0.0), 0.021, 0.016, 4, STEM)
@@ -99,11 +107,12 @@ static func corn_mesh(paint: Material) -> ArrayMesh:
 		s.leaf(Vector3(0.045, 1.05, 0.02) + out * 0.022, (out + Vector3(0.25, 0, 0)).normalized(), 0.085, 0.052, 0.25, 0.05, 2, of(DARK, COB), of(LIGHT, COB))
 	s.of("plain")
 	s.tri(Vector3(0.120, 1.35, 0.02), Vector3(0.175, 1.45, 0.035), Vector3(0.150, 1.40, -0.01), of(Color("b5763a"), COB), Vector3.UP)
-	return s.mesh(paint)
+	return Look.shape(&"corn_whole", s).mesh(paint)
 
 ## The same plant from a few steps away: five leaves in two pieces, the cob a diamond.
 static func plain_mesh(paint: Material) -> ArrayMesh:
 	var s := Shapes.new()
+	s.own_alpha = true
 	var joint := Vector3(0.0, BREAKS, 0.0)
 	s.quad(Vector3(0, 0, -0.040), Vector3(0, 0, 0.040), joint + Vector3(0, 0, 0.024), joint - Vector3(0, 0, 0.024), STEM, Vector3.RIGHT)      # a flat stem is one: the shader lights the side that is seen
 	s.quad(joint - Vector3(0, 0, 0.024), joint + Vector3(0, 0, 0.024), Vector3(0, 2.05, 0.018), Vector3(0, 2.05, -0.018), STEM, Vector3.RIGHT)
@@ -122,11 +131,12 @@ static func plain_mesh(paint: Material) -> ArrayMesh:
 		var side := Vector3(cos(i * 1.57 + 0.4), 0.0, sin(i * 1.57 + 0.4)) * 0.050
 		var tip := Vector3(0.045, 0.155, 0.0)
 		s.quad(cob - tip, cob + side - tip * 0.15, cob + tip, cob - side - tip * 0.15, of(KERNEL, COB), Vector3(0.3, 0.8, 0.3).normalized())
-	return s.mesh(paint)
+	return Look.shape(&"corn_plain", s).mesh(paint)
 
 ## The same plant when it is a finger high: a stem of two blades, four leaves that rise and hang, the tassel and the cob, a triangle each.
 static func thin_mesh(paint: Material) -> ArrayMesh:
 	var s := Shapes.new()
+	s.own_alpha = true
 	for i in 2:
 		var side := Vector3(cos(i * 1.57), 0.0, sin(i * 1.57)) * 0.042
 		s.tri(Vector3(0.0, 2.05, 0.0), -side, side, of(STEM, REED), Vector3(0.3, 0.8, 0.3).normalized())
@@ -138,13 +148,14 @@ static func thin_mesh(paint: Material) -> ArrayMesh:
 	var over := Vector3(cos(0.4), 0.0, sin(0.4)) * 0.11
 	s.tri(Vector3(0.0, 1.95, 0.0), Vector3(0.0, 2.36, 0.0) + over, Vector3(0.0, 2.26, 0.0) - over, TASSEL, Vector3.UP)
 	s.tri(Vector3(0.075, 1.40, 0.02), Vector3(0.115, 1.10, 0.06), Vector3(0.035, 1.10, -0.02), of(KERNEL, COB), Vector3(0.3, 0.8, 0.3).normalized())
-	return s.mesh(paint)
+	return Look.shape(&"corn_thin", s).mesh(paint)
 
 ## Four plants of a block from far away. A cone of green is a fir and not corn (#286: from 15 m on a field was a wood of them), so what is kept is what
 ## tells corn from afar: a thin stem with its tassel over everything, leaves that rise, arch and hang, and dark between the stems. Eight triangles each:
 ## the shade, the stem, four leaves in the order a plant has them, the tassel and a spot of yellow. `bare`, for what is farther: the shade, the two broadest leaves, the stem with the tassel at its tip.
 static func clump_mesh(paint: Material, cell: float, bare := false) -> ArrayMesh:
 	var s := Shapes.new()
+	s.own_alpha = true
 	var up := Vector3(0.3, 0.85, 0.3).normalized()
 	for i in 4:
 		var at := Vector3((i % 2 - 0.5) * cell, 0.0, (i / 2 - 0.5) * cell) + Vector3(0.09 * (i % 3 - 1), 0.0, 0.08 * ((i * 2) % 3 - 1))      # not on a string
@@ -166,7 +177,7 @@ static func clump_mesh(paint: Material, cell: float, bare := false) -> ArrayMesh
 		s.tri(at + Vector3(0, 1.92 * tall, 0), at + Vector3(0, 2.46 * tall, 0) + side * 0.075, at + Vector3(0, 2.32 * tall, 0) - side * 0.085, TASSEL, Vector3.UP)
 		var out := side.cross(Vector3.UP) * 0.07
 		s.tri(at + out + Vector3(0, 1.42, 0), at + out + Vector3(0, 1.06, 0) + side * 0.06, at + out + Vector3(0, 1.10, 0) - side * 0.06, KERNEL.darkened(0.05), up)
-	return s.mesh(paint)
+	return Look.shape(&"corn_clump", s, [bare]).mesh(paint)
 
 const LEAVES: Array[Color] = [Color("3c7a2d"), Color("478332"), Color("538d37"), Color("659a3e")]      # from the lowest to the highest
 
@@ -177,6 +188,7 @@ static func _shade(s: Shapes, at: Vector3, side: Vector3, wide: float, tall: flo
 ## And from where a plant is no higher than a letter: the block as two walls across each other, flat on top as a field is, with four tassels over them.
 static func hedge_mesh(paint: Material, cell: float) -> ArrayMesh:
 	var s := Shapes.new()
+	s.own_alpha = true
 	var up := Vector3(0.3, 0.85, 0.3).normalized()
 	for i in 2:
 		var side := Vector3(cos(i * 1.57 + 0.4), 0.0, sin(i * 1.57 + 0.4)) * cell
@@ -184,11 +196,12 @@ static func hedge_mesh(paint: Material, cell: float) -> ArrayMesh:
 		for k in 2:
 			var at := side * (k - 0.5) * 1.05 + Vector3(0, 1.5, 0)
 			s.tri(at + Vector3(0, 0.92 - 0.12 * k, 0), at - side * 0.26, at + side * 0.26, Color("93a152"), up)
-	return s.mesh(paint)
+	return Look.shape(&"corn_hedge", s).mesh(paint)
 
 ## What a field looks like: its size gives the hue, its place among the others how bright, so that a border is seen.
 static func tint(size: int, k: int) -> Color:
 	var hue: Color = {3000: Color(0.96, 1.06, 0.86), 5000: Color(1.12, 1.08, 0.76), 7000: Color(0.82, 1.02, 1.04), 10000: Color(1.30, 1.06, 0.66), 100: Color(0.86, 1.18, 0.74)}.get(size, Color.WHITE)
+	hue = Color.WHITE.lerp(hue, Look.number(&"corn.differ"))
 	var much := 0.92 + 0.08 * (k % 3)
 	return Color(hue.r * much, hue.g * much, hue.b * much)
 
@@ -207,15 +220,16 @@ func grow(field: RefCounted) -> void:
 	_fell = {}
 	_eye = Vector2(INF, INF)
 	_across = ceili(float(field.grid) / BIG)
-	material = ShaderMaterial.new()
-	material.shader = preload("res://src/view/corn.gdshader")
+	material = Look.material("corn")
 	Shapes.dress(material)
-	far = ShaderMaterial.new()
+	far = Look.material("corn")
 	far.shader = Shader.new()
 	far.shader.code = material.shader.code.replace("#define NEAR\n", "")
 	var tints := _tints()
 	for m: ShaderMaterial in [material, far]:
 		m.set_shader_parameter("tints", tints)
+		m.set_shader_parameter("dry_colour", Look.c(&"corn.dry"))
+		m.set_shader_parameter("differ", Look.number(&"corn.differ"))
 		m.set_shader_parameter("cell", field.cell)
 	if _by.is_empty():
 		_by = JSON.parse_string(FileAccess.get_file_as_string("res://data/corn.json"))

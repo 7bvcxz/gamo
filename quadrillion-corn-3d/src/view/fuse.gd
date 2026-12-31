@@ -3,6 +3,7 @@ extends MultiMeshInstance3D
 ## and now and then a spark that jumps off it and falls. It is a picture and nothing else: it follows from the tick, so it stands when the game stands and is gone with the gun; it harms
 ## nothing, lights nothing and makes no sound. A handful of small pieces in one mesh, and none of them ever large or white over more than a finger's nail.
 
+const Look := preload("res://src/theme/look.gd")
 const Shapes := preload("res://src/view/shapes.gd")
 const END := Vector3(0.172, 0.082, 0.115)      # the end of the fuse, on the gun (gear.gd draws the fuse to it): beside its back, where the eye behind it sees it
 const RAYS := 4                            # about the ember, one after the other
@@ -10,8 +11,10 @@ const RAY := 12                            # ticks one of them takes to grow and
 const SPARKS := 5                          # that can be seen at once
 const LIFE := 20                           # ticks one of them is seen
 const EVERY := 7                           # ticks between two that might jump: two in five of them do
-const EMBER := Color("ff8a2a")
-const HOT := Color("ffe27a")
+static var EMBER: Color:
+	get: return Look.c(&"fuse.ember")
+static var HOT: Color:
+	get: return Look.c(&"fuse.hot")
 
 func build() -> void:
 	var bit := Shapes.new()                    # a grain with a point at either end
@@ -23,6 +26,7 @@ func build() -> void:
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
+	bit.as_is = true
 	multimesh.mesh = bit.mesh(Shapes.bright())
 	multimesh.instance_count = 1 + RAYS + SPARKS
 	multimesh.custom_aabb = AABB(Vector3(-0.4, -0.4, -0.6), Vector3(0.9, 0.9, 0.9))

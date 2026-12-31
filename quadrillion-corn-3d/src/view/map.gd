@@ -5,15 +5,19 @@ extends Control
 ## (to_map), and everything on it goes through that. A field is its rows of corn, green where it stands and straw where it is cut, and no sign more: what
 ## it gives is not on the map, known or not (#285). Looking at the map finds nothing, opens nothing and moves nobody.
 
+const Look := preload("res://src/theme/look.gd")
 signal closed
 
-const PAPER := Color("f4e6c2")
-const INK := Color("4a3a24")
-const GRASS := [Color("b9cf7c"), Color("a6cf86"), Color("c2c489"), Color("c9d68a")]      # Homestead, the Hills, the Ridge, the Coast: paler than the world, as on paper
-const KINDS := {"lane": Color("dcd39a"), "trees": Color("8fbf73"), "rock": Color("a9a49a"), "water": Color("7fc4d6"), "bridge": Color("b9814c"), "sand": Color("ead9a6"), "hub": Color("e3cf9c")}
-const CORN := Color("5f9a3a")
-const CUT := Color("e2c56f")
-const LYING := Color("f2921d")             # where corn lies that nobody has picked up (#279)
+static var PAPER: Color:
+	get: return Look.c(&"map.paper")
+static var INK: Color:
+	get: return Look.c(&"map.ink")
+static var CORN: Color:
+	get: return Look.c(&"map.corn")
+static var CUT: Color:
+	get: return Look.c(&"map.cut")
+static var LYING: Color:      # where corn lies that nobody has picked up (#279)
+	get: return Look.c(&"map.lying")
 
 var _rules: RefCounted = null
 var _plan: RefCounted = null
@@ -23,10 +27,10 @@ var image: Image = null                    # a dot for every cell: the ground an
 var _picture: ImageTexture = null
 var _cut_then: PackedInt32Array = []       # how much of each field was cut when its dots were last drawn, and
 var _lay_then: PackedInt32Array = []       # how much corn lay in it
-var _robot: Texture2D = preload("res://assets/icons/robot.svg")
-var _porter: Texture2D = preload("res://assets/icons/porter.svg")
+var _robot: Texture2D = Look.icon("robot")
+var _porter: Texture2D = Look.icon("porter")
 var _icons: Dictionary = {}
-var _font: Font = ThemeDB.fallback_font
+var _font: Font = Look.font()
 var _close: Button = null
 var box := Rect2()                         # where the world lies on the glass, for a test
 var _live: Control = null                  # what moves on the map: the player's mark and the ring about the next gate. It alone is drawn anew every tick (#264)
@@ -38,14 +42,14 @@ func build() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP              # nothing under it hears a click
 	visible = false
 	for id: String in ["lock", "key", "home", "machine", "coin"]:
-		_icons[id] = load("res://assets/icons/%s.svg" % id)
+		_icons[id] = Look.icon(id)
 	_live = Control.new()
 	_live.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_live.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_live.draw.connect(_draw_live)
 	add_child(_live)
 	_close = Button.new()
-	_close.icon = load("res://assets/icons/close.svg")
+	_close.icon = Look.icon("close")
 	_close.expand_icon = true
 	_close.flat = true
 	_close.focus_mode = Control.FOCUS_NONE
@@ -115,6 +119,8 @@ func _dots() -> void:
 	var from := Time.get_ticks_msec()
 	if image == null:
 		image = Image.create(_cells.x, _cells.y, false, Image.FORMAT_RGBA8)
+		var grass := [Look.c(&"map.home"), Look.c(&"map.hills"), Look.c(&"map.ridge"), Look.c(&"map.coast")]      # Homestead, the Hills, the Ridge, the Coast: paler than the world, as on paper
+		var kinds := {"lane": Look.c(&"map.lane"), "trees": Look.c(&"map.trees"), "rock": Look.c(&"map.rock"), "water": Look.c(&"map.water"), "bridge": Look.c(&"map.bridge"), "sand": Look.c(&"map.sand"), "hub": Look.c(&"map.hub")}
 		var names: Array = _plan.NAMES
 		var WATER: int = names.find("water")
 		var BRIDGE: int = names.find("bridge")
@@ -126,16 +132,16 @@ func _dots() -> void:
 			for col in _cells.x:
 				var region := int(_plan.region_of[c]) - 1
 				if region >= 0:
-					var paint: Color = GRASS[mini(region, 3)]
+					var paint: Color = grass[mini(region, 3)]
 					var kind := int(_plan.ground[c])
 					if kind == WATER:                           # a pale line along the shore, and small waves
-						paint = KINDS["water"]
+						paint = kinds["water"]
 						if [c - 1, c + 1, c - wide, c + wide].any(func(n: int) -> bool: return n >= 0 and n < _plan.ground.size() and int(_plan.region_of[n]) > 0 and int(_plan.ground[n]) not in [WATER, BRIDGE]):
-							paint = Color("d3eef0")
+							paint = Look.c(&"map.foam")
 						elif row % 7 == 0 and (col + row * 5) % 15 < 4:
 							paint = paint.lightened(0.28)
 					elif kind != 0 and kind != _plan.LANE:     # (what is kept free for walking is grass; where people walk is drawn over it, #274)
-						paint = KINDS[names[kind]]
+						paint = kinds[names[kind]]
 					elif (col + row) % 7 == 0:
 						paint = paint.darkened(0.035)          # a little grain, as of a pencil
 					var at := (row * _cells.x + col) * 4
@@ -149,6 +155,9 @@ func _dots() -> void:
 		_cut_then.fill(-1)
 		_lay_then.resize(f.clusters.size())
 		drawn_ms = 0
+	var corn := CORN
+	var cut := CUT
+	var lying := LYING
 	for k in f.clusters.size():
 		if _cut_then[k] == f.cut[k] and _lay_then[k] == f.lies_in[k]:
 			continue
@@ -157,9 +166,9 @@ func _dots() -> void:
 		for c in f.cells_of(k):
 			var col: int = c % f.grid - _plan.half - _first.x
 			var row: int = c / f.grid - _plan.half - _first.y
-			var paint: Color = CORN if f.hp[c] > 0 else CUT                       # rows, as it is planted, with a line round all of it
+			var paint: Color = corn if f.hp[c] > 0 else cut                       # rows, as it is planted, with a line round all of it
 			if f.hp[c] == 0 and f.lies[c] != 0:
-				paint = LYING
+				paint = lying
 			elif f.cluster_of[c - 1] != k + 1 or f.cluster_of[c + 1] != k + 1 or f.cluster_of[c - f.grid] != k + 1 or f.cluster_of[c + f.grid] != k + 1:
 				paint = paint.darkened(0.26)
 			elif row % 3 == 0:
@@ -210,22 +219,15 @@ func _draw() -> void:
 		return
 	_shown = _state()
 	var each := box.size.x / _cells.x
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.08, 0.06, 0.72))
-	var paper := StyleBoxFlat.new()
-	paper.bg_color = PAPER
-	paper.set_corner_radius_all(18)
-	paper.set_border_width_all(4)
-	paper.border_color = INK.lightened(0.25)
-	paper.shadow_color = Color(0, 0, 0, 0.35)
-	paper.shadow_size = 14
-	draw_style_box(paper, box.grow(18.0))
+	draw_rect(Rect2(Vector2.ZERO, size), Look.c(&"glass.map", 0.72))
+	draw_style_box(Look.plate(&"map", PAPER, 18, 4, INK.lightened(0.25), 14), box.grow(18.0))
 	draw_texture_rect(_picture, box, false)
 	# heights: a hill is rings, the ridge a row of peaks with its pass left open, the boulders a peak
 	for t: Dictionary in _plan.data.get("terrain", []):
 		match String(t["kind"]):
 			"hill":
 				for ring: float in [0.82, 0.52, 0.24]:      # lit from the upper left, and in its own shade on the other side
-					_contour(t, float(t["radius"]) * ring, -PI * 1.25, Color(1.0, 1.0, 0.92, 0.42))
+					_contour(t, float(t["radius"]) * ring, -PI * 1.25, Look.c(&"map.light", 0.42))
 					_contour(t, float(t["radius"]) * ring, -PI * 0.25, Color(INK, 0.26))
 			"ridge":
 				var r: Array = t["rect"]
@@ -245,11 +247,11 @@ func _draw() -> void:
 			for p: Vector2 in w["line"]:
 				line.append(to_map(p))
 			var wide := maxf(2.0, 2.0 * float(w["half"]) / _plan.cell * each * (1.25 if w["kind"] == "gravel" else 1.0))
-			draw_polyline(line, Color("8d7449") if under else Color("f0e2bd") if w["kind"] == "gravel" else Color("d9bd86"), wide + (2.5 if under else 0.0), true)
+			draw_polyline(line, Look.c(&"map.road_edge") if under else Look.c(&"map.gravel") if w["kind"] == "gravel" else Look.c(&"map.road"), wide + (2.5 if under else 0.0), true)
 	for a: Dictionary in _plan.data["reserved"]:                # a bridge: its deck over the water, and its planks
 		if a["kind"] == "bridge":
 			var deck := Rect2(to_map(Vector2(float(a["rect"][0]), float(a["rect"][1])) * _plan.cell), Vector2(float(a["rect"][2]) - float(a["rect"][0]), float(a["rect"][3]) - float(a["rect"][1])) * each).grow(1.5)
-			draw_rect(deck, KINDS["bridge"])
+			draw_rect(deck, Look.c(&"map.bridge"))
 			for i in range(1, 6):
 				draw_line(Vector2(lerpf(deck.position.x, deck.end.x, i / 6.0), deck.position.y), Vector2(lerpf(deck.position.x, deck.end.x, i / 6.0), deck.end.y), Color(INK, 0.45), 1.0)
 			draw_rect(deck, INK, false, 1.5)
@@ -258,22 +260,22 @@ func _draw() -> void:
 		var at := to_map(Vector2(l["x"], l["z"]))
 		match String(l["kind"]):
 			"boulder":
-				draw_circle(at, 2.4 * each, Color("7d7a72"))
-				draw_circle(at + Vector2(-0.5, -0.6) * each, 1.5 * each, Color("b4b0a6"))
+				draw_circle(at, 2.4 * each, Look.c(&"map.stone_dark"))
+				draw_circle(at + Vector2(-0.5, -0.6) * each, 1.5 * each, Look.c(&"map.stone"))
 			"pine":
-				draw_colored_polygon(PackedVector2Array([at + Vector2(0, -3.6) * each, at + Vector2(2.4, 2.0) * each, at + Vector2(-2.4, 2.0) * each]), Color("2f6a44"))
+				draw_colored_polygon(PackedVector2Array([at + Vector2(0, -3.6) * each, at + Vector2(2.4, 2.0) * each, at + Vector2(-2.4, 2.0) * each]), Look.c(&"map.pine"))
 			"palm":
 				for a: float in [0.3, 1.5, 2.7, 3.9, 5.1]:
-					draw_line(at, at + Vector2.from_angle(a) * 3.0 * each, Color("3f8a45"), maxf(1.5, 0.9 * each), true)
-				draw_circle(at, 0.9 * each, Color("7a5a36"))
+					draw_line(at, at + Vector2.from_angle(a) * 3.0 * each, Look.c(&"map.palm"), maxf(1.5, 0.9 * each), true)
+				draw_circle(at, 0.9 * each, Look.c(&"map.trunk"))
 			"windmill":
 				_mill(at, maxf(20.0, 9.0 * each))
 			"lighthouse":
 				_light(at, maxf(20.0, 9.0 * each))
 			_:
 				var big := 5.2 if l["kind"] == "great_oak" else 2.7
-				draw_circle(at, big * each, Color("3f7c36"))
-				draw_circle(at + Vector2(-0.3, -0.35) * big * each, big * 0.6 * each, Color("5c9c40"))
+				draw_circle(at, big * each, Look.c(&"map.oak_dark"))
+				draw_circle(at + Vector2(-0.3, -0.35) * big * each, big * 0.6 * each, Look.c(&"map.oak"))
 	# a region that is locked is there to be seen, and pale: a wash and a hatch over it
 	for i in _plan.regions.size():
 		if _rules.unlocked(i):
@@ -281,7 +283,7 @@ func _draw() -> void:
 		var r: Array = _plan.regions[i]["rect"]
 		var a := to_map(Vector2(float(r[0]), float(r[1])) * _plan.cell)
 		var b := to_map(Vector2(float(r[2]), float(r[3])) * _plan.cell)
-		draw_rect(Rect2(a, b - a), Color(0.93, 0.90, 0.80, 0.50))
+		draw_rect(Rect2(a, b - a), Look.c(&"map.unknown", 0.50))
 		var n := int((b.x - a.x + b.y - a.y) / 14.0)
 		for h in n:
 			var d := h * 14.0
@@ -300,7 +302,7 @@ func _draw() -> void:
 		if _rules.fence_high[i] > _plan.fence("low_m") + 0.01:
 			draw_line(a, b, INK, 3.0, true)
 		else:
-			draw_dashed_line(a, b, Color("9a7b52"), 2.5, 7.0, true)
+			draw_dashed_line(a, b, Look.c(&"map.fence"), 2.5, 7.0, true)
 	# the yard: the house, the machine and the stall
 	var d: Dictionary = _rules.data
 	_stamp("home", to_map(Vector2(float(d["house"]["x0"]) + float(d["house"]["x1"]), float(d["house"]["z0"]) + float(d["house"]["z1"])) * 0.5), 30.0)
@@ -309,18 +311,18 @@ func _draw() -> void:
 	# the gates: a lock, an open gate, or a gate that was passed
 	for g: Dictionary in gates():
 		var at: Vector2 = g["mark"]
-		_pin(self, at, g["at"], 12.0, Color("5b5346"))
-		draw_circle(at, 13.0, Color(0, 0, 0, 0.3))
+		_pin(self, at, g["at"], 12.0, Look.c(&"map.post"))
+		draw_circle(at, 13.0, Look.c(&"glass.shade", 0.3))
 		match String(g["state"]):
 			"locked":
-				draw_circle(at, 12.0, Color("5b5346"))
+				draw_circle(at, 12.0, Look.c(&"map.post"))
 				_stamp("lock", at, 17.0)
 			"open":                                    # a doorway: two posts and a beam, and nothing in it
-				draw_circle(at, 12.0, Color("fff8e6"))
-				draw_polyline(PackedVector2Array([at + Vector2(-5.5, 7), at + Vector2(-5.5, -5), at + Vector2(5.5, -5), at + Vector2(5.5, 7)]), Color("8a5a32"), 3.0, true)
+				draw_circle(at, 12.0, Look.c(&"map.open"))
+				draw_polyline(PackedVector2Array([at + Vector2(-5.5, 7), at + Vector2(-5.5, -5), at + Vector2(5.5, -5), at + Vector2(5.5, 7)]), Look.c(&"map.gate"), 3.0, true)
 			_:
-				draw_circle(at, 12.0, Color("3a8a3a"))
-				draw_polyline(PackedVector2Array([at + Vector2(-6, 0), at + Vector2(-2, 5), at + Vector2(7, -5)]), Color.WHITE, 3.0, true)
+				draw_circle(at, 12.0, Look.c(&"map.gate_open"))
+				draw_polyline(PackedVector2Array([at + Vector2(-6, 0), at + Vector2(-2, 5), at + Vector2(7, -5)]), Look.c(&"map.open"), 3.0, true)
 	# the keys: how far the next one is, and those in the pocket
 	var gauge: Dictionary = _rules.gauge()
 	var x := box.position.x - 6.0
@@ -329,13 +331,13 @@ func _draw() -> void:
 	x += 46.0
 	if int(gauge["need"]) > 0:
 		for i in int(gauge["need"]):
-			draw_circle(Vector2(x + 9.0, 42.0), 9.0, Color(0, 0, 0, 0.45))
-			draw_circle(Vector2(x + 9.0, 42.0), 7.0, Color("ffd23f") if i < int(gauge["have"]) else Color(1, 1, 1, 0.25))
+			draw_circle(Vector2(x + 9.0, 42.0), 9.0, Look.c(&"glass.shade", 0.45))
+			draw_circle(Vector2(x + 9.0, 42.0), 7.0, Look.c(&"gold.main") if i < int(gauge["have"]) else Look.c(&"line.white", 0.25))
 			x += 24.0
-		draw_string(_font, Vector2(x + 4.0, 52.0), "%d/%d" % [gauge["have"], gauge["need"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("fff3d8"))
+		draw_string(_font, Vector2(x + 4.0, 52.0), "%d/%d" % [gauge["have"], gauge["need"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Look.c(&"text.pale"))
 		x += 70.0
 	if _rules.keys_held() > 0:
-		draw_string(_font, Vector2(x + 8.0, 52.0), "x%d" % _rules.keys_held(), HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("ffd23f"))
+		draw_string(_font, Vector2(x + 8.0, 52.0), "x%d" % _rules.keys_held(), HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Look.c(&"gold.main"))
 
 ## [robot, where its face is drawn]: where it is, but moved off what stands in the yard and off the other one. At home they stood on the machine's mark
 ## and on each other (#285's review).
@@ -374,30 +376,30 @@ func _draw_live() -> void:
 		return
 	for g: Dictionary in gates():                       # the gate that the key in the pocket opens: a ring that breathes
 		if g["next"]:
-			_live.draw_arc(g["mark"], 17.0 + 4.0 * sin(_rules.tick * 0.12), 0.0, TAU, 32, Color("ffcf3f"), 3.5, true)
+			_live.draw_arc(g["mark"], 17.0 + 4.0 * sin(_rules.tick * 0.12), 0.0, TAU, 32, Look.c(&"gold.bar"), 3.5, true)
 	for face: Array in robots():                                 # the robots: a small face beside where each is
 		var bot: RefCounted = face[0]
 		var there: Vector2 = face[1]
 		var stands := to_map(bot.at)
 		_pin(_live, there, stands, 15.0, INK)
-		_live.draw_circle(there, 15.0, Color("fff3d8"))
+		_live.draw_circle(there, 15.0, Look.c(&"text.pale"))
 		_live.draw_arc(there, 15.0, 0.0, TAU, 24, INK, 2.0, true)
-		_live.draw_texture_rect(_porter if bot == _rules.porter_bot else _robot, Rect2(there - Vector2(12.0, 12.5), Vector2(24.0, 24.0)), false, Color(0.7, 0.72, 0.7) if bot.rests else Color.WHITE)
+		_live.draw_texture_rect(_porter if bot == _rules.porter_bot else _robot, Rect2(there - Vector2(12.0, 12.5), Vector2(24.0, 24.0)), false, Look.c(&"map.rests") if bot.rests else Color.WHITE)
 	# the player: where they are and which way they look
 	var me := player()
 	var way: Vector2 = me["way"]
 	var here: Vector2 = me["at"]
 	var beat := 1.0 + 0.12 * sin(_rules.tick * 0.14)
-	_live.draw_circle(here, 15.0 * beat, Color(1, 1, 1, 0.35))
+	_live.draw_circle(here, 15.0 * beat, Look.c(&"line.white", 0.35))
 	var side := Vector2(-way.y, way.x)
 	var mark := PackedVector2Array([here + way * 15.0, here - way * 9.0 + side * 9.5, here - way * 4.0, here - way * 9.0 - side * 9.5])
-	_live.draw_colored_polygon(mark, Color("ff5a36"))
-	_live.draw_polyline(PackedVector2Array([mark[0], mark[1], mark[2], mark[3], mark[0]]), Color.WHITE, 2.5, true)
+	_live.draw_colored_polygon(mark, Look.c(&"map.me"))
+	_live.draw_polyline(PackedVector2Array([mark[0], mark[1], mark[2], mark[3], mark[0]]), Look.c(&"map.open"), 2.5, true)
 
 ## A windmill and a lighthouse, as one draws them on a map: larger than they are.
 func _mill(at: Vector2, side: float) -> void:
-	draw_colored_polygon(PackedVector2Array([at + Vector2(-0.24, 0.5) * side, at + Vector2(-0.15, -0.2) * side, at + Vector2(0.15, -0.2) * side, at + Vector2(0.24, 0.5) * side]), Color("fbf4e2"))
-	draw_colored_polygon(PackedVector2Array([at + Vector2(-0.19, -0.18) * side, at + Vector2(0, -0.46) * side, at + Vector2(0.19, -0.18) * side]), Color("b5402c"))
+	draw_colored_polygon(PackedVector2Array([at + Vector2(-0.24, 0.5) * side, at + Vector2(-0.15, -0.2) * side, at + Vector2(0.15, -0.2) * side, at + Vector2(0.24, 0.5) * side]), Look.c(&"map.wall"))
+	draw_colored_polygon(PackedVector2Array([at + Vector2(-0.19, -0.18) * side, at + Vector2(0, -0.46) * side, at + Vector2(0.19, -0.18) * side]), Look.c(&"map.roof"))
 	for i in 4:
 		draw_line(at + Vector2(0, -0.2) * side, at + Vector2(0, -0.2) * side + Vector2.from_angle(PI * 0.5 * i + 0.6) * 0.5 * side, INK, maxf(2.0, side * 0.08), true)
 	draw_polyline(PackedVector2Array([at + Vector2(-0.15, -0.2) * side, at + Vector2(-0.24, 0.5) * side, at + Vector2(0.24, 0.5) * side, at + Vector2(0.15, -0.2) * side]), INK, 1.5, true)
@@ -405,9 +407,9 @@ func _mill(at: Vector2, side: float) -> void:
 func _light(at: Vector2, side: float) -> void:
 	for i in 3:
 		var low := 0.5 - i * 0.26
-		draw_colored_polygon(PackedVector2Array([at + Vector2(-0.22 + i * 0.03, low) * side, at + Vector2(-0.19 + i * 0.03, low - 0.26) * side, at + Vector2(0.19 - i * 0.03, low - 0.26) * side, at + Vector2(0.22 - i * 0.03, low) * side]), Color("b5402c") if i == 1 else Color("fbf4e2"))
-	draw_rect(Rect2(at + Vector2(-0.12, -0.42) * side, Vector2(0.24, 0.16) * side), Color("ffd860"))
-	draw_colored_polygon(PackedVector2Array([at + Vector2(-0.17, -0.42) * side, at + Vector2(0, -0.62) * side, at + Vector2(0.17, -0.42) * side]), Color("b5402c"))
+		draw_colored_polygon(PackedVector2Array([at + Vector2(-0.22 + i * 0.03, low) * side, at + Vector2(-0.19 + i * 0.03, low - 0.26) * side, at + Vector2(0.19 - i * 0.03, low - 0.26) * side, at + Vector2(0.22 - i * 0.03, low) * side]), Look.c(&"map.roof") if i == 1 else Look.c(&"map.wall"))
+	draw_rect(Rect2(at + Vector2(-0.12, -0.42) * side, Vector2(0.24, 0.16) * side), Look.c(&"map.lamp"))
+	draw_colored_polygon(PackedVector2Array([at + Vector2(-0.17, -0.42) * side, at + Vector2(0, -0.62) * side, at + Vector2(0.17, -0.42) * side]), Look.c(&"map.roof"))
 	draw_polyline(PackedVector2Array([at + Vector2(-0.13, -0.28) * side, at + Vector2(-0.22, 0.5) * side, at + Vector2(0.22, 0.5) * side, at + Vector2(0.13, -0.28) * side]), INK, 1.5, true)
 
 ## Half a ring of a hill, `far` cells from its middle, from an angle on. It ends where its region ends and where the hill beside it is the higher one: rings
@@ -437,8 +439,8 @@ static func _rises(hill: Dictionary, at: Vector2) -> float:
 	return float(hill["height_m"]) * maxf(0.0, 1.0 - at.distance_squared_to(Vector2(float(hill["at"][0]), float(hill["at"][1]))) / pow(float(hill["radius"]), 2.0))
 
 func _peak(at: Vector2, wide: float, high: float) -> void:
-	draw_colored_polygon(PackedVector2Array([at + Vector2(-wide * 0.5, high * 0.4), at + Vector2(0, -high * 0.6), at + Vector2(wide * 0.5, high * 0.4)]), Color("8f8b80"))
-	draw_colored_polygon(PackedVector2Array([at + Vector2(-wide * 0.17, -high * 0.27), at + Vector2(0, -high * 0.6), at + Vector2(wide * 0.17, -high * 0.27)]), Color("f1efe8"))
+	draw_colored_polygon(PackedVector2Array([at + Vector2(-wide * 0.5, high * 0.4), at + Vector2(0, -high * 0.6), at + Vector2(wide * 0.5, high * 0.4)]), Look.c(&"map.peak"))
+	draw_colored_polygon(PackedVector2Array([at + Vector2(-wide * 0.17, -high * 0.27), at + Vector2(0, -high * 0.6), at + Vector2(wide * 0.17, -high * 0.27)]), Look.c(&"map.snow"))
 	draw_polyline(PackedVector2Array([at + Vector2(-wide * 0.5, high * 0.4), at + Vector2(0, -high * 0.6), at + Vector2(wide * 0.5, high * 0.4)]), Color(INK, 0.6), 1.5, true)
 
 func _stamp(icon: String, at: Vector2, side: float, seen := 1.0) -> void:

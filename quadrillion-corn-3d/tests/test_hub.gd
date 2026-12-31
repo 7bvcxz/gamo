@@ -41,11 +41,11 @@ func carried() -> void:
 	var plate: float = main.hud.bags.size.x
 	r.corn = r.carry()
 	await ticks(2)
-	ok(two() == ["10", "0"] and main.hud.corn_text.modulate != Color.WHITE and main.hud.popcorn_text.modulate == Color.WHITE, "a full bag is ten and orange, without how many it holds: %s" % [two()])
+	ok(two() == ["10", "0"] and main.hud.corn_text.get_theme_color("font_color") != Color.WHITE and main.hud.popcorn_text.get_theme_color("font_color") == Color.WHITE, "a full bag is ten and orange, without how many it holds: %s" % [two()])
 	r.corn = 937
 	r.popcorn = 57
 	await ticks(2)
-	ok(two() == ["937", "57"] and main.hud.popcorn_text.modulate != Color.WHITE, "more than they are for, from an older farm: %s" % [two()])
+	ok(two() == ["937", "57"] and main.hud.popcorn_text.get_theme_color("font_color") != Color.WHITE, "more than they are for, from an older farm: %s" % [two()])
 	var half := ""
 	for row: Array in [[40, 2], [8, 2], [4999, 500], [0, 0], [40, 2], [1, 57]]:      # (as after the first page)
 		r.corn = row[0]

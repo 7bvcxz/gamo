@@ -3,12 +3,14 @@ extends Node3D
 ## ground there, as large as the list says. Five kinds, each a few meshes of this file's own making (shapes.gd: no model or picture from anywhere
 ## else), drawn many times: an oak, a great oak, a pine, a palm, a boulder; and since #274 what people built to be seen from afar: a windmill, a lighthouse.
 
+const Look := preload("res://src/theme/look.gd")
 const Shapes := preload("res://src/view/shapes.gd")
 const Farm := preload("res://src/view/farm.gd")
 const NEAR := [24.0, 56.0]                 # metres up to which a landmark is drawn as it is, and up to which with most of what it has
 const TALL := {"windmill": 45.0, "lighthouse": 45.0}      # and of what is this tall one sees the top when one looks up, even standing with the back half to it
 const BESIDE := 14.0                       # one that is nearer than this is drawn even if it is behind the eye: a crown is wide
-const BARK := Color("6b4a2e")
+static var BARK: Color:
+	get: return Look.paint(&"mark.bark", Color("6b4a2e"))
 
 var shown: Dictionary = {}                 # kind -> how many stand, for a test
 var _kinds: Dictionary = {}                # kind -> {at: [Transform3D], where: PackedVector2Array, levels: [MultiMesh] by NEAR}
@@ -44,7 +46,8 @@ static func oak(level := 0) -> RefCounted:
 	_crown_light(s, from, Vector3(0, 3.9, 0), 2.6, 5.7)
 	return s
 
-const LEAF := Color("63ab45")
+static var LEAF: Color:
+	get: return Look.paint(&"mark.leaf", Color("63ab45"))
 
 ## The light in a crown: dark below and between its parts, warm on top.
 static func _crown_light(s: RefCounted, from: int, middle: Vector3, low: float, top: float) -> void:
@@ -164,9 +167,12 @@ static func boulder(level := 0) -> RefCounted:
 		return Color(c.r * by, c.g * by, c.b * by, c.a).lerp(Color("74883f"), moss * 0.85))
 	return s
 
-const PLASTER := Color("efe6d2")
-const RED := Color("b5402c")
-const STONE := Color("9a948a")
+static var PLASTER: Color:
+	get: return Look.paint(&"mark.plaster", Color("efe6d2"))
+static var RED: Color:
+	get: return Look.paint(&"mark.red", Color("b5402c"))
+static var STONE: Color:
+	get: return Look.paint(&"mark.stone", Color("9a948a"))
 const ARM := 4.6                            # metres of a windmill's sail, from the axle to its tip
 const AXLE := Vector3(0, 7.1, 2.15)         # where they turn, in the mill's own metres: it looks to +z
 
@@ -318,7 +324,7 @@ func build(rules: RefCounted, paint: Material) -> void:
 		for level in 3:
 			var m := MultiMesh.new()
 			m.transform_format = MultiMesh.TRANSFORM_3D
-			m.mesh = (call(kind, level) as RefCounted).mesh(paint)
+			m.mesh = Look.model(StringName(kind), Callable(self, kind).bind(level), [level]).mesh(paint)
 			m.instance_count = (_kinds[kind]["at"] as Array).size()
 			m.visible_instance_count = 0
 			var node := MultiMeshInstance3D.new()
@@ -332,7 +338,7 @@ func build(rules: RefCounted, paint: Material) -> void:
 	for l: Dictionary in rules.landmarks:
 		if l["kind"] == "windmill":
 			var node := MeshInstance3D.new()
-			node.mesh = sails().mesh(paint)
+			node.mesh = Look.model(&"sails", sails).mesh(paint)
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var stands := Transform3D(Basis(Vector3.UP, float(l["turn"])).scaled(Vector3.ONE * float(l["size"])), Vector3(l["x"], rules.ground(Vector2(l["x"], l["z"])) - 0.06, l["z"]))
 			node.transform = stands * Transform3D(Basis(Vector3.RIGHT, -0.08), AXLE + Vector3(0, 0, 0.2))      # (the axle rises a little to the front, as a mill's does)

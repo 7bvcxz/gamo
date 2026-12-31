@@ -2,15 +2,24 @@ extends RefCounted
 ## The day as a shell of corners round the eye: a blue that pales towards the land, the sun, and three rows of hills with trees on the nearest. All of it is
 ## worked out once, for a corner and not for a dot of the glass; only the clouds are a picture (tools/build_ground.gd), laid over it by sky.gdshader.
 
+const Look := preload("res://src/theme/look.gd")
 const Shapes := preload("res://src/view/shapes.gd")
-const HIGH := Color("54a0dc")
-const MIDDLE := Color("99cfee")
-const LOW := Color("e6f2f0")
-const GLOW := Color("ffdb99")
-const FAR_HILL := Color("a8ccd4")
-const MID_HILL := Color("87b5a8")
-const NEAR_HILL := Color("6b9c73")
-const MEADOW := Color("a1bd8c")
+static var HIGH: Color:
+	get: return Look.c(&"sky.high")
+static var MIDDLE: Color:
+	get: return Look.c(&"sky.middle")
+static var LOW: Color:
+	get: return Look.c(&"sky.low")
+static var GLOW: Color:
+	get: return Look.c(&"sky.glow")
+static var FAR_HILL: Color:
+	get: return Look.c(&"sky.far_hill")
+static var MID_HILL: Color:
+	get: return Look.c(&"sky.mid_hill")
+static var NEAR_HILL: Color:
+	get: return Look.c(&"sky.near_hill")
+static var MEADOW: Color:
+	get: return Look.c(&"sky.meadow")
 const ROUND := 36                          # corners round the horizon
 const RIDGE := 150                         # and along a ridge
 ## Sines of the heights at which the shell has its rings: close together where the colour changes fast.
@@ -36,6 +45,7 @@ static func _trees(a: float) -> float:
 
 static func mesh(sun: Vector3, of: Material) -> ArrayMesh:
 	var s := Shapes.new()
+	s.as_is = true                             # (its colours were asked for by their names, and the alpha says how much of a cloud is seen)
 	var four := func(p: Vector3, q: Vector3, r: Vector3, t: Vector3, c: Array) -> void:
 		s._leaf_part([p, q, r], [c[0], c[1], c[2]], Vector3.UP)
 		s._leaf_part([p, r, t], [c[0], c[2], c[3]], Vector3.UP)
@@ -72,7 +82,7 @@ static func mesh(sun: Vector3, of: Material) -> ArrayMesh:
 		for k in rings.size() - 1:
 			var at := func(t: float, ring: Array) -> Array:
 				var d: Vector3 = (sun + (x * cos(t) + y * sin(t)) * float(ring[0])).normalized()
-				return [d * 0.98, Color(colour(d, sun).lerp(Color("fffbe8"), ring[1]), 1.0 - float(ring[1]))]
+				return [d * 0.98, Color(colour(d, sun).lerp(Look.c(&"sky.sun"), ring[1]), 1.0 - float(ring[1]))]
 			var p: Array = at.call(a, rings[k])
 			var q: Array = at.call(b, rings[k])
 			var r: Array = at.call(b, rings[k + 1])

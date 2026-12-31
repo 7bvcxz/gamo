@@ -22,7 +22,9 @@ var _top := -INF                           # the highest of this jump
 var _air := false
 var _speed := 0.0
 var _hit_at := -1000                       # the tick at which something came up through the feet or stopped the body
-var _hit := 0.0                            # and how many metres it takes the eye down
+var _hit := 0.0                            # and how many metres it takes the eye down,
+var _hit_from := 0.0                       # from where it was then: a blow while it is still coming up from the last one
+var _rising := 0.0
 var _stopped_at := -1000
 
 ## Nothing that has been is told again: after a save was read, or a new game begun.
@@ -39,12 +41,15 @@ func forget(rules: RefCounted) -> void:
 	_speed = rules.going.length()
 	_hit_at = -1000
 	_stopped_at = -1000
+	_rising = rules.rising
 
 func show_tick(rules: RefCounted) -> void:
 	said = []
 	var speed: float = rules.going.length()
 	var air: bool = rules.rising != 0.0 or (_air and _top - rules.pos.y < 0.02 and rules.pos.y - rules.ground(rules.place()) > 0.05)      # (at the top of a jump there is one tick in which one neither rises nor falls)
-	if air:
+	var again: bool = _air and rules.rising > _rising + 1.0      # down and off again in the one tick, with the key held: nothing else lifts one who is in the air
+	_rising = rules.rising
+	if air and not again:
 		_top = maxf(_top if _air else -INF, rules.pos.y)
 	elif _air:
 		var much := clampf((_top - float(rules.pos.y)) / HIGH, 0.0, 2.0)
@@ -53,6 +58,7 @@ func show_tick(rules: RefCounted) -> void:
 			said.append(["on_fence" if above > 0.2 else "came_down", much])
 			_struck(rules.tick, minf(Feel.eye("dip_m", calm) * much, Feel.eye("dip_most_m", calm)))
 		_since = 0.0
+		_top = rules.pos.y
 	if speed < _speed - STOPS and rules.tick - _stopped_at >= AGAIN:
 		_stopped_at = rules.tick
 		_since = 0.0                                # (and no footfall right behind it)
@@ -74,11 +80,12 @@ func show_tick(rules: RefCounted) -> void:
 	fast = move_toward(fast, 1.0 if speed > walk * RUNS else 0.0, 1.0 / Feel.eye("sprint_ticks", false))
 	dip_was = dip
 	var t: float = (rules.tick - _hit_at) / Feel.eye("dip_ticks", false)
-	dip = _hit * (sin(PI * 0.5 * minf(1.0, t / 0.25)) if t < 0.25 else 1.0 - smoothstep(0.25, 1.0, t)) if t >= 0.0 and t < 1.0 else 0.0
+	dip = (lerpf(_hit_from, _hit, sin(PI * 0.5 * t / 0.25)) if t < 0.25 else _hit * (1.0 - smoothstep(0.25, 1.0, t))) if t >= 0.0 and t < 1.0 else 0.0
 
 func _struck(tick: int, down: float) -> void:
 	_hit_at = tick
-	_hit = down
+	_hit_from = dip                                 # (still that of the tick before)
+	_hit = maxf(dip, down)
 
 ## What a foot falls on: "leaves" beside corn that stands, "straw" where it was cut, a "way", or "grass".
 static func under(rules: RefCounted) -> String:

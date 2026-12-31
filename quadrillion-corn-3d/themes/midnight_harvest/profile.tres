@@ -1,0 +1,35 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/theme/profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+format = 1
+id = &"midnight_harvest"
+version = "0.1.0"
+state = "draft"
+colours = Dictionary[StringName, String]({
+&"air.sun": "b7c6d8",
+&"air.around": "6d84a0",
+&"air.far": "1f2a30",
+&"air.back": "2a3024",
+&"sky.high": "0d141c",
+&"sky.middle": "1a262e",
+&"sky.low": "33443f",
+&"sky.glow": "5d6a4a",
+&"sky.sun": "e8ead2",
+&"sky.cloud": "6f7f86",
+&"lamp.house": "ffb35a"
+})
+tones = Dictionary[StringName, Dictionary]({
+&"*": {"tint": "b8b48c", "keep": 0.62, "light": 0.88},
+&"glass": {"tint": "3c4a34", "keep": 0.25, "light": 0.9}
+})
+numbers = Dictionary[StringName, float]({
+&"air.sun": 0.62,
+&"air.around": 0.55,
+&"air.thick": 0.011,
+&"lamp.house": 3.2,
+&"plate.round": 0.25
+})
+from_pack = PackedStringArray("music/rows", "music/title", "sounds/pop_1", "sounds/pop_2", "sounds/pop_3", "sounds/pop_4", "sounds/sale", "sounds/tap", "sounds/wind")

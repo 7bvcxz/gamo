@@ -5,6 +5,7 @@ extends Node3D
 ## Thousands may lie: they are drawn in squares of SIDE cells, a mesh each, and only the squares about the player are there. One that comes or goes is
 ## one instance written, whatever else lies.
 
+const Look := preload("res://src/theme/look.gd")
 const Shapes := preload("res://src/view/shapes.gd")
 const SIDE := 16                           # cells along one side of a square
 const WHOLE_WITHIN := 5.0                  # metres to a square in which its corn is drawn whole; beyond it a few triangles
@@ -30,7 +31,7 @@ func build(field: RefCounted, paint: Material) -> void:
 	var s := Shapes.new()
 	s.lump(Vector3.ZERO, Vector3(THICK, 0.17, THICK), 4, 3, Color("ffd34d"))
 	s.tri(Vector3(0.0, -0.10, 0.0), Vector3(0.09, -0.24, 0.02), Vector3(-0.09, -0.24, 0.02), Color("86b64c"), Vector3.BACK)
-	_far = s.mesh(paint)
+	_far = Look.shape(&"cob_far", s).mesh(paint)
 	resync()
 
 ## A corn with its husk open, along y; what is under it when it lies is on its -z side, and there is a dark spot for its shadow.
@@ -48,7 +49,7 @@ static func cob_mesh(paint: Material, crowd := false, lies := true) -> Mesh:    
 		var a := TAU * i / round
 		var b := TAU * (i + 1) / round
 		s.tri(Vector3(0.012, -0.01, UNDER), Vector3(0.012 + cos(a) * 0.088, sin(a) * 0.205 - 0.01, UNDER), Vector3(0.012 + cos(b) * 0.088, sin(b) * 0.205 - 0.01, UNDER), Color("9a7a41"), Vector3.BACK)
-	return s.mesh(paint)
+	return Look.shape(&"cob", s, [crowd, lies]).mesh(paint)
 
 ## Where the corn of a plant lies: beside its stub, on its side, along the ground as the ground lies there.
 static func rest(field: RefCounted, id: int) -> Transform3D:

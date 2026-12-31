@@ -3,6 +3,7 @@ render_mode unshaded, world_vertex_coords, cull_disabled, fog_disabled, shadows_
 // The shell of sky.gd, always round the eye and drawn after all else, so that it costs only where it is seen. The colour's alpha is how much of a cloud shows.
 
 uniform sampler2D clouds : filter_linear_mipmap, repeat_enable;      // the picture's own alpha is how thick it is
+uniform vec3 cloud_colour : source_color = vec3(1.0);
 varying vec4 tone;
 
 void vertex() {
@@ -14,5 +15,5 @@ void vertex() {
 
 void fragment() {
 	vec4 cloud = texture(clouds, UV);
-	ALBEDO = mix(tone.rgb, cloud.rgb, cloud.a * tone.a);
+	ALBEDO = mix(tone.rgb, cloud.rgb * cloud_colour, cloud.a * tone.a);
 }

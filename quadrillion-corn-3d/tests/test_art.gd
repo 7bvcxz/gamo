@@ -70,15 +70,15 @@ func run() -> void:
 	ok(drawn == {"rake": 9, "vacuum": 25, "gun": 0, "rocket": 69}, "the boards in the house show the cells that each tool takes: %s" % drawn)
 	var air := FileAccess.get_file_as_string("res://src/view/air.gdshaderinc")
 	var says := func(what: String) -> Vector3:
-		var n := air.get_slice("const vec3 %s = vec3(" % what, 1).get_slice(")", 0).split_floats(",")
+		var n := air.get_slice(" vec3 %s = vec3(" % what, 1).get_slice(")", 0).split_floats(",")
 		return Vector3(n[0], n[1], n[2])
 	var light := func(c: Color, much: float) -> Vector3:
 		var l := c.srgb_to_linear() * much
 		return Vector3(l.r, l.g, l.b)
 	var env: Environment = v._day.filter(func(n: Node) -> bool: return n is WorldEnvironment)[0].environment
 	var sun: DirectionalLight3D = v._day.filter(func(n: Node) -> bool: return n is DirectionalLight3D)[0]
-	var off: float = [says.call("TO_SUN").distance_to(Farm.to_sun()), says.call("SUN").distance_to(light.call(sun.light_color, sun.light_energy)), says.call("AROUND").distance_to(light.call(env.ambient_light_color, env.ambient_light_energy)),
-		says.call("AIR").distance_to(light.call(env.fog_light_color, 1.0)), absf(float(air.get_slice("THICK = ", 1).get_slice(";", 0)) - env.fog_density) * 100.0].max()
+	var off: float = [says.call("TO_SUN").distance_to(Farm.to_sun()), says.call("air_sun").distance_to(light.call(sun.light_color, sun.light_energy)), says.call("air_around").distance_to(light.call(env.ambient_light_color, env.ambient_light_energy)),
+		says.call("air_far").distance_to(light.call(env.fog_light_color, 1.0)), absf(float(air.get_slice("air_thick = ", 1).get_slice(";", 0)) - env.fog_density) * 100.0].max()
 	ok(off < 0.002 and sun.basis.z.distance_to(Farm.to_sun()) < 0.001, "the corn's own light and air are those of the world (%.4f off at the most)" % off)
 	var paints: Array = ["paint", "paint_out"].map(func(n: String) -> Array: return Array(FileAccess.get_file_as_string("res://src/view/%s.gdshader" % n).split("\n")).filter(func(l: String) -> bool: return l.begins_with("uniform vec3")).map(func(l: String) -> String: return l.get_slice(";", 0)))
 	ok(paints[0].size() == 2 and paints[0] == paints[1], "what stands outside has the light of the sky and the ground that the rest has")

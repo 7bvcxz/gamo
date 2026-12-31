@@ -53,6 +53,12 @@ MAIN = {
     '_held': ('environment', 'whether a key that went down on the world is held still'),
     '_rest': ('environment', 'the hands leave the world: the pointer is free and nothing is held'),
     'set_paused': ('hold', 'the game stands, or goes on: no tick passes while it stands'),
+    'put_on': ('presentation', 'another theme (#289): a new picture of the same moment is made behind the one that is seen and takes its place; the rules are read and told nothing'),
+    '_draw_anew': ('presentation', 'whatever draws itself on the glass draws itself again'),
+    '_fade_from': ('presentation', 'the picture as it was lies over the new one for a moment and goes'),
+    '_theme_changed': ('io', "a theme that is worn becomes the player's setting: into their file, never into a save"),
+    '_tell_theme': ('environment', 'a build under test tells the page which theme is worn and how one is coming'),
+    '_asks_for_theme': ('environment', 'whether the command or the address of a build under test asks for a theme'),
 }
 out, unknown = [], []
 for f in sorted((here / 'src').rglob('*.gd')):
@@ -84,10 +90,30 @@ for f in sorted((here / 'tests').rglob('*.gd')):
     text = f.read_text(encoding='utf-8')
     if re.search(r'Time\.get_|get_process_frames|frame_post_draw|create_timer|AudioStreamPlayer3D|\.pitch_scale', text):
         domains.append({'where': f'{f.relative_to(here)}:*', 'domain': 'wall-operational', 'consumer': 'a test of the game: never shipped, the export leaves it out'})
-same = d['frame_loop_inventory'] == out and d['clock_domains'] == domains
+# What a theme colours is a name in the views that asks the worn theme each time it is read (`static var WOOD: Color:` with a getter): it keeps nothing. And what
+# a theme is made of lies in the theme's own scripts: a thing of the picture, the same for every run, that no rule reads and no save has.
+GETS = "not kept at all: a name that asks the theme that is worn each time it is read (src/theme/look.gd); no rule reads it"
+OF_THEMES = {
+    'src/theme/look.gd': "the theme that is worn, and what was made of it for the glass: one for the whole program, whichever farm is played; it is the player's setting, in no save and read by no rule, and a checkpoint of the run neither has nor changes it",
+    'src/theme/dress.gd': "the lines of the icons and how a colour is written in them, read once out of the game's own files",
+    'src/theme/profile.gd': "a theme as its own file says it (themes/<id>/profile.tres): read, and written by nobody while the game runs",
+    'src/theme/wardrobe.gd': "the usual theme, made once: whatever else fails is worn over it",
+}
+outside = [o for o in d['persistence']['outside'] if o['why'] != GETS and o['in'] not in OF_THEMES]
+for f in sorted((here / 'src').rglob('*.gd')):
+    rel, lines = str(f.relative_to(here)), f.read_text(encoding='utf-8').split('\n')
+    if rel in OF_THEMES:
+        names = [m[1] for l in lines if (m := re.match(r'(?:@export\w*(?:\([^)]*\))? )?(?:static )?var (\w+)' if rel.endswith('profile.gd') else r'static var (\w+)', l))]
+        outside.append({'in': rel, 'names': names, 'how': 'cache', 'why': OF_THEMES[rel]})
+    else:
+        names = [m[1] for i, l in enumerate(lines) if (m := re.match(r'static var (\w+)[^=]*:\s*(get\b.*|#.*)?$', l)) and ((m[2] or '').startswith('get') or re.match(r'\s+get\b', lines[i + 1]))]
+        if names:
+            outside.append({'in': rel, 'names': names, 'how': 'cache', 'why': GETS})
+same = d['frame_loop_inventory'] == out and d['clock_domains'] == domains and d['persistence']['outside'] == outside
 d['clock_domains'] = domains
 if '--check' in sys.argv:
     print('inventory', 'current' if same else 'STALE'); sys.exit(0 if same else 1)
 d['frame_loop_inventory'] = out
+d['persistence']['outside'] = outside
 manifest.write_text(json.dumps(d, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 print(f'{len(out)} functions')

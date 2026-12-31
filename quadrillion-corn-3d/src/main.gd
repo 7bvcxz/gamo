@@ -15,9 +15,12 @@ const Music := preload("res://src/view/music.gd")
 const Settings := preload("res://src/settings.gd")
 const Words := preload("res://src/words.gd")
 const Title := preload("res://src/view/title.gd")
+const Look := preload("res://src/theme/look.gd")
+const Wardrobe := preload("res://src/theme/wardrobe.gd")
 const SAVE_EVERY := 600                   # ticks between two saves
 const TURN_PER_PIXEL := 0.0022            # radians for one pixel of the mouse
 const DEAF_AFTER_CATCH := 6               # ticks after the pointer is taken in which its motion is not the hand's
+const FADE := 0.45                        # seconds in which the picture before another theme goes
 const NO_HAND := 400.0                    # pixels in one event no hand makes: Chromium tells the way to the window's middle as one, some time after
 
 var rules := Rules.new()
@@ -49,6 +52,8 @@ var tree: Control = null                  # view/upgrades.gd
 var map: Control = null                   # view/map.gd: the map of the whole world (the world of regions, #263)
 var sound: Node = null                    # view/sound.gd
 var music: Node = null                    # view/music.gd: one piece on the title, another in the game (#276)
+var wardrobe: Node = null                 # src/theme/wardrobe.gd: which theme is worn, and how another comes (#289)
+var _cover: CanvasLayer = null            # the picture as it was before another theme was put on, going
 var page := ""                            # what lies over the world while it goes on: "" or "upgrades". The hands rest, the machine does not
 var _opening: Tween = null                # a page that is just coming
 var glides := DisplayServer.get_name() != "headless"      # where nothing is drawn a page stands where it belongs at once: whoever measures it on a busy machine met it on its way
@@ -66,6 +71,7 @@ var _handheld := -1                        # 1: fingers are what this device is 
 var _caught := false                      # the mouse was taken: when it is free again without us, the player pressed Escape
 
 var _on_leave: JavaScriptObject           # the page's own word that it is going away: kept, or it is never called
+var _on_wear: JavaScriptObject = null
 var _on_taken: JavaScriptObject = null    # (kept: a callback nobody holds is gone)
 
 func _ready() -> void:
@@ -83,12 +89,25 @@ func _ready() -> void:
 		JavaScriptBridge.get_interface("window").addEventListener("touchcancel", _on_taken, true)      # the engine hands a touch that the browser took back on as one that was let go
 		JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", _on_leave)
 	Words.add_font()
+	settings.read()
+	wardrobe = Wardrobe.new()
+	add_child(wardrobe)
+	wardrobe.read()
+	wardrobe.stands = func() -> bool: return titled or paused
+	wardrobe.puts_on = put_on
+	wardrobe.changed.connect(_theme_changed)
+	if OS.has_feature("web") and may_qa():
+		_on_wear = JavaScriptBridge.create_callback(func(of: Array) -> void: wardrobe.wear(StringName(str(of[0]))) if str(of[0]) != "" else wardrobe.cancel())
+		JavaScriptBridge.get_interface("window").__wear = _on_wear
+		_tell_theme.call_deferred()
+	wardrobe.begin(_asks_for_theme() if _asks_for_theme() != &"" else settings.theme)      # before anything is made: it is made in the theme that is worn
 	view = WorldView.new()
 	add_child(view)
 	over = CanvasLayer.new()
 	add_child(over)
 	glass = Control.new()                 # the children lie in it, and it is as large as the picture: on a glass that shows the game on its side, the long side is its width
 	glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glass.theme = Look.controls()
 	over.add_child(glass)
 	hud = Hud.new()
 	glass.add_child(hud)
@@ -125,7 +144,6 @@ func _ready() -> void:
 	tree.robot_told.connect(func(which: String) -> void: _rests.append(which))
 	sheet = Pause.new()
 	glass.add_child(sheet)
-	settings.read()
 	settings.apply()
 	sheet.build(settings)
 	sheet.go_on.connect(_go_on)
@@ -248,6 +266,95 @@ func _into_the_game(by_key := false) -> void:
 	show_now()
 	if not touch.visible and not by_key:
 		catch_mouse()                     # a click on the button is the click that takes the pointer. After Enter the first click on the world takes it, as ever
+
+## A theme is worn, or it could not be. Only one that is worn becomes the player's setting: what failed or was called off leaves the one they had.
+func _theme_changed(id: StringName) -> void:
+	if id == wardrobe.worn() and wardrobe.wanted == id and settings.theme != id and _asks_for_theme() == &"":
+		settings.theme = id
+		settings.write()
+	_tell_theme()
+
+## In a build under test the page says which theme is worn and how one is coming, and a test can ask for one (window.__wear).
+func _tell_theme() -> void:
+	if OS.has_feature("web") and may_qa():
+		JavaScriptBridge.eval("window.__theme = %s" % JSON.stringify({"worn": wardrobe.worn(), "wanted": wardrobe.wanted, "states": wardrobe.states, "fetched": wardrobe.fetched, "took_ms": wardrobe.took_ms}))
+
+## For a build under test: `-- --theme=neon_corn` behind the command, or ?theme=neon_corn behind the page's address, whatever the player has set.
+static func _asks_for_theme() -> StringName:
+	if not may_qa():
+		return &""
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--theme="):
+			return StringName(a.trim_prefix("--theme="))
+	return StringName(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('theme') || ''", true))) if OS.has_feature("web") else &""
+
+## Another theme, all of it at once (#289): a new picture of the same moment is made behind the one that is seen, a part in each frame, and when it is
+## whole it takes that one's place, together with what lies on the glass, the sounds and the music. The rules are asked for nothing but what they are,
+## and nothing is said to them. `still` says after each frame whether this is still wanted: if not, what was made is thrown away and nobody has seen it.
+## Without `still` it is all done now.
+func put_on(dress: RefCounted, still := Callable()) -> bool:
+	var before: RefCounted = Look.worn()
+	var next := WorldView.new()
+	next.calm = view.calm
+	next.sideways = view.sideways
+	next.to_glass = view.to_glass
+	for part: Callable in next.parts(rules, view):
+		Look.wear(dress, false)
+		part.call()
+		Look.wear(before, false)
+		if still.is_valid():
+			await get_tree().process_frame
+			if not still.call():
+				next.free()
+				return false
+	if smooth and glides:
+		_fade_from(get_viewport().get_texture().get_image())
+	Look.wear(dress)
+	var was := view
+	next.take_over(was)
+	remove_child(was)
+	was.free()
+	view = next
+	add_child(view)
+	move_child(view, 0)
+	view.turn(sideways, over.transform.affine_inverse())
+	if titled:
+		view.vista(0.0)
+	sound.dress()
+	music.dress()
+	get_tree().call_group("dressed", "dress")
+	_draw_anew(glass)
+	hud.lit = view.lit()
+	hud.show_tick(rules, paused, touch.visible)
+	map.begin(rules)
+	return true
+
+## Whatever draws itself on the glass draws itself again.
+func _draw_anew(of: Node) -> void:
+	if of is CanvasItem:
+		of.queue_redraw()
+	for c in of.get_children(true):
+		_draw_anew(c)
+
+## The picture as it was lies over the new one for a moment and goes: no flash, and nothing jumps.
+func _fade_from(picture: Image) -> void:
+	if picture == null or picture.is_empty():
+		return
+	if _cover != null:
+		_cover.free()
+	_cover = CanvasLayer.new()
+	_cover.layer = 100
+	add_child(_cover)
+	var it := TextureRect.new()
+	it.texture = ImageTexture.create_from_image(picture)
+	it.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	it.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	it.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cover.add_child(it)
+	var going := it.create_tween()
+	going.tween_property(it, "modulate:a", 0.0, FADE).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	going.tween_callback(_cover.queue_free)
+	going.tween_callback(func() -> void: _cover = null)
 
 func _settings_changed() -> void:
 	view.calm = settings.calm
@@ -459,6 +566,8 @@ func _process(delta: float) -> void:
 		view.pace(delta)
 		if smooth:
 			_look()
+	else:
+		view._warm_up()                       # another theme was put on while the world stands: what is not seen yet is made ready now, and not when it goes on
 
 func _look() -> void:
 	view.look(Engine.get_physics_interpolation_fraction() if smooth else 1.0, (_turned + touch._turned) * settings.look)

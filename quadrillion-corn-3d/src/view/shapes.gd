@@ -4,6 +4,7 @@ extends RefCounted
 ## A colour's alpha is how dull it is: 1 is wood and cloth, less shines (paint.gdshader). What is round is smooth from six sides on.
 ## And every part says what it is made of (of(), the names of data/looks.json): which grain is seen on it close by, and what a theme may put in its place.
 
+const Look := preload("res://src/theme/look.gd")
 static var _looks: Dictionary = {}
 
 var _at := PackedVector3Array()
@@ -365,12 +366,21 @@ func block(centre: Vector3, size: Vector3, colour: Color, cut := 0.02, turn := B
 				var four := [e.call(-1, true), e.call(1, true), e.call(1, false), e.call(-1, false)]
 				_side(four.map(func(o: Vector3) -> Vector3: return centre + turn * o), four.map(func(o: Vector3) -> Vector2: return _along(o, a, size) + _own(centre)), light, turn * n.normalized())
 
+## Here a theme that has no shape of its own for this one changes how it looks: its colours by what each part is of, and how it is cut (src/theme/dress.gd).
+var own_alpha := false                     # the alpha is not how dull it is
+var as_is := false                         # all of it is the theme's already
 func mesh(material: Material = null) -> ArrayMesh:
+	if Look.worn().restyles and not as_is:
+		var is_now: Array = Look.worn().restyle(_at.duplicate(), _normal.duplicate(), _colour.duplicate(), _which, (looks()["matters"] as Dictionary).keys(), own_alpha)
+		return _mesh(material, is_now[0], is_now[1], is_now[2])
+	return _mesh(material, _at, _normal, _colour)
+
+func _mesh(material: Material, at: PackedVector3Array, normal: PackedVector3Array, colour: PackedColorArray) -> ArrayMesh:
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = _at
-	a[Mesh.ARRAY_NORMAL] = _normal
-	a[Mesh.ARRAY_COLOR] = _colour
+	a[Mesh.ARRAY_VERTEX] = at
+	a[Mesh.ARRAY_NORMAL] = normal
+	a[Mesh.ARRAY_COLOR] = colour
 	if not material is BaseMaterial3D:             # what is bright has no grain
 		a[Mesh.ARRAY_TEX_UV] = _metres
 		a[Mesh.ARRAY_TEX_UV2] = _which
@@ -394,8 +404,9 @@ static func bright() -> StandardMaterial3D:
 	return m
 
 static func paint(outside := false) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://src/view/paint_out.gdshader") if outside else preload("res://src/view/paint.gdshader")
+	var m := Look.material("paint_out" if outside else "paint")
+	m.set_shader_parameter("above", Look.c(&"air.above"))
+	m.set_shader_parameter("below", Look.c(&"air.below"))
 	dress(m)
 	return m
 
@@ -403,9 +414,10 @@ static func paint(outside := false) -> ShaderMaterial:
 static func dress(m: ShaderMaterial) -> void:
 	var all := PackedVector4Array()
 	var grains: Array = looks()["grains"]
-	for id: String in looks()["matters"]:
-		var k: Dictionary = looks()["matters"][id]
+	var matters: Dictionary = Look.worn().matters(looks()["matters"])
+	for id: String in matters:
+		var k: Dictionary = matters[id]
 		all.append(Vector4(grains.find(k["grain"]), k["across_m"], k["along_m"], k["much"]))
 	all.resize(24)
-	m.set_shader_parameter("grains", preload("res://assets/ground/matter.png"))
+	m.set_shader_parameter("grains", Look.picture("matter"))
 	m.set_shader_parameter("matters", all)

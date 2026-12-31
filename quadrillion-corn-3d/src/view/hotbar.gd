@@ -2,15 +2,16 @@ extends Control
 ## The five tools in a row: which one is in the hand, which are the player's, which are not yet. A key's name for who has keys, a thumb's width for who
 ## has thumbs. In a QA run it says so, always.
 
+const Look := preload("res://src/theme/look.gd")
 var slots: Dictionary = {}                 # tool -> its place on the glass, for fingers
 var keys: Array = []                       # what is written on the key of each
 var _icons: Dictionary = {}
-var _pop: Texture2D = preload("res://assets/icons/one_pop.svg")
-var _lock: Texture2D = preload("res://assets/icons/lock.svg")
+var _pop: Texture2D = Look.icon("one_pop")
+var _lock: Texture2D = Look.icon("lock")
 var _rules: RefCounted = null
 var _side := 62.0
 var _fingers := false
-var _font: Font = ThemeDB.fallback_font
+var _font: Font = Look.font()
 var _shown := 0                            # what is drawn, in one number; 0: something moves
 var _had := -1                             # how many tools there were, and until when a new one is shown to be new
 var _got_until := -1
@@ -22,7 +23,7 @@ func build(tools: Array) -> void:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(c)
 		slots[t["id"]] = c
-		_icons[t["id"]] = load("res://assets/icons/%s.svg" % t["icon"])
+		_icons[t["id"]] = Look.icon(t["icon"])
 
 ## Between the thumbs on a wide glass, over them on an upright one.
 func place(glass: Vector2, fingers: bool) -> void:
@@ -74,24 +75,20 @@ func _draw() -> void:
 		var active: bool = _rules.held == id
 		var mine: bool = _rules.owns(id)
 		var up := 1.0 + 0.18 * maxf(0.0, 1.0 - _since("held", id) / 14.0) + 0.35 * maxf(0.0, 1.0 - _since("got", id) / 40.0)
-		var panel := StyleBoxFlat.new()
-		panel.bg_color = Color(0.09, 0.15, 0.11, 0.78) if mine or active else Color(0.09, 0.12, 0.10, 0.45)
-		panel.set_corner_radius_all(12)
-		panel.set_border_width_all(4 if active else 2)
-		panel.border_color = Color("ffd23f") if active else (Color(0.62, 0.86, 0.49, 0.9) if mine else Color(1, 1, 1, 0.18))
-		draw_style_box(panel, box)
+		draw_style_box(Look.plate(&"slot_held" if active else &"slot", Look.c(&"glass.slot", 0.78) if mine or active else Look.c(&"glass.slot_off", 0.45), 12, 4 if active else 2,
+			Look.c(&"gold.main") if active else (Look.c(&"good.slot", 0.9) if mine else Look.c(&"line.white", 0.18))), box)
 		var side := _side * 0.70 * up
 		var place_of := Rect2(box.get_center() - Vector2.ONE * side * 0.5, Vector2.ONE * side)
 		var may: bool = _rules.usable(id)
-		draw_texture_rect(_icons[id], place_of, false, Color.WHITE if may else Color(0, 0, 0, 0.55))
+		draw_texture_rect(_icons[id], place_of, false, Color.WHITE if may else Look.c(&"glass.shade", 0.55))
 		if not may:
 			var small := _side * 0.36
 			draw_texture_rect(_lock, Rect2(box.end - Vector2.ONE * (small + 4.0), Vector2.ONE * small), false)
 		elif not mine:                                 # it can be held only because this is a QA run
-			draw_circle(box.end - Vector2(12, 12), 7.0, Color("ff9a3c"))
+			draw_circle(box.end - Vector2(12, 12), 7.0, Look.c(&"warn.main"))
 		if not _fingers and n < keys.size():
-			draw_string_outline(_font, box.position + Vector2(6, 18), keys[n], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Color(0.08, 0.10, 0.08, 0.9))
-			draw_string(_font, box.position + Vector2(6, 18), keys[n], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color.WHITE)
+			draw_string_outline(_font, box.position + Vector2(6, 18), keys[n], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Look.c(&"edge.slot", 0.9))
+			draw_string(_font, box.position + Vector2(6, 18), keys[n], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Look.c(&"text.main"))
 		n += 1
 	if _rules.held == "gun":                          # the shots until the next pause, over the slots: those there is a corn for are bright
 		var full: int = _rules.value("gun.shots")
@@ -99,15 +96,12 @@ func _draw() -> void:
 		var there: float = _can_fire(_rules) if not loads else floorf(_can_fire(_rules) * (1.0 - float(_rules.ready_at - _rules.tick) / _rules.value("gun.load_ticks")))
 		for i in full:
 			var at := Vector2(size.x * 0.5 + (i - (full - 1) * 0.5) * 30.0 - 13.0, -40.0)
-			draw_texture_rect(_pop, Rect2(at, Vector2(26, 26)), false, Color.WHITE if i < there else Color(0, 0, 0, 0.35))
+			draw_texture_rect(_pop, Rect2(at, Vector2(26, 26)), false, Color.WHITE if i < there else Look.c(&"glass.shade", 0.35))
 	elif _rules.held == "rocket" and _rules.tick < _rules.ready_at:      # and how far the next rocket is
 		var part: float = 1.0 - float(_rules.ready_at - _rules.tick) / _rules.value("rocket.cooldown_ticks")
-		draw_rect(Rect2(size.x * 0.5 - 90, -26, 180, 10), Color(0, 0, 0, 0.4))
-		draw_rect(Rect2(size.x * 0.5 - 90, -26, 180 * clampf(part, 0.0, 1.0), 10), Color("ffd23f"))
+		draw_rect(Rect2(size.x * 0.5 - 90, -26, 180, 10), Look.c(&"glass.shade", 0.4))
+		draw_rect(Rect2(size.x * 0.5 - 90, -26, 180 * clampf(part, 0.0, 1.0), 10), Look.c(&"gold.main"))
 	if _rules.qa:
 		var tag := Rect2(-64, _side * 0.5 - 19, 54, 38)
-		var orange := StyleBoxFlat.new()
-		orange.bg_color = Color("ff9a3c")
-		orange.set_corner_radius_all(8)
-		draw_style_box(orange, tag)
-		draw_string(_font, tag.position + Vector2(8, 28), "QA", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color("2a1a08"))
+		draw_style_box(Look.plate(&"qa", Look.c(&"warn.main"), 8), tag)
+		draw_string(_font, tag.position + Vector2(8, 28), "QA", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Look.c(&"warn.ink"))

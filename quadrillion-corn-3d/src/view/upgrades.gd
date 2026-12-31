@@ -11,6 +11,7 @@ signal wanted(id: String)
 signal turned(event: String)              # another tab, or one that cannot be opened: for the ear
 signal robot_told(which: String)          # "robot" or "porter": to stand still, or to go on (#275, #284)
 
+const Look := preload("res://src/theme/look.gd")
 const Card := preload("res://src/view/upgrade_card.gd")
 const Sums := preload("res://src/view/sums.gd")
 
@@ -21,9 +22,12 @@ const HOLD := 24                           # ticks after which a finger that sta
 const SLOP := 24.0                         # how far a press may wander, in the canvas's units: about two millimetres on a phone
 const AGAIN := 14                          # ticks after a purchase, and after a page has come, in which no press buys: a finger that bounces, or lands twice
 const SHAKE := 20                          # ticks a node shakes its head
-const WARM := Color("ffd23f")
-const DONE := Color("9fdc7c")
-const COLD := Color(0.62, 0.68, 0.64)
+static var WARM: Color:
+	get: return Look.c(&"gold.main")
+static var DONE: Color:
+	get: return Look.c(&"good.done")
+static var COLD: Color:
+	get: return Look.c(&"text.cold")
 
 var _rules: RefCounted = null
 var _nodes: Dictionary = {}                # id -> Button
@@ -53,8 +57,8 @@ var _tabs: Dictionary = {}                 # id -> Button, in the order of the d
 var _shaken := {}                          # page -> the tick at which it was pressed and could not be opened
 var _side := 88.0                          # a tab's side, and
 var _low := false                          # whether they have a row of their own, under the money: on a narrow glass
-var _lock: Texture2D = load("res://assets/icons/lock.svg")
-var _font: Font = ThemeDB.fallback_font
+var _lock: Texture2D = Look.icon("lock")
+var _font: Font = Look.font()
 var robot_box := Rect2()                   # on the robot's page: how it is and what it carries, and
 var robot_button: Button = null            # the button that lets it rest or go on
 var porter_box := Rect2()                  # the same of the second robot (#284)
@@ -72,14 +76,14 @@ func build() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_money = Label.new()
 	_money.add_theme_font_size_override("font_size", 44)
-	_money.add_theme_color_override("font_color", Color("ffe680"))
-	_money.add_theme_color_override("font_outline_color", Color(0.10, 0.08, 0.05, 0.9))
 	_money.add_theme_constant_override("outline_size", 9)
 	_money.position = Vector2(24, 14)
 	_money.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_money)
+	add_to_group("dressed")
+	dress()
 	var back := Button.new()
-	back.icon = load("res://assets/icons/close.svg")
+	back.icon = Look.icon("close")
 	back.expand_icon = true
 	back.flat = true
 	back.focus_mode = Control.FOCUS_NONE
@@ -91,7 +95,7 @@ func build() -> void:
 	robot_button = _stop_or_go("robot")
 	porter_button = _stop_or_go("porter")
 	for id: String in ROBOT_DOES.values() + PORTER_DOES.values() + ["play", "robot", "porter"]:
-		_pictures[id] = load("res://assets/icons/%s.svg" % id)
+		_pictures[id] = Look.icon(id)
 	_breath = Control.new()
 	_breath.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_breath.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -109,6 +113,11 @@ func build() -> void:
 	card.build()
 	add_child(card)
 	visible = false
+
+## What keeps the colours it was given: they are the worn theme's (#289).
+func dress() -> void:
+	_money.add_theme_color_override("font_color", Look.c(&"gold.money"))
+	_money.add_theme_color_override("font_outline_color", Look.c(&"edge.text", 0.9))
 
 ## Another game, or a save that was read: what is there now was there before.
 func begin(rules: RefCounted) -> void:
@@ -128,7 +137,7 @@ func begin(rules: RefCounted) -> void:
 	for u: Dictionary in rules.data["upgrades"]:
 		var b := Button.new()
 		b.flat = true
-		b.icon = load("res://assets/icons/%s.svg" % u["icon"])
+		b.icon = Look.icon(u["icon"])
 		b.expand_icon = true
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())      # the ring is drawn round the circle (_draw_node)
@@ -151,7 +160,7 @@ func _set_tabs() -> void:
 			continue
 		var b := Button.new()
 		b.flat = true
-		b.icon = load("res://assets/icons/%s.svg" % t["icon"])
+		b.icon = Look.icon(t["icon"])
 		b.expand_icon = true
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
@@ -328,7 +337,7 @@ func _place_tabs() -> void:
 		var gone: int = _rules.tick - int(_shaken.get(t, -1000))
 		b.size = Vector2(_side, _side)
 		b.position = Vector2(left + i * (_side + 8.0) + (sin(gone * 0.9) * 7.0 * (1.0 - gone / 22.0) if gone < 22 else 0.0), 106.0 if _low else 14.0)
-		b.modulate = Color.WHITE if t == _tab else (Color(0.86, 0.88, 0.86) if _rules.tab_open(t) else Color(0.42, 0.46, 0.44))
+		b.modulate = Color.WHITE if t == _tab else (Look.c(&"text.tab") if _rules.tab_open(t) else Look.c(&"text.tab_shut"))
 		i += 1
 
 ## A tab: its picture, bright and joined to the page when it is the open one; a yellow dot when something on it can be bought now; a lock when the
@@ -337,18 +346,13 @@ func _draw_tabs() -> void:
 	for t: String in _tabs:
 		var b: Button = _tabs[t]
 		var r := Rect2(b.position, b.size)
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color("2f6a52") if t == _tab else Color(0.10, 0.18, 0.15, 0.9)
-		box.border_color = Color.WHITE if t == _tab else Color(0.45, 0.55, 0.47, 0.6)
-		box.set_border_width_all(4 if t == _tab else 2)
-		box.set_corner_radius_all(16)
-		draw_style_box(box, r)
+		draw_style_box(Look.plate(&"tab_open" if t == _tab else &"tab", Look.c(&"glass.tab") if t == _tab else Look.c(&"glass.panel", 0.9), 16, 4 if t == _tab else 2, Look.c(&"line.white") if t == _tab else Look.c(&"line.panel", 0.6)), r)
 		if b.has_focus() and _keys():
 			draw_rect(r.grow(6), WARM, false, 3.0)
 		if not _rules.tab_open(t):
 			draw_texture_rect(_lock, Rect2(r.end - Vector2(34, 36), Vector2(32, 32)), false)
 		elif t != _tab and _rules.data["upgrades"].any(func(u: Dictionary) -> bool: return u["tab"] == t and _rules.can_buy(u["id"])):
-			draw_circle(Vector2(r.end.x - 8, r.position.y + 8), 12.0, Color("16261f"))
+			draw_circle(Vector2(r.end.x - 8, r.position.y + 8), 12.0, Look.c(&"glass.well"))
 			draw_circle(Vector2(r.end.x - 8, r.position.y + 8), 8.5, WARM)
 
 const ROBOT_HIGH := 104.0
@@ -402,26 +406,21 @@ func _draw_robots() -> void:
 		_draw_robot("porter", porter_box, _rules.porter_bot, PORTER_DOES)
 
 func _draw_robot(id: String, place: Rect2, b: RefCounted, does: Dictionary) -> void:
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.10, 0.18, 0.15, 0.95)
-	box.border_color = Color(0.45, 0.55, 0.47, 0.8)
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(20)
-	draw_style_box(box, place)
+	draw_style_box(Look.plate(&"panel", Look.c(&"glass.panel", 0.95), 20, 2, Look.c(&"line.panel", 0.8)), place)
 	var doing: String = b.doing(_rules)
 	var mid := place.get_center().y
 	var x := place.position.x + 14.0
-	draw_texture_rect(_pictures[id], Rect2(x, mid - 38, 76, 76), false, Color(0.62, 0.66, 0.64) if b.rests else Color.WHITE)
-	draw_circle(Vector2(x + 70, mid - 30), 11.0, Color("16261f"))
-	draw_circle(Vector2(x + 70, mid - 30), 7.5, preload("res://src/view/robot_view.gd").LAMPS[doing])
+	draw_texture_rect(_pictures[id], Rect2(x, mid - 38, 76, 76), false, Look.c(&"text.rests") if b.rests else Color.WHITE)
+	draw_circle(Vector2(x + 70, mid - 30), 11.0, Look.c(&"glass.well"))
+	draw_circle(Vector2(x + 70, mid - 30), 7.5, preload("res://src/view/robot_view.gd").lamp(doing))
 	x += 92.0
 	draw_texture_rect(_pictures[does[doing]], Rect2(x, mid - 28, 56, 56), false)
 	x += 74.0
 	var most: int = _rules.value(id + ".carry")
 	var bar := Rect2(x, mid + 12, maxf(60.0, place.end.x - robot_button.size.x - 30.0 - x), 14)
-	_write(Vector2(bar.get_center().x, mid - 14), "%d/%d" % [b.cargo, most], roundi(30 / _big), Color.WHITE)
-	draw_rect(bar, Color(0, 0, 0, 0.45))
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * b.cargo / float(most), bar.size.y)), Color("ff9a3d") if b.cargo >= most else Color("ffcf3f"))
+	_write(Vector2(bar.get_center().x, mid - 14), "%d/%d" % [b.cargo, most], roundi(30 / _big), Look.c(&"text.main"))
+	draw_rect(bar, Look.c(&"glass.shade", 0.45))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * b.cargo / float(most), bar.size.y)), Look.c(&"warn.main") if b.cargo >= most else Look.c(&"gold.bar"))
 
 var _card_by: Array = []
 var _card_to := Vector2.ZERO
@@ -506,7 +505,7 @@ func show_tick() -> void:
 		b.size = Vector2(side, side) * 0.74
 		b.position = _place(u) + _shake(u["id"]) - b.size * 0.5
 		b.disabled = out < 1.0                                    # a branch that is still growing is under no finger on purpose
-		b.modulate = Color.WHITE if _rules.can_buy(u["id"]) or _rules.level(u["id"]) > 0 else Color(0.72, 0.74, 0.72)
+		b.modulate = Color.WHITE if _rules.can_buy(u["id"]) or _rules.level(u["id"]) > 0 else Look.c(&"text.dim")
 	_show_card()
 	var looks := _looks()
 	if looks != _looked:                       # every line and dot of it is a thing of its own for the graphics card: 60 times a second for nothing took half of a phone's time (#275)
@@ -577,7 +576,7 @@ func _struck(id: String) -> float:
 	return 0.0
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.13, 0.10, 0.86))
+	draw_rect(Rect2(Vector2.ZERO, size), Look.c(&"glass.page", 0.86))
 	if _rules == null:
 		return
 	_draw_tabs()
@@ -586,7 +585,7 @@ func _draw() -> void:
 		for need: String in u["needs"]:
 			var a := _place(_rules.upgrade(need))
 			var b := _place(u)
-			draw_line(a, a.lerp(b, _grown(u["id"])), Color("7fae76") if _rules.level(u["id"]) > 0 else Color(0.45, 0.55, 0.47), 7.0 * _big, true)
+			draw_line(a, a.lerp(b, _grown(u["id"])), Look.c(&"good.way") if _rules.level(u["id"]) > 0 else Look.c(&"line.panel"), 7.0 * _big, true)
 
 func _draw_node(u: Dictionary) -> void:
 	var id: String = u["id"]
@@ -599,18 +598,18 @@ func _draw_node(u: Dictionary) -> void:
 	var rim := DONE if price < 0 else (WARM if can else COLD)
 	if _struck(id) > 0.0:
 		_on.draw_arc(at, r + 70.0 * _big * (1.0 - _struck(id)), 0.0, TAU, 40, Color(WARM, _struck(id)), 6.0 * _big, true)
-	_on.draw_circle(at, r, Color("24483a") if can or has > 0 else Color("22302a"))
+	_on.draw_circle(at, r, Look.c(&"glass.node") if can or has > 0 else Look.c(&"glass.node_off"))
 	_on.draw_arc(at, r, 0.0, TAU, 48, rim, 5.0 * _big, true)
 	if id == _pinned or ((_nodes[id] as Button).has_focus() and _keys()):
-		_on.draw_arc(at, r + 9.0 * _big, 0.0, TAU, 48, Color.WHITE, 3.0 * _big, true)
+		_on.draw_arc(at, r + 9.0 * _big, 0.0, TAU, 48, Look.c(&"line.white"), 3.0 * _big, true)
 	if _out(id) < 1.0:
 		return
 	if most > 1:                                  # one dot for each time it can be bought
 		for i in most:
 			var a := -PI * 0.5 + (i - (most - 1) * 0.5) * 0.42
 			var spot := at + Vector2(cos(a), sin(a)) * r
-			_on.draw_circle(spot, 9.5 * _big, Color("16261f"))
-			_on.draw_circle(spot, 6.5 * _big, DONE if i < has else Color(0.40, 0.47, 0.42))
+			_on.draw_circle(spot, 9.5 * _big, Look.c(&"glass.well"))
+			_on.draw_circle(spot, 6.5 * _big, DONE if i < has else Look.c(&"line.off"))
 	_write_change(at + Vector2(0, r + 28.0 * _big), _what(u, has, price < 0))
 	if price >= 0:
 		_write_price(at + Vector2(0, r + 57.0 * _big), preload("res://src/view/hud.gd").money(price), can)
@@ -620,13 +619,8 @@ func _write_price(mid: Vector2, words: String, can: bool) -> void:
 	var px := maxi(8, roundi(28 * _big))
 	var wide := _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var tag := Rect2(mid - Vector2(wide * 0.5 + 13.0 * _big, 18.0 * _big), Vector2(wide + 26.0 * _big, 36.0 * _big))
-	var look := StyleBoxFlat.new()
-	look.bg_color = WARM if can else Color(0.17, 0.23, 0.21, 0.95)
-	look.set_corner_radius_all(roundi(12 * _big))
-	look.border_color = Color("fff0a8") if can else Color(0.40, 0.47, 0.42)
-	look.set_border_width_all(maxi(1, roundi(2 * _big)))
-	_on.draw_style_box(look, tag)
-	_on.draw_string(_font, Vector2(mid.x - wide * 0.5, mid.y + 10.0 * _big), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("2a2210") if can else COLD)
+	_on.draw_style_box(Look.plate(&"price", WARM if can else Look.c(&"glass.off", 0.95), roundi(12 * _big), maxi(1, roundi(2 * _big)), Look.c(&"gold.rim") if can else Look.c(&"line.off")), tag)
+	_on.draw_string(_font, Vector2(mid.x - wide * 0.5, mid.y + 10.0 * _big), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Look.c(&"gold.ink") if can else COLD)
 
 ## The keys lead, not a pointer or a finger: then it is worth showing where they are.
 func _keys() -> bool:
@@ -635,15 +629,15 @@ func _keys() -> bool:
 ## "now", or "now" and "then" with a small arrow between them. The arrow is drawn: a browser has no other font to borrow the sign from.
 func _write_change(mid: Vector2, words: Array) -> void:
 	if words.size() == 1:
-		_write(mid, words[0], 23, Color.WHITE)
+		_write(mid, words[0], 23, Look.c(&"text.main"))
 		return
 	var px := maxi(8, roundi(23 * _big))
 	var a := _font.get_string_size(words[0], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var b := _font.get_string_size(words[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var gap := 30.0 * _big
 	var left := mid.x - (a + gap + b) * 0.5
-	_write(Vector2(left + a * 0.5, mid.y), words[0], 23, Color(0.86, 0.90, 0.87))
-	_write(Vector2(left + a + gap + b * 0.5, mid.y), words[1], 23, Color.WHITE)
+	_write(Vector2(left + a * 0.5, mid.y), words[0], 23, Look.c(&"text.old"))
+	_write(Vector2(left + a + gap + b * 0.5, mid.y), words[1], 23, Look.c(&"text.main"))
 	var tip := Vector2(left + a + gap * 0.5 + 6.0 * _big, mid.y - 8.0 * _big)
 	_on.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-11, -7) * _big, tip + Vector2(-11, 7) * _big]), DONE)
 
@@ -651,7 +645,7 @@ func _write(mid: Vector2, words: String, size_px: int, colour: Color) -> void:
 	var px := maxi(8, roundi(size_px * _big))
 	var wide := _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var at := mid - Vector2(wide * 0.5, 0)
-	_on.draw_string_outline(_font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, maxi(3, roundi(8 * _big)), Color(0.05, 0.08, 0.06, 0.9))
+	_on.draw_string_outline(_font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, maxi(3, roundi(8 * _big)), Look.c(&"edge.page", 0.9))
 	_on.draw_string(_font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, colour)
 
 ## The words of a node in another game's rules: for the test of the font.

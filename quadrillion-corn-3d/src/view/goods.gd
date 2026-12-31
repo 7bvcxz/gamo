@@ -3,6 +3,7 @@ extends Node3D
 ## the bag, quickly over the counter, and back as coins. The rules have counted everything already; when each piece is seen is flow.gd's, where is here.
 ## What the robots bring and take comes out of the one's crate and into the other's bucket, what the player brings out of the player's bag (#281, #284).
 
+const Look := preload("res://src/theme/look.gd")
 const Shapes := preload("res://src/view/shapes.gd")
 const Flow := preload("res://src/view/flow.gd")
 const MOST := 72                           # pieces of a kind in the air, and on the counter
@@ -37,12 +38,12 @@ func build(rules: RefCounted, paint: Material, many: Callable, heap: Node3D) -> 
 	coin.bar(Vector3(0, 0.012, 0), Vector3(0, 0.014, 0), 0.055, 0.055, 10, Color("ffe89a"))
 	var large := Shapes.new()
 	preload("res://src/view/farm.gd").popcorn(large, Vector3.ZERO, 0.13)
-	var cob_mesh := cob.mesh(paint)
-	_air = {"cob": many.call(cob_mesh, MOST), "kernel": many.call(kernel.mesh(Shapes.bright()), MOST), "coin": many.call(coin.mesh(Shapes.bright()), MOST)}
+	var cob_mesh: Mesh = Look.shape(&"cob_carried", cob).mesh(paint)
+	_air = {"cob": many.call(cob_mesh, MOST), "kernel": many.call(Look.shape(&"popcorn_flying", kernel).mesh(Shapes.bright()), MOST), "coin": many.call(Look.shape(&"coin", coin).mesh(Shapes.bright()), MOST)}
 	_waiting = many.call(cob_mesh, PILE)
 	var plain := Shapes.new()
 	preload("res://src/view/farm.gd").popcorn(plain, Vector3.ZERO, 0.13, 2, Vector2i(6, 3))
-	_few_looks = [large.mesh(Shapes.bright()), plain.mesh(Shapes.bright())]
+	_few_looks = [Look.shape(&"popcorn", large, [false]).mesh(Shapes.bright()), Look.shape(&"popcorn", plain, [true]).mesh(Shapes.bright())]
 	_few = many.call(_few_looks[0], HEAP)
 
 func _of(building: String) -> Vector3:

@@ -3,6 +3,7 @@ extends Node3D
 ## anybody. A high fence of broad planks, two leaves with a lock post between them, and a keyhole in it at the height of a hand. The key comes out of
 ## the ground where the last plant stood. When it was turned the pieces topple one after the other, lie for a moment and go into the ground.
 
+const Look := preload("res://src/theme/look.gd")
 const Shapes := preload("res://src/view/shapes.gd")
 const Farm := preload("res://src/view/farm.gd")
 const Told := preload("res://src/view/told.gd")
@@ -12,8 +13,10 @@ const SINKS := 50                          # and those in which it goes into the
 const NO := 30                             # ticks the leaves shake when the gate was tried without the key
 const KEY_WAITS := 140                     # ticks the key stands where the last plant was: the field's feast (bonuses.gd) is first
 const KEY_FLIES := 30                      # until it is in the pocket
-const STEEL := Color(0.70, 0.76, 0.82, 0.30)
-const DARK := Color(0.16, 0.18, 0.20, 0.45)
+static var STEEL: Color:
+	get: return Look.paint(&"pen.steel", Color(0.70, 0.76, 0.82, 0.30))
+static var DARK: Color:
+	get: return Look.paint(&"pen.dark", Color(0.16, 0.18, 0.20, 0.45))
 const HOLE := 1.18                         # metres over the ground: the keyhole
 
 var shake := 0.0                           # of the eye: world_view.gd adds it to its own
@@ -134,7 +137,7 @@ func build(rules: RefCounted, paint: Material) -> void:
 	for kind in 2:
 		var m := MultiMesh.new()
 		m.transform_format = MultiMesh.TRANSFORM_3D
-		m.mesh = panel(tall, kind).mesh(paint)
+		m.mesh = Look.model(&"pen_panel", panel.bind(tall, kind), [tall, kind]).mesh(paint)
 		m.instance_count = count[kind]
 		_panels.append(m)
 		var node := MultiMeshInstance3D.new()
@@ -142,7 +145,7 @@ func build(rules: RefCounted, paint: Material) -> void:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.custom_aabb = AABB(Vector3(pen["rect"].position.x - 4.0, -4.0, pen["rect"].position.y - 4.0), Vector3(pen["rect"].size.x + 8.0, 10.0, pen["rect"].size.y + 8.0))      # wherever its pieces fall
 		add_child(node)
-	_gate = _part(gate(pen["gate"]["wide"], tall), paint)
+	_gate = _part(Look.model(&"pen_gate", gate.bind(pen["gate"]["wide"], tall), [pen["gate"]["wide"], tall]), paint)
 	var round_it := Shapes.new()
 	for i in 4:
 		var a := Vector2.from_angle(PI * 0.5 * i + PI * 0.25)
@@ -159,7 +162,7 @@ func build(rules: RefCounted, paint: Material) -> void:
 	_ring = _part(ring, Shapes.bright())
 	var at: Vector2 = pen["gate"]["at"] - pen["gate"]["out"] * 1.25
 	_ring.position = Vector3(at.x, 0.03, at.y)
-	_key = _part(key(), paint)
+	_key = _part(Look.model(&"key", key, [false]), paint)
 	resync()
 
 func _part(s: RefCounted, paint: Material, parent: Node = self) -> MeshInstance3D:

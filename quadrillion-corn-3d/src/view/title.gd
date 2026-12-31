@@ -9,14 +9,19 @@ signal settings_wanted
 signal exit_wanted
 signal changed                             # another page of it is up: a test asks where the buttons are
 
+const Look := preload("res://src/theme/look.gd")
 const Words := preload("res://src/words.gd")
 const Hud := preload("res://src/view/hud.gd")
 const MENU: Array[String] = ["continue", "new_game", "settings", "exit"]
 const TOOLS: Array[String] = ["rake", "vacuum", "gun", "rocket"]
-const GOLD := Color("ffd23f")
-const INK := Color("3a2508")
-const PALE := Color("fff3c4")
-const WARM := Color("ff6a4a")
+static var GOLD: Color:
+	get: return Look.c(&"title.gold")
+static var INK: Color:
+	get: return Look.c(&"title.ink")
+static var PALE: Color:
+	get: return Look.c(&"title.pale")
+static var WARM: Color:
+	get: return Look.c(&"title.warm")
 
 var state := "menu"                        # "menu"; "new" and "continue": the three saves; "confirm": a yes is asked for `asked`; "stopped": the page may be closed
 var slots: Array = []                      # what Save.peek says of each of the three, in their order
@@ -30,7 +35,7 @@ var yes: Button = null
 var no: Button = null
 var home: Button = null                    # from "stopped" to the menu again
 var zone_minutes := 0                      # the device's own time is this far from the saves'
-var _font: Font = ThemeDB.fallback_font
+var _font: Font = Look.font()
 var _since := 0.0
 
 func build() -> void:
@@ -247,24 +252,18 @@ func _process(delta: float) -> void:
 func _draw_wide(b: Button, word: String) -> void:
 	var first: bool = (state == "menu" and word == menu()[0]) or b == home
 	var down := b.button_pressed
-	var box := StyleBoxFlat.new()
-	box.set_corner_radius_all(int(b.size.y * 0.32))
-	box.set_border_width_all(4)
+	var fill := Look.c(&"title.glass", 0.72 if not down else 0.9)
+	var line := Look.c(&"title.line", 0.55)
 	var ink := PALE
 	if first:
-		box.bg_color = Color("f2b632") if not down else Color("d99a1c")
-		box.border_color = Color("5a3a0c")
+		fill = Look.c(&"title.first") if not down else Look.c(&"title.first_down")
+		line = Look.c(&"title.rim")
 		ink = INK
 	elif b == yes:
-		box.bg_color = WARM if not down else WARM.darkened(0.2)
-		box.border_color = Color("5a1c0c")
-		ink = Color("3a1208")
-	else:
-		box.bg_color = Color(0.07, 0.10, 0.08, 0.72 if not down else 0.9)
-		box.border_color = Color(1.0, 0.96, 0.84, 0.55)
-	box.shadow_color = Color(0, 0, 0, 0.35)
-	box.shadow_size = 8
-	box.shadow_offset = Vector2(0, 5)
+		fill = WARM if not down else WARM.darkened(0.2)
+		line = Look.c(&"title.yes_rim")
+		ink = Look.c(&"title.yes_ink")
+	var box := Look.plate(&"title_first" if first else &"title_button", fill, int(b.size.y * 0.32), 4, line, 8, 5)
 	var breathe := 1.0 + (0.022 * sin(_since * 3.2) if first and state == "menu" else 0.0)
 	b.draw_set_transform(b.size * 0.5, 0.0, Vector2.ONE * (0.97 if down else breathe))
 	b.draw_style_box(box, Rect2(-b.size * 0.5, b.size))
@@ -275,10 +274,7 @@ func _draw_wide(b: Button, word: String) -> void:
 	b.draw_set_transform(Vector2.ZERO)
 
 func _draw_back() -> void:
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.07, 0.10, 0.08, 0.72 if not back.button_pressed else 0.9)
-	box.set_corner_radius_all(38)
-	back.draw_style_box(box, Rect2(Vector2.ZERO, back.size))
+	back.draw_style_box(Look.plate(&"title_back", Look.c(&"title.glass", 0.72 if not back.button_pressed else 0.9), 38), Rect2(Vector2.ZERO, back.size))
 	var mid := back.size * 0.5
 	back.draw_polyline(PackedVector2Array([mid + Vector2(8, -16), mid + Vector2(-10, 0), mid + Vector2(8, 16)]), PALE, 7.0, true)
 
@@ -287,29 +283,24 @@ func _draw_card(i: int) -> void:
 	var c := cards[i]
 	var s: Dictionary = slots[i] if i < slots.size() else {"is": "empty"}
 	var is_empty: bool = s["is"] == "empty"
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.07, 0.10, 0.08, 0.70) if is_empty else Color(1.0, 0.96, 0.84, 0.95)
-	box.set_corner_radius_all(26)
-	box.set_border_width_all(5)
-	box.border_color = Color(1.0, 0.96, 0.84, 0.55) if is_empty else Color("5a3a0c")
+	var fill := Look.c(&"title.glass", 0.70) if is_empty else Look.c(&"title.card", 0.95)
+	var line := Look.c(&"title.line", 0.55) if is_empty else Look.c(&"title.rim")
+	var wide := 5
 	if state == "confirm" and asked == i + 1:
-		box.border_color = WARM
-		box.set_border_width_all(9)
+		line = WARM
+		wide = 9
 	elif state != "confirm" and i + 1 == recent():
-		box.border_color = GOLD                      # the one that was played last
-		box.set_border_width_all(9)
-	box.shadow_color = Color(0, 0, 0, 0.35)
-	box.shadow_size = 8
-	box.shadow_offset = Vector2(0, 5)
+		line = GOLD                                  # the one that was played last
+		wide = 9
 	if c.button_pressed:
-		box.bg_color = box.bg_color.darkened(0.12)
-	c.draw_style_box(box, Rect2(Vector2.ZERO, c.size))
+		fill = fill.darkened(0.12)
+	c.draw_style_box(Look.plate(&"title_card", fill, 26, wide, line, 8, 5), Rect2(Vector2.ZERO, c.size))
 	var ink := PALE if is_empty else INK
 	var flat := c.size.x > c.size.y * 1.6
 	var badge := Vector2(46, 46)
 	c.draw_circle(badge, 28, ink)
 	var n := str(i + 1)
-	c.draw_string(_font, badge + Vector2(-_font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x * 0.5, 13), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color("1a2416") if is_empty else PALE)
+	c.draw_string(_font, badge + Vector2(-_font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x * 0.5, 13), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Look.c(&"title.badge_ink") if is_empty else PALE)
 	if s["is"] != "good":
 		var say := Words.say(String(s["is"]))
 		var px := 30
@@ -319,7 +310,7 @@ func _draw_card(i: int) -> void:
 			c.draw_line(mid + Vector2(0, -40), mid + Vector2(0, 4), ink, 8.0, true)
 			mid.y += 44.0
 		elif not is_empty:
-			c.draw_texture_rect(load("res://assets/icons/lock.svg"), Rect2(mid + Vector2(-26, -62), Vector2(52, 52)), false, ink)
+			c.draw_texture_rect(Look.icon("lock"), Rect2(mid + Vector2(-26, -62), Vector2(52, 52)), false, ink)
 			mid.y += 26.0
 		c.draw_string(_font, mid + Vector2(-_font.get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5, 10), say, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(ink, 0.85))
 		return
@@ -338,17 +329,17 @@ func _draw_card(i: int) -> void:
 	for id: String in TOOLS:
 		if owned.get(id) is bool and owned[id]:
 			x -= 40.0
-			c.draw_texture_rect(load("res://assets/icons/%s.svg" % id), Rect2(x, 22, 36, 36), false)
+			c.draw_texture_rect(Look.icon(id), Rect2(x, 22, 36, 36), false)
 	if flat:
 		var left := 96.0
 		var right := c.size.x * 0.56
-		c.draw_string(_font, Vector2(left, c.size.y * 0.56), cash, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color("7a4a00"))
+		c.draw_string(_font, Vector2(left, c.size.y * 0.56), cash, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Look.c(&"title.money"))
 		c.draw_string(_font, Vector2(left, c.size.y * 0.84), when, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, muted)
 		_row(c, Vector2(right, c.size.y * 0.56), "corn", cut, small)
 		_row(c, Vector2(right, c.size.y * 0.84), "", played, small)
 	else:
 		var mid_x := c.size.x * 0.5
-		c.draw_string(_font, Vector2(mid_x - _font.get_string_size(cash, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x * 0.5, c.size.y * 0.46), cash, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color("7a4a00"))
+		c.draw_string(_font, Vector2(mid_x - _font.get_string_size(cash, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x * 0.5, c.size.y * 0.46), cash, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Look.c(&"title.money"))
 		_row(c, Vector2(mid_x - (_font.get_string_size(cut, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x + 38.0) * 0.5, c.size.y * 0.63), "corn", cut, small)
 		_row(c, Vector2(mid_x - (_font.get_string_size(played, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x + 38.0) * 0.5, c.size.y * 0.78), "", played, small)
 		c.draw_string(_font, Vector2(mid_x - _font.get_string_size(when, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x * 0.5, c.size.y * 0.92), when, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, muted)
@@ -356,7 +347,7 @@ func _draw_card(i: int) -> void:
 ## A small picture and a number beside it; with no picture's name, a clock.
 func _row(c: Button, at: Vector2, icon: String, say: String, px: int) -> void:
 	if icon != "":
-		c.draw_texture_rect(load("res://assets/icons/%s.svg" % icon), Rect2(at + Vector2(0, -px * 0.86), Vector2(px, px)), false)
+		c.draw_texture_rect(Look.icon(icon), Rect2(at + Vector2(0, -px * 0.86), Vector2(px, px)), false)
 	else:
 		var mid := at + Vector2(px * 0.5, -px * 0.36)
 		c.draw_arc(mid, px * 0.40, 0.0, TAU, 24, INK, 3.0, true)
@@ -374,9 +365,9 @@ func _when(at: int) -> String:
 ## The name, and on the other pages what is asked.
 func _draw() -> void:
 	var picking := state != "menu"
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.07, 0.03, 0.46 if picking else 0.16))
+	draw_rect(Rect2(Vector2.ZERO, size), Look.c(&"title.shade", 0.46 if picking else 0.16))
 	if not picking:
-		draw_rect(Rect2(0, size.y * 0.5, size.x, size.y * 0.5), Color(0.04, 0.07, 0.03, 0.14))
+		draw_rect(Rect2(0, size.y * 0.5, size.x, size.y * 0.5), Look.c(&"title.shade", 0.14))
 	var big: float = minf(clampf(size.x / 6.4, 64.0, 132.0), size.y / 6.6) * (0.50 if picking else 1.0)
 	var mid := Vector2(size.x * 0.5, size.y * (0.09 if picking else 0.24))
 	var lines := ["Quadrillion", "Corn"]
@@ -384,10 +375,10 @@ func _draw() -> void:
 		var px := int(big * (1.0 if i == 0 else 1.25))
 		var w := _font.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 		var at := mid + Vector2(-w * 0.5, (i - 0.2) * big * 1.08)
-		draw_string_outline(_font, at + Vector2(0, 6), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px, int(big * 0.22), Color(0.16, 0.09, 0.02, 0.55))
-		draw_string_outline(_font, at, lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px, int(big * 0.2), Color("4a2c08"))
+		draw_string_outline(_font, at + Vector2(0, 6), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px, int(big * 0.22), Look.c(&"title.shadow", 0.55))
+		draw_string_outline(_font, at, lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px, int(big * 0.2), Look.c(&"title.name_rim"))
 		draw_string(_font, at, lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px, GOLD if i == 1 else PALE)
-	var cob: Texture2D = load("res://assets/icons/corn.svg")
+	var cob: Texture2D = Look.icon("corn")
 	var side := big * 1.25
 	var corn_w := _font.get_string_size("Corn", HORIZONTAL_ALIGNMENT_LEFT, -1, int(big * 1.25)).x
 	draw_texture_rect(cob, Rect2(mid + Vector2(corn_w * 0.5 + 10.0, big * 0.02), Vector2(side, side)), false)
@@ -402,10 +393,10 @@ func _draw() -> void:
 			say = Words.say("continue")
 		"confirm":
 			say = Words.say("replace") % asked
-			ink = Color("ffb09c")
+			ink = Look.c(&"title.stopped")
 	var px := 44
 	while px > 22 and _font.get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > size.x - 60.0:
 		px -= 2
 	var at := Vector2((size.x - _font.get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) * 0.5, size.y * (0.27 if state != "stopped" else 0.46))
-	draw_string_outline(_font, at, say, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 10, Color(0.10, 0.06, 0.02, 0.8))
+	draw_string_outline(_font, at, say, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 10, Look.c(&"title.outline", 0.8))
 	draw_string(_font, at, say, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink)

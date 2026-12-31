@@ -155,7 +155,7 @@ func events_since(seq: int) -> Array:
 func project(select: String) -> Dictionary:
 	var r: Object = game.rules
 	if select == "presentation" or select.begins_with("presentation."):
-		return carry.pick({"presentation": {"canvas_open": canvas_open, "plants_drawn": game.view.corn.drawn(), "corn_on_the_ground": game.view.drops.drawn(), "wanted": game.view.wanted(), "aimed_has": r.field.hp[r.aimed()] if r.aimed() >= 0 else 0, "aimed_looks": game.view.corn.says(r.aimed()) if r.aimed() >= 0 else []}}, select)
+		return carry.pick({"presentation": {"canvas_open": canvas_open, "plants_drawn": game.view.corn.drawn(), "corn_on_the_ground": game.view.drops.drawn(), "wanted": game.view.wanted(), "aimed_has": r.field.hp[r.aimed()] if r.aimed() >= 0 else 0, "aimed_looks": game.view.corn.says(r.aimed()) if r.aimed() >= 0 else [], "theme": _theme()}}, select)
 	if select == "game" or select.begins_with("game."):
 		return carry.pick({"game": {"fingerprint": carry.fingerprint(_run(), _opts()), "version": str(ProjectSettings.get_setting("application/config/version", ""))}}, select)
 	var all := {"tick": clock(), "paused": game.paused, "corn": r.corn, "popcorn": r.popcorn, "cents": str(r.cents), "harvested": r.harvested, "sold": r.sold,
@@ -171,6 +171,12 @@ func project(select: String) -> Dictionary:
 
 static func _xyz(p: Vector3) -> Array:
 	return [snappedf(p.x, 0.001), snappedf(p.y, 0.001), snappedf(p.z, 0.001)]
+
+## What the farm looks and sounds like (#289): the theme that is worn, the one that is asked for, and what became of each that was. It is a thing of the
+## picture and of nobody's save: it is in no hash and in no checkpoint, and the same inputs give the same run in every one of them.
+func _theme() -> Dictionary:
+	var w: Node = game.wardrobe
+	return {"worn": str(w.worn()), "wanted": str(w.wanted), "states": w.states.duplicate(true), "fetched": w.fetched, "took_ms": w.took_ms}
 
 ## Where the last rocket burst, on what, and how many plants it struck (#272); nothing when none did lately.
 func _last_burst() -> Dictionary:
@@ -344,6 +350,12 @@ func command(name: String, args: Dictionary) -> Dictionary:
 				game.rules.own_porter()
 			game.show_now()
 			return {"done": true, "porter": _porter()}
+		"theme":                             # asks for it as the player would: it comes while the game stands (or on the title), never while it goes on
+			var id := StringName(str(args.get("id", "")))
+			if not game.wardrobe.ready_to(id):
+				return {"error": "E_PRECONDITION", "message": "there is no theme %s to be worn" % id}
+			game.wardrobe.wear(id)
+			return {"done": true, "theme": _theme()}
 		"new_game":
 			game.new_game(true)          # with the luck attach named
 			_said = 0

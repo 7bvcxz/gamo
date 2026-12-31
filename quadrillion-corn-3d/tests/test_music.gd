@@ -45,7 +45,7 @@ func loudness(x: PackedVector2Array, from: int, n: int) -> float:
 func file(id: String) -> void:
 	var s: AudioStreamOggVorbis = main.music._players[id].stream
 	var long := s.get_length()
-	var bytes := FileAccess.get_file_as_bytes(main.music.PIECES[id]).size() if FileAccess.file_exists(main.music.PIECES[id]) else 0
+	var bytes := FileAccess.get_file_as_bytes("res://assets/music/%s.ogg" % id).size()
 	var wanted: Array = {"title": [60.0, 120.0], "rows": [180.0, 300.0]}[id]
 	ok(long >= wanted[0] and long <= wanted[1] and s.loop, "%s is %.2f s long and goes round" % [id, long])
 	ok(bytes > 100000 and bytes < 2000000, "%s is %d KB" % [id, bytes / 1024])
@@ -70,10 +70,10 @@ func file(id: String) -> void:
 		for v: Vector2 in heard(id, at, 4.0):
 			top = maxf(top, maxf(absf(v.x), absf(v.y)))
 		await process_frame
-	ok(top > 0.4 * float(main.music.PEAK[id]) and top <= float(main.music.PEAK[id]), "%s reaches %.3f of full scale, and no more than %.2f" % [id, top, main.music.PEAK[id]])
+	ok(top > 0.4 * float(main.music._peaks[id]) and top <= float(main.music._peaks[id]), "%s reaches %.3f of full scale, and no more than %.2f" % [id, top, main.music._peaks[id]])
 
 func playing() -> Array:
-	return main.music.PIECES.keys().filter(func(id: String) -> bool: return main.music._players[id].playing)
+	return main.music.PIECES.filter(func(id: String) -> bool: return main.music._players[id].playing)
 
 func players() -> int:
 	return main.music.find_children("*", "AudioStreamPlayer", true, false).size()
@@ -197,7 +197,7 @@ func room() -> void:
 	var m: Node = main.music
 	var s: Node = main.sound
 	main._process(0.0)
-	ok(is_equal_approx(m.gain, 1.0) and absf(s.beside - float(m.PEAK["rows"])) < 0.01, "the sounds know how much of full scale is the music's (%.2f)" % s.beside)
+	ok(is_equal_approx(m.gain, 1.0) and absf(s.beside - float(m._peaks["rows"])) < 0.01, "the sounds know how much of full scale is the music's (%.2f)" % s.beside)
 	for i in 40:
 		s.play("boom", 1.0)
 		s.play("cut_1", 0.62)

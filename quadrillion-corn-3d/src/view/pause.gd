@@ -1,6 +1,7 @@
 extends Control
 ## The game stands: go on, how fast the head turns, and the keys. Pictures and the names of keys, no sentences.
 
+const Look := preload("res://src/theme/look.gd")
 signal go_on
 signal changed
 signal qa_wanted
@@ -35,7 +36,7 @@ func build(of: RefCounted) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var shade := ColorRect.new()
-	shade.color = Color(0.08, 0.11, 0.09, 0.62)
+	shade.color = Look.c(&"glass.pause", 0.62)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
@@ -114,7 +115,7 @@ func _slider(parent: Node, least: float, slides: Callable, wide := 270.0) -> HSl
 
 func _icon(id: String, side: float, parent: Node) -> TextureRect:
 	var t := TextureRect.new()
-	t.texture = load("res://assets/icons/%s.svg" % id)
+	t.texture = Look.icon(id)
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.custom_minimum_size = Vector2(side, side)
@@ -124,7 +125,7 @@ func _icon(id: String, side: float, parent: Node) -> TextureRect:
 
 func _button(id: String, side: float) -> Button:
 	var b := Button.new()
-	b.icon = load("res://assets/icons/%s.svg" % id)
+	b.icon = Look.icon(id)
 	b.expand_icon = true
 	b.flat = true
 	b.custom_minimum_size = Vector2(side, side)
@@ -151,7 +152,7 @@ func _key_row(action: String, parent: Node) -> void:
 	place.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	place.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(place)
-	var picture: Texture2D = load("res://assets/icons/%s.svg" % PICTURE[action][0])
+	var picture: Texture2D = Look.icon(PICTURE[action][0])
 	place.draw.connect(func() -> void:
 		place.draw_set_transform(Vector2(22, 22), deg_to_rad(PICTURE[action][1]))
 		place.draw_texture_rect(picture, Rect2(-22, -22, 44, 44), false))
@@ -179,7 +180,7 @@ func _process(delta: float) -> void:
 
 func _draw_held() -> void:
 	if _held > 0.0:
-		_again.draw_arc(_again.size * 0.5, _again.size.x * 0.56, -PI * 0.5, -PI * 0.5 + TAU * minf(1.0, _held / AGAIN_AFTER), 40, Color("ff7a5c"), 7.0, true)
+		_again.draw_arc(_again.size * 0.5, _again.size.x * 0.56, -PI * 0.5, -PI * 0.5 + TAU * minf(1.0, _held / AGAIN_AFTER), 40, Look.c(&"warn.held"), 7.0, true)
 
 func _slide(v: float) -> void:
 	settings.look = clampf(pow(settings.LOOK_MOST, v), settings.LOOK_LEAST, settings.LOOK_MOST)
@@ -257,19 +258,19 @@ func walk(event: InputEvent) -> bool:
 
 func show_now() -> void:
 	slider.set_value_no_signal(log(settings.look) / log(settings.LOOK_MOST))
-	_sound.icon = load("res://assets/icons/%s.svg" % ("sound" if settings.sound else "mute"))
+	_sound.icon = Look.icon(("sound" if settings.sound else "mute"))
 	loud.set_value_no_signal(settings.loud if settings.sound else 0.0)
-	_music.icon = load("res://assets/icons/%s.svg" % ("music" if settings.music else "no_music"))
+	_music.icon = Look.icon(("music" if settings.music else "no_music"))
 	music_loud.set_value_no_signal(settings.music_loud if settings.music else 0.0)
 	_buzz.modulate = Color.WHITE if settings.buzz else Color(1, 1, 1, 0.35)
 	_sway.modulate = Color(1, 1, 1, 0.35) if settings.calm else Color.WHITE
-	_swap.modulate = Color("ffd23f") if settings.swapped else Color.WHITE
+	_swap.modulate = Look.c(&"gold.main") if settings.swapped else Color.WHITE
 	for a in _keys:
 		(_keys[a] as Button).text = "…" if asks == a else settings.name_of(settings.keys[a])
 
 func show_qa(may: bool, on: bool) -> void:
 	_qa.visible = may
-	_qa.modulate = Color("ff9a3c") if on else Color.WHITE
+	_qa.modulate = Look.c(&"warn.main") if on else Color.WHITE
 
 ## Over the title these are the settings and no more: there is no farm to begin anew and none to leave.
 func over_title(yes: bool) -> void:
@@ -280,4 +281,4 @@ func over_title(yes: bool) -> void:
 func for_fingers(yes: bool) -> void:
 	_grid.visible = not yes
 	_buzz.visible = yes
-	_speed.texture = load("res://assets/icons/%s.svg" % ("eye" if yes else "look"))
+	_speed.texture = Look.icon(("eye" if yes else "look"))

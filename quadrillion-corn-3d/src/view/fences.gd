@@ -5,6 +5,7 @@ extends Node3D
 ## that lies across both of them, and a brass lock with a keyhole over it (#273: nothing hangs in the air). When a key was turned it stays in the
 ## lock, the timber slides off one leaf, and the leaves swing open: a gate that is locked and one that is not are told by what they are.
 
+const Look := preload("res://src/theme/look.gd")
 const Shapes := preload("res://src/view/shapes.gd")
 const Farm := preload("res://src/view/farm.gd")
 const Told := preload("res://src/view/told.gd")
@@ -13,8 +14,10 @@ const LONG := 3.2                          # metres of one panel, before it is f
 const SWING := 26                          # ticks the leaves take to open
 const DRAWS := 0.38                        # the part of them in which the timber slides off, before anything swings
 const HOLE := 1.24                         # metres over the ground: the keyhole
-const GOLDEN := Color(1.0, 0.78, 0.22, 0.30)
-const BRASS := Color(0.86, 0.66, 0.26, 0.35)
+static var GOLDEN: Color:
+	get: return Look.paint(&"gate.golden", Color(1.0, 0.78, 0.22, 0.30))
+static var BRASS: Color:
+	get: return Look.paint(&"gate.brass", Color(0.86, 0.66, 0.26, 0.35))
 const SINKS := 70                          # ticks the upper part takes to go into the ground
 const CHUNK := 24                          # panels in one stretch that is drawn, or not, together: 77 m. A stretch is near or far by its middle, so it must be shorter than twice NEAR
 const NEAR := 70.0                         # metres up to which a stretch is drawn with its pickets
@@ -92,7 +95,7 @@ func build(rules: RefCounted, paint: Material) -> void:
 	whole.join(upper_panel(low, tall), Vector3.ZERO)
 	var far_whole := far_low(low)
 	far_whole.join(far_upper(low, tall), Vector3.ZERO)
-	var meshes := {"low": low_panel(low).mesh(paint), "upper": upper_panel(low, tall).mesh(paint), "far_low": far_low(low).mesh(paint), "far_upper": far_upper(low, tall).mesh(paint), "whole": whole.mesh(paint), "far_whole": far_whole.mesh(paint)}
+	var meshes := {"low": Look.model(&"fence_low", low_panel.bind(low), [low]).mesh(paint), "upper": Look.model(&"fence_upper", upper_panel.bind(low, tall), [low, tall]).mesh(paint), "far_low": Look.model(&"fence_far_low", far_low.bind(low), [low]).mesh(paint), "far_upper": Look.model(&"fence_far_upper", far_upper.bind(low, tall), [low, tall]).mesh(paint), "whole": whole.mesh(paint), "far_whole": far_whole.mesh(paint)}
 	_far = {"whole": meshes["far_whole"], "low": meshes["far_low"]}
 	_uppers = {}
 	_boards = {}
@@ -178,7 +181,7 @@ func _gate(g: int, paint: Material, tall: float) -> Dictionary:
 	var node := Node3D.new()
 	node.transform = Transform3D(turn, mid)
 	add_child(node)
-	_mesh(frame, paint, node)
+	_mesh(Look.shape(&"gate_frame", frame, [wide, tall]), paint, node)
 	var half := wide * 0.5 - 0.19
 	var red := Farm.RED.lerp(Farm.WOOD, 0.22)
 	var leaves: Array = []
@@ -209,7 +212,7 @@ func _gate(g: int, paint: Material, tall: float) -> Dictionary:
 				leaf.of("plain")
 				leaf.bar(Vector3(x, HOLE + 0.05, 0.150 * face), Vector3(x, HOLE + 0.05, 0.156 * face), 0.062, 0.062, 16, black)
 				leaf.quad(Vector3(x - 0.03, HOLE + 0.04, 0.156 * face), Vector3(x + 0.03, HOLE + 0.04, 0.156 * face), Vector3(x + 0.058, HOLE - 0.13, 0.156 * face), Vector3(x - 0.058, HOLE - 0.13, 0.156 * face), black, Vector3(0, 0, face))
-		var hinge := _mesh(leaf, paint, node)
+		var hinge := _mesh(Look.shape(&"gate_leaf", leaf, [side, half, tall]), paint, node)
 		hinge.position = Vector3(side * (wide * 0.5 - 0.19), 0, 0)
 		leaves.append(hinge)
 	var timber := Shapes.new()                          # it hangs on the left leaf, and slides along it
@@ -219,10 +222,10 @@ func _gate(g: int, paint: Material, tall: float) -> Dictionary:
 		timber.of("metal")
 		for x: float in [-0.44, 0.44]:
 			timber.box(Vector3(half + x * half, HOLE - 0.36, 0.14 * face), Vector3(0.05, 0.17, 0.11), Farm.IRON.darkened(0.35))
-	var bolt := _mesh(timber, paint, leaves[0])
+	var bolt := _mesh(Look.shape(&"gate_bolt", timber, [half]), paint, leaves[0])
 	bolt.visibility_range_end = NEAR                    # a hand wide: from there it is a point high
 	var glow := Shapes.new()                            # round the keyholes and on the ground before the gate, while the key that fits is in the pocket: one mesh, they come and go together
-	var key := _mesh(Pen.key(GOLDEN, Color("2f8f83")), paint, leaves[1])      # it stays where it was turned: on the side one comes from
+	var key := _mesh(Look.model(&"key", Pen.key.bind(GOLDEN, Color("2f8f83")), [true]), paint, leaves[1])      # it stays where it was turned: on the side one comes from
 	key.visibility_range_end = NEAR
 	key.transform = Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT).scaled(Vector3.ONE * 1.05), Vector3(-half, HOLE + 0.03, -0.46))
 	for face: float in [-1.0, 1.0]:

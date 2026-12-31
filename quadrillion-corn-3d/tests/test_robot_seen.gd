@@ -113,7 +113,7 @@ func as_it_is() -> void:
 				out_of_it.append([i, q.snappedf(0.001)])
 				break
 	ok(out_of_it.is_empty(), "and none of them sticks out through its walls or its floor %s" % [out_of_it])
-	ok(v.cobs_seen == v.COBS and v._lamp_paint.albedo_color == v.LAMPS["carries"], "with the crate full all of them, and its lamp is yellow")
+	ok(v.cobs_seen == v.COBS and v._lamp_paint.albedo_color == v.lamp("carries"), "with the crate full all of them, and its lamp is yellow")
 	var cut: int = b.cut
 	b.cargo = 0
 	var from: int = r.news_count

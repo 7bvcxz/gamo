@@ -4,6 +4,7 @@ extends Control
 ## be pressed. When one is done it says so for a moment. Who does not get on for twenty seconds gets one more line; when the last one is done the
 ## whole of it fades, for good.
 
+const Look := preload("res://src/theme/look.gd")
 const Words := preload("res://src/words.gd")
 const ICONS := {"hit": "palm", "one": "corn", "ten": "corn", "pop": "machine", "sell": "coin", "hand": "up", "bag": "bag", "field": "field", "gate": "pen_key"}
 const HELPS := {"hit": "help_hit", "one": "help_one", "ten": "help_ten", "pop": "help_arrow", "sell": "help_arrow", "hand": "help_hand", "field": "help_arrow", "gate": "help_gate"}
@@ -18,7 +19,7 @@ const SMALL := 20
 var keys := {}                             # what is written on the keys that help names: hud.gd name_keys()
 var _rules: RefCounted = null
 var _icons: Dictionary = {}
-var _font: Font = ThemeDB.fallback_font
+var _font: Font = Look.font()
 var _shown := ""
 var _fingers := false
 var box := Rect2()                         # where it is, for the layout and for a test: empty when nothing is shown
@@ -34,7 +35,7 @@ func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for id: String in ICONS.values():
-		_icons[id] = load("res://assets/icons/%s.svg" % id)
+		_icons[id] = Look.icon(id)
 
 ## What is asked for now: [title, the line under it, how far]. Making popcorn has four faces: there is not enough corn, it has to go in, it pops, it waits.
 static func say(rules: RefCounted) -> Array:
@@ -114,36 +115,31 @@ func _draw() -> void:
 		return
 	var slide := 0.0 if calm else (1.0 - smoothstep(0.0, float(COMES), float(since - SAYS))) * 26.0      # the next one comes in from the right
 	var at := Rect2(box.position + Vector2(slide, 0), box.size)
-	_plate(at, Color(0.09, 0.13, 0.11, 0.82), Color(1.0, 0.82, 0.25, 0.95))
+	_plate(at, Look.c(&"glass.plate", 0.82), Look.c(&"gold.edge", 0.95))
 	draw_texture_rect(_icons[ICONS[what]], Rect2(at.position + Vector2(12, 12) * big, Vector2(46, 46) * big), false)
 	var left := at.position + Vector2(70, 0) * big
-	draw_string(_font, left + Vector2(0, 31) * big, words, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(TITLE * big), Color.WHITE)
-	draw_string(_font, left + Vector2(0, 57) * big, more, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(SMALL * big), Color(0.84, 0.90, 0.85))
+	draw_string(_font, left + Vector2(0, 31) * big, words, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(TITLE * big), Look.c(&"text.main"))
+	draw_string(_font, left + Vector2(0, 57) * big, more, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(SMALL * big), Look.c(&"text.small"))
 	var y := 70.0
 	if help != "":
-		draw_string(_font, left + Vector2(0, 83) * big, help, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(SMALL * big), Color("ffd23f"))
+		draw_string(_font, left + Vector2(0, 83) * big, help, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(SMALL * big), Look.c(&"gold.main"))
 		y += 26.0
 	if part >= 0.0:
 		var bar := Rect2(left + Vector2(0, y - 2.0) * big, Vector2(at.size.x - 88.0 * big, 7.0 * big))
-		draw_rect(bar, Color(1, 1, 1, 0.20))
-		draw_rect(Rect2(bar.position, Vector2(bar.size.x * _bar, bar.size.y)), Color("9be870"))
+		draw_rect(bar, Look.c(&"line.white", 0.20))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * _bar, bar.size.y)), Look.c(&"good.main"))
 
 ## Done: green, with a tick that swells once.
 func _draw_done(said: String, icon: String, since: int) -> void:
 	var wide := 74.0 * big + _long(said, TITLE) + 52.0 * big
 	var at := Rect2(box.end.x - wide, box.position.y, wide, 70.0 * big)
-	_plate(at, Color(0.13, 0.26, 0.12, 0.90), Color("9be870"))
+	_plate(at, Look.c(&"good.glass", 0.90), Look.c(&"good.main"))
 	draw_texture_rect(_icons[icon], Rect2(at.position + Vector2(12, 12) * big, Vector2(46, 46) * big), false)
-	draw_string(_font, at.position + Vector2(70, 44) * big, said, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(TITLE * big), Color("d9f7c4"))
+	draw_string(_font, at.position + Vector2(70, 44) * big, said, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(TITLE * big), Look.c(&"good.text"))
 	var mark := Vector2(at.end.x - 28.0 * big, at.get_center().y)
 	var up := (1.0 + (0.0 if calm else 0.5 * sin(PI * clampf(since / 16.0, 0.0, 1.0)))) * big
-	draw_circle(mark, 12.0 * up, Color("9be870"))
-	draw_polyline(PackedVector2Array([mark + Vector2(-6, 0) * up, mark + Vector2(-2, 5) * up, mark + Vector2(7, -5) * up]), Color("12300c"), 3.5 * big, true)
+	draw_circle(mark, 12.0 * up, Look.c(&"good.main"))
+	draw_polyline(PackedVector2Array([mark + Vector2(-6, 0) * up, mark + Vector2(-2, 5) * up, mark + Vector2(7, -5) * up]), Look.c(&"good.ink"), 3.5 * big, true)
 
 func _plate(at: Rect2, fill: Color, rim: Color) -> void:
-	var back := StyleBoxFlat.new()
-	back.bg_color = fill
-	back.set_corner_radius_all(roundi(14 * big))
-	back.set_border_width_all(2)
-	back.border_color = rim
-	draw_style_box(back, at)
+	draw_style_box(Look.plate(&"mission", fill, roundi(14 * big), 2, rim), at)

@@ -22,12 +22,12 @@
 cd gamo-studio
 node bin/gstudio game.register --game quadrillion-corn-3d --name "Quadrillion Corn (3D)" --blurb "<소개>" --question "<확인하려는 것>" \
      --approved "<승인>" --expected-revision <64개의 0> --allow authoring --dry-run     # 나온 revision으로 --dry-run 없이 한 번 더
-cd .. && ./deploy-web.sh quadrillion-corn-3d
+tools/deploy.sh && cd ..      # ../deploy-web.sh와, 다 된 테마의 묶음(packs/)을 게임 옆에
 node tools/pages/check.mjs quadrillion-corn-3d
 git switch main && git merge quadrillion-corn-3d && git push origin main                # docs/quadrillion-corn-3d, 게임 폴더, 어댑터
 ```
 
-다음 판부터는 `game.register`를 빼고 `./deploy-web.sh`부터 한다.
+다음 판부터는 `game.register`를 빼고 `tools/deploy.sh`부터 한다.
 
 그다음 공개 주소에서 게임이 켜지는지 실제 브라우저로 보고, 10분 뒤 HeyDive의 목록에 `Hold`로 나타나는지 본다. 손으로 등록하지 않는다.
 

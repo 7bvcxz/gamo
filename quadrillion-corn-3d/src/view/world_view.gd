@@ -2,6 +2,7 @@ extends Node3D
 ## The world as it is seen. It reads the rules and changes nothing in them. All of it is a picture of one tick: what moves (the hand's swing, a
 ## falling plant, a flying cob) is worked out from the tick at which it began, so a game that is read back shows what it showed.
 
+const Look := preload("res://src/theme/look.gd")
 const Shapes := preload("res://src/view/shapes.gd")
 const Farm := preload("res://src/view/farm.gd")
 const Told := preload("res://src/view/told.gd")
@@ -43,14 +44,8 @@ const GRASS_TO := 48.0                   # metres from the middle of the yard at
 const STUB_CELLS := 9
 const AIMS := 16                          # cells along one side of the picture that tells the shader which plants the next blow strikes
 const PULL_TICKS := 22
-const REGION_GRASS := [Color("86ab50"), Color("8aad4e"), Color("74ad52"), Color("97a257"), Color("9db458")]      # outside the world, Homestead (warm), the Hills (lush), the Ridge (dry), the Coast (sunny)
-const ROCK := Color("8f8b80")
-const SAND := Color("dcc793")
-const BED := Color("9aa58a")
+const REGION_GRASS: Array[StringName] = [&"ground.around", &"ground.home", &"ground.hills", &"ground.ridge", &"ground.coast"]      # outside the world, Homestead (warm), the Hills (lush), the Ridge (dry), the Coast (sunny)
 const GROUND_CHUNK := 36                  # squares of the ground's lattice along one side of a piece of ground that is drawn, or not, as a whole
-const GRASS := Color("86ab50")
-const EARTH := Color("7d5b3a")
-const STRAW := Color("e6cb80")
 const INDOORS := 2                        # the layer of what the lamp in the house shines on
 const NEAR := 0.2                         # the hand is drawn this much smaller and nearer, so it is before the corn and never in it
 const YARD_EDGE := 0.03                    # the part of the yard's picture, on each side, in which it goes over into the fields (ground.gdshader)
@@ -84,6 +79,9 @@ var _earth: Image = null                  # the ground, a texel a cell
 var _ground_of: ImageTexture = null
 var _aims: ImageTexture = null            # which plants the next blow strikes, for the shader
 var _next: Array = []                     # and the same as their numbers
+var _soil: PackedByteArray = []            # while it is being painted
+var _ends: Array = []                     # where the fields end (edges.gd), and the picture of it
+var _land: Array[MeshInstance3D] = []     # the pieces of the ground of the world of regions
 var _straw: PackedInt32Array = []         # cells cut since the ground was last sent to the card
 var _kick := 0.0
 var body := Body.new()                     # what the player's own body does, for the eye here and for the ear in sound.gd (#288)
@@ -98,6 +96,8 @@ var few := 1.0                             # of the bits and clouds, on a device
 var _held_now := ""                        # the tool in the hand and the one that was there before, for the hand that puts it away
 var _held_was := ""
 var _swapped_at := -1000
+var _down_at := -1000                     # when the one before began to go down, and from where
+var _left_at := Transform3D.IDENTITY
 var _puffs: Array = []                     # dust under the player's own feet: [tick, place, how much], the newest last
 var _kettle: MultiMesh = null             # what jumps while it pops
 var _lamps: MultiMesh = null
@@ -134,38 +134,67 @@ var _was := Vector3.ZERO                  # where the eye was a tick ago
 var _is := Vector3.ZERO
 
 func build(rules: RefCounted) -> void:
-	_rules = rules
-	for c in get_children():
-		if not c in _day:
-			c.queue_free()
-	_all_many = []
-	_many_nodes = []
-	_copies = []
-	_warm = WARM
-	var paint := Shapes.paint()
-	var outside := Shapes.paint(true)     # cheaper: the machine and the stall fill much of the first picture
-	outside.render_priority = -10
-	paint.render_priority = -10           # what hides other things is drawn before them, and what others hide after: buildings, corn, the ground, the sky
-	if _day.is_empty():
-		_sky()                             # once: it knows nothing of the rules
-	_ground()
-	_fence(outside)
-	_piece(_at_place(Farm.stall(), "stall").mesh(outside))
-	_house(paint)
-	_machine(outside)
-	_shop(paint)
+	for part: Callable in parts(rules):
+		part.call()
+
+## All that build() does, one after the other: for whoever makes a new picture behind the one that is seen, a part in each frame (#289, main.gd put_on).
+## None of them needs the picture to be in the tree. `was`: the picture of the same world that is seen now: what no theme changes (the triangles of the
+## ground, where the fields end) is taken from it and not worked out again.
+func parts(rules: RefCounted, was: Node3D = null) -> Array[Callable]:
+	var with := {}                             # the two materials of nearly everything
+	return [
+		func() -> void:
+			_rules = rules
+			for c in get_children():
+				if not c in _day:
+					c.queue_free()
+			_all_many = []
+			_many_nodes = []
+			_copies = []
+			_ends = []
+			_land = []
+			_warm = WARM
+			with["paint"] = Shapes.paint()
+			with["outside"] = Shapes.paint(true)      # cheaper: the machine and the stall fill much of the first picture
+			with["outside"].render_priority = -10
+			with["paint"].render_priority = -10       # what hides other things is drawn before them, and what others hide after: buildings, corn, the ground, the sky
+			if _day.is_empty():
+				_sky(),                        # once: it knows nothing of the rules
+		func() -> void: _earth_colours(0, 0.34),
+		func() -> void: _earth_colours(0.34, 0.67),
+		func() -> void: _earth_colours(0.67, 1.0),
+		func() -> void: _ground(was),
+		func() -> void: _on_the_ground(),
+		func() -> void: _fence(with["outside"]),
+		func() -> void: _piece(_at_place(Look.model(&"stall", Farm.stall), "stall").mesh(with["outside"])),
+		func() -> void: _house(with["paint"]),
+		func() -> void: _machine(with["outside"]),
+		func() -> void: _shop(with["paint"]),
+		func() -> void: _workers(with["paint"]),
+		func() -> void:
+			var reach: float = corn.reach if is_instance_valid(corn) else 1.0      # a device that was too slow for all of it still is (#288)
+			corn = CornView.new()
+			add_child(corn)
+			corn.grow(_rules.field)
+			_reach(reach),
+		func() -> void: _eye(with["paint"]),
+		func() -> void: _hub_goods(with["paint"]),
+		func() -> void: _make_grass(),
+		func() -> void: resync(),
+	]
+
+func _workers(paint: Material) -> void:
 	robot = null
 	porter = null
-	if rules.plan != null:
+	if _rules.plan != null:
 		robot = RobotView.new()
 		add_child(robot)
-		robot.build(rules, paint)
+		robot.build(_rules, paint)
 		porter = PorterView.new()
 		add_child(porter)
-		porter.build(rules, paint)
-	corn = CornView.new()
-	add_child(corn)
-	corn.grow(rules.field)
+		porter.build(_rules, paint)
+
+func _eye(paint: Material) -> void:
 	camera = Camera3D.new()
 	camera.fov = 74.0
 	camera.near = 0.05
@@ -181,13 +210,15 @@ func build(rules: RefCounted) -> void:
 		lens.make_current()
 	_make_hand(paint)
 	_make_falling(paint)
+
+func _hub_goods(paint: Material) -> void:
 	drops = Drops.new()
 	add_child(drops)
-	drops.build(rules.field, paint)
+	drops.build(_rules.field, paint)
 	_goods = Goods.new()
 	add_child(_goods)
 	var others := _many_nodes.size()
-	_goods.build(rules, paint, _many, _tray)
+	_goods.build(_rules, paint, _many, _tray)
 	for i in range(others, _many_nodes.size()):      # popcorn on the counter, a corn on its way: from the first field on nobody can tell them (their box is the world's, so this goes by the middle of the yard)
 		_many_nodes[i].visibility_range_end = GOODS_TO
 	workers = []
@@ -197,10 +228,52 @@ func build(rules: RefCounted) -> void:
 	_make_mist()
 	_flights = Flights.new()
 	add_child(_flights)
-	_flights.build(rules, paint, _many)
+	_flights.build(_rules, paint, _many)
 	_make_signs(paint)
-	_make_grass()
-	resync()
+
+## A new picture of the same moment, in the place of the one that was seen until now: what only the picture knew goes over to it, and an animation that had
+## begun goes on in it.
+func take_over(was: Node3D) -> void:
+	calm = was.calm
+	few = was.few
+	paced = was.paced
+	_slow = was._slow
+	_frames = was._frames
+	_took = was._took
+	_before = was._before
+	_less = was._less
+	_reach(was.corn.reach)
+	_still = was._still
+	_round = was._round
+	_hand.visible = was._hand.visible
+	body = was.body
+	_puffs = was._puffs
+	_kick = was._kick
+	_held_now = was._held_now
+	_held_was = was._held_was
+	_swapped_at = was._swapped_at
+	_down_at = was._down_at
+	_left_at = was._left_at
+	_was = was._was
+	_is = was._is
+	corn._fell = was.corn._fell
+	if not _still:
+		show_tick_again()
+	camera.transform = was.camera.transform       # between two ticks, if that is where it stands
+	camera.fov = was.camera.fov
+	camera.keep_aspect = was.camera.keep_aspect
+	_upright = was._upright
+	_roll()
+
+## The tick that is shown is shown again: nothing in it happens twice.
+func show_tick_again() -> void:
+	var kept := [_was, _is, body]
+	body = Body.new()
+	body.forget(_rules)
+	show_tick()
+	_was = kept[0]
+	_is = kept[1]
+	body = kept[2]
 
 var paced := true                          # whether a slow device gets the coarser corn sooner. A test that compares pictures turns it off
 var _slow := 0
@@ -270,6 +343,7 @@ func resync() -> void:
 	_held_now = _rules.held
 	_held_was = _rules.held
 	_swapped_at = -1000
+	_down_at = -1000
 	if fences != null:
 		fences.resync()
 	if pen != null:
@@ -292,79 +366,104 @@ func _sky() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Heaven.MEADOW
-	var day := ShaderMaterial.new()
-	day.shader = preload("res://src/view/sky.gdshader")
-	day.set_shader_parameter("clouds", preload("res://assets/ground/clouds.png"))
+	var day := Look.material("sky")
+	day.set_shader_parameter("clouds", Look.picture("clouds"))
+	day.set_shader_parameter("cloud_colour", Look.c(&"sky.cloud"))
 	day.render_priority = Material.RENDER_PRIORITY_MAX            # last of what is solid: only where nothing stands before it
 	var shell := _piece(Heaven.mesh(Farm.to_sun(), day))
 	shell.custom_aabb = AABB(Vector3.ONE * -1000.0, Vector3.ONE * 2000.0)
 	shell.layers |= INDOORS
 	_day.append(shell)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("cfe3f2")
-	env.ambient_light_energy = 0.60
+	env.ambient_light_color = Look.c(&"air.around")
+	env.ambient_light_energy = Look.number(&"air.around")
 	env.fog_enabled = true
-	env.fog_light_color = Color("cfe4e6")
-	env.fog_density = 0.0062
+	env.fog_light_color = Look.c(&"air.far")
+	env.fog_density = Look.number(&"air.thick")
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
 	_day.append(world)
 	var sun := DirectionalLight3D.new()
-	sun.light_color = Color("ffefcf")
-	sun.light_energy = 1.18
+	sun.light_color = Look.c(&"air.sun")
+	sun.light_energy = Look.number(&"air.sun")
 	sun.rotation_degrees = Farm.SUN
 	add_child(sun)
 	_day.append(sun)
 
-## One plane with a texel a cell: what lies there, and in the alpha what kind it is (ground.gdshader).
-func _ground() -> void:
+## One plane with a texel a cell: what lies there, and in the alpha what kind it is (ground.gdshader). From so much of it to so much of it.
+func _earth_colours(from: float, to: float) -> void:
 	var f: RefCounted = _rules.field
 	var g: int = f.grid
-	var out := PackedByteArray()
-	out.resize(g * g * 4)
+	if from == 0.0:
+		_soil = PackedByteArray()
+		_soil.resize(g * g * 4)
+	var out := _soil
+	_soil = PackedByteArray()                      # (so that writing in it is no copy of it)
 	var plan: RefCounted = _rules.plan
-	for id in g * g:
+	var of_grass := Look.c(&"ground.grass")
+	var of_earth := Look.c(&"ground.earth")
+	var of_rock := Look.c(&"ground.rock")
+	var of_sand := Look.c(&"ground.sand")
+	var of_bed := Look.c(&"ground.bed")
+	var of_region := REGION_GRASS.map(func(n: StringName) -> Color: return Look.c(n))
+	for id in range(int(g * g * from), int(g * g * to)):
 		var grass: bool = f.cluster_of[id] == 0
-		var c := GRASS if grass else EARTH
+		var c := of_grass if grass else of_earth
 		var bare := false
 		if plan != null and grass:                        # each region has its own green (#262), and what the plan keeps for something else its own colour: rock, sand, the floor of water
-			c = REGION_GRASS[clampi(plan.region_at(id) + 1, 0, 4)]
+			c = of_region[clampi(plan.region_at(id) + 1, 0, 4)]
 			match int(plan.ground[id]):
 				plan.ROCK:
-					c = ROCK
+					c = of_rock
 					bare = true
 				plan.SAND:
-					c = SAND
+					c = of_sand
 					bare = true
 				plan.WATER:
-					c = BED
+					c = of_bed
 					bare = true
 			if not bare and f.base(id) < -0.02:               # ground that goes down to water is sand before it is wet
-				c = c.lerp(SAND, clampf(-f.base(id) / 0.35, 0.0, 1.0))
+				c = c.lerp(of_sand, clampf(-f.base(id) / 0.35, 0.0, 1.0))
 				bare = f.base(id) < -0.2
 		var much := 0.94 + 0.12 * (hash(id) & 255) / 255.0
 		out[id * 4] = int(c.r * much * 255.0)
 		out[id * 4 + 1] = int(c.g * much * 255.0)
 		out[id * 4 + 2] = int(c.b * much * 255.0)
 		out[id * 4 + 3] = (64 if bare else 0) if grass else 128      # (a quarter: neither blades nor furrows: bare ground)
+	_soil = out
+	if to < 1.0:
+		return
 	_earth = Image.create_from_data(g, g, false, Image.FORMAT_RGBA8, out)
+	_soil = PackedByteArray()
 	_ground_of = ImageTexture.create_from_image(_earth)
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://src/view/ground.gdshader")
+
+func _ground(was: Node3D) -> void:
+	var f: RefCounted = _rules.field
+	var g: int = f.grid
+	var plan: RefCounted = _rules.plan
+	if was != null and (was._ends.is_empty() or plan == null or plan.flat):
+		was = null
+	var m := Look.material("ground")
+	for name: String in ["worn", "way", "gravel", "gravel_dark", "furrow", "bank"]:
+		m.set_shader_parameter("of_" + name, Look.light(StringName("ground." + name)))
+	m.set_shader_parameter("yard_tint", Look.worn().tone(&"ground")[0])
+	m.set_shader_parameter("yard_tone", Look.worn().tone(&"ground")[1])
 	m.set_shader_parameter("cells", _ground_of)
-	m.set_shader_parameter("grain", preload("res://assets/ground/grain.png"))
-	m.set_shader_parameter("yard", preload("res://assets/ground/yard.png"))
-	m.set_shader_parameter("ways", preload("res://assets/ground/ways.png") if plan != null and not plan.ways.is_empty() else null)
+	m.set_shader_parameter("grain", Look.picture("grain"))
+	m.set_shader_parameter("yard", Look.picture("yard"))
+	m.set_shader_parameter("ways", Look.picture("ways") if plan != null and not plan.ways.is_empty() else null)
 	m.set_shader_parameter("ways_there", plan != null and not plan.ways.is_empty())
 	var hub: Dictionary = _rules.data["world"]["hub"]
 	m.set_shader_parameter("yard_box", Vector4(float(hub["x0"]) - 0.8, float(hub["z0"]) - 0.8, float(hub["x1"]) - float(hub["x0"]) + 1.6, float(hub["z1"]) - float(hub["z0"]) + 1.6))
 	m.set_shader_parameter("wide", g * f.cell)
-	var ends := Edges.of(f)
-	m.set_shader_parameter("edges", ImageTexture.create_from_image(Edges.picture(f, ends)))
+	_ends = [Edges.of(f)] if was == null else was._ends
+	if _ends.size() == 1:
+		_ends.append(ImageTexture.create_from_image(Edges.picture(f, _ends[0])))
+	m.set_shader_parameter("edges", _ends[1])
 	edges = Edges.new()
 	add_child(edges)
-	edges.build(_rules, ends, Shapes.paint(true))
+	edges.build(_rules, _ends[0], Shapes.paint(true))
 	m.render_priority = 100                           # after the corn that stands on it
 	var inner: ShaderMaterial = m.duplicate()         # well inside the yard nothing of the fields shows: a dot there costs less than half
 	inner.shader = Shader.new()
@@ -376,16 +475,30 @@ func _ground() -> void:
 	landmarks = null
 	water = null
 	if plan != null and not plan.flat:                # the ground has a height (#261): the very triangles the rules stand on
-		_terrain(plan, m)
-		_decks(plan)
-		water = Water.new()
-		add_child(water)
-		water.build(plan)
-		landmarks = Landmarks.new()
-		add_child(landmarks)
-		landmarks.build(_rules, Shapes.paint(true))
+		if was == null:
+			_terrain(plan, m)
+			return
+		for piece: MeshInstance3D in was._land:       # the same triangles under another paint
+			var mine := _piece(piece.mesh)
+			mine.material_override = m
+			_land.append(mine)
+		ground_pieces = was.ground_pieces
+		ground_triangles = was.ground_triangles
 		return
 	_piece(ground_mesh(g * f.cell, Rect2(box.x + box.z * YARD_EDGE, box.y + box.w * YARD_EDGE, box.z * (1.0 - 2.0 * YARD_EDGE), box.w * (1.0 - 2.0 * YARD_EDGE)), m, inner))
+
+## The bridges, the water and what stands on the land.
+func _on_the_ground() -> void:
+	var plan: RefCounted = _rules.plan
+	if plan == null or plan.flat:
+		return
+	_decks(plan)
+	water = Water.new()
+	add_child(water)
+	water.build(plan)
+	landmarks = Landmarks.new()
+	add_child(landmarks)
+	landmarks.build(_rules, Shapes.paint(true))
 
 ## A deck of planks where the plan has a bridge: what the rules let one walk on there (world_plan.floor_at) is something one sees. Plain boards on
 ## two beams, with a post at each corner down to the bed; its rails and the water under it are Step 29's.
@@ -481,12 +594,12 @@ func _terrain(plan: RefCounted, paint: Material) -> void:
 			s.index()
 			var mesh := s.commit()
 			mesh.surface_set_material(0, paint)
-			_piece(mesh)
+			_land.append(_piece(mesh))
 			ground_pieces += 1
 	plain.index()
 	var rest := plain.commit()
 	rest.surface_set_material(0, paint)
-	_piece(rest)
+	_land.append(_piece(rest))
 	ground_pieces += 1
 
 ## The ground: squares of some 11 m, because the air between is worked out at their corners, cut along the yard's edges, so that the yard is a surface of its own.
@@ -519,8 +632,9 @@ func _show_straw(now := false) -> void:
 	if _straw.is_empty() or (not now and _rules.tick % 10 != 0):
 		return
 	var g: int = _rules.field.grid
+	var straw := Look.c(&"ground.straw")
 	for id in _straw:
-		_earth.set_pixel(id % g, id / g, Color(STRAW.darkened(0.10 * (hash(id) & 255) / 255.0), 1.0))
+		_earth.set_pixel(id % g, id / g, Color(straw.darkened(0.10 * (hash(id) & 255) / 255.0), 1.0))
 	_straw = []
 	_ground_of.update(_earth)
 
@@ -539,7 +653,7 @@ func _fence(paint: Material) -> void:
 		return
 	const LONG := 3.2
 	var half: float = _rules.field.grid * _rules.field.cell * 0.5
-	var mesh: Mesh = Farm.fence(LONG).mesh(paint)
+	var mesh: Mesh = Look.model(&"fence", Farm.fence.bind(LONG), [LONG]).mesh(paint)
 	var count := ceili(half * 2.0 / LONG)
 	for side in 4:
 		var turn := Basis(Vector3.UP, PI * 0.5 * side)
@@ -561,7 +675,7 @@ func _at_place(what: RefCounted, id: String) -> RefCounted:
 	return s
 
 func _house(paint: Material) -> void:
-	var house: RefCounted = Farm.house(_rules.data)
+	var house: RefCounted = Look.model(&"house", Farm.house.bind(_rules.data), [_rules.data])
 	var shop := Shapes.new()                                   # what stands and hangs in it, which from the fields is nothing but triangles
 	var back := Farm.set_back(_rules.data)
 	for t: Dictionary in _rules.data["tools"]:                 # the stands of the shop, all of one piece
@@ -574,7 +688,8 @@ func _house(paint: Material) -> void:
 					shop.box(at + Basis(Vector3.UP, PI * 0.5 * side) * Vector3(-0.3225 + i * 0.215, 0.28, 0.415), Vector3(0.205, 0.54, 0.03), Farm._aged(Color("8a5a32"), 520 + side * 4 + i, 0.18), Basis(Vector3.UP, PI * 0.5 * side))
 			shop.block(at + Vector3(0, 0.60, 0), Vector3(0.98, 0.08, 0.98), Color("e8c287"), 0.02)
 			Farm.board(shop, _rules.data, t["id"], Vector3(at.x, 2.42, float(_rules.data["house"]["z1"]) - back - 0.06))
-	for whole: RefCounted in [house, shop, Farm.house_from_afar(_rules.data)]:
+	shop = Look.shape(&"stands", shop, [_rules.data])
+	for whole: RefCounted in [house, shop, Look.model(&"house_far", Farm.house_from_afar.bind(_rules.data), [_rules.data])]:
 		var node := _piece(whole.mesh(paint))
 		node.layers |= INDOORS
 		node.position.z = back
@@ -597,32 +712,33 @@ func _spot(id: String) -> Vector3:
 
 func _machine(paint: Material) -> void:
 	var at := _spot("machine")
-	_maker = _piece(Farm.machine().mesh(paint))
+	_maker = _piece(Look.model(&"machine", Farm.machine).mesh(paint))
 	_maker.position = at
 	var pane := StandardMaterial3D.new()
 	pane.vertex_color_use_as_albedo = true
 	pane.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pane.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_piece(Farm.glass().mesh(pane), _maker)
+	_piece(Look.model(&"machine_glass", Farm.glass).mesh(pane), _maker)
 	var pop := Shapes.new()
 	Farm.popcorn(pop, Vector3.ZERO, 0.11)
-	_kettle = _many(pop.mesh(Shapes.bright()), 14)
+	_kettle = _many(Look.shape(&"popcorn", pop, [false]).mesh(Shapes.bright()), 14)
 	var heap := Shapes.new()
 	for i in 36:
 		var a := i * 2.4
 		var r := 0.72 * sqrt(i / 36.0)
 		Farm.popcorn(heap, Vector3(cos(a) * r, 0.30 * (1.0 - r), sin(a) * r), 0.13)
-	_tray = _piece(heap.mesh(Shapes.bright()))
+	_tray = _piece(Look.shape(&"popcorn_heap", heap).mesh(Shapes.bright()))
 	_tray.visibility_range_end = SMALL_TO
 	_tray.position = at + Vector3(0, 1.0, 0)
 	var lamp := Shapes.new()
 	lamp.lump(Vector3.ZERO, Vector3(0.12, 0.12, 0.12), 8, 5, Color.WHITE)
+	lamp.as_is = true
 	_lit = [-1, -1, -1]
 	_lamps = _many(lamp.mesh(Shapes.bright()), 3, true)
 	for i in 3:                                       # one lights up for each third of the batch
 		_lamps.set_instance_transform(i, Transform3D(Basis(), at + Vector3(1.08, 2.52, -0.5 + i * 0.5)))
-		_lamps.set_instance_color(i, Color("6b4a3a"))
+		_lamps.set_instance_color(i, Look.c(&"lamp.off"))
 	_lamps.visible_instance_count = 3
 
 ## A stand for each tool, before the back wall of the house: seen from the middle of the hub through the open front.
@@ -632,8 +748,8 @@ func _shop(paint: Material) -> void:
 	lamp.position = Vector3(0, 3.3, 6.2 + Farm.set_back(_rules.data))
 	lamp.omni_range = 10.0
 	lamp.omni_attenuation = 0.7
-	lamp.light_color = Color("ffe2b0")
-	lamp.light_energy = 1.7
+	lamp.light_color = Look.c(&"lamp.house")
+	lamp.light_energy = Look.number(&"lamp.house")
 	lamp.light_cull_mask = INDOORS                    # not on the grass outside, through the walls
 	add_child(lamp)
 	var ring := Shapes.new()                          # one, before the stand that is looked at
@@ -655,7 +771,7 @@ func _shop(paint: Material) -> void:
 		price.font_size = 84
 		price.outline_size = 26
 		price.pixel_size = 0.0042
-		price.outline_modulate = Color(0.12, 0.09, 0.05)
+		price.outline_modulate = Look.c(&"sign.edge")
 		price.rotation.y = PI
 		price.position = at + Vector3(0, 0.92, -0.50)          # over the stand's edge: lower down the player's own hand covers it
 		add_child(price)
@@ -664,8 +780,8 @@ func _shop(paint: Material) -> void:
 		free.font_size = 46
 		free.outline_size = 18
 		free.pixel_size = 0.0042
-		free.modulate = Color("9be870")
-		free.outline_modulate = Color(0.08, 0.14, 0.06)
+		free.modulate = Look.c(&"sign.free")
+		free.outline_modulate = Look.c(&"sign.free_edge")
 		free.rotation.y = PI
 		free.position = price.position + Vector3(0, -0.30, 0)
 		add_child(free)
@@ -675,7 +791,7 @@ func _shop(paint: Material) -> void:
 		tag.block(Vector3(0, -0.13, 0.05), Vector3(1.18, 0.74, 0.02), Color("8a5a32"), 0.02)
 		for side: float in [-1.0, 1.0]:
 			tag.bar(Vector3(side * 0.42, -0.50, 0.045), Vector3(side * 0.42, -0.86, 0.045), 0.022, 0.022, 6, Color("8a5a32"))
-		var board := _piece(tag.mesh(paint))
+		var board := _piece(Look.shape(&"price_board", tag).mesh(paint))
 		board.position = price.position
 		board.layers |= INDOORS
 		var shape: Mesh = Gear.mesh(t["id"], paint)
@@ -709,7 +825,7 @@ func _show_shop(eye: Vector2) -> void:
 		(p["free"] as Label3D).visible = (p["price"] as Label3D).visible and _rules.free_tools()
 		(p["board"] as MeshInstance3D).visible = (p["price"] as Label3D).visible
 		(p["free"] as Label3D).text = Words.say("demo_free")
-		(p["price"] as Label3D).modulate = Color("ffd23f") if can else Color(0.80, 0.80, 0.76)
+		(p["price"] as Label3D).modulate = Look.c(&"sign.can") if can else Look.c(&"sign.cannot")
 		var big := 1.0 + (0.18 if before == id else 0.0) + (0.04 * sin(_rules.tick * 0.09) if can else 0.0)
 		it.basis = Basis(Vector3.UP, PI) if mine else (Basis(Vector3.UP, _rules.tick / 60.0 * (1.1 if can else 0.35) + 0.9) * Basis(Vector3.RIGHT, float(Gear.ON_STAND[id][1]))).scaled(Vector3.ONE * big * float(Gear.ON_STAND[id][0]))
 
@@ -740,7 +856,7 @@ func _make_falling(paint: Material) -> void:
 		cob.of("leaf")
 		for side: float in [-1.0, 1.0]:
 			cob.leaf(Vector3(0.0, -0.14, 0.0), Vector3(side, 0, 0), 0.10, 0.05, 0.16, 0.0, 1 if crowd else 2, Color("5f9a3a"), Color("9ccb57"))
-		_cob_looks.append(cob.mesh(paint))
+		_cob_looks.append(Look.shape(&"cob_falling", cob, [crowd]).mesh(paint))
 	_cobs = _many(_cob_looks[0])
 	_loose_looks = [Drops.cob_mesh(paint), Drops.cob_mesh(paint, true, false)]
 	_loose = _many(_loose_looks[0], most_loose)
@@ -750,7 +866,8 @@ func _make_falling(paint: Material) -> void:
 	for face: Vector3 in [Vector3.UP, Vector3.DOWN]:                   # a torn piece of leaf: folded, with a point at either end
 		bit.tri(Vector3(0, 0, 0.085), Vector3(-0.036, 0.014, 0.01), Vector3(0, -0.004, -0.10), Color(0.90, 0.90, 0.90), face)
 		bit.tri(Vector3(0, 0, 0.085), Vector3(0.036, 0.014, 0.01), Vector3(0, -0.004, -0.10), Color.WHITE, face)
-	_bits = _many(bit.mesh(paint), most_bits + pulled_most, true)
+	bit.as_is = true
+	_bits = _many(Look.shape(&"bit", bit).mesh(paint), most_bits + pulled_most, true)
 
 func _many(mesh: Mesh, most: int = Feel.budget("falling"), coloured := false, says := false) -> MultiMesh:
 	var m := MultiMesh.new()
@@ -786,8 +903,7 @@ static func sown(data: Dictionary, count: int, gap: float, plan: RefCounted = nu
 
 ## Tufts and a few flowers in the yard, where neither a path nor a building is; and one mesh for the stubble round the player where corn was cut.
 func _make_grass() -> void:
-	_grass = ShaderMaterial.new()
-	_grass.shader = preload("res://src/view/grass.gdshader")
+	_grass = Look.material("grass")
 	var tuft := Shapes.new()
 	for i in 4:
 		var a := i * 2.4
@@ -803,7 +919,7 @@ func _make_grass() -> void:
 		flower.tri(Vector3(0, 0.20, 0), Vector3(cos(a) * 0.045, 0.215, sin(a) * 0.045), Vector3(cos(b) * 0.045, 0.215, sin(b) * 0.045), Color("fffaf0"), Vector3.UP)
 	flower.tri(Vector3(-0.014, 0.212, -0.010), Vector3(0.014, 0.212, -0.010), Vector3(0, 0.212, 0.016), Color("ffcf3f"), Vector3.UP)
 	var hub: Dictionary = _rules.data["world"]["hub"]
-	for kind: Array in [[tuft, TUFTS, 0.25], [flower, FLOWERS, 0.7]]:
+	for kind: Array in [[Look.shape(&"tuft", tuft), TUFTS, 0.25], [Look.shape(&"flower", flower), FLOWERS, 0.7]]:
 		var rows := sown(_rules.data, kind[1], kind[2], _rules.plan)
 		var many := _many((kind[0] as Shapes).mesh(_grass), rows.size())
 		for i in rows.size():
@@ -817,7 +933,7 @@ func _make_grass() -> void:
 		var a := i * 2.1 + 0.4
 		var out := Vector3(cos(a), 0, sin(a))
 		stub.tri(out * 0.02 + Vector3(0, 0.02, 0), out * 0.30 + Vector3(0, 0.02, 0) + out.cross(Vector3.UP) * 0.03, out * 0.36 + Vector3(0, 0.035, 0), Color("ecd58e") if i != 1 else Color("b9b45c"), Vector3.UP)
-	_stubble = _many(stub.mesh(_grass), stubs)
+	_stubble = _many(Look.shape(&"stubble", stub).mesh(_grass), stubs)
 
 ## Only what is near is worth a stub: the list is made anew when the player stands on another cell or something near was cut.
 func _show_stubble() -> void:
@@ -843,7 +959,7 @@ func _make_signs(_paint: Material) -> void:
 	s.bar(Vector3(0, 0.45, 0), Vector3(0, 0.0, 0), 0.32, 0.0, 4, Color("ffd23f"))
 	s.box(Vector3(0, 0.72, 0), Vector3(0.2, 0.5, 0.2), Color("ffd23f"))
 	var bright := Shapes.bright()
-	_arrow = _piece(s.mesh(bright))
+	_arrow = _piece(Look.shape(&"arrow", s).mesh(bright))
 	for id: String in ["machine", "stall"]:
 		var ring := Shapes.new()
 		var r := float(_rules.data[id]["zone_m"])
@@ -896,7 +1012,7 @@ func on_glass(at: Vector3) -> Vector2:
 
 ## The farm from above, turning slowly round the yard.
 func vista(delta: float) -> void:
-	_round += delta
+	_round += 0.0 if calm else delta           # (for whom a moving picture makes ill it stands)
 	var a := -0.62 + 0.20 * sin(_round * 0.11)
 	var from := Vector3(sin(a) * 25.0, 8.6, 1.5 - cos(a) * 25.0)
 	camera.position = from
@@ -910,7 +1026,9 @@ func vista(delta: float) -> void:
 		landmarks.near(Vector2(from.x, from.z), Vector2(looks.x, looks.z).normalized())
 	var eye := Vector2(from.x, from.z)         # and the same for whatever else is left out where the player stands: who had gone to the title from behind the house saw a shop with nothing in it
 	_show_shop(eye)
-	corn.near(eye, eye.distance_to(corn._eye) > 5.0)      # (all at once when the player was somewhere else: the corn before it was the one of far fields)
+	var elsewhere: bool = eye.distance_to(corn._eye) > 5.0      # (all at once when the player was somewhere else: the corn before it was the one of far fields)
+	corn.near(eye, elsewhere)
+	corn.refresh(elsewhere, _rules.tick)       # and what has come near is written too: it stood there without a plant (#288)
 	edges.near(eye)
 	drops.show_tick(eye)
 	for r: Node3D in [robot, porter]:
@@ -1281,7 +1399,7 @@ func _show_bits() -> void:
 			here.y = maxf(here.y, foot + 0.03)
 			var small := (1.0 - smoothstep(0.6, 1.0, since / BIT_TICKS)) * clampf((here.distance_to(_is) - 0.45) / 1.3, 0.0, 1.0)      # none fills the eye
 			_bits.set_instance_transform(count, Transform3D(Basis(Vector3(x, 0.4, z).normalized(), t * (9.0 + 14.0 * y) + b).scaled(Vector3.ONE * small * (0.45 + 0.5 * y)), here))
-			_bits.set_instance_color(count, Color("6b4a2c").lightened(0.2 * y) if thrown and b % 2 == 0 else (Color("ffcf3f") if falls and b % 3 == 0 else Color("6fae3d").lightened(0.25 * y)))      # a burst throws earth too
+			_bits.set_instance_color(count, Look.c(&"bits.earth").lightened(0.2 * y) if thrown and b % 2 == 0 else (Look.c(&"bits.kernel") if falls and b % 3 == 0 else Look.c(&"bits.leaf").lightened(0.25 * y)))      # a burst throws earth too
 			count += 1
 	_bits.visible_instance_count = _show_pull(count)
 
@@ -1301,7 +1419,7 @@ func _show_pull(count: int) -> int:
 		var round := Basis((mouth - way).normalized(), t * 7.0 + s) * Vector3(0.0, 0.30 * (1.0 - t), 0.0)
 		var big := smoothstep(0.0, 0.25, t) * (1.0 - 0.75 * t) * 0.9
 		_bits.set_instance_transform(count, Transform3D(Basis(Vector3(0.6, 0.0, 0.8), t * 11.0 + s).scaled(Vector3.ONE * big), way.lerp(mouth, t * t) + round))
-		_bits.set_instance_color(count, Color("8fc653") if s % 4 != 0 else Color("e8d48a"))
+		_bits.set_instance_color(count, Look.c(&"bits.torn") if s % 4 != 0 else Look.c(&"bits.torn_dry"))
 		count += 1
 	return count
 
@@ -1338,7 +1456,7 @@ func _show_puffs(count: int) -> int:
 		for k in 5 if much > 0.5 else 1:
 			var a := TAU * k / 5.0 + 0.4
 			var off := Vector3(cos(a), 0.0, sin(a)) * (0.16 + 0.42 * (1.0 - (1.0 - t) * (1.0 - t))) * minf(much, 1.4) if much > 0.5 else Vector3(-_rules.ahead().y, 0.0, _rules.ahead().x) * 0.11 * float(p[3])
-			count = _cloud(count, p[1] + off + Vector3(0, 0.07 + 0.16 * t, 0), 0.22 + 0.38 * t * minf(much, 1.4), Color("d8c39a"), (0.34 if lands else 0.22) * (1.0 - t) * minf(1.0, t * 8.0 + 0.3))
+			count = _cloud(count, p[1] + off + Vector3(0, 0.07 + 0.16 * t, 0), 0.22 + 0.38 * t * minf(much, 1.4), Look.c(&"cloud.dust"), (0.34 if lands else 0.22) * (1.0 - t) * minf(1.0, t * 8.0 + 0.3))
 	return count
 
 func _show_mist() -> void:
@@ -1348,7 +1466,7 @@ func _show_mist() -> void:
 		for i in 7:
 			var t := fposmod(_rules.tick / 150.0 + i / 7.0, 1.0)
 			var rises := 1.0 if _rules.popping_until != 0 else 1.0 - _last("popped") / 60.0
-			count = _cloud(count, over + Vector3(0.22 * sin(t * 5.0 + i), 1.5 * t, 0.18 * cos(t * 4.0 + i * 2.0)), 0.35 + 0.75 * t, Color("fffaf0"), 0.42 * sin(PI * t) * rises)
+			count = _cloud(count, over + Vector3(0.22 * sin(t * 5.0 + i), 1.5 * t, 0.18 * cos(t * 4.0 + i * 2.0)), 0.35 + 0.75 * t, Look.c(&"cloud.steam"), 0.42 * sin(PI * t) * rises)
 	var plants := 0
 	for i in range(_rules.news.size() - 1, -1, -1):
 		var n: Dictionary = _rules.news[i]
@@ -1361,10 +1479,10 @@ func _show_mist() -> void:
 				if age < 34 and plants <= 14:
 					var t := age / 34.0
 					var at: Vector2 = _rules.field.centre(int(n["plant"]))
-					count = _cloud(count, Vector3(at.x, _rules.field.high(at) + 0.18 + 0.35 * t, at.y), 0.45 + 0.9 * t, Color("cdb083"), 0.40 * (1.0 - t) * minf(1.0, age / 3.0))
+					count = _cloud(count, Vector3(at.x, _rules.field.high(at) + 0.18 + 0.35 * t, at.y), 0.45 + 0.9 * t, Look.c(&"cloud.sand"), 0.40 * (1.0 - t) * minf(1.0, age / 3.0))
 			"shot":
 				if age < 12:
-					count = _cloud(count, _mouth() + Vector3(0, 0.05 + 0.02 * age, 0), 0.10 + 0.03 * age, Color("fffdf4"), 0.5 * (1.0 - age / 12.0))
+					count = _cloud(count, _mouth() + Vector3(0, 0.05 + 0.02 * age, 0), 0.10 + 0.03 * age, Look.c(&"cloud.breath"), 0.5 * (1.0 - age / 12.0))
 			"pen_fell":                                # a piece of the enclosure's fence: the ground answers along its far edge
 				if age < 38 and pen != null and pen.way_of(int(n["piece"])) != 0:
 					var p: Dictionary = _rules.pen["pieces"][int(n["piece"])]
@@ -1372,22 +1490,24 @@ func _show_mist() -> void:
 					var out: Vector2 = p["out"] * float(pen.way_of(int(n["piece"])))
 					for k in 3:
 						var at: Vector2 = p["from"] + p["way"] * float(p["long"]) * (k + 0.5) / 3.0 + out * (float(_rules.pen["tall"]) * 0.75 + 0.9 * t)
-						count = _cloud(count, Vector3(at.x, 0.22 + 0.55 * t, at.y), 0.8 + 1.5 * t, Color("d8c39a"), 0.46 * (1.0 - t) * minf(1.0, age / 3.0))
+						count = _cloud(count, Vector3(at.x, 0.22 + 0.55 * t, at.y), 0.8 + 1.5 * t, Look.c(&"cloud.dust"), 0.46 * (1.0 - t) * minf(1.0, age / 3.0))
 			"blast":
 				var t := age / 50.0
 				var mid := Vector3(n["at"][0], n["at"][1], n["at"][2])
 				var far := 1.0 - (1.0 - t) * (1.0 - t)
 				for k in 12:
 					var a := TAU * k / 12.0 + 0.3 * (k % 3)
-					count = _cloud(count, Vector3(mid.x + cos(a) * (0.8 + 3.4 * far), mid.y + 0.35 + 0.7 * t, mid.z + sin(a) * (0.8 + 3.4 * far)), 1.1 + 1.9 * far, Color("dcc79c"), 0.55 * (1.0 - t) * (1.0 - t))
+					count = _cloud(count, Vector3(mid.x + cos(a) * (0.8 + 3.4 * far), mid.y + 0.35 + 0.7 * t, mid.z + sin(a) * (0.8 + 3.4 * far)), 1.1 + 1.9 * far, Look.c(&"cloud.blast"), 0.55 * (1.0 - t) * (1.0 - t))
 				for k in 4:                                # the smoke of it rises over the middle
-					count = _cloud(count, mid + Vector3(0.35 * sin(k * 2.4), 0.5 + (0.9 + 0.75 * k) * far, 0.35 * cos(k * 2.4)), 1.0 + (1.5 - 0.2 * k) * far, Color("a89880"), 0.5 * (1.0 - t) * minf(1.0, age / 5.0))
+					count = _cloud(count, mid + Vector3(0.35 * sin(k * 2.4), 0.5 + (0.9 + 0.75 * k) * far, 0.35 * cos(k * 2.4)), 1.0 + (1.5 - 0.2 * k) * far, Look.c(&"cloud.smoke"), 0.5 * (1.0 - t) * minf(1.0, age / 5.0))
 	count = _show_puffs(count)
 	_mist.visible_instance_count = count
 
 ## Everything that will first be seen in the middle of a burst is drawn once at the start, as small as a grain of dust before the eye: the graphics card has then
 ## made ready what it needs, and the first rocket costs no more than the second.
 func _warm_up() -> void:
+	if _warm <= 0:
+		return
 	_warm -= 1
 	var grain := Transform3D(Basis().scaled(Vector3.ONE * 0.0002), camera.position - camera.basis.z * 0.5)
 	if _warm == WARM - 1:
@@ -1437,7 +1557,7 @@ func _show_hub() -> void:
 		var on: bool = pops and (1.0 - left) * 3.0 >= i or _rules.tray > 0
 		if _lit[i] != int(on):
 			_lit[i] = int(on)
-			_lamps.set_instance_color(i, Color("ffe066") if on else Color("6b4a3a"))
+			_lamps.set_instance_color(i, Look.c(&"lamp.on") if on else Look.c(&"lamp.off"))
 	_maker.position = _spot("machine") + (Vector3(0.007 * sin(_rules.tick * 1.7), 0.006 * absf(sin(_rules.tick * 1.1)), 0.0) if pops else Vector3.ZERO)
 	_goods.show_tick()
 	_show_shop(_rules.place())
@@ -1454,28 +1574,28 @@ func _show_hub() -> void:
 
 const PUTS_AWAY := 4                       # ticks for the tool that was in the hand to go below the glass; the other is up when it may strike (draw_ticks)
 
-## How far below its place the hand is, in metres, so many ticks after another tool was taken: down with the old one, and up with the new one a little
-## past where it rests and back, as something with a weight comes to rest.
-func lowered(ticks: int) -> float:
+## How far below its place the hand is, in metres, so many ticks after the one before it began to go down: the new one comes up a little past where it rests
+## and back, as something with a weight comes to rest. `ready`: the tick, counted from the same one, in which it is up: when it may strike.
+func lowered(ticks: int, ready: int) -> float:
 	var deep := Feel.eye("swap_down", calm)
-	if ticks < 0 or ticks >= 22:
+	if ticks < PUTS_AWAY or ticks >= ready + 10:
 		return 0.0
-	if ticks < PUTS_AWAY:
-		return deep * smoothstep(0.0, 1.0, float(ticks) / PUTS_AWAY)
-	var up := float(_rules.data["house"]["draw_ticks"]) - PUTS_AWAY
-	var t := (ticks - PUTS_AWAY) / up
+	var t := (ticks - PUTS_AWAY) / float(maxi(1, ready - PUTS_AWAY))
 	if t < 1.0:
 		return lerpf(deep, -deep * Feel.eye("swap_over", calm), 1.0 - (1.0 - t) * (1.0 - t))
-	return -deep * Feel.eye("swap_over", calm) * (1.0 - smoothstep(0.0, 1.0, (ticks - PUTS_AWAY - up) / 10.0))
+	return -deep * Feel.eye("swap_over", calm) * (1.0 - smoothstep(0.0, 1.0, (ticks - ready) / 10.0))
 
 ## The hand goes back a moment before the next blow, is at the plant in the tick of the blow, and comes home. It goes to where that plant is, also
 ## when it stands beside the middle of the picture.
 func _show_hand() -> void:
 	if _rules.held != _held_now:                    # the one that was in the hand goes down, and then the other comes up. The rules have it already
-		_held_was = _held_now if _rules.tick - _swapped_at > PUTS_AWAY else _held_was      # of three in a row the first is still going down
+		if _rules.tick - _down_at >= PUTS_AWAY:      # of three in a row the first is still going down, and the second is never seen
+			_held_was = _held_now
+			_down_at = _rules.tick
+			_left_at = Transform3D(_hand.basis, _hand.position / NEAR)
 		_held_now = _rules.held
 		_swapped_at = _rules.tick
-	var swap: int = _rules.tick - _swapped_at
+	var swap: int = _rules.tick - _down_at
 	var in_hand := _held_was if swap < PUTS_AWAY else _held_now
 	_glove.mesh = _hands[Gear.HOLDS[in_hand]]
 	_gear.visible = _gears.has(in_hand)
@@ -1486,7 +1606,8 @@ func _show_hand() -> void:
 	_fuse.visible = in_hand == "gun"                       # it glows as long as it is in the hand, and is nothing on its stand or in another hand (#282)
 	if _fuse.visible:
 		_fuse.show_tick(_rules.tick)
-	var since: int = _rules.tick - _rules.struck_at
+	var blow: int = _rules.tick - _rules.struck_at
+	var since := blow if _rules.struck_at > _swapped_at else 1000      # what the one before it did is not this one's to end
 	var till: int = _rules.ready_at - _rules.tick
 	var out := 1.0 - smoothstep(0.0, 16.0, since) if since >= 0 and since < 16 else 0.0
 	var back := 0.0
@@ -1494,7 +1615,7 @@ func _show_hand() -> void:
 		back = smoothstep(0.0, 1.0, 1.0 - till / float(DRAW_BACK))
 	var bob := Vector3(sin(_rules.walked * 2.6) * 0.012, -absf(cos(_rules.walked * 2.6)) * 0.016, 0.0) * (1.0 + 0.5 * body.fast) * Feel.eye("bob", calm)
 	bob.y -= body.dip * 0.6 + 0.016 * clampf(_rules.rising / float(_rules.data["player"]["jump_mps"]), -1.0, 1.0) * Feel.eye("bob", calm)      # what one carries comes after: down as one goes up
-	var rest := Vector3(0.15 if _upright and _rules.held in ["vacuum", "gun", "rocket"] else 0.24, -0.23, -0.52) + bob      # what is broad is nearer to the middle where the glass is narrow
+	var rest := Vector3(0.15 if _upright and in_hand in ["vacuum", "gun", "rocket"] else 0.24, -0.23, -0.52) + bob      # what is broad is nearer to the middle where the glass is narrow
 	var to := Vector3(0.06, -0.10, -0.80)
 	var hit := _last_blow()
 	if hit >= 0 and out > 0.0:
@@ -1502,28 +1623,31 @@ func _show_hand() -> void:
 		var seen: Vector3 = Basis.from_euler(Vector3(_rules.pitch, _rules.yaw, 0.0)).inverse() * (Vector3(at.x, clampf(_rules.eye().y + tan(_rules.pitch) * at.distance_to(_rules.place()), 0.8, 1.7), at.y) - _rules.eye())
 		if seen.z < -0.1:
 			to = (seen.normalized() * 0.80).clamp(Vector3(-0.42, -0.34, -0.80), Vector3(0.42, 0.24, -0.55)) + Vector3(0.03, -0.05, 0.0)
-	var low := lowered(swap)
+	var low := lowered(swap, _swapped_at - _down_at + int(_rules.data["house"]["draw_ticks"]))
 	_hand.position = (rest.lerp(to, out) + back * Vector3(0.05, 0.03, 0.13) + Vector3(0.04, -1.0, 0.05) * low) * NEAR
 	_hand.rotation = Vector3(0.10 + 0.25 * out + 0.30 * back, 0.18 + 0.45 * out - 0.25 * back, -0.15 - 0.9 * out + 0.15 * back)
-	if _rules.held == "rake" and since >= 0 and since < 26:      # from right to left through all that it strikes, low, and back over it
+	if in_hand == "rake" and since >= 0 and since < 26:      # from right to left through all that it strikes, low, and back over it
 		var t := since / 26.0
 		var go := smoothstep(0.0, 0.42, t)
 		var home := smoothstep(0.55, 1.0, t)
 		var side := lerpf(0.52, -0.42, go)
 		_hand.position = Vector3(side, -0.20 - 0.05 * sin(PI * go), -0.72).lerp(rest, home) * NEAR
 		_hand.rotation = Vector3(-0.10, lerpf(-0.75, 0.85, go), lerpf(-0.35, 0.30, go)).lerp(Vector3(0.10, 0.18, -0.15), home)
-	elif _rules.held == "vacuum":                              # it does not strike: it shakes while it pulls, and jumps a little at each gulp
+	elif in_hand == "vacuum":                              # it does not strike: it shakes while it pulls, and jumps a little at each gulp
 		var runs: bool = _rules.holding and not _next.is_empty()
 		var shake := Vector3(sin(_rules.tick * 2.1), cos(_rules.tick * 2.7), 0.0) * (0.006 if runs else 0.0)
 		_hand.position = (rest + Vector3(-0.05, 0.01, 0.05 * out) + shake + Vector3(0.04, -1.0, 0.05) * low) * NEAR
 		_hand.rotation = Vector3(0.06 + 0.10 * out, 0.10, -0.06)
-	elif _rules.held in ["gun", "rocket"]:                      # a jolt back and up, and the gun goes down while it is loaded. The launcher is long: farther back its end came through the glass and was cut open (#288)
-		var jolt := 0.0 if since < 0 else exp(-since / (3.0 if _rules.held == "gun" else 9.0)) * (0.5 if _rules.held == "gun" else 1.0)
-		var fills := sin(PI * clampf(till / float(_rules.value("gun.load_ticks")), 0.0, 1.0)) if _rules.held == "gun" and since > till and _last("armed") < 60 else 0.0
-		_hand.position = (rest + Vector3(-0.03, (0.03 if _rules.held == "gun" else 0.055) * jolt - 0.16 * fills, (0.16 if _rules.held == "gun" else 0.045) * jolt) + Vector3(0.04, -1.0, 0.05) * low) * NEAR
-		_hand.rotation = Vector3(0.05 + (0.30 if _rules.held == "gun" else 0.20) * jolt - 0.55 * fills, 0.10, -0.04 + 0.25 * fills)
+	elif in_hand in ["gun", "rocket"]:                      # a jolt back and up, and the gun goes down while it is loaded. The launcher is long: farther back its end came through the glass and was cut open (#288)
+		var jolt := 0.0 if since < 0 else exp(-since / (3.0 if in_hand == "gun" else 9.0)) * (0.5 if in_hand == "gun" else 1.0)
+		var fills := sin(PI * clampf(till / float(_rules.value("gun.load_ticks")), 0.0, 1.0)) if in_hand == "gun" and since > till and _last("armed") < 60 else 0.0
+		_hand.position = (rest + Vector3(-0.03, (0.03 if in_hand == "gun" else 0.055) * jolt - 0.16 * fills, (0.16 if in_hand == "gun" else 0.045) * jolt) + Vector3(0.04, -1.0, 0.05) * low) * NEAR
+		_hand.rotation = Vector3(0.05 + (0.30 if in_hand == "gun" else 0.20) * jolt - 0.55 * fills, 0.10, -0.04 + 0.25 * fills)
+	if swap < PUTS_AWAY:                                    # the old one goes down from where it was, also out of the middle of a blow
+		_hand.basis = _left_at.basis
+		_hand.position = _left_at.origin.lerp(rest + Vector3(0.04, -1.0, 0.05) * Feel.eye("swap_down", calm), smoothstep(0.0, 1.0, float(swap) / PUTS_AWAY)) * NEAR
 	var fell: bool = hit >= 0 and _rules.field.hp[hit] == 0
-	_kick = KICK * Feel.eye("kick", calm) * (2.0 if fell else 1.0) * sin(PI * minf(1.0, since / 9.0)) if since >= 0 and since < 9 else 0.0
+	_kick = KICK * Feel.eye("kick", calm) * (2.0 if fell else 1.0) * sin(PI * minf(1.0, blow / 9.0)) if blow >= 0 and blow < 9 else 0.0
 
 ## Ticks since the last news of a kind, as far as the news of the last second go.
 func _last(kind: String) -> int:

@@ -3,12 +3,13 @@ extends RefCounted
 ## answers it for so many thousandths of a second and that the eye dips at a landing, and one says what is the most of anything at once. What happens, and
 ## when, is the rules' own and is asked of nobody here. A theme (#289) may give an event other sounds by its name.
 
+const Look := preload("res://src/theme/look.gd")
 static var _table: Dictionary = {}
 
 static func table() -> Dictionary:
 	if _table.is_empty():
 		_table = JSON.parse_string(FileAccess.get_file_as_string("res://data/feel.json"))
-	return _table
+	return Look.worn().feel(_table)
 
 ## {sounds, loud, high, varies, buzz_ms, from} of an event, what is not said left out. Nothing for one that is neither heard nor felt.
 static func event(kind: String) -> Dictionary:

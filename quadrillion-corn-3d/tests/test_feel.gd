@@ -25,12 +25,15 @@ func run() -> void:
 	v.calm = false
 	await steps()
 	await jumps()
+	await in_the_air()
 	await stops()
 	await hands_change()
+	await hands_in_a_hurry()
 	await whole_in_the_hand()
 	await still()
 	await pages()
 	await missions()
+	await title_from_afar()
 	await long()
 	print("%s feel (%d checks)" % ["PASS" if failures == 0 else "FAILED", checks])
 	quit(failures)
@@ -145,6 +148,50 @@ func jumps() -> void:
 	ok(is_equal_approx(v.camera.position.y, r.eye().y) and [r.yaw, r.pitch] == aim, "and is back where the rules have it: the aim never moved")
 	ok(main.sound.played.get("step", 0) == 2, "the jump and the landing are heard (%d)" % main.sound.played.get("step", 0))
 
+## What the review of this Step found: no foot falls in the air; who lands and is off again in the one tick has landed; and a second blow to the body while
+## the eye still comes up from the first does not throw it up.
+func in_the_air() -> void:
+	var at := open_place()
+	put(at[0], at[1])
+	var air := 0
+	var steps := 0
+	var downs := 0
+	key(KEY_SHIFT, true)
+	key(KEY_W, true)
+	key(KEY_SPACE, true)
+	for i in 400:
+		if i % 100 == 99:
+			put(at[0], at[1])
+		await ticks(1)
+		var high: bool = r.pos.y > r.ground(r.place()) + 0.05
+		air += 1 if high else 0
+		for did: Array in body.said:
+			steps += 1 if high and String(did[0]).begins_with("step_") else 0
+			downs += 1 if did[0] == "came_down" else 0
+	ok(air > 150 and steps == 0 and downs >= 5, "no foot falls in the air: %d of 400 ticks up there, %d landings, %d footfalls" % [air, downs, steps])
+	put(at[0], at[1])
+	for i in 90:                                     # the ground comes up to who is falling, with the key still down: down and off in one tick
+		await ticks(1)
+		if r.rising < -3.0:
+			break
+	r.pos.y = r.ground(r.place()) - 0.02
+	var told: int = r.news_count
+	await ticks(1)
+	var kinds: Array = r.news.slice(r.news.size() - (r.news_count - told)).map(func(n: Dictionary) -> String: return n["kind"])
+	ok("landed" in kinds and "jumped" in kinds and body.said.any(func(d: Array) -> bool: return d[0] == "came_down"), "down and off again in one tick is a landing too (%s, %s)" % [kinds, body.said])
+	for k: Key in [KEY_SHIFT, KEY_W, KEY_SPACE]:
+		key(k, false)
+	await ticks(60)
+	var most := 0.0
+	for gap in range(1, 16):                         # a heavy landing, and so many ticks later a plant that stops one
+		body._struck(r.tick, 0.10)
+		await ticks(gap)
+		body._struck(r.tick, 0.018)
+		for i in 20:
+			await ticks(1)
+			most = maxf(most, body.dip_was - body.dip)
+	ok(most < 0.016, "the eye never leaps up: %.0f mm in a tick at the most" % (most * 1000.0))
+
 func stops() -> void:
 	to_corn()                                        # a step away from a plant, and running at it
 	r.pos.z += 2.2
@@ -180,6 +227,64 @@ func hands_change() -> void:
 	ok(absf(heights[ready] - heights.back()) < 0.05 * v.NEAR, "it is up when it may strike, after %d ticks (%.3f and %.3f)" % [ready, heights[ready], heights.back()])
 	ok(heights.max() > heights.back() + 0.005 * v.NEAR and heights.max() < heights.back() + 0.06 * v.NEAR, "a little past its place, and back")
 	ok(v._fuse.visible, "and its fuse glows")
+
+func seen() -> String:
+	for id: String in v._gears:
+		if v._gear.visible and v._gear.mesh == v._gears[id]:
+			return id
+	return "hand"
+
+## The wheel turned four notches on at once, and another tool taken in the middle of a blow: what is on the glass goes from where it is, and never leaps.
+func hands_in_a_hurry() -> void:
+	r.harvested = 200
+	var wild := {}
+	var order: Array = ["hand", "rake", "vacuum", "gun", "rocket"]
+	for gap: int in [1, 2, 3, 4, 5, 6, 8, 10, 14]:
+		r.held = "hand"
+		v.resync()
+		await ticks(40)
+		var was: float = v._hand.position.y
+		var with := seen()
+		for i in gap * 4 + 30:
+			if i % gap == 0 and i / gap < 4:
+				r.hold(order[i / gap + 1])
+			await ticks(1)
+			var y: float = v._hand.position.y
+			if seen() == with and y - was > 0.16 * v.NEAR:
+				wild["%d ticks apart, at %d" % [gap, i]] = snappedf((y - was) / v.NEAR, 0.01)
+			with = seen()
+			was = y
+		ok(seen() == "rocket" and absf(v._hand.position.y - was) < 0.001, "four notches, %d ticks apart: the last one is in the hand" % gap) if gap == 1 else null
+	ok(wild.is_empty(), "however quickly one goes through them, no tool leaps up (metres in a tick) %s" % [wild])
+	var jumps := {}
+	for from: String in ["rake", "hand", "gun", "rocket"]:
+		for to: String in ["hand", "vacuum"]:
+			for after: int in [1, 3, 6, 12]:
+				if from == to:
+					continue
+				to_corn()
+				r.corn = 9
+				r.popcorn = 9
+				r.held = from
+				v.resync()
+				await ticks(40)
+				var blow: int = r.struck_at
+				key(KEY_F, true)
+				for i in 120:
+					await ticks(1)
+					if r.struck_at != blow:
+						break
+				key(KEY_F, false)
+				await ticks(after)
+				var before: Transform3D = v._hand.transform
+				r.hold(to)
+				await ticks(1)
+				var now: Transform3D = v._hand.transform
+				var turned := rad_to_deg((before.basis.orthonormalized().get_rotation_quaternion()).angle_to(now.basis.orthonormalized().get_rotation_quaternion()))
+				if seen() != from or turned > 1.0 or before.origin.distance_to(now.origin) > 0.12 * v.NEAR or not is_equal_approx(now.basis.get_scale().x, v.NEAR):
+					jumps["%s to %s, %d after the blow" % [from, to, after]] = [seen(), snappedf(turned, 0.1), snappedf(before.origin.distance_to(now.origin) / v.NEAR, 0.01)]
+				await ticks(30)
+	ok(jumps.is_empty(), "and in the middle of a blow the old one goes down from where it is %s" % [jumps])
 
 ## Whatever one does with it, no part of a tool that is on the glass comes so near to the eye that it is cut open.
 func whole_in_the_hand() -> void:
@@ -306,6 +411,21 @@ func missions() -> void:
 	await ticks(2)
 
 ## Two and a half minutes of everything at once: a rocket every second into the thick of it, running, jumping, tools changed. Nothing grows.
+## Who goes to the title from the far end of the land sees the farm as whoever begins there does.
+func title_from_afar() -> void:
+	var out: Array = []
+	for far: Vector2 in [Vector2(-47, -40), Vector2(0, 40), Vector2(3, 4)]:
+		put(far)
+		await ticks(40)
+		main.to_title()
+		await process_frame
+		await process_frame
+		out.append([v.corn.drawn(), v.corn._old.size() + v.corn._old_big.size()])
+		main.enter(true)
+		await ticks(5)
+	var stand: int = Array(r.field.hp).filter(func(h: int) -> bool: return h > 0).size()
+	ok(out.all(func(o: Array) -> bool: return o == [stand, 0]), "from wherever one goes to the title, every plant that stands is there (%d; seen, still to come: %s)" % [stand, out])
+
 func long() -> void:
 	r.tools = {"rake": true, "vacuum": true, "gun": true, "rocket": true}
 	to_corn()

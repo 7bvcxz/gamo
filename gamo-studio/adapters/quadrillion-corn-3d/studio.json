@@ -87,6 +87,21 @@
       "consumer": "a page that has just been opened comes from a little nearer in a tenth of a second, while the game stands or goes on behind it; it can be used from its first frame, and no rule reads it"
     },
     {
+      "where": "src/main.gd:put_on",
+      "domain": "presentation-free",
+      "consumer": "another theme's picture is made behind the one that is seen, a part in each frame, while the game stands: no tick passes in it, and the rules are told nothing"
+    },
+    {
+      "where": "src/main.gd:_fade_from",
+      "domain": "presentation-free",
+      "consumer": "the picture as it was goes away over the new one in half a second, while the game stands"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:*",
+      "domain": "presentation-free",
+      "consumer": "how long the file of a theme may take to come, how much of it is unpacked in one frame, and how long it all took: about the line and the device; a theme is only put on while the game stands, and no rule asks for any of it"
+    },
+    {
       "where": "tests/play/art_frames.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -173,6 +188,11 @@
     },
     {
       "where": "tests/play/robot_sounds.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/play/theme_frames.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
@@ -297,6 +317,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/test_theme.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/test_title.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -360,6 +385,36 @@
       ],
       "ui_equivalent": "Escape",
       "calls": "Main.set_paused"
+    },
+    {
+      "id": "theme",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Another look and sound of the farm, as the player would ask for it: it is put on while the game stands, never while it goes on, and changes no rule, no save and no checkpoint",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "session",
+          "id"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef",
+            "id": "golden_harvest"
+          }
+        }
+      ],
+      "calls": "Wardrobe.wear"
     },
     {
       "id": "new_game",
@@ -916,6 +971,17 @@
       "symbol": "doing",
       "purpose": "what the delivery robot is about",
       "query": true
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "wardrobe",
+      "purpose": "the themes (#289): which one is worn, what became of one that was asked for, and the theme command"
+    },
+    {
+      "file": "src/theme/wardrobe.gd",
+      "symbol": "worn",
+      "purpose": "which theme is worn",
+      "query": true
     }
   ],
   "hold_reasons": [
@@ -1133,6 +1199,36 @@
       "hold_reasons": [
         "paused"
       ]
+    },
+    {
+      "where": "src/main.gd:_theme_changed",
+      "class": "io",
+      "note": "a theme that is worn becomes the player's setting: into their file, never into a save"
+    },
+    {
+      "where": "src/main.gd:_tell_theme",
+      "class": "environment",
+      "note": "a build under test tells the page which theme is worn and how one is coming"
+    },
+    {
+      "where": "src/main.gd:_asks_for_theme",
+      "class": "environment",
+      "note": "whether the command or the address of a build under test asks for a theme"
+    },
+    {
+      "where": "src/main.gd:put_on",
+      "class": "presentation",
+      "note": "another theme (#289): a new picture of the same moment is made behind the one that is seen and takes its place; the rules are read and told nothing"
+    },
+    {
+      "where": "src/main.gd:_draw_anew",
+      "class": "presentation",
+      "note": "whatever draws itself on the glass draws itself again"
+    },
+    {
+      "where": "src/main.gd:_fade_from",
+      "class": "presentation",
+      "note": "the picture as it was lies over the new one for a moment and goes"
     },
     {
       "where": "src/main.gd:_settings_changed",
@@ -2574,6 +2670,321 @@
       "note": "What is written on that key of this keyboard"
     },
     {
+      "where": "src/theme/dress.gd:of",
+      "class": "presentation",
+      "note": "`things`"
+    },
+    {
+      "where": "src/theme/dress.gd:_make",
+      "class": "presentation",
+      "note": "make"
+    },
+    {
+      "where": "src/theme/dress.gd:number",
+      "class": "presentation",
+      "note": "number"
+    },
+    {
+      "where": "src/theme/dress.gd:colour",
+      "class": "presentation",
+      "note": "colour"
+    },
+    {
+      "where": "src/theme/dress.gd:toned",
+      "class": "presentation",
+      "note": "A colour of the default's as this theme has it, by what is made of it"
+    },
+    {
+      "where": "src/theme/dress.gd:restyle",
+      "class": "presentation",
+      "note": "All corners of a shape as this theme has them"
+    },
+    {
+      "where": "src/theme/dress.gd:shader",
+      "class": "presentation",
+      "note": "A shader of src/view, with what this theme does differently in it"
+    },
+    {
+      "where": "src/theme/dress.gd:tone",
+      "class": "presentation",
+      "note": "What is done to a colour of this group, for a shader that has to do it itself"
+    },
+    {
+      "where": "src/theme/dress.gd:picture",
+      "class": "presentation",
+      "note": "picture"
+    },
+    {
+      "where": "src/theme/dress.gd:icon",
+      "class": "presentation",
+      "note": "icon"
+    },
+    {
+      "where": "src/theme/dress.gd:_icon_toned",
+      "class": "presentation",
+      "note": "The usual drawing in this theme's colours"
+    },
+    {
+      "where": "src/theme/dress.gd:sound",
+      "class": "presentation",
+      "note": "sound"
+    },
+    {
+      "where": "src/theme/dress.gd:music",
+      "class": "presentation",
+      "note": "music"
+    },
+    {
+      "where": "src/theme/dress.gd:peak",
+      "class": "presentation",
+      "note": "peak"
+    },
+    {
+      "where": "src/theme/dress.gd:font",
+      "class": "presentation",
+      "note": "font"
+    },
+    {
+      "where": "src/theme/dress.gd:feel",
+      "class": "presentation",
+      "note": "data/feel.json as this theme has it"
+    },
+    {
+      "where": "src/theme/dress.gd:matters",
+      "class": "presentation",
+      "note": "data/looks.json's matters as this theme has them"
+    },
+    {
+      "where": "src/theme/look.gd:worn",
+      "class": "presentation",
+      "note": "worn"
+    },
+    {
+      "where": "src/theme/look.gd:wear",
+      "class": "presentation",
+      "note": "Puts it on for whatever is made from here on"
+    },
+    {
+      "where": "src/theme/look.gd:c",
+      "class": "presentation",
+      "note": "A colour by its name (data/theme_slots.json)"
+    },
+    {
+      "where": "src/theme/look.gd:paint",
+      "class": "presentation",
+      "note": "What a shape is painted with, by a name; `usual` is what the default's shapes say"
+    },
+    {
+      "where": "src/theme/look.gd:number",
+      "class": "presentation",
+      "note": "number"
+    },
+    {
+      "where": "src/theme/look.gd:light",
+      "class": "presentation",
+      "note": "A light, as the shaders add it up"
+    },
+    {
+      "where": "src/theme/look.gd:material",
+      "class": "presentation",
+      "note": "A material of one of the shaders of src/view, in this theme's light and air"
+    },
+    {
+      "where": "src/theme/look.gd:in_the_air",
+      "class": "presentation",
+      "note": "in the air"
+    },
+    {
+      "where": "src/theme/look.gd:model",
+      "class": "presentation",
+      "note": "A shape of the game by its name"
+    },
+    {
+      "where": "src/theme/look.gd:shape",
+      "class": "presentation",
+      "note": "The same for a shape that is made already"
+    },
+    {
+      "where": "src/theme/look.gd:picture",
+      "class": "presentation",
+      "note": "picture"
+    },
+    {
+      "where": "src/theme/look.gd:icon",
+      "class": "presentation",
+      "note": "icon"
+    },
+    {
+      "where": "src/theme/look.gd:font",
+      "class": "presentation",
+      "note": "font"
+    },
+    {
+      "where": "src/theme/look.gd:plate",
+      "class": "presentation",
+      "note": "What lies behind words and numbers"
+    },
+    {
+      "where": "src/theme/look.gd:controls",
+      "class": "presentation",
+      "note": "What the engine's own buttons, sliders and labels look like"
+    },
+    {
+      "where": "src/theme/look.gd:_dress_controls",
+      "class": "presentation",
+      "note": "dress controls"
+    },
+    {
+      "where": "src/theme/look.gd:_button",
+      "class": "presentation",
+      "note": "button"
+    },
+    {
+      "where": "src/theme/look.gd:write",
+      "class": "presentation",
+      "note": "What is written changes its colour"
+    },
+    {
+      "where": "src/theme/pack.gd:of",
+      "class": "presentation",
+      "note": "`is_to_be`"
+    },
+    {
+      "where": "src/theme/pack.gd:_read",
+      "class": "presentation",
+      "note": "read"
+    },
+    {
+      "where": "src/theme/pack.gd:hash_of",
+      "class": "presentation",
+      "note": "hash of"
+    },
+    {
+      "where": "src/theme/pack.gd:thing",
+      "class": "presentation",
+      "note": "One of its things, ready to be used; null, and `wrong` says why, when it is not what was packed"
+    },
+    {
+      "where": "src/theme/pack.gd:_made",
+      "class": "presentation",
+      "note": "made"
+    },
+    {
+      "where": "src/theme/pack.gd:close",
+      "class": "presentation",
+      "note": "All that is in it is made"
+    },
+    {
+      "where": "src/theme/profile.gd:slots",
+      "class": "presentation",
+      "note": "slots"
+    },
+    {
+      "where": "src/theme/profile.gd:wrong",
+      "class": "presentation",
+      "note": "Everything that is wrong with it, \"\" for nothing"
+    },
+    {
+      "where": "src/theme/profile.gd:_within",
+      "class": "presentation",
+      "note": "within"
+    },
+    {
+      "where": "src/theme/profile.gd:made",
+      "class": "presentation",
+      "note": "The shapes it makes itself"
+    },
+    {
+      "where": "src/theme/profile.gd:missing",
+      "class": "presentation",
+      "note": "What a whole theme has to have of its own and this one still has from the default"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:_ready",
+      "class": "presentation",
+      "note": "ready"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:read",
+      "class": "presentation",
+      "note": "read"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:entry",
+      "class": "presentation",
+      "note": "entry"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:worn",
+      "class": "presentation",
+      "note": "worn"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:ready_to",
+      "class": "presentation",
+      "note": "Whether it can be asked for in this build"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:begin",
+      "class": "presentation",
+      "note": "Before anything is drawn"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:_usual",
+      "class": "presentation",
+      "note": "usual"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:wear",
+      "class": "presentation",
+      "note": "Asks for a theme"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:cancel",
+      "class": "presentation",
+      "note": "What is on its way does not come"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:busy",
+      "class": "presentation",
+      "note": "busy"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:_say",
+      "class": "presentation",
+      "note": "say"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:_run",
+      "class": "presentation",
+      "note": "run"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:_fail",
+      "class": "presentation",
+      "note": "fail"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:_keep",
+      "class": "presentation",
+      "note": "The usual one is always here"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:_made",
+      "class": "presentation",
+      "note": "made"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:_no_dress",
+      "class": "presentation",
+      "note": "no dress"
+    },
+    {
+      "where": "src/theme/wardrobe.gd:_bytes",
+      "class": "presentation",
+      "note": "A pack's bytes"
+    },
+    {
       "where": "src/view/body.gd:forget",
       "class": "presentation",
       "note": "Nothing that has been is told again"
@@ -3439,6 +3850,11 @@
       "note": "build"
     },
     {
+      "where": "src/view/hud.gd:dress",
+      "class": "presentation",
+      "note": "What keeps the colours it was given"
+    },
+    {
       "where": "src/view/hud.gd:field_plate",
       "class": "presentation",
       "note": "All that is written of the field, also while the line of its gift is larger than its place"
@@ -3769,6 +4185,21 @@
       "note": "build"
     },
     {
+      "where": "src/view/music.gd:_put",
+      "class": "presentation",
+      "note": "put"
+    },
+    {
+      "where": "src/view/music.gd:dress",
+      "class": "presentation",
+      "note": "Another theme is worn (#289)"
+    },
+    {
+      "where": "src/view/music.gd:_free_first",
+      "class": "presentation",
+      "note": "free first"
+    },
+    {
       "where": "src/view/music.gd:_exit_tree",
       "class": "presentation",
       "note": "exit tree"
@@ -3787,6 +4218,11 @@
       "where": "src/view/music.gd:level",
       "class": "presentation",
       "note": "How loud a piece is now, of its own file"
+    },
+    {
+      "where": "src/view/music.gd:_level",
+      "class": "presentation",
+      "note": "level"
     },
     {
       "where": "src/view/music.gd:peak",
@@ -4029,9 +4465,14 @@
       "note": "Where its popcorn goes in, and comes out"
     },
     {
-      "where": "src/view/robot_view.gd:hull",
+      "where": "src/view/robot_view.gd:lamp",
       "class": "presentation",
       "note": "The body"
+    },
+    {
+      "where": "src/view/robot_view.gd:hull",
+      "class": "presentation",
+      "note": "hull"
     },
     {
       "where": "src/view/robot_view.gd:box",
@@ -4274,6 +4715,11 @@
       "note": "mesh"
     },
     {
+      "where": "src/view/shapes.gd:_mesh",
+      "class": "presentation",
+      "note": "mesh"
+    },
+    {
       "where": "src/view/shapes.gd:bright",
       "class": "presentation",
       "note": "The one material of everything that is not corn"
@@ -4317,6 +4763,21 @@
       "where": "src/view/sound.gd:build",
       "class": "presentation",
       "note": "build"
+    },
+    {
+      "where": "src/view/sound.gd:_file",
+      "class": "presentation",
+      "note": "file"
+    },
+    {
+      "where": "src/view/sound.gd:_unpack",
+      "class": "presentation",
+      "note": "A page has to unpack a sound before it can play it"
+    },
+    {
+      "where": "src/view/sound.gd:dress",
+      "class": "presentation",
+      "note": "Another theme is worn (#289)"
     },
     {
       "where": "src/view/sound.gd:_placed",
@@ -4422,6 +4883,11 @@
       "where": "src/view/sums.gd:build",
       "class": "presentation",
       "note": "build"
+    },
+    {
+      "where": "src/view/sums.gd:dress",
+      "class": "presentation",
+      "note": "What keeps the colours it was given"
     },
     {
       "where": "src/view/sums.gd:_label",
@@ -4744,6 +5210,11 @@
       "note": "build"
     },
     {
+      "where": "src/view/upgrades.gd:dress",
+      "class": "presentation",
+      "note": "What keeps the colours it was given"
+    },
+    {
       "where": "src/view/upgrades.gd:begin",
       "class": "presentation",
       "note": "Another game, or a save that was read"
@@ -5049,6 +5520,36 @@
       "note": "build"
     },
     {
+      "where": "src/view/world_view.gd:parts",
+      "class": "presentation",
+      "note": "All that build() does, one after the other"
+    },
+    {
+      "where": "src/view/world_view.gd:_workers",
+      "class": "presentation",
+      "note": "workers"
+    },
+    {
+      "where": "src/view/world_view.gd:_eye",
+      "class": "presentation",
+      "note": "eye"
+    },
+    {
+      "where": "src/view/world_view.gd:_hub_goods",
+      "class": "presentation",
+      "note": "hub goods"
+    },
+    {
+      "where": "src/view/world_view.gd:take_over",
+      "class": "presentation",
+      "note": "A new picture of the same moment, in the place of the one that was seen until now"
+    },
+    {
+      "where": "src/view/world_view.gd:show_tick_again",
+      "class": "presentation",
+      "note": "The tick that is shown is shown again"
+    },
+    {
       "where": "src/view/world_view.gd:pace",
       "class": "presentation",
       "note": "A frame took so long"
@@ -5079,9 +5580,19 @@
       "note": "sky"
     },
     {
-      "where": "src/view/world_view.gd:_ground",
+      "where": "src/view/world_view.gd:_earth_colours",
       "class": "presentation",
       "note": "One plane with a texel a cell"
+    },
+    {
+      "where": "src/view/world_view.gd:_ground",
+      "class": "presentation",
+      "note": "ground"
+    },
+    {
+      "where": "src/view/world_view.gd:_on_the_ground",
+      "class": "presentation",
+      "note": "The bridges, the water and what stands on the land"
     },
     {
       "where": "src/view/world_view.gd:_decks",
@@ -5351,7 +5862,7 @@
     {
       "where": "src/view/world_view.gd:lowered",
       "class": "presentation",
-      "note": "How far below its place the hand is, in metres, so many ticks after another tool was taken"
+      "note": "How far below its place the hand is, in metres, so many ticks after the one before it began to go down"
     },
     {
       "where": "src/view/world_view.gd:_show_hand",
@@ -5903,6 +6414,216 @@
         ],
         "how": "cache",
         "why": "the heights of a plan's ground, worked out once for each plan and kept by the plan's own text: the same text gives the same heights, so it holds nothing of a run, and a checkpoint of the run has no need of it"
+      },
+      {
+        "in": "src/theme/dress.gd",
+        "names": [
+          "_hex",
+          "_lines"
+        ],
+        "how": "cache",
+        "why": "the lines of the icons and how a colour is written in them, read once out of the game's own files"
+      },
+      {
+        "in": "src/theme/look.gd",
+        "names": [
+          "now",
+          "_icons",
+          "_font",
+          "_theme"
+        ],
+        "how": "cache",
+        "why": "the theme that is worn, and what was made of it for the glass: one for the whole program, whichever farm is played; it is the player's setting, in no save and read by no rule, and a checkpoint of the run neither has nor changes it"
+      },
+      {
+        "in": "src/theme/profile.gd",
+        "names": [
+          "format",
+          "id",
+          "version",
+          "state",
+          "colours",
+          "tones",
+          "paints",
+          "numbers",
+          "models",
+          "matters",
+          "style",
+          "plates",
+          "feel",
+          "peaks",
+          "from_pack"
+        ],
+        "how": "cache",
+        "why": "a theme as its own file says it (themes/<id>/profile.tres): read, and written by nobody while the game runs"
+      },
+      {
+        "in": "src/theme/wardrobe.gd",
+        "names": [
+          "_first"
+        ],
+        "how": "cache",
+        "why": "the usual theme, made once: whatever else fails is worn over it"
+      },
+      {
+        "in": "src/view/corn_view.gd",
+        "names": [
+          "STEM",
+          "DARK",
+          "LIGHT",
+          "RIB",
+          "TASSEL",
+          "KERNEL"
+        ],
+        "how": "cache",
+        "why": "not kept at all: a name that asks the theme that is worn each time it is read (src/theme/look.gd); no rule reads it"
+      },
+      {
+        "in": "src/view/farm.gd",
+        "names": [
+          "WOOD",
+          "BEAM",
+          "CREAM",
+          "RED",
+          "TEAL",
+          "GOLD",
+          "IRON",
+          "PANE"
+        ],
+        "how": "cache",
+        "why": "not kept at all: a name that asks the theme that is worn each time it is read (src/theme/look.gd); no rule reads it"
+      },
+      {
+        "in": "src/view/fences.gd",
+        "names": [
+          "GOLDEN",
+          "BRASS"
+        ],
+        "how": "cache",
+        "why": "not kept at all: a name that asks the theme that is worn each time it is read (src/theme/look.gd); no rule reads it"
+      },
+      {
+        "in": "src/view/fuse.gd",
+        "names": [
+          "EMBER",
+          "HOT"
+        ],
+        "how": "cache",
+        "why": "not kept at all: a name that asks the theme that is worn each time it is read (src/theme/look.gd); no rule reads it"
+      },
+      {
+        "in": "src/view/gear.gd",
+        "names": [
+          "WOOD",
+          "METAL",
+          "DARK",
+          "RED",
+          "CREAM",
+          "YELLOW",
+          "GLOVE",
+          "CUFF",
+          "SLEEVE"
+        ],
+        "how": "cache",
+        "why": "not kept at all: a name that asks the theme that is worn each time it is read (src/theme/look.gd); no rule reads it"
+      },
+      {
+        "in": "src/view/landmarks.gd",
+        "names": [
+          "BARK",
+          "LEAF",
+          "PLASTER",
+          "RED",
+          "STONE"
+        ],
+        "how": "cache",
+        "why": "not kept at all: a name that asks the theme that is worn each time it is read (src/theme/look.gd); no rule reads it"
+      },
+      {
+        "in": "src/view/map.gd",
+        "names": [
+          "PAPER",
+          "INK",
+          "CORN",
+          "CUT",
+          "LYING"
+        ],
+        "how": "cache",
+        "why": "not kept at all: a name that asks the theme that is worn each time it is read (src/theme/look.gd); no rule reads it"
+      },
+      {
+        "in": "src/view/pen.gd",
+        "names": [
+          "STEEL",
+          "DARK"
+        ],
+        "how": "cache",
+        "why": "not kept at all: a name that asks the theme that is worn each time it is read (src/theme/look.gd); no rule reads it"
+      },
+      {
+        "in": "src/view/porter_view.gd",
+        "names": [
+          "RED",
+          "PALE",
+          "DARK"
+        ],
+        "how": "cache",
+        "why": "not kept at all: a name that asks the theme that is worn each time it is read (src/theme/look.gd); no rule reads it"
+      },
+      {
+        "in": "src/view/robot_view.gd",
+        "names": [
+          "TEAL",
+          "DARK"
+        ],
+        "how": "cache",
+        "why": "not kept at all: a name that asks the theme that is worn each time it is read (src/theme/look.gd); no rule reads it"
+      },
+      {
+        "in": "src/view/sky.gd",
+        "names": [
+          "HIGH",
+          "MIDDLE",
+          "LOW",
+          "GLOW",
+          "FAR_HILL",
+          "MID_HILL",
+          "NEAR_HILL",
+          "MEADOW"
+        ],
+        "how": "cache",
+        "why": "not kept at all: a name that asks the theme that is worn each time it is read (src/theme/look.gd); no rule reads it"
+      },
+      {
+        "in": "src/view/title.gd",
+        "names": [
+          "GOLD",
+          "INK",
+          "PALE",
+          "WARM"
+        ],
+        "how": "cache",
+        "why": "not kept at all: a name that asks the theme that is worn each time it is read (src/theme/look.gd); no rule reads it"
+      },
+      {
+        "in": "src/view/upgrade_card.gd",
+        "names": [
+          "DONE",
+          "WARM",
+          "COLD"
+        ],
+        "how": "cache",
+        "why": "not kept at all: a name that asks the theme that is worn each time it is read (src/theme/look.gd); no rule reads it"
+      },
+      {
+        "in": "src/view/upgrades.gd",
+        "names": [
+          "WARM",
+          "DONE",
+          "COLD"
+        ],
+        "how": "cache",
+        "why": "not kept at all: a name that asks the theme that is worn each time it is read (src/theme/look.gd); no rule reads it"
       }
     ]
   },

@@ -3,6 +3,7 @@ extends PanelContainer
 ## sum. It is read from the rules' own sums (rules.lasting) and can only be read: nothing on it is pressed. What only counts in the field one stands in is not
 ## on it, and neither is what a field would give. More kinds than there is room for are scrolled to. Without any it is not there at all.
 
+const Look := preload("res://src/theme/look.gd")
 const Bonuses := preload("res://src/view/bonuses.gd")
 const Words := preload("res://src/words.gd")
 const MOST := 5                            # rows that are seen at once
@@ -15,20 +16,11 @@ var _told: Array = []                      # what is written now
 func build() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	visible = false
-	var look := StyleBoxFlat.new()
-	look.bg_color = Color(0.10, 0.18, 0.15, 0.95)
-	look.border_color = Color(1.0, 0.82, 0.25, 0.45)
-	look.set_border_width_all(2)
-	look.set_corner_radius_all(16)
-	look.set_content_margin_all(10)
-	look.content_margin_left = 16
-	look.content_margin_right = 16
-	add_theme_stylebox_override("panel", look)
 	var all := VBoxContainer.new()
 	all.mouse_filter = Control.MOUSE_FILTER_PASS
 	all.add_theme_constant_override("separation", 2)
 	add_child(all)
-	_title = _label(17, Color(0.72, 0.80, 0.75), all)
+	_title = _label(17, Look.c(&"text.head"), all)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -38,6 +30,18 @@ func build() -> void:
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override("separation", 0)
 	_scroll.add_child(_rows)
+	add_to_group("dressed")
+	dress()
+
+## What keeps the colours it was given: they are the worn theme's (#289). The rows are written anew.
+func dress() -> void:
+	var look := Look.plate(&"panel", Look.c(&"glass.panel", 0.95), 16, 2, Look.c(&"gold.edge", 0.45))
+	look.set_content_margin_all(10)
+	look.content_margin_left = 16
+	look.content_margin_right = 16
+	add_theme_stylebox_override("panel", look)
+	Look.write(_title, Look.c(&"text.head"))
+	_told = []
 
 func _label(px: int, colour: Color, into: Control) -> Label:
 	var l := Label.new()
@@ -71,8 +75,8 @@ func show_tick(rules: RefCounted) -> void:
 		line.mouse_filter = Control.MOUSE_FILTER_PASS
 		line.add_theme_constant_override("separation", 18)
 		_rows.add_child(line)
-		_label(21, Color(0.90, 0.94, 0.91), line).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_label(21, Color("ffe680"), line)
+		_label(21, Look.c(&"text.row"), line).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_label(21, Look.c(&"gold.money"), line)
 		(line.get_child(0) as Label).text = row[0]
 		(line.get_child(1) as Label).text = row[1]
 		need = need.max(line.get_combined_minimum_size())

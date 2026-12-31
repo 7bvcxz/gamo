@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/theme/profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+format = 1
+id = &"grey"
+version = "0.1.0"
+state = "draft"
+tones = Dictionary[StringName, Dictionary]({
+&"*": {"tint": "ffffff", "keep": 0.0}
+})
+numbers = Dictionary[StringName, float]({
+&"corn.differ": 0.0
+})

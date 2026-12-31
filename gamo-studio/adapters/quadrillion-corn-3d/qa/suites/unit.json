@@ -954,6 +954,29 @@
       "with": {
         "script": "res://tests/test_reach.gd"
       }
+    },
+    {
+      "id": "theme",
+      "type": "godot-script",
+      "title": "What a theme is, how one is put on in the middle of a game, and what does not come (tests/test_theme.gd)",
+      "requirements": [
+        "REQ-THEME"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "themes/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_theme.gd"
+      }
     }
   ]
 }

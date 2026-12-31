@@ -4,6 +4,7 @@ extends Control
 ## can also turn the head once it has moved a little: it is the same thumb, and corn is not always straight ahead. So can the jumping one.
 ## The walking thumb never turns the head, wherever it goes.
 
+const Look := preload("res://src/theme/look.gd")
 signal pause_wanted
 signal button_wanted(what: String)        # a button of the page above: main.gd names them in `buttons`
 signal wide_wanted                         # the whole glass, without the browser's bars
@@ -61,7 +62,7 @@ func _process(_delta: float) -> void:
 
 func _picture(id: String, side: float) -> TextureRect:
 	var t := TextureRect.new()
-	t.texture = load("res://assets/icons/%s.svg" % id)
+	t.texture = Look.icon(id)
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.size = Vector2(side, side)
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -161,10 +162,10 @@ func _land(finger: int, at: Vector2) -> void:
 		"harvest":
 			harvest = true
 			_taps = true
-			_hand.modulate = Color(1.0, 0.9, 0.55)
+			_hand.modulate = Look.c(&"gold.touch")
 		"jump":
 			_jumps = true
-			_jump.modulate = Color(1.0, 0.9, 0.55)
+			_jump.modulate = Look.c(&"gold.touch")
 
 func _note(finger: int, was: Vector2, at: Vector2, by: Vector2, took: Vector2) -> void:
 	if tracing:
@@ -190,8 +191,8 @@ func _drag(finger: int, at: Vector2, by: Vector2) -> void:
 		"stick":
 			var far := at.distance_to(_from[finger]) / REACH
 			runs = far >= (WALK_AT if runs else RUN_AT)
-			_base.modulate = Color(1.0, 0.9, 0.55, 0.9) if runs else Color(1, 1, 1, 0.9)
-			_knob.modulate = Color(1.0, 0.9, 0.55) if runs else Color.WHITE
+			_base.modulate = Look.c(&"gold.touch", 0.9) if runs else Color(1, 1, 1, 0.9)
+			_knob.modulate = Look.c(&"gold.touch") if runs else Color.WHITE
 			var off := (at - (_from[finger] as Vector2)).limit_length(REACH * (OUT if runs else 1.0))
 			_middle(_knob, (_from[finger] as Vector2) + off)
 			var much := off.length() / REACH
@@ -232,8 +233,8 @@ func _leave(finger: int) -> void:
 ## The pictures where the fingers are, whatever they were before.
 func show_now() -> void:
 	visible = visible or not _job.is_empty()
-	_hand.modulate = Color(1.0, 0.9, 0.55) if harvest else Color.WHITE
-	_jump.modulate = Color(1.0, 0.9, 0.55) if "jump" in _job.values() else Color.WHITE
+	_hand.modulate = Look.c(&"gold.touch") if harvest else Color.WHITE
+	_jump.modulate = Look.c(&"gold.touch") if "jump" in _job.values() else Color.WHITE
 	_place()
 	var thumb: Variant = _job.find_key("stick")
 	if thumb != null:

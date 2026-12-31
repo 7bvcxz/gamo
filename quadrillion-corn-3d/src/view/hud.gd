@@ -2,6 +2,7 @@ extends Control
 ## What lies over the world: how much of this field is cut, the money, what is in the bags, and where to go when it is not in sight. Pictures and
 ## numbers, no sentences. A plant's health and a tool's damage are never shown.
 
+const Look := preload("res://src/theme/look.gd")
 const Hotbar := preload("res://src/view/hotbar.gd")
 const Bonuses := preload("res://src/view/bonuses.gd")
 const Words := preload("res://src/words.gd")
@@ -28,8 +29,8 @@ var corn_icon: TextureRect = null
 var dot: ColorRect = null
 var way: TextureRect = null
 var hint: TextureRect = null
-var _click: Texture2D = preload("res://assets/icons/click.svg")
-var _hand: Texture2D = preload("res://assets/icons/hand.svg")
+var _click: Texture2D = Look.icon("click")
+var _hand: Texture2D = Look.icon("hand")
 var bags: Control = null                  # the corn and the popcorn that are carried now: these two numbers and nothing else (the owner, 2026-12-31). What the machine does is seen on the machine, and how much can be carried in the upgrades
 var upgrade: Button = null                # under the money, which it spends
 var upgrade_key: Label = null
@@ -50,10 +51,10 @@ var turn: PanelContainer = null            # before the enclosure's gate (#265):
 var turn_icon: TextureRect = null
 var turn_hand: TextureRect = null
 var turn_text: Label = null
-var _own_key: Texture2D = preload("res://assets/icons/pen_key.svg")
-var _gold_key: Texture2D = preload("res://assets/icons/key.svg")
-var _lock: Texture2D = preload("res://assets/icons/lock.svg")
-var _corn: Texture2D = preload("res://assets/icons/corn.svg")
+var _own_key: Texture2D = Look.icon("pen_key")
+var _gold_key: Texture2D = Look.icon("key")
+var _lock: Texture2D = Look.icon("lock")
+var _corn: Texture2D = Look.icon("corn")
 var gain: Label = null                    # what the last sale brought
 var _still := {"corn": 0, "popcorn": 0, "tray": 0, "hopper": 0, "cents": 0}
 var _hand_had := -1                        # how many popcorn were seen in the hand, and
@@ -65,6 +66,7 @@ var _sale_seen := 0                        # the news read for it
 var plate_of_bags := Rect2()               # where the plate behind them was drawn
 var plate_of_field := Rect2()              # and the one behind the field's block
 var _spilt_at := -1000                     # the tick in which the bags last shook because a corn had no place in them
+var _written: Array[Label] = []
 var _swell := 0.0                          # how much larger the money is written while coins come
 
 func build() -> void:
@@ -86,11 +88,9 @@ func build() -> void:
 	purse = right
 	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	cash = _text(40, right)
-	cash.add_theme_color_override("font_color", Color("ffe680"))
 	gain = _text(28, self)
-	gain.add_theme_color_override("font_color", Color("b8f28a"))
 	upgrade = Button.new()
-	upgrade.icon = load("res://assets/icons/up.svg")
+	upgrade.icon = Look.icon("up")
 	upgrade.expand_icon = true
 	upgrade.flat = true
 	upgrade.focus_mode = Control.FOCUS_NONE
@@ -99,7 +99,7 @@ func build() -> void:
 	upgrade_key = _text(20, upgrade)
 	upgrade_key.position = Vector2(-2, 56)
 	map_button = Button.new()
-	map_button.icon = load("res://assets/icons/map.svg")
+	map_button.icon = Look.icon("map")
 	map_button.expand_icon = true
 	map_button.flat = true
 	map_button.focus_mode = Control.FOCUS_NONE
@@ -108,7 +108,7 @@ func build() -> void:
 	map_key = _text(20, map_button)
 	map_key.position = Vector2(-2, 50)
 	robot_button = Button.new()
-	robot_button.icon = load("res://assets/icons/robot.svg")
+	robot_button.icon = Look.icon("robot")
 	robot_button.expand_icon = true
 	robot_button.flat = true
 	robot_button.focus_mode = Control.FOCUS_NONE
@@ -141,16 +141,8 @@ func build() -> void:
 	_icon("coin", 56, deal)
 	deal_text = _text(34, deal)
 	deal_free = _text(26, deal)
-	deal_free.add_theme_color_override("font_color", Color("9be870"))
 	turn = PanelContainer.new()
 	turn.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var behind := StyleBoxFlat.new()
-	behind.bg_color = Color(0.09, 0.13, 0.11, 0.80)
-	behind.set_corner_radius_all(20)
-	behind.set_content_margin_all(8)
-	behind.content_margin_left = 16
-	behind.content_margin_right = 16
-	turn.add_theme_stylebox_override("panel", behind)
 	add_child(turn)
 	var in_it := HBoxContainer.new()
 	in_it.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -171,6 +163,21 @@ func build() -> void:
 	bar = Hotbar.new()
 	add_child(bar)
 	bar.build(JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))["tools"])
+	add_to_group("dressed")
+	dress()
+
+## What keeps the colours it was given: they are the worn theme's (#289).
+func dress() -> void:
+	Look.write(cash, Look.c(&"gold.money"))
+	Look.write(gain, Look.c(&"good.gain"))
+	Look.write(deal_free, Look.c(&"good.main"))
+	for l: Label in _written:
+		l.add_theme_color_override("font_outline_color", Look.c(&"edge.text", 0.9))
+	var behind := Look.plate(&"key", Look.c(&"glass.plate", 0.80), 20)
+	behind.set_content_margin_all(8)
+	behind.content_margin_left = 16
+	behind.content_margin_right = 16
+	turn.add_theme_stylebox_override("panel", behind)
 
 ## All that is written of the field, also while the line of its gift is larger than its place: it swells when it is new.
 func field_plate() -> Rect2:
@@ -184,17 +191,13 @@ func field_plate() -> Rect2:
 ## A dark, round plate behind each group of numbers: the same as behind what a field gives and what the first run asks for, so that all of it
 ## is one glass. The numbers stay where they were; over bright corn and a bright sky they are read as easily as over dark wood.
 func _draw() -> void:
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color(0.09, 0.13, 0.11, 0.52)
-	plate.set_corner_radius_all(20)
+	var plate := Look.plate(&"numbers", Look.c(&"glass.plate", 0.52), 20)
 	if field_text.text != "":
 		plate_of_field = field_plate().grow_individual(8, 2, 14, 2)
 		draw_style_box(plate, plate_of_field)
 	plate_of_bags = _held().grow_individual(8, 4, 14, 4)
 	draw_style_box(plate, plate_of_bags)
-	var gold := plate.duplicate() as StyleBoxFlat
-	gold.set_border_width_all(2)
-	gold.border_color = Color(1.0, 0.82, 0.25, 0.55)
+	var gold := Look.plate(&"money", Look.c(&"glass.plate", 0.52), 20, 2, Look.c(&"gold.edge", 0.55))
 	draw_style_box(gold, purse.get_rect().grow_individual(14, 0, 10, 0))
 
 ## What is in the lower-left row and seen: the row itself is as wide as all it may ever hold. A row puts its things in their places after the tick in which
@@ -225,7 +228,7 @@ func _row(corner: int, at: Vector2) -> HBoxContainer:
 
 func _icon(id: String, side: float, parent: Control) -> TextureRect:
 	var t := TextureRect.new()
-	t.texture = load("res://assets/icons/%s.svg" % id)
+	t.texture = Look.icon(id)
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.custom_minimum_size = Vector2(side, side)
@@ -237,10 +240,10 @@ func _icon(id: String, side: float, parent: Control) -> TextureRect:
 func _text(size_px: int, parent: Control) -> Label:
 	var l := Label.new()
 	l.add_theme_font_size_override("font_size", size_px)
-	l.add_theme_color_override("font_outline_color", Color(0.10, 0.08, 0.05, 0.9))
 	l.add_theme_constant_override("outline_size", 9)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(l)
+	_written.append(l)
 	return l
 
 const SHORT_FROM := 10000000              # from ten millions on, three digits and a letter
@@ -277,12 +280,12 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	var icon: String = {"field": "field", "hub": "home", "outside": "outside"}[rules.where()]
 	if field_icon.get_meta("is", "") != icon:
 		field_icon.set_meta("is", icon)
-		field_icon.texture = load("res://assets/icons/%s.svg" % icon)
+		field_icon.texture = Look.icon(icon)
 	_say(field_text, "%s / %s" % [number(rules.field.cut[c]), number(int(rules.field.clusters[c]["size"]))] if c >= 0 else "")
-	field_text.modulate = Color("ffd23f") if c >= 0 and rules.cleared(c) else Color.WHITE
+	Look.write(field_text, Look.c(&"gold.main") if c >= 0 and rules.cleared(c) else Look.c(&"text.main"))
 	_say(field_gives, Bonuses.here(rules))
 	field_gives.visible = field_gives.text != ""
-	field_gives.modulate = Color("ffe680") if c >= 0 and rules.cleared(c) else Color("c8f7a0")      # green while it counts here, gold when it is cut and counts everywhere
+	field_gives.modulate = Look.c(&"gold.money") if c >= 0 and rules.cleared(c) else Look.c(&"good.gives")      # green while it counts here, gold when it is cut and counts everywhere
 	field_gives.pivot_offset = Vector2(0.0, field_gives.size.y * 0.5)
 	field_gives.scale = Vector2.ONE * bonuses.swell()
 	field_box.size = Vector2.ZERO                          # as large as what is written, and no larger than that when it is less
@@ -304,7 +307,7 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	var in_hand: int = rules.popcorn + int(_still["popcorn"])
 	_say(popcorn_text, number(in_hand))
 	var laden: bool = in_hand >= rules.popcorn_carry()
-	popcorn_text.modulate = Color("ffb45e") if laden else Color.WHITE
+	Look.write(popcorn_text, Look.c(&"warn.full") if laden else Look.c(&"text.main"))
 	if in_hand > _hand_had and _hand_had >= 0:            # it jumps for each that comes in, and twice when no more go in
 		_took_at = rules.tick
 		if laden:
@@ -319,14 +322,14 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 		_asked_at = rules.tick
 		call_out = rules.data["upgrades"].any(func(u: Dictionary) -> bool: return rules.can_buy(u["id"]))
 	upgrade.scale = Vector2.ONE * ((1.05 + 0.07 * sin(rules.tick * 0.11) if call_out else 1.0) + 0.35 * bonuses.arrived())      # it breathes while there is something in it for this money, and hops when what a field gave for good comes to it
-	upgrade.modulate = Color.WHITE if call_out else Color(0.86, 0.90, 0.88)
+	upgrade.modulate = Color.WHITE if call_out else Look.c(&"text.idle")
 	dot.position = size * 0.5 - dot.size * 0.5
-	dot.color = Color("ffe066") if lit or (rules.held == "gun" and rules.ammo + rules.corn > 0) or (rules.held == "rocket" and rules.tick >= rules.ready_at) else Color(1, 1, 1, 0.75)
+	dot.color = Look.c(&"gold.aim") if lit or (rules.held == "gun" and rules.ammo + rules.corn > 0) or (rules.held == "rocket" and rules.tick >= rules.ready_at) else Look.c(&"line.white", 0.75)
 	_show_deal(rules)
 	_show_turn(rules, fingers)
 	bar.visible = not paused
 	bar.show_tick(rules)
-	corn_icon.modulate = Color.WHITE if _since(rules, "empty") > 20 else Color(1.0, 0.35, 0.3)      # the gun wants a corn and there is none
+	corn_icon.modulate = Color.WHITE if _since(rules, "empty") > 20 else Look.c(&"warn.bad")      # the gun wants a corn and there is none
 	if rules.corn > _had and _had >= 0:
 		_got_at = rules.tick
 	_had = rules.corn
@@ -338,7 +341,7 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 ## The bag is full: its number is orange for as long as it is. When it fills, the corn on it hops twice; when a corn that would have gone in falls to the
 ## ground, the whole of it shakes a little, and not again before a second has gone by.
 func _show_full(rules: RefCounted) -> void:
-	corn_text.modulate = Color("ffb45e") if rules.room() == 0 else Color.WHITE
+	Look.write(corn_text, Look.c(&"warn.full") if rules.room() == 0 else Look.c(&"text.main"))
 	var cut: Dictionary = Told.last(rules, "harvested")
 	if rules.tick < _spilt_at:                             # another farm
 		_spilt_at = -1000
@@ -391,8 +394,8 @@ func _show_deal(rules: RefCounted) -> void:
 	_say(deal_text, money(cost))
 	deal_free.visible = free                       # the price is what it will cost; here and now it is the player's for a press
 	_say(deal_free, Words.say("demo_free"))
-	deal_text.modulate = Color("ffe680") if can else Color.WHITE
-	deal.modulate = Color.WHITE if can else Color(0.62, 0.64, 0.63, 0.9)
+	Look.write(deal_text, Look.c(&"gold.money") if can else Look.c(&"text.main"))
+	deal.modulate = Color.WHITE if can else Look.c(&"text.cannot", 0.9)
 	deal.size = Vector2.ZERO
 	deal.position = size * 0.5 + Vector2(-deal.size.x * 0.5 + (9.0 * sin(since * 1.1) * (1.0 - since / 24.0) if since < 24 else 0.0), (-150.0 if robot else 26.0) - (5.0 * absf(sin(rules.tick * 0.09)) if can else 0.0))      # over the robot's head, not on its face
 
@@ -440,7 +443,7 @@ func _say(l: Label, words: String) -> void:
 
 ## The arrow at the rim: where the wanted building is when it is not in sight.
 func point(view: Node3D, to: Variant, gold := false) -> void:
-	way.modulate = Color("ffd23f") if gold else Color.WHITE      # gold: to the gate the key in the pocket opens
+	way.modulate = Look.c(&"gold.main") if gold else Color.WHITE      # gold: to the gate the key in the pocket opens
 	if to == null:
 		way.visible = false
 		return

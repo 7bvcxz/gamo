@@ -125,7 +125,7 @@ func it_is_the_world() -> void:
 	var dot := func(x: float, z: float) -> Color:
 		var c: Vector2 = Vector2(x, z) / p.cell - Vector2(m._first)
 		return m.image.get_pixel(int(c.x), int(c.y))
-	ok(near(dot.call(11.2, -120.0), m.KINDS["water"]) and near(dot.call(11.2, -72.0), m.KINDS["bridge"]) and near(dot.call(-80.0, -160.0), m.KINDS["rock"]) and near(dot.call(120.0, -120.0), m.KINDS["sand"]) and near(dot.call(135.0, -120.0), m.KINDS["water"]) and near(dot.call(100.0, 50.0), m.KINDS["trees"]), "the dots are the plan's ground: water in the creek and the sea, wood on the bridge, rock on the ridge, sand on the beach, trees in the grove")
+	ok(near(dot.call(11.2, -120.0), m.Look.c(&"map.water")) and near(dot.call(11.2, -72.0), m.Look.c(&"map.bridge")) and near(dot.call(-80.0, -160.0), m.Look.c(&"map.rock")) and near(dot.call(120.0, -120.0), m.Look.c(&"map.sand")) and near(dot.call(135.0, -120.0), m.Look.c(&"map.water")) and near(dot.call(100.0, 50.0), m.Look.c(&"map.trees")), "the dots are the plan's ground: water in the creek and the sea, wood on the bridge, rock on the ridge, sand on the beach, trees in the grove")
 	var first: int = r.field.cells_of(place_of(r, "f01"))[0]
 	var where: Vector2 = r.field.centre(first)
 	ok([0.0, 0.10, 0.26].any(func(dark: float) -> bool: return near(dot.call(where.x, where.y), m.CORN.darkened(dark))), "and the corn: a plant that stands is a green dot")
@@ -139,7 +139,7 @@ func it_is_the_world() -> void:
 	await ticks(2)
 	await key(KEY_M)
 	me = m.player()
-	ok(r.pos.y > 3.0 and me["at"].distance_to(m.to_map(Vector2(-126.4, -160.0))) < 0.001 and (me["way"] as Vector2).distance_to(Vector2(-1, 0)) < 0.001 and (near(dot.call(-126.4, -160.0), m.GRASS[2]) or near(dot.call(-126.4, -160.0), m.GRASS[2].darkened(0.035))), "on the pass, 3.5 m up, looking west: the mark is in the gap of the ridge and points left. Height moves nothing on a map")
+	ok(r.pos.y > 3.0 and me["at"].distance_to(m.to_map(Vector2(-126.4, -160.0))) < 0.001 and (me["way"] as Vector2).distance_to(Vector2(-1, 0)) < 0.001 and (near(dot.call(-126.4, -160.0), m.Look.c(&"map.ridge")) or near(dot.call(-126.4, -160.0), m.Look.c(&"map.ridge").darkened(0.035))), "on the pass, 3.5 m up, looking west: the mark is in the gap of the ridge and points left. Height moves nothing on a map")
 	await key(KEY_M)
 	main.new_game(true)
 	await ticks(4)

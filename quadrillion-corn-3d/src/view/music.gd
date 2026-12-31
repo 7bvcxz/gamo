@@ -6,8 +6,9 @@ extends Node
 ## player of samples begins again from the start with a new copy whenever it is told to go on (lessons/web.md). So these two are streams: the engine mixes
 ## them as they go. `output_latency.web` in project.godot is how much of them lies ready, and a frame that takes longer than that is heard as a gap.
 
-const PIECES := {"title": "res://assets/music/title.ogg", "rows": "res://assets/music/rows.ogg"}
-const PEAK := {"title": 0.42, "rows": 0.33}     # of full scale: what each reaches at most, once it is packed (tools/build_music.py)
+const Look := preload("res://src/theme/look.gd")
+const PIECES: Array[String] = ["title", "rows"]
+# What each reaches at most, of full scale, once it is packed, is the theme's to say (`peaks`; tools/build_music.py for the usual one).
 const CROSS := 1.8                              # seconds from one to the other, and from silence
 const SOFT := 0.45                              # while the game is paused, of what it is otherwise
 
@@ -18,23 +19,52 @@ var hushed := false                             # nobody looks at the game: it s
 var mute_machine := DisplayServer.get_name() == "headless"      # without a screen there are no speakers either
 var share := {}                                 # piece -> how far it is in, 0 to 1
 var _players := {}
+var _peaks := {}
+var _leaving := []                              # of the theme that was worn before: [its player, how far it is in, its peak], until it is silent
 var _far := 1.0                                 # follows `soft`
 
 func build() -> void:
 	for id: String in PIECES:
-		var p := AudioStreamPlayer.new()
-		var s: AudioStreamOggVorbis = load(PIECES[id])
-		s.loop = true
-		p.stream = s
-		p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
-		p.volume_db = -80.0
-		add_child(p)
-		_players[id] = p
-		share[id] = 0.0
+		_put(id)
+
+func _put(id: String) -> void:
+	var p := AudioStreamPlayer.new()
+	var s: AudioStreamOggVorbis = Look.worn().music(id)
+	s.loop = true
+	p.stream = s
+	p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+	p.volume_db = -80.0
+	add_child(p)
+	_players[id] = p
+	_peaks[id] = float(Look.worn().peak(id))
+	share[id] = 0.0
+
+## Another theme is worn (#289): what sounded goes in the time any change takes, and that theme's own comes. Of three themes in a row the first is
+## silent at once: never more than one is on its way out.
+func dress() -> void:
+	for id: String in PIECES:
+		var p: AudioStreamPlayer = _players[id]
+		if p.stream == Look.worn().music(id):
+			continue
+		if p.playing and float(share[id]) > 0.0:
+			while not _leaving.is_empty():
+				_free_first()
+			_leaving.append([p, float(share[id]), float(_peaks[id])])
+		else:
+			p.stop()
+			p.queue_free()
+		_put(id)
+
+func _free_first() -> void:
+	var p: AudioStreamPlayer = _leaving.pop_front()[0]
+	p.stop()
+	p.queue_free()
 
 func _exit_tree() -> void:
 	for id: String in _players:
 		_players[id].stop()                      # what still plays when the game ends is never given back
+	for l: Array in _leaving:
+		l[0].stop()
 
 ## Stands still at once, or goes on. Said to the players only when it changes.
 func hush(yes: bool) -> void:
@@ -44,11 +74,18 @@ func hush(yes: bool) -> void:
 	for id: String in _players:
 		if _players[id].stream_paused != yes:
 			_players[id].stream_paused = yes
+	for l: Array in _leaving:
+		l[0].stream_paused = yes
 
 func _process(delta: float) -> void:
 	if hushed:
 		return
 	_far = move_toward(_far, SOFT if soft else 1.0, delta / 0.5)
+	for l: Array in _leaving:
+		l[1] = move_toward(l[1], 0.0, delta / CROSS)
+		l[0].volume_db = linear_to_db(maxf(0.0001, _level(l[1])))
+	if not _leaving.is_empty() and float(_leaving[0][1]) == 0.0:
+		_free_first()
 	for id: String in _players:
 		var on: bool = id == wants and gain > 0.0
 		share[id] = move_toward(share[id], 1.0 if on else 0.0, delta / (CROSS if gain > 0.0 else 0.15))
@@ -62,11 +99,16 @@ func _process(delta: float) -> void:
 
 ## How loud a piece is now, of its own file. The two parts of a change add up to one in power.
 func level(id: String) -> float:
-	return sin(float(share[id]) * PI * 0.5) * gain * _far
+	return _level(share[id])
+
+func _level(part: float) -> float:
+	return sin(part * PI * 0.5) * gain * _far
 
 ## What the music may reach together with nothing else, of full scale: the sounds leave it that room (sound.gd).
 func peak() -> float:
 	var sum := 0.0
 	for id: String in share:
-		sum += level(id) * float(PEAK[id])
+		sum += level(id) * float(_peaks[id])
+	for l: Array in _leaving:
+		sum += _level(l[1]) * float(l[2])
 	return sum

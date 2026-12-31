@@ -10,16 +10,17 @@ const STANDS := 78                         # until it leaves for the pocket
 const LANDS := 104                         # until it is there, and counts
 const NO := 30                             # ticks the gauge shakes when a gate was tried without a key
 const OVER := 210                          # ticks the sign of the jump stands after a gate was passed for the first time (#259)
+const Look := preload("res://src/theme/look.gd")
 const Pen := preload("res://src/view/pen.gd")
 const Told := preload("res://src/view/told.gd")
 const MOST_PIPS := 6                       # a key that costs more is a number alone
 
 var _rules: RefCounted = null
-var _icon: Texture2D = preload("res://assets/icons/key.svg")
-var _own: Texture2D = preload("res://assets/icons/pen_key.svg")      # the key of the enclosure a farm begins in (#265)
-var _jump: Texture2D = preload("res://assets/icons/jump.svg")
+var _icon: Texture2D = Look.icon("key")
+var _own: Texture2D = Look.icon("pen_key")      # the key of the enclosure a farm begins in (#265)
+var _jump: Texture2D = Look.icon("jump")
 var over_box := Rect2()                    # where the sign of the jump was laid last, for a test; empty when there is none
-var _font: Font = ThemeDB.fallback_font
+var _font: Font = Look.font()
 var _shown := ""
 var _right := Vector2.ZERO                 # the right end of the row, at the height of its middle
 var box := Rect2()                         # where the gauge was laid last, for a test; empty when there is none
@@ -105,20 +106,10 @@ func _since(kind: String) -> int:
 	return Told.since(_rules, kind)
 
 func _plate(r: Rect2, gold: bool) -> void:
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color(0.36, 0.23, 0.03, 0.86) if gold else Color(0.09, 0.15, 0.11, 0.78)
-	plate.set_corner_radius_all(21)
-	plate.set_border_width_all(2)
-	plate.border_color = Color("ffd23f") if gold else Color(1, 1, 1, 0.28)
-	draw_style_box(plate, r)
+	draw_style_box(Look.plate(&"key", Look.c(&"gold.glass", 0.86) if gold else Look.c(&"glass.slot", 0.78), 21, 2, Look.c(&"gold.main") if gold else Look.c(&"line.white", 0.28)), r)
 
-func _ring(colour: Color) -> StyleBoxFlat:
-	var ring := StyleBoxFlat.new()
-	ring.bg_color = Color(0, 0, 0, 0)
-	ring.set_corner_radius_all(21)
-	ring.set_border_width_all(3)
-	ring.border_color = colour
-	return ring
+func _ring(colour: Color) -> StyleBox:
+	return Look.plate(&"ring", Look.c(&"glass.shade", 0), 21, 3, colour)
 
 func _draw() -> void:
 	if _rules == null or not _rules.keyed():
@@ -139,7 +130,7 @@ func _draw() -> void:
 		var full: bool = s["full"]
 		_plate(box, full)
 		if no < NO:
-			draw_style_box(_ring(Color(1.0, 0.45, 0.35, 1.0 - no / float(NO))), box)
+			draw_style_box(_ring(Look.c(&"warn.no", 1.0 - no / float(NO))), box)
 		draw_texture_rect(_icon, Rect2(box.position.x + 9, box.position.y + 6, 30, 30), false, Color.WHITE if int(s["have"]) > 0 else Color(1, 1, 1, 0.72))
 		var x := box.position.x + 46.0
 		if int(s["need"]) <= MOST_PIPS:
@@ -148,24 +139,19 @@ func _draw() -> void:
 				var on: bool = i < int(s["have"])
 				var newest: bool = on and i == int(s["have"]) - 1 and fresh < 30
 				var r := 6.5 * (1.0 + 0.9 * sin(PI * fresh / 30.0) if newest else 1.0)
-				draw_circle(Vector2(x + 7.0, _right.y), r + 1.5, Color(0, 0, 0, 0.5))
-				draw_circle(Vector2(x + 7.0, _right.y), r, Color("ffd23f") if on else Color(1, 1, 1, 0.22))
+				draw_circle(Vector2(x + 7.0, _right.y), r + 1.5, Look.c(&"glass.shade", 0.5))
+				draw_circle(Vector2(x + 7.0, _right.y), r, Look.c(&"gold.main") if on else Look.c(&"line.white", 0.22))
 				x += 18.0
 			x += 4.0
-		draw_string(_font, Vector2(x, _right.y + 8.0), "%d/%d" % [s["have"], s["need"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("ffe680") if full else Color(0.93, 0.96, 0.90))
+		draw_string(_font, Vector2(x, _right.y + 8.0), "%d/%d" % [s["have"], s["need"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Look.c(&"gold.money") if full else Look.c(&"text.count"))
 	draw_set_transform(Vector2.ZERO)
 	var since := _since("crossed")
 	if since < OVER:                               # a gate was passed for the first time: its fence can be jumped now. A fence, and a jump over it
 		var seen := minf(1.0, since / 10.0) * (1.0 - smoothstep(OVER - 40.0, OVER, since))
 		var up := 1.0 + 0.35 * sin(PI * clampf(since / 22.0, 0.0, 1.0))
 		draw_set_transform(over_box.get_center(), 0.0, Vector2.ONE * up)
-		var plate := StyleBoxFlat.new()
-		plate.bg_color = Color(0.09, 0.15, 0.11, 0.78 * seen)
-		plate.set_corner_radius_all(26)
-		plate.set_border_width_all(2)
-		plate.border_color = Color(0.72, 0.95, 0.54, 0.9 * seen)
-		draw_style_box(plate, Rect2(-92, -46, 184, 92))
-		var wood := Color(0.80, 0.58, 0.36, seen)
+		draw_style_box(Look.plate(&"key", Look.c(&"glass.slot", 0.78 * seen), 26, 2, Look.c(&"good.edge", 0.9 * seen)), Rect2(-92, -46, 184, 92))
+		var wood := Look.c(&"line.wood", seen)
 		for x: float in [-34.0, 0.0, 34.0]:
 			draw_rect(Rect2(x - 4, 6, 8, 30), wood)
 		draw_rect(Rect2(-44, 12, 88, 7), wood)
@@ -180,7 +166,7 @@ func _draw() -> void:
 		draw_set_transform(held_box.get_center(), 0.0, Vector2.ONE * up)
 		_plate(Rect2(-held_box.size * 0.5, held_box.size), true)
 		draw_texture_rect(_icon, Rect2(-held_box.size.x * 0.5 + 9, -16, 32, 32), false)
-		draw_string(_font, Vector2(-held_box.size.x * 0.5 + 48, 9), "x%d" % int(s["held"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("ffe680"))
+		draw_string(_font, Vector2(-held_box.size.x * 0.5 + 48, 9), "x%d" % int(s["held"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Look.c(&"gold.money"))
 		draw_set_transform(Vector2.ZERO)
 	var age := int(s["age"])
 	if age >= 0 and age < LANDS:                   # the key that was just made: it rises in the middle, turns once, and flies to the pocket
@@ -194,9 +180,9 @@ func _draw() -> void:
 			for i in 12:
 				var a := TAU * i / 12.0 - age * 0.014
 				var far := 132.0 * minf(1.0, age / 12.0)
-				draw_colored_polygon(PackedVector2Array([at, at + Vector2.from_angle(a - 0.09) * far, at + Vector2.from_angle(a + 0.09) * far]), Color(1.0, 0.86, 0.32, 0.45 * (1.0 - smoothstep(STANDS - 24, STANDS, age))))
+				draw_colored_polygon(PackedVector2Array([at, at + Vector2.from_angle(a - 0.09) * far, at + Vector2.from_angle(a + 0.09) * far]), Look.c(&"gold.ray", 0.45 * (1.0 - smoothstep(STANDS - 24, STANDS, age))))
 		draw_set_transform(at, 0.25 * sin(age * 0.09) * (1.0 - way), Vector2.ONE * big)
-		draw_circle(Vector2.ZERO, 74.0, Color("fff3d8"))
-		draw_circle(Vector2.ZERO, 66.0, Color("3d6b4a"))
+		draw_circle(Vector2.ZERO, 74.0, Look.c(&"text.pale"))
+		draw_circle(Vector2.ZERO, 66.0, Look.c(&"good.sign"))
 		draw_texture_rect(_icon, Rect2(-54, -54, 108, 108), false)
 		draw_set_transform(Vector2.ZERO)

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, ambient_light_disabled;
 #include "res://src/view/matter.gdshaderinc"
+#include "res://src/view/style.gdshaderinc"
 // Everything that is made of shapes.gd and is not corn: the corner's colour, in the sun and in the light of the sky above and the ground below it. What it
 // takes to work that out is done for a corner and not for a dot. The colour's alpha is how dull it is: 1 has no shine at all.
 
@@ -25,4 +26,18 @@ void fragment() {
 	EMISSION = seen * around;
 	ROUGHNESS = 1.0 - 0.72 * shine;
 	SPECULAR = 0.55 * shine;
+#ifdef INK
+	float turned = dot(NORMAL, VIEW);
+	float line = smoothstep(style_line * 0.55, style_line, turned);
+	ALBEDO *= line;
+	EMISSION = mix(style_ink, EMISSION, line);
+#endif
+#ifdef GLOW
+	EMISSION += style_glow * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), style_rim);
+#endif
 }
+#ifdef BANDS
+void light() {
+	DIFFUSE_LIGHT += light_falls(clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION) * LIGHT_COLOR / PI;
+}
+#endif

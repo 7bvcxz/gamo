@@ -2,6 +2,7 @@ extends Node3D
 ## What flies: popcorn out of the gun, the dummies it is shot at, the rockets on their way (#272: thrown, and not steered), and where they land. All of it follows from the rules' state and
 ## news and the tick, as everything else that is seen. Every kind of piece has a fixed number of places: nothing here grows with what is fired.
 
+const Look := preload("res://src/theme/look.gd")
 const Shapes := preload("res://src/view/shapes.gd")
 const Told := preload("res://src/view/told.gd")
 const Farm := preload("res://src/view/farm.gd")
@@ -26,21 +27,21 @@ func build(rules: RefCounted, paint: Material, many: Callable) -> void:
 	_rules = rules
 	var pop := Shapes.new()
 	Farm.popcorn(pop, Vector3.ZERO, 0.075)
-	_shots = many.call(pop.mesh(Shapes.bright()), MOST_SHOTS)
+	_shots = many.call(Look.shape(&"shot", pop).mesh(Shapes.bright()), MOST_SHOTS)
 	var puff := Shapes.new()
 	Farm.popcorn(puff, Vector3.ZERO, 0.16, 2, Vector2i(6, 3))                # a hundred of them for a moment: two clouds each (#287)
-	_puffs = many.call(puff.mesh(Shapes.bright()), int(rules.data["rocket"]["most"]) * (TRAIL / EVERY) + BURSTS * (TRAIL / EVERY + SPRAY))
+	_puffs = many.call(Look.shape(&"puff", puff).mesh(Shapes.bright()), int(rules.data["rocket"]["most"]) * (TRAIL / EVERY) + BURSTS * (TRAIL / EVERY + SPRAY))
 	var cob := Shapes.new()                           # a corncob with its leaves for fins, nose to -z
 	cob.lump(Vector3(0, 0, -0.10), Vector3(0.10, 0.10, 0.30), 14, 10, Color("ffcf3f"))
 	for i in 5:
 		var a := TAU * i / 5.0
 		cob.leaf(Vector3(cos(a) * 0.05, sin(a) * 0.05, 0.10), Vector3(cos(a), sin(a), 1.2).normalized(), 0.30, 0.07, 0.0, 0.05, 2, Color("5f9a3a"), Color("9ccb57"))
-	var made: Mesh = cob.mesh(paint)
+	var made: Mesh = Look.shape(&"rocket", cob).mesh(paint)
 	for i in int(rules.data["rocket"]["most"]):
 		_rockets.append(_piece(made))
 	var ball := Shapes.new()
 	ball.lump(Vector3.ZERO, Vector3.ONE, 14, 9, Color("fff2b0"))
-	made = ball.mesh(Shapes.bright())
+	made = Look.shape(&"flash", ball).mesh(Shapes.bright())
 	for i in BURSTS:
 		_flashes.append(_piece(made))
 	var wave := Shapes.new()
@@ -48,12 +49,12 @@ func build(rules: RefCounted, paint: Material, many: Callable) -> void:
 		var a := Vector3(cos(TAU * i / 40.0), 0, sin(TAU * i / 40.0))
 		var b := Vector3(cos(TAU * (i + 1) / 40.0), 0, sin(TAU * (i + 1) / 40.0))
 		wave.quad(a * 0.90, b * 0.90, b, a, Color("fff6cf"), Vector3.UP)
-	made = wave.mesh(Shapes.bright())
+	made = Look.shape(&"wave", wave).mesh(Shapes.bright())
 	for i in BURSTS:
 		_waves.append(_piece(made))
 	_dummies = {}
 	for d: Dictionary in rules.data["dummies"]:
-		var node := _piece(_dummy(float(d["height_m"])).mesh(paint))
+		var node := _piece(Look.model(&"scarecrow", _dummy.bind(float(d["height_m"])), [float(d["height_m"])]).mesh(paint))
 		node.position = Vector3(d["x"], 0.0, d["z"])
 		node.visibility_range_end = 90.0              # from there it is four points high
 		_dummies[d["id"]] = node

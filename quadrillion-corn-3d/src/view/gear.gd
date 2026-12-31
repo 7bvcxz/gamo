@@ -2,16 +2,26 @@ extends RefCounted
 ## The hands and the tools as shapes: the same tool stands in the house and lies in the hand. A tool points to -z, its grip is at the origin, and it is
 ## about a metre long. Each has an outline of its own, to be told from afar and from the corner of the eye: a comb, a horn, a box with a barrel, a corncob in a tube.
 
+const Look := preload("res://src/theme/look.gd")
 const Shapes := preload("res://src/view/shapes.gd")
-const WOOD := Color("c08a50")
-const METAL := Color(0.72, 0.76, 0.80, 0.30)
-const DARK := Color(0.24, 0.27, 0.30, 0.65)
-const RED := Color(0.80, 0.27, 0.20, 0.50)
-const CREAM := Color("fbf0d8")
-const YELLOW := Color(1.0, 0.77, 0.23, 0.50)
-const GLOVE := Color("dba566")
-const CUFF := Color("a86a3a")
-const SLEEVE := Color("4478b5")
+static var WOOD: Color:
+	get: return Look.paint(&"gear.wood", Color("c08a50"))
+static var METAL: Color:
+	get: return Look.paint(&"gear.metal", Color(0.72, 0.76, 0.80, 0.30))
+static var DARK: Color:
+	get: return Look.paint(&"gear.dark", Color(0.24, 0.27, 0.30, 0.65))
+static var RED: Color:
+	get: return Look.paint(&"gear.red", Color(0.80, 0.27, 0.20, 0.50))
+static var CREAM: Color:
+	get: return Look.paint(&"gear.cream", Color("fbf0d8"))
+static var YELLOW: Color:
+	get: return Look.paint(&"gear.yellow", Color(1.0, 0.77, 0.23, 0.50))
+static var GLOVE: Color:
+	get: return Look.paint(&"gear.glove", Color(0.86, 0.65, 0.40))
+static var CUFF: Color:
+	get: return Look.paint(&"gear.cuff", Color("a86a3a"))
+static var SLEEVE: Color:
+	get: return Look.paint(&"gear.sleeve", Color("4478b5"))
 
 ## How each lies in the hand: smaller and further out than on its stand, so that its end is before the eye and never behind it.
 const IN_HAND := {"rake": [1.0, Vector3.ZERO], "vacuum": [0.62, Vector3(-0.012, 0.055, -0.098)], "gun": [0.66, Vector3(-0.01, 0.06, -0.12)], "rocket": [0.60, Vector3(-0.01, 0.085, -0.17)]}
@@ -32,7 +42,7 @@ static func mesh(id: String, paint: Material) -> Mesh:
 			_rocket(s)
 		_:
 			return null
-	return s.mesh(paint)
+	return Look.shape(StringName("tool_" + id), s).mesh(paint)
 
 # ---- the hand: a leather glove as one skin, its cuff, and the sleeve --------------------------------------------------------------
 
@@ -40,6 +50,24 @@ static func mesh(id: String, paint: Material) -> Mesh:
 ## The meshes are made by tools/build_hand.gd and read here: one skin without a seam, with its own normals and colours.
 static func hand(pose: String, paint: Material) -> Mesh:
 	var m: ArrayMesh = (load("res://assets/hand/%s.res" % pose) as ArrayMesh).duplicate()
+	var dress: RefCounted = Look.worn()
+	if dress.restyles or dress.paints.has(&"gear.glove") or dress.paints.has(&"gear.sleeve"):      # (#289) the skin stays; what it is of has the theme's colours
+		var a := m.surface_get_arrays(0)
+		var names: Array = (Shapes.looks()["matters"] as Dictionary).keys()
+		var colour: PackedColorArray = a[Mesh.ARRAY_COLOR]
+		var which: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+		for part: Array in [["hide", GLOVE, Color(0.86, 0.65, 0.40)], ["cloth", SLEEVE, Color("4478b5")]]:      # painted anew as much as the paint differs from the one it was made with
+			var n := names.find(part[0])
+			var much := Color(part[1].r / part[2].r, part[1].g / part[2].g, part[1].b / part[2].b)
+			for i in colour.size():
+				if int(which[i].x) == n:
+					colour[i] = Color(colour[i].r * much.r, colour[i].g * much.g, colour[i].b * much.b, colour[i].a).clamp()
+		var is_now: Array = dress.restyle(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], colour, which, names, false, false)
+		a[Mesh.ARRAY_VERTEX] = is_now[0]
+		a[Mesh.ARRAY_NORMAL] = is_now[1]
+		a[Mesh.ARRAY_COLOR] = is_now[2]
+		m = ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	m.surface_set_material(0, paint)
 	return m
 

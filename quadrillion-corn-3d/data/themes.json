@@ -1,0 +1,15 @@
+{
+ "note": "Step 56 (#289): the themes of the game, in the order in which they are shown. `ready` is whether a player can wear it: one that is not finished is shown as such and cannot be asked for. `pack` is written by tools/build_pack.py: the file with its music, sounds and pictures, fetched when it is first asked for.",
+ "format": 1,
+ "themes": [
+  {"id": "golden_harvest", "name": "Golden Harvest", "ready": true, "profile": "res://themes/golden_harvest/profile.tres"},
+  {"id": "midnight_harvest", "name": "Midnight Harvest", "ready": false, "profile": "res://themes/midnight_harvest/profile.tres", "pack": {"file": "midnight_harvest-1b173455.pack", "bytes": 3224918, "sha256": "1b1734552524ee41a2f52d3353584122a450fc2dbe9423085d02cb779273a457"}},
+  {"id": "neon_corn", "name": "Neon Corn", "ready": false, "profile": "res://themes/neon_corn/profile.tres"},
+  {"id": "corn_laboratory", "name": "Corn Laboratory", "ready": false, "profile": "res://themes/corn_laboratory/profile.tres"},
+  {"id": "corn_odyssey", "name": "Corn Odyssey", "ready": false, "profile": "res://themes/corn_odyssey/profile.tres"},
+  {"id": "corn_sketchbook", "name": "Corn Sketchbook", "ready": false, "profile": "res://themes/corn_sketchbook/profile.tres"},
+  {"id": "pure_corn", "name": "Pure Corn", "ready": false, "profile": "res://themes/pure_corn/profile.tres"},
+  {"id": "monochrome", "name": "Monochrome", "ready": false, "profile": "res://themes/monochrome/profile.tres"},
+  {"id": "tiny_clay_farm", "name": "Tiny Clay Farm", "ready": false, "profile": "res://themes/tiny_clay_farm/profile.tres"}
+ ]
+}

@@ -3,6 +3,7 @@ extends Node3D
 ## its neck, and its striped bucket stands on its head, where the popcorn in it is seen from every side. Its neck grows until the bucket is as high as the
 ## machine's tray or the stall's counter. Until it is bought it sleeps in its place beside the machine with its price next to it.
 
+const Look := preload("res://src/theme/look.gd")
 const Shapes := preload("res://src/view/shapes.gd")
 const Farm := preload("res://src/view/farm.gd")
 const Worker := preload("res://src/view/worker.gd")
@@ -13,9 +14,12 @@ const GROWS := 0.36                        # metres by which it does
 const FACE := Vector3(0, 0.17, 0.10)       # from the harvester's eyes to its own
 const RIM := 1.03                          # how high the bucket's brim is
 const PIECES := 18                         # popcorn that is seen in the bucket when it is full
-const RED := Color("d9503f")
-const PALE := Color("fff1d6")
-const DARK := Color("2c3338")
+static var RED: Color:
+	get: return Look.paint(&"porter.red", Color("d9503f"))
+static var PALE: Color:
+	get: return Look.paint(&"porter.pale", Color("fff1d6"))
+static var DARK: Color:
+	get: return Look.paint(&"porter.dark", Color("2c3338"))
 
 var _rules: RefCounted = null
 var _body: Node3D = null
@@ -103,21 +107,21 @@ func build(rules: RefCounted, paint: Material) -> void:
 	is_doing.kind = "porter"
 	_body = Node3D.new()
 	add_child(_body)
-	var hull := Other.part(body().mesh(paint), _body)
-	_wheels = Other.part(wheels().mesh(paint), _body)
+	var hull := Other.part(Look.model(&"porter_body", body).mesh(paint), _body)
+	_wheels = Other.part(Look.model(&"porter_wheels", wheels).mesh(paint), _body)
 	_wheels.position = Vector3(0, WHEEL, 0.03)
 	var pipe := Shapes.new()
 	pipe.of("metal")
 	pipe.pipe(Vector3.ZERO, Vector3(0, 1, 0), 0.042, 0.042, 14, Color("c9c2b4"))
-	_neck = Other.part(pipe.mesh(paint), _body)
+	_neck = Other.part(Look.shape(&"porter_neck", pipe).mesh(paint), _body)
 	_neck.position = NECK
 	_neck.scale.y = 0.10
 	_top = Node3D.new()
 	_body.add_child(_top)
-	Other.part(top().mesh(paint), _top)
-	_eyes = Other.part(Other.eyes().mesh(paint), _top)
+	Other.part(Look.model(&"porter_top", top).mesh(paint), _top)
+	_eyes = Other.part(Look.model(&"robot_eyes", Other.eyes, [false]).mesh(paint), _top)
 	_eyes.position = FACE
-	_lids = Other.part(Other.lids().mesh(paint), _top)
+	_lids = Other.part(Look.model(&"robot_lids", Other.lids).mesh(paint), _top)
 	_lids.position = FACE
 	_lamp_paint = StandardMaterial3D.new()
 	_lamp_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -125,7 +129,7 @@ func build(rules: RefCounted, paint: Material) -> void:
 	light.lump(Vector3(0, 0.355, -0.205), Vector3(0.036, 0.036, 0.020), 8, 6, Color.WHITE)
 	_lamp = Other.part(light.mesh(_lamp_paint), _body)
 	var all := Shapes.new()                                                                      # all of it in one piece, for an eye that is not near
-	for piece: Array in [[body(), Vector3.ZERO], [top(), Vector3.ZERO], [Other.eyes(true), FACE]]:
+	for piece: Array in [[Look.model(&"porter_body", body), Vector3.ZERO], [Look.model(&"porter_top", top), Vector3.ZERO], [Look.model(&"robot_eyes", Other.eyes.bind(true), [true]), FACE]]:
 		all.join(piece[0], piece[1])
 	for side: float in [-1.0, 1.0]:
 		Other.plain_wheel(all, _wheels.position + Vector3(side * 0.274, 0, 0), WHEEL, 0.030, Color("ffcf3f"))
@@ -135,7 +139,7 @@ func build(rules: RefCounted, paint: Material) -> void:
 	Farm.popcorn(one, Vector3.ZERO, 0.092)
 	_heap = MultiMesh.new()
 	_heap.transform_format = MultiMesh.TRANSFORM_3D
-	_heap.mesh = one.mesh(Shapes.bright())
+	_heap.mesh = Look.shape(&"popcorn", one, [false]).mesh(Shapes.bright())
 	_heap.instance_count = PIECES
 	for i in PIECES:                                                                             # a layer in the bucket, one at the brim and a small one on top
 		var layer := 0 if i < 8 else (1 if i < 14 else 2)
@@ -211,7 +215,7 @@ func show_tick() -> void:
 	var asleep: bool = doing in ["asleep", "rests"]
 	_eyes.visible = not asleep and (tick + 70) % Other.BLINK >= 7
 	_lids.visible = not _eyes.visible
-	_lamp_paint.albedo_color = Other.LAMPS.get(doing, Other.LAMPS["idle"]) if doing != "blocked" or tick % 40 < 24 else Color("7a4a24")
+	_lamp_paint.albedo_color = Other.lamp(doing) if doing != "blocked" or tick % 40 < 24 else Look.c(&"lamp.dark")
 	_wheels.basis = Basis(Vector3.RIGHT, -is_doing.rolled / WHEEL)
 	var share: int = 0 if b == null or b.cargo == 0 else clampi(ceili(float(b.cargo) / _rules.value("porter.carry") * PIECES), 1, PIECES)
 	if share != seen:

@@ -3,6 +3,7 @@ extends Node3D
 ## big eyes, a reel of blades before it, and a wooden crate on its back in which its corn is seen. The lamp on its head and its eyes say how it is, as
 ## a face does: awake, cutting, waiting, asleep. Until it is bought it sleeps in its shed with its price before it.
 
+const Look := preload("res://src/theme/look.gd")
 const Shapes := preload("res://src/view/shapes.gd")
 const Farm := preload("res://src/view/farm.gd")
 const Words := preload("res://src/words.gd")
@@ -17,9 +18,11 @@ const LAMP := Vector3(0.0, 0.90, -0.06)
 const HINGE := Vector3(0.0, 0.345, 0.05)  # the lower edge over which its crate tips: the one towards what it stands before
 const LIFTS := Vector3(0.0, 0.33, 0.05)    # how far it is lifted for that, on two posts: past its head
 const COBS := 14                           # that are seen in the crate when it is full
-const TEAL := Color("2fa394")
-const DARK := Color("2c3338")
-const LAMPS := {"idle": Color("7f8f96"), "goes": Color("8ee06a"), "cuts": Color("8ee06a"), "carries": Color("ffd23f"), "home": Color("8ee06a"), "waits": Color("ff9a3d"), "takes": Color("8ee06a"), "sells": Color("8ee06a"), "blocked": Color("ff9a3d"), "rests": Color("e0574a")}
+static var TEAL: Color:
+	get: return Look.paint(&"robot.teal", Color("2fa394"))
+static var DARK: Color:
+	get: return Look.paint(&"robot.dark", Color("2c3338"))
+const LAMPS := {"idle": &"lamp.idle", "goes": &"lamp.good", "cuts": &"lamp.good", "carries": &"lamp.full", "home": &"lamp.good", "waits": &"lamp.waits", "takes": &"lamp.good", "sells": &"lamp.good", "blocked": &"lamp.waits", "rests": &"lamp.rests"}
 const BLINK := 210                         # ticks from one blink to the next
 
 var _rules: RefCounted = null
@@ -49,6 +52,10 @@ var _laden := -1
 var cobs_seen := 0                         # for a test
 
 ## The body: what never moves on it. It looks to -z.
+## The colour of its lamp while it does that.
+static func lamp(doing: String) -> Color:
+	return Look.c(LAMPS.get(doing, LAMPS["idle"]))
+
 static func hull() -> RefCounted:
 	var s := Shapes.new()
 	s.of("enamel")
@@ -207,48 +214,48 @@ func build(rules: RefCounted, paint: Material) -> void:
 	var d: Dictionary = rules.data["robot"]
 	var at: Vector2 = rules.shed_at()
 	var home := MeshInstance3D.new()
-	home.mesh = shed(Vector2(d["shed_half"][0], d["shed_half"][1])).mesh(paint)
+	home.mesh = Look.model(&"robot_shed", shed.bind(Vector2(d["shed_half"][0], d["shed_half"][1])), [Vector2(d["shed_half"][0], d["shed_half"][1])]).mesh(paint)
 	home.position = Vector3(at.x, rules.ground(at), at.y)
 	home.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(home)
 	_body = Node3D.new()
 	add_child(_body)
 	is_doing = Worker.new()
-	_hull = part(hull().mesh(paint), _body)
+	_hull = part(Look.model(&"robot_hull", hull).mesh(paint), _body)
 	_crate = Node3D.new()
 	_crate.position = HINGE
 	_body.add_child(_crate)
-	var crate_box := part(box().mesh(paint), _crate)
+	var crate_box := part(Look.model(&"robot_crate", box).mesh(paint), _crate)
 	crate_box.position = -HINGE
 	var two := Shapes.new()
 	for side: float in [-1.0, 1.0]:
 		two.pipe(Vector3(side * 0.13, 0, 0), Vector3(side * 0.13, 1, 0), 0.022, 0.022, 6, Color("c9c2b4"))
-	_posts = part(two.mesh(paint), _body)
+	_posts = part(Look.shape(&"robot_posts", two).mesh(paint), _body)
 	_posts.position = Vector3(0, 0.34, 0.27)
 	_head = Node3D.new()
 	_body.add_child(_head)
-	part(head().mesh(paint), _head)
-	_eyes = part(eyes().mesh(paint), _head)
-	_lids = part(lids().mesh(paint), _head)
+	part(Look.model(&"robot_head", head).mesh(paint), _head)
+	_eyes = part(Look.model(&"robot_eyes", eyes, [false]).mesh(paint), _head)
+	_lids = part(Look.model(&"robot_lids", lids).mesh(paint), _head)
 	var light := Shapes.new()
 	light.lump(LAMP, Vector3(0.042, 0.042, 0.042), 8, 6, Color.WHITE)
 	_lamp_paint = StandardMaterial3D.new()
 	_lamp_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_lamp = part(light.mesh(_lamp_paint), _head)
 	_wheels = []
-	var round: Mesh = wheel().mesh(paint)
+	var round: Mesh = Look.model(&"robot_wheel", wheel).mesh(paint)
 	for w: Vector3 in WHEELS:
 		var m := part(round, _body)
 		m.position = w
 		_wheels.append(m)
-	_reel = part(reel().mesh(paint), _body)
+	_reel = part(Look.model(&"robot_reel", reel).mesh(paint), _body)
 	_reel.position = REEL
 	var all := Shapes.new()
-	for piece: Array in [[hull(), Vector3.ZERO], [box(), Vector3.ZERO], [reel(), REEL]] + WHEELS.map(func(w: Vector3) -> Array: return [wheel(), w]):
+	for piece: Array in [[Look.model(&"robot_hull", hull), Vector3.ZERO], [Look.model(&"robot_crate", box), Vector3.ZERO], [Look.model(&"robot_reel", reel), REEL]] + WHEELS.map(func(w: Vector3) -> Array: return [Look.model(&"robot_wheel", wheel), w]):
 		all.join(piece[0], piece[1])
 	_one = all.mesh(paint)
 	all = Shapes.new()
-	for piece: Array in [[hull(), Vector3.ZERO], [box(), Vector3.ZERO], [reel(), REEL], [head(), Vector3.ZERO], [eyes(true), Vector3.ZERO]]:
+	for piece: Array in [[Look.model(&"robot_hull", hull), Vector3.ZERO], [Look.model(&"robot_crate", box), Vector3.ZERO], [Look.model(&"robot_reel", reel), REEL], [Look.model(&"robot_head", head), Vector3.ZERO], [Look.model(&"robot_eyes", eyes.bind(true), [true]), Vector3.ZERO]]:
 		all.join(piece[0], piece[1])
 	for w: Vector3 in WHEELS:
 		plain_wheel(all, w, WHEEL, 0.054, Farm.CREAM)
@@ -265,7 +272,7 @@ func build(rules: RefCounted, paint: Material) -> void:
 		cob.leaf(Vector3(cos(a) * 0.012, -0.140, sin(a) * 0.012), Vector3(cos(a), 5.0, sin(a)).normalized(), 0.125, 0.036, 0.0, 0.0, 2, Color("7fa945"), Color("a9c863"))
 	_cobs = MultiMesh.new()
 	_cobs.transform_format = MultiMesh.TRANSFORM_3D
-	_cobs.mesh = cob.mesh(paint)
+	_cobs.mesh = Look.shape(&"cob_carried", cob).mesh(paint)
 	_cobs.instance_count = COBS
 	cobs_lie = []
 	for i in COBS:                                                                               # they lie as they fell, in three layers
@@ -301,7 +308,7 @@ static func tag(cents: int, paint: Material) -> Node3D:
 	says.font_size = 84
 	says.outline_size = 26
 	says.pixel_size = 0.0034
-	says.outline_modulate = Color(0.12, 0.09, 0.05)
+	says.outline_modulate = Look.c(&"sign.edge")
 	says.rotation.y = PI
 	says.position = Vector3(0, 0.86, -0.012)
 	out.add_child(says)
@@ -311,7 +318,7 @@ static func tag(cents: int, paint: Material) -> Node3D:
 static func price(on: Node3D, rules: RefCounted, id: String) -> void:
 	var can: bool = rules.cents >= int(rules.data[id]["cents"])
 	var says: Label3D = on.get_node("price")
-	says.modulate = Color("ffd23f") if can else Color(0.86, 0.86, 0.82)
+	says.modulate = Look.c(&"sign.can") if can else Look.c(&"sign.robot_cannot")
 	says.scale = Vector3.ONE * (1.0 + (0.05 * sin(rules.tick * 0.09) if can else 0.0))
 
 static func part(mesh: Mesh, parent: Node) -> MeshInstance3D:
@@ -377,7 +384,7 @@ func show_tick() -> void:
 	var blinks: bool = not asleep and tick % BLINK < 7
 	_eyes.visible = not asleep and not blinks
 	_lids.visible = not _eyes.visible
-	_lamp_paint.albedo_color = LAMPS.get(doing, LAMPS["idle"]) if doing != "waits" or tick % 60 < 36 else Color("7a4a24")
+	_lamp_paint.albedo_color = lamp(doing) if doing != "waits" or tick % 60 < 36 else Look.c(&"lamp.dark")
 	# the head: down while it sleeps, about while it waits, a little to the plant while it cuts
 	var turned := 0.0
 	var nods := 0.0

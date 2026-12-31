@@ -22,8 +22,10 @@ vec3 to_srgb(vec3 c) {
 void vertex() {
 	grain = grain_of(UV, UV2.x);
 	vec3 out_way = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	vec3 lit = to_light(COLOR.rgb * mix(below, above, out_way.y * 0.5 + 0.5)) + to_light(COLOR.rgb) * SUN * max(dot(out_way, TO_SUN), 0.0);
-	shade = to_srgb(through_the_air(lit, distance((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD)));
+	vec3 lit = to_light(COLOR.rgb * mix(below, above, out_way.y * 0.5 + 0.5)) + to_light(COLOR.rgb) * air_sun * light_falls(max(dot(out_way, TO_SUN), 0.0));
+	vec3 to_eye = CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	lit = at_the_rim(lit, dot(out_way, normalize(to_eye)));
+	shade = to_srgb(through_the_air(lit, length(to_eye)));
 }
 
 void fragment() {

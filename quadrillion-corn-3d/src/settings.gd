@@ -23,6 +23,7 @@ var music := true                          # the same two for the music, which i
 var music_loud := 0.8
 var buzz := true                           # a phone may shake a little at a blow
 var calm := false                          # for whom a moving picture makes ill: no shaking, no dip at a landing, no wider view at a run (#288)
+var theme := &"golden_harvest"              # how the game looks and sounds (#289): the player's own, and in no save
 var swapped := false                       # for whoever has no mouse: the keys of walking turn the head, and the arrows walk
 
 func read() -> void:
@@ -34,6 +35,8 @@ func read() -> void:
 	if got.get("look") is float:
 		look = clampf(got["look"], LOOK_LEAST, LOOK_MOST)
 	swapped = _yes(got.get("swapped"), false)
+	if got.get("theme") is String and String(got["theme"]).is_valid_ascii_identifier():      # (a file from before there were themes has none)
+		theme = StringName(got["theme"])
 	sound = _yes(got.get("sound"), true)
 	buzz = _yes(got.get("buzz"), true)
 	calm = _yes(got.get("calm"), calm)
@@ -68,7 +71,7 @@ static func _yes(v: Variant, otherwise: bool) -> bool:
 	return v if v is bool else otherwise
 
 func write() -> void:
-	Save._keep(PATH, JSON.stringify({"look": look, "swapped": swapped, "sound": sound, "loud": loud, "music": music, "music_loud": music_loud, "buzz": buzz, "calm": calm, "keys": keys}))
+	Save._keep(PATH, JSON.stringify({"look": look, "swapped": swapped, "theme": String(theme), "sound": sound, "loud": loud, "music": music, "music_loud": music_loud, "buzz": buzz, "calm": calm, "keys": keys}))
 
 ## A key for an action. What had that key gets the one this action had: no key ever does two things, and none is lost.
 func bind(action: String, key: Key) -> void:

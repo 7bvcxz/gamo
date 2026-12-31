@@ -3,6 +3,7 @@ extends MeshInstance3D
 ## little beyond it, cut into the lattice's squares so that each corner knows how deep the ground lies under it. Where the ground is higher it
 ## hides the water: the water's edge is where the ground goes under it, and the plan lays the ground so that this is where nobody walks on.
 
+const Look := preload("res://src/theme/look.gd")
 var triangles := 0
 var _paint: ShaderMaterial = null
 
@@ -32,8 +33,10 @@ func build(plan: RefCounted) -> void:
 			s.add_vertex(Vector3(i * step - half, level, j * step - half))
 	s.index()
 	triangles = wet.size() * 2
-	_paint = ShaderMaterial.new()
-	_paint.shader = preload("res://src/view/water.gdshader")
+	_paint = Look.material("water")
+	_paint.set_shader_parameter("shallow", Look.light(&"water.shallow"))
+	_paint.set_shader_parameter("far_out", Look.light(&"water.deep"))
+	_paint.set_shader_parameter("foam", Look.light(&"water.foam"))
 	_paint.render_priority = 90                         # after the corn, before the ground: little of it is seen, and what is hidden costs nothing
 	mesh = s.commit()
 	mesh.surface_set_material(0, _paint)

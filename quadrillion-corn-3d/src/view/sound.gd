@@ -7,6 +7,7 @@ const Told := preload("res://src/view/told.gd")
 const Flow := preload("res://src/view/flow.gd")
 const Body := preload("res://src/view/body.gd")
 const Feel := preload("res://src/view/feel.gd")
+const Look := preload("res://src/theme/look.gd")
 const PEAK := 0.5
 const BRIM := 0.97                         # and with the music, which has its room first (#276): it cannot give way to every blow
 const FAR := 26.0                          # metres at which a building is hardly heard
@@ -47,31 +48,29 @@ var played: Dictionary = {}                # file -> how often: for tests
 
 func build() -> void:
 	for id: String in ["tap"] + POPS:
-		_files[id] = load("res://assets/sounds/%s.wav" % id)
+		_files[id] = _file(id)
 	for part: String in ["events", "ways"]:
 		for kind: String in Feel.table()[part]:
 			for id: String in Feel.table()[part][kind].get("sounds", []):
-				_files[id] = load("res://assets/sounds/%s.wav" % id)
+				_files[id] = _file(id)
 	for id: String in BIRDS + ["sale"] + Feel.table()["tools"].values().map(func(t: Dictionary) -> String: return t["sound"]):
-		_files[id] = load("res://assets/sounds/%s.wav" % id)
+		_files[id] = _file(id)
 	_table = JSON.parse_string(FileAccess.get_file_as_string("res://data/voices.json"))
 	for kind: String in _table:
 		if not _table[kind] is Dictionary:
 			continue
 		for id: String in _table[kind]["loops"]:
 			var file: String = _table[kind]["loops"][id]["file"]
-			_files[file] = load("res://assets/sounds/%s.wav" % file)
+			_files[file] = _file(file)
 			var p := _placed()
 			p.stream = _files[file]
 			_loops[kind + "." + id] = {"player": p, "loud": 0.0, "on": false, "since": -1000}
 		for id: String in _table[kind]["events"]:
 			for file: String in _table[kind]["events"][id]["files"]:
-				_files[file] = load("res://assets/sounds/%s.wav" % file)
-	if OS.has_feature("web"):                 # a page has to unpack a sound before it can play it: now, and not in the middle of the first burst
-		for id: String in _files:
-			AudioServer.register_stream_as_sample(_files[id])
+				_files[file] = _file(file)
+	_unpack({})
 	_wind = AudioStreamPlayer.new()
-	_wind.stream = load("res://assets/sounds/wind.wav")
+	_wind.stream = _file("wind")
 	add_child(_wind)
 	for i in voices:
 		var p := AudioStreamPlayer.new()
@@ -81,6 +80,41 @@ func build() -> void:
 	for i in around:
 		_voices.append(_placed())
 		_loud.append(0.0)
+
+static func _file(id: String) -> AudioStream:
+	return Look.worn().sound(id)
+
+## A page has to unpack a sound before it can play it: now, and not in the middle of the first burst. The engine
+## has no word for giving such a copy back, so wardrobe.gd sees to it that a page never unpacks the same sound of the same theme twice.
+func _unpack(before: Dictionary) -> void:
+	if not OS.has_feature("web"):
+		return
+	for id: String in _files:
+		if before.get(id) != _files[id]:
+			AudioServer.register_stream_as_sample(_files[id])
+
+## Another theme is worn (#289): the same things are heard, by its sounds. What sounds now is over; the world stands meanwhile.
+func dress() -> void:
+	for p: Node in _voices:
+		p.stop()
+		p.stream = null
+	for id: String in _loops:
+		_end(_loops[id])
+	var before := _files
+	_files = {}
+	for id: String in before:
+		_files[id] = _file(id)
+	for part: String in ["events", "ways"]:           # those that only this theme knows by name
+		for kind: String in Feel.table()[part]:
+			for id: String in Feel.table()[part][kind].get("sounds", []):
+				_files[id] = _file(id)
+	for kind: String in _table:
+		if _table[kind] is Dictionary:
+			for id: String in _table[kind]["loops"]:
+				_loops[kind + "." + id]["player"].stream = _files[_table[kind]["loops"][id]["file"]]
+	_wind.stop()                              # (it begins again with the next tick, _show_air)
+	_wind.stream = _file("wind")
+	_unpack(before)
 
 ## A voice that is heard from a place. How loud it is there is this file's to say (peak() has to know it), so the engine only turns it left and right.
 func _placed() -> AudioStreamPlayer3D:
@@ -127,6 +161,7 @@ func show_tick(rules: RefCounted) -> void:
 	if rules.news_count < _heard:
 		_heard = 0
 	var shakes := 0
+	var once: Dictionary = {}                 # what has one sound only is heard once, though two things of this tick are told by it
 	var told: Dictionary = {}                 # kind -> how many of it are heard in this tick: twenty plants cut together are a few sounds, not twenty
 	for n: Dictionary in Told.fresh(rules, _heard):
 		var kind := String(n["kind"])
@@ -143,6 +178,10 @@ func show_tick(rules: RefCounted) -> void:
 					continue
 				_picked_at = rules.tick
 			told[kind] = int(told.get(kind, 0)) + 1
+			if (row["sounds"] as Array).size() == 1:
+				if once.has(row["sounds"][0]):
+					continue
+				once[row["sounds"][0]] = true
 			if told[kind] <= (row["sounds"] as Array).size():
 				_play_event(row, int(n["seq"]), _near(rules, row.get("from", "")) * _from_afar(rules, n, 80.0) * (1.0 if not struck or int(n["of"]) == 1 else 0.6))
 	for i in range(rules.news.size() - 1 if Told.since(rules, "key") <= KEY_AFTER else -1, -1, -1):      # a key is heard when it is seen, and that is later than when it was made

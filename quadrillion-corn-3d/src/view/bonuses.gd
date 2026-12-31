@@ -3,6 +3,7 @@ extends Control
 ## (sums.gd). Here are the two moments: the ring round a gift that was just found, and the feast when the last plant of a field falls, which goes to where its
 ## sum is kept. All of it follows from the rules and their clock, so a game that is read again in the middle of a feast goes on with it.
 
+const Look := preload("res://src/theme/look.gd")
 const Words := preload("res://src/words.gd")
 const Told := preload("res://src/view/told.gd")
 const ICONS := {"harvest": "quick", "price": "coin", "walk": "feet"}
@@ -14,8 +15,8 @@ const FEAST := 190                         # and all is over
 
 var _rules: RefCounted = null
 var _icons: Dictionary = {}
-var _pop: Texture2D = preload("res://assets/icons/one_pop.svg")
-var _font: Font = ThemeDB.fallback_font
+var _pop: Texture2D = Look.icon("one_pop")
+var _font: Font = Look.font()
 var here_box := Rect2()                    # where what this field gives is written; empty when there is nothing
 var _to := Vector2.ZERO                    # where a feast goes: the button of the upgrades
 var _shown := ""                           # what was drawn last: nothing is drawn again that is the same
@@ -24,7 +25,7 @@ func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for stat in ICONS:
-		_icons[stat] = load("res://assets/icons/%s.svg" % ICONS[stat])
+		_icons[stat] = Look.icon(ICONS[stat])
 
 ## 30 -> +0.3%, 125 -> +1.25%
 static func percent(bp: int) -> String:
@@ -85,7 +86,7 @@ func _draw() -> void:
 	var fresh := _found_since()                    # found just now: a ring that widens and is gone, once
 	if here_box.size != Vector2.ZERO and fresh < REVEAL:
 		var part := fresh / float(REVEAL)
-		draw_arc(here_box.get_center(), 30.0 + 150.0 * part, 0.0, TAU, 40, Color(1.0, 0.93, 0.55, 0.85 * (1.0 - part)), 5.0 * (1.0 - part) + 1.0, true)
+		draw_arc(here_box.get_center(), 30.0 + 150.0 * part, 0.0, TAU, 40, Look.c(&"feast.ring", 0.85 * (1.0 - part)), 5.0 * (1.0 - part) + 1.0, true)
 	var feasts := _feasts()
 	for i in feasts.size():
 		if int(feasts[i][1]) < LANDS:
@@ -105,7 +106,7 @@ func _feast(k: int, age: int, aside: float, to: Vector2) -> void:
 		for i in 14:                               # rays that turn behind it
 			var a := TAU * i / 14.0 + age * 0.012
 			var far := 150.0 * minf(1.0, age / 14.0)
-			draw_colored_polygon(PackedVector2Array([at, at + Vector2.from_angle(a - 0.085) * far, at + Vector2.from_angle(a + 0.085) * far]), Color(1.0, 0.86, 0.32, 0.42 * (1.0 - smoothstep(LEAVES - 30, LEAVES, age))))
+			draw_colored_polygon(PackedVector2Array([at, at + Vector2.from_angle(a - 0.085) * far, at + Vector2.from_angle(a + 0.085) * far]), Look.c(&"gold.ray", 0.42 * (1.0 - smoothstep(LEAVES - 30, LEAVES, age))))
 	for i in 46:                                   # popcorn that is thrown up and comes down
 		var h := hash(Vector2i(k, i))
 		var t := (age - (h & 7)) / 60.0
@@ -116,8 +117,8 @@ func _feast(k: int, age: int, aside: float, to: Vector2) -> void:
 		draw_set_transform(p, t * (((h >> 24) & 7) - 3.5))
 		draw_texture_rect(_pop, Rect2(-s * 0.5, -s * 0.5, s, s), false, Color(1, 1, 1, 1.0 - smoothstep(1.4, 2.0, t)))
 	draw_set_transform(at, 0.0, Vector2.ONE * big)
-	draw_circle(Vector2.ZERO, 78.0, Color("fff3d8"))
-	draw_circle(Vector2.ZERO, 70.0, Color("ffb31a"))
+	draw_circle(Vector2.ZERO, 78.0, Look.c(&"text.pale"))
+	draw_circle(Vector2.ZERO, 70.0, Look.c(&"feast.disc"))
 	draw_texture_rect(_icons[b["stat"]], Rect2(-50, -50, 100, 100), false)
 	draw_set_transform(Vector2.ZERO)
 	if way == 0.0:
@@ -125,5 +126,5 @@ func _feast(k: int, age: int, aside: float, to: Vector2) -> void:
 		var w := _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 58).x
 		var under := middle + Vector2(-w * 0.5, 146.0)
 		var seen := smoothstep(10.0, 22.0, age) * (1.0 - smoothstep(LEAVES - 14, LEAVES, age))
-		draw_string_outline(_font, under, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 58, 14, Color(0.10, 0.08, 0.05, 0.9 * seen))
-		draw_string(_font, under, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 58, Color(1.0, 0.92, 0.5, seen))
+		draw_string_outline(_font, under, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 58, 14, Look.c(&"edge.text", 0.9 * seen))
+		draw_string(_font, under, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 58, Look.c(&"feast.text", seen))

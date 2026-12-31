@@ -2,17 +2,26 @@ extends RefCounted
 ## What stands in the yard and never moves, as shapes: the house, the popcorn maker, the stall, the fence; and where the paths are. Every number
 ## of where a building is comes from data/rules.json. tools/build_ground.gd draws the yard's ground from the same functions.
 
+const Look := preload("res://src/theme/look.gd")
 const Shapes := preload("res://src/view/shapes.gd")
 const Rules := preload("res://src/rules.gd")
 const SUN := Vector3(-52.0, -34.0, 0.0)              # degrees: how the sun is turned. It stands behind the house: the corn one looks at is lit from the front
-const WOOD := Color("b9814c")
-const BEAM := Color("7a5031")
-const CREAM := Color("f4e6c6")
-const RED := Color("c94a35")
-const TEAL := Color("2f8f83")
-const GOLD := Color(1.0, 0.79, 0.28, 0.55)
-const IRON := Color(0.55, 0.58, 0.61, 0.45)
-const PANE := Color(0.62, 0.80, 0.88, 0.15)
+static var WOOD: Color:
+	get: return Look.paint(&"farm.wood", Color("b9814c"))
+static var BEAM: Color:
+	get: return Look.paint(&"farm.beam", Color("7a5031"))
+static var CREAM: Color:
+	get: return Look.paint(&"farm.cream", Color("f4e6c6"))
+static var RED: Color:
+	get: return Look.paint(&"farm.red", Color("c94a35"))
+static var TEAL: Color:
+	get: return Look.paint(&"farm.teal", Color("2f8f83"))
+static var GOLD: Color:
+	get: return Look.paint(&"farm.gold", Color(1.0, 0.79, 0.28, 0.55))
+static var IRON: Color:
+	get: return Look.paint(&"farm.iron", Color(0.55, 0.58, 0.61, 0.45))
+static var PANE: Color:
+	get: return Look.paint(&"farm.pane", Color(0.62, 0.80, 0.88, 0.15))
 
 static func to_sun() -> Vector3:
 	return Basis.from_euler(Vector3(deg_to_rad(SUN.x), deg_to_rad(SUN.y), 0.0)).z
