@@ -433,9 +433,18 @@ func _show_card() -> void:
 	if card.id != id:
 		_slide = Vector2.INF
 	card.show_for(_rules, u, _what(u, _rules.level(id), _rules.price(id) < 0), id == _pinned or _keys())
-	var to: Vector2 = Card.beside(_place(u), Vector2(maxf(NODE * 0.5 * _big + 16.0, 92.0 * _big), NODE * 0.3 * _big), card.size, _room(), sums.get_rect() if sums.visible else Rect2())
+	var to: Vector2 = Card.beside(_place(u), Vector2(maxf(NODE * 0.5 * _big + 16.0, 92.0 * _big), NODE * 0.3 * _big), card.size, _room(), sums.get_rect() if sums.visible else Rect2(), _others(id))
 	_slide = to if _slide == Vector2.INF else _slide.lerp(to, 0.2)
 	card.position = _slide
+
+## Where the other nodes are that one can see, each with its price under it: the card of one leaves them be, as far as it can.
+func _others(but: String) -> Array:
+	var out: Array = []
+	for id: String in _nodes:
+		if id != but and _born.has(id) and (_nodes[id] as Control).is_visible_in_tree():
+			var at := _place(_rules.upgrade(id))
+			out.append(Rect2(at - Vector2(60.0, NODE * 0.5) * _big, Vector2(120.0, NODE + 34.0) * _big))
+	return out
 
 func _at(u: Dictionary) -> Vector2:
 	var p := Vector2(float(u["at"][0]), float(u["at"][1]))

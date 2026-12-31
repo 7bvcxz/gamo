@@ -39,9 +39,15 @@ def home():
     return p
 
 
-def manifest(repo, game):
-    f = repo / "gamo-studio/adapters" / game / "qa/lane.json"
-    m = json.loads(f.read_text()) if f.exists() else {}
+def manifest(repo, game, rev=None):
+    """Which checks go with which change: as the tree has it, or as the commit has it that is checked."""
+    name = f"gamo-studio/adapters/{game}/qa/lane.json"
+    if rev:
+        got = subprocess.run(["git", "-C", str(repo), "show", f"{rev}:{name}"], capture_output=True, text=True)
+        m = json.loads(got.stdout) if got.returncode == 0 else {}
+    else:
+        f = repo / name
+        m = json.loads(f.read_text()) if f.exists() else {}
     out = {**DEFAULT, **m}
     out["checks"] = {**DEFAULT["checks"], **m.get("checks", {})}
     out["folder"] = m.get("folder", game)
@@ -465,7 +471,7 @@ def standing(rows, every=EVERY, latest=LATEST):
 
 def cmd_check(a, repo, root=HERE):
     asked, wall, h, note = time.monotonic(), now(), home(), {}
-    m = manifest(repo, a.game)
+    m = manifest(repo, a.game, a.rev)
     folder, glob = m["folder"], m["tests"]["glob"]
     st = standing(records(a.game, root), m.get("batch", {}).get("every", EVERY), m.get("batch", {}).get("latest", LATEST))
     if st["stop"] and a.step not in st["steps"] + st["not_passed"] and not a.exception:

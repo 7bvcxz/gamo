@@ -840,7 +840,8 @@ func next_field() -> Variant:
 func wanted() -> String:
 	if _rules.popcorn > 0:
 		return "stall"
-	if _rules.tray > 0 or _rules.corn >= _rules.value("machine.corn"):
+	var brought: bool = _rules.porter_bot != null and not _rules.porter_bot.rests      # somebody else takes to the stall what is done (#284): then only corn asks for the player
+	if _rules.tray > 0 and not brought or _rules.corn >= _rules.value("machine.corn"):
 		return "machine"
 	if _rules.stuck() and _rules.mission() in ["hit", "one", "ten", "field"] and _rules.nearest_left() >= 0:
 		return "plant"                             # twenty seconds without one: the nearest that is left (#269)

@@ -10,11 +10,12 @@ func _init() -> void:
 	pace()
 	walking()
 	price()
+	in_their_order()
 	sizes()
 	together()
 	saved()
 	whole()
-	done("buffs", ["table", "entering", "pace", "walking", "price", "sizes", "together", "saved", "whole"])
+	done("buffs", ["table", "entering", "pace", "walking", "price", "in their order", "sizes", "together", "saved", "whole"])
 
 func field_of(r: RefCounted, id: String) -> int:
 	for k in r.field.clusters.size():
@@ -33,6 +34,25 @@ func strip(r: RefCounted, k: int, keep: Array = []) -> void:
 			hp[id] = 0
 	r._regrow(hp)
 	r._count_up()
+
+## What is for good is told in the order in which the fields were done, also after a save: the page of upgrades has its rows so (#285).
+func in_their_order() -> void:
+	for turned: bool in [false, true]:
+		var r := fresh()
+		var two: Array = [0, range(r.field.clusters.size()).filter(func(k: int) -> bool: return r.buff(k)["stat"] not in ["", r.buff(0)["stat"]])[0]]
+		if turned:
+			two.reverse()
+		for k: int in two:
+			for id: int in plants(r, k):
+				r.field.hit(id, 1000)
+				r._fallen(id)
+			steps(r, 3)
+		var want: Array = two.map(func(k: int) -> String: return r.buff(k)["stat"])
+		Save.write(r.to_save(), "user://buffs.json")
+		var again := fresh()
+		again.from_save(Save.read("user://buffs.json"))
+		ok(r.lasting.keys() == want and again.lasting.keys() == want, "field %d and then field %d: %s, and read again %s" % [two[0], two[1], r.lasting.keys(), again.lasting.keys()])
+	part("in their order")
 
 ## The player before a plant, near enough for a hand, looking at it from the south.
 func before(r: RefCounted, id: int) -> void:

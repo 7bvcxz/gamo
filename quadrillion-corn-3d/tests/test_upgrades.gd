@@ -59,9 +59,9 @@ func money_rules() -> void:
 	step(r, {"buy": "bag"})
 	ok(shown(r) == ["hand", "wide", "fist", "bag", "quick", "kettle", "sack", "purse"], "the bag opens four: %s" % [shown(r)])
 	step(r, {"buy": "quick"})
-	ok(shown(r).size() == 9 and r.shown("feet") and not r.shown("yield") and not r.shown("magnet"), "the next one opens one more, and not what wants another one, nor what is about corn on the ground: nothing here leaves any")
+	ok(shown(r).size() == 10 and r.shown("feet") and r.shown("magnet") and not r.shown("yield"), "the next one opens two more, and not what wants another one")
 	r.tools["rake"] = true
-	ok(shown(r).size() == 11 and r.shown("magnet") and r.shown("grip"), "with a rake there is that too, and the rake's own")
+	ok(shown(r).size() == 11 and r.shown("grip"), "with a rake there is the rake's own too")
 	r.tools.erase("rake")
 	step(r, {"buy": "quick"})
 	var again := fresh()
@@ -192,6 +192,13 @@ func click(at: Vector2) -> void:
 func on_page() -> Array:
 	return main.tree._nodes.keys().filter(func(id: String) -> bool: return main.tree._nodes[id].is_visible_in_tree())
 
+## A place of the page on which there is nothing.
+func nowhere() -> Vector2:
+	for p: Vector2 in [Vector2(60, 400), Vector2(60, 640), Vector2(200, 600), Vector2(60, 250), Vector2(1200, 640)]:
+		if main.tree._others("").all(func(o: Rect2) -> bool: return not o.grow(12.0).has_point(p)) and not (card().visible and card().get_rect().grow(4.0).has_point(p)):
+			return p
+	return Vector2(4, 716)
+
 func node_at(id: String) -> Vector2:
 	return main.tree._nodes[id].get_global_rect().get_center()
 
@@ -214,7 +221,7 @@ func page() -> void:
 	key(KEY_W, true)
 	key(KEY_SPACE, true)
 	key(KEY_SPACE, false)
-	await click(Vector2(200, 600))
+	await click(nowhere())
 	await ticks(30)
 	key(KEY_W, false)
 	ok(r.pos == place and blows() == before, "keys and clicks on the page neither walk, jump nor strike")
@@ -265,7 +272,7 @@ func page() -> void:
 	ok(r.pos.distance_to(place) < 0.01 and blows() == before, "and nothing that was pressed on the page happens there")
 	main._press("upgrades")
 	await ticks(1)
-	ok(on_page() == there and there.size() == 8 and there.all(func(id: String) -> bool: return main.tree._out(id) == 1.0), "opened again it is as it was, grown: %d" % there.size())
+	ok(on_page() == there and there.size() == 9 and there.all(func(id: String) -> bool: return main.tree._out(id) == 1.0), "opened again it is as it was, grown: %d" % there.size())
 	main._go_on()
 
 func card() -> Control:
@@ -299,19 +306,37 @@ func looking(r: RefCounted) -> void:
 	ok(card().visible and card().id == "quick" and card()._what == ["100%", "115%"] and r.price("quick") == 500 and card()._needs.size() == 1, "the mouse over a node shows its card: what it is now, what it will be, and what it needed")
 	await move(node_at("bag"))
 	ok(card().id == "bag" and card()._needs.is_empty(), "over another, the other's")
-	await move(Vector2(200, 600))
+	r.owned = {"bag": 2, "quick": 2, "purse": 1, "sack": 1, "kettle": 1, "feet": 1}      # FIXTURE: a page with many
+	r._add_up()
+	await ticks(60)
+	var hides := {}
+	for id: String in ["bag", "quick", "purse", "sack", "kettle", "feet"]:
+		await move(node_at(id))
+		await ticks(40)
+		var least := 0.0
+		for o: Rect2 in main.tree._others(id):
+			least += o.intersection(card().get_rect()).get_area()
+		hides[id] = roundi(least)
+	ok(hides.values().max() <= 5000, "a card lies beside the other nodes and their prices as far as there is room (it hid 8,932 square units of them until #278's review): %s" % [hides])
+	r.owned = {"bag": 1}
+	r._add_up()
+	main.tree.begin(r)
+	main.tree.open()
+	await tab("common")
+	await ticks(50)
+	await move(nowhere())
 	ok(not card().visible, "and beside them none")
 	ok(card().get_children().is_empty() and card().mouse_filter == Control.MOUSE_FILTER_IGNORE, "a card has nothing on it that could be pressed")
 	var at: Vector2 = node_at("quick")
 	mouse(true, root.get_final_transform() * at)
 	await ticks(2)
-	await move(Vector2(200, 600), MOUSE_BUTTON_MASK_LEFT)
-	mouse(false, root.get_final_transform() * Vector2(200, 600))
+	await move(nowhere(), MOUSE_BUTTON_MASK_LEFT)
+	mouse(false, root.get_final_transform() * nowhere())
 	await ticks(3)
 	ok(r.cents == had and r.level("quick") == 0, "a press that slides off the node has changed its mind")
 	mouse(true, root.get_final_transform() * at)
 	await ticks(2)
-	await move(Vector2(200, 600), MOUSE_BUTTON_MASK_LEFT)
+	await move(nowhere(), MOUSE_BUTTON_MASK_LEFT)
 	await move(at, MOUSE_BUTTON_MASK_LEFT)
 	mouse(false, root.get_final_transform() * at)
 	await ticks(3)
@@ -343,9 +368,9 @@ func gestures(r: RefCounted) -> void:
 	finger(0, under, false)
 	await ticks(3)
 	ok(not spent.call() and card().visible, "nothing is pressed through the card")
-	finger(0, Vector2(60, 400), true)
+	finger(0, nowhere(), true)
 	await ticks(2)
-	finger(0, Vector2(60, 400), false)
+	finger(0, nowhere(), false)
 	await ticks(3)
 	ok(not card().visible and main.page == "upgrades", "a press beside everything takes it away, and the page stays")
 	finger(0, at, true)
@@ -407,13 +432,13 @@ func gestures(r: RefCounted) -> void:
 	await ticks(3)
 	ok(not spent.call() and main.tree._tab == "common", "nor one that lands in the moment in which a page has come")
 	await ticks(20)
-	finger(1, Vector2(60, 400), true)                       # a thumb that holds the phone
+	finger(1, nowhere(), true)                       # a thumb that holds the phone
 	await ticks(3)
 	finger(0, at, true)
 	await ticks(3)
 	finger(0, at, false)
 	await ticks(3)
-	finger(1, Vector2(60, 400), false)
+	finger(1, nowhere(), false)
 	ok(r.level("quick") == 1 and r.cents == 1000000 - 500, "but a tap beside a thumb that rests on the glass is one")
 	r.owned.erase("quick")
 	r._add_up()
@@ -453,7 +478,7 @@ func strike(code: Key) -> void:
 ## A button that is hidden or loses the focus is let go by the engine, and nobody has let anything go; a finger that comes back beside a pressed node does
 ## not begin that press anew; and what was held when the page went does not eat the next tap. Found by random hands (#278).
 func by_itself(r: RefCounted) -> void:
-	var beside := Vector2(60, 400)
+	var beside := nowhere()
 	var tab: Vector2 = main.tree._tabs["common"].get_global_rect().get_center()
 	var had := [r.owned.duplicate(), r.cents, r.pen_at]
 	r.pen_at = r.PEN_GONE                                    # FIXTURE: out of the first enclosure, where there is a map

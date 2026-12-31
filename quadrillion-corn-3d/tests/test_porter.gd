@@ -1,7 +1,7 @@
 extends "res://tests/kit.gd"
 ## Step 51 (#284): the delivery robot. FIXTURES: a farm whose enclosure was opened long ago, money, popcorn in the tray and corn that is cut are given here.
 ## A farm that comes to it from nothing: PORTER=1 tests/play.sh session.
-const PARTS := ["it_comes", "a_round", "accounts", "who_is_first", "in_its_way", "corn_in_its_way", "nothing_to_do", "told_to_rest", "the_pipe", "upgrades", "kept", "broken_saves"]
+const PARTS := ["it_comes", "a_round", "accounts", "who_is_first", "in_its_way", "corn_in_its_way", "nothing_to_do", "told_to_rest", "where_the_player_is", "the_pipe", "upgrades", "kept", "broken_saves"]
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -290,6 +290,28 @@ func told_to_rest() -> void:
 	ok(not r.bot.rests and b.rests, "and so is this one")
 	r.step(want({"rest_porter": true}))
 	ok(until(r, func() -> bool: return r.sold == 5) > 0, "told to go on it brings it to the stall")
+
+## What a field that still stands gives counts where the player stands, for the player: what somebody else sells at the stall meanwhile is paid the same.
+func where_the_player_is() -> void:
+	var got: Array = []
+	for inside: bool in [false, true]:
+		var r := with_porter(5)
+		var k: int = range(r.field.clusters.size()).filter(func(i: int) -> bool: return not r.cleared(i))[0]
+		r.gifts_now[k]["stat"] = "price"                # FIXTURE: this field gives Sale Price, much of it
+		r.gifts_now[k]["bp"] = 3000
+		var here: Vector2 = r.place()
+		if inside:
+			var cells: PackedInt32Array = r.field.cells_of(k)
+			var id: int = cells[cells.size() / 2]
+			for dz in range(-1, 2):
+				for dx in range(-1, 2):
+					r.field.hp[id + dz * r.field.grid + dx] = 0
+			here = r.field.centre(id)
+		r.pos = Vector3(here.x, r.ground(here), here.y)
+		var sold: int = until(r, func() -> bool: return r.sold == 5)
+		ok(sold > 0 and (r.local("price") == 3000) == inside, "sold while the player is %s" % ["in that field" if inside else "in the yard"])
+		got.append(r.cents)
+	ok(got[0] == got[1] and got[0] == 5000, "five popcorn for %s cents either way" % [got])
 
 ## Corn that nobody touches becomes money: harvest robot, machine, delivery robot, stall. And how many ways that saves the player.
 func the_pipe() -> void:

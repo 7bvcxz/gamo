@@ -159,15 +159,17 @@ func prices() -> void:
 		r.step(want({"buy": "sack"}))
 		holds.append(r.popcorn_carry())
 	ok(holds == [3, 10, 25, 50, 100, 250, 500], "the popcorn bag: %s" % [holds])
-	ok(not r.shown("magnet"), "without a rake or a rocket nothing lies on the ground, and nothing about it is for sale")
-	r.tools = {"vacuum": true, "gun": true}
-	ok(not r.shown("magnet"), "nor with a vacuum and a gun")
-	r.tools = {"rocket": true}
+	r.owned.erase("quick")
+	r._add_up()
+	ok(not r.shown("magnet"), "before the hands are quicker the longer reach is not offered")
+	r.owned["quick"] = 1
+	r._add_up()
+	ok(r.shown("magnet"), "then it is, whatever tools there are: a full bag leaves the corn of every one of them on the ground, the hand's too")
 	var far: Array = [r.pickup()]
 	while r.price("magnet") >= 0:
 		r.step(want({"buy": "magnet"}))
 		far.append(r.pickup())
-	ok(far == [1.2, 2.0, 3.0, 5.0, 8.0], "with a rocket: %s metres" % [far])
+	ok(far == [1.2, 2.0, 3.0, 5.0, 8.0], "it reaches %s metres" % [far])
 	r.tools = {}
 	ok(r.shown("magnet"), "and what was bought stays there")
 	var dear := 0

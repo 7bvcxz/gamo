@@ -104,7 +104,7 @@ func run() -> void:
 	var ahead := Vector2(-sin(b.yaw), -cos(b.yaw))
 	await look(b.at + ahead * 3.0 + ahead.orthogonal() * 1.4, b.at, "06_with_its_bucket_full", -0.24, 2)
 	var seen: int = await h.drawn(main.view.porter)
-	ok(seen > 1000, "and is really in the picture (%d points of it)" % seen)
+	ok(seen > 1000.0 * root.size.x * root.size.y / (1280 * 720), "and is really in the picture (%d points of it)" % seen)
 	await above(at3(b.at + ahead * 1.7 + ahead.orthogonal() * 0.6, 1.1), at3(b.at, 0.62), "z2_its_face")
 	await above(at3(b.at - ahead * 1.6 + ahead.orthogonal() * 1.2, 1.6), at3(b.at, 0.60), "z3_its_back")
 	# somebody in its way

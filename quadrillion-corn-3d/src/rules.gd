@@ -169,8 +169,7 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	shots = []
 	flying = []
 	falling = []
-	_none_at = Vector2.INF
-	_about_at = Vector2.INF
+	_ask_anew()
 	used = false
 	robot = false
 	bot = null
@@ -314,11 +313,21 @@ func local(stat: String) -> int:
 func bonus(stat: String) -> int:
 	return int(lasting.get(stat, 0)) + local(stat)
 
+## What the fields that are done give, in the order in which they were done: the page of upgrades has its rows in that order (sums.gd).
 func _count_up() -> void:
 	lasting = {}
-	for k in field.clusters.size():
-		if cleared(k) and buff(k)["stat"] != "":
+	for k: int in _as_they_fell():
+		if buff(k)["stat"] != "":
 			lasting[buff(k)["stat"]] = int(lasting.get(buff(k)["stat"], 0)) + int(buff(k)["bp"])
+
+## The fields that are done, in the order in which they were, as far as that is known.
+func _as_they_fell() -> Array:
+	var late: Array = range(field.clusters.size()).filter(cleared)
+	late.sort_custom(func(a: int, b: int) -> bool:
+		var at_a := int(cleared_at.get(field.clusters[a]["id"], 0))
+		var at_b := int(cleared_at.get(field.clusters[b]["id"], 0))
+		return at_a < at_b or (at_a == at_b and a < b))
+	return late
 
 func _enter() -> void:
 	var now := here()
@@ -339,10 +348,12 @@ func _wait(ticks: int) -> void:
 	ready_at = tick + whole
 
 ## A price with its bonus, in whole cents. What is less than a cent is kept for the next sale: selling one by one or all at once pays the same.
-func _pay(plain: int) -> int:
-	var parts := plain % WHOLE * bonus("price") + small
+## `by_hand`: the player sells it. What a field adds only where the player stands is no part of what somebody else sells at the stall meanwhile.
+func _pay(plain: int, by_hand := true) -> int:
+	var more := bonus("price") if by_hand else int(lasting.get("price", 0))
+	var parts := plain % WHOLE * more + small
 	small = parts % WHOLE
-	return plain + plain / WHOLE * bonus("price") + parts / WHOLE
+	return plain + plain / WHOLE * more + parts / WHOLE
 
 # ---- upgrades: money makes a number of the data better, for good ------------------------------------------------------------------
 
@@ -1141,6 +1152,18 @@ func _gather() -> void:
 	_none_at = here
 	_none_in = 0.0 if any else next
 
+## Whatever was looked up about the ground is of another farm, or of another place: a farm that is begun or read asks for itself (one object of the rules
+## plays every farm: main.gd).
+func _ask_anew() -> void:
+	_none_at = Vector2.INF
+	_none_in = 0.0
+	_near_from = Vector2.INF
+	_near_reach = 0.0
+	_near_lie = []
+	_about_at = Vector2.INF
+	_about_reach = 0.0
+	_about = []
+
 var _near_from := Vector2.INF          # where it was last looked what lies about, for which reach, and
 var _near_reach := 0.0
 var _near_lie: Array = []              # what did: [the plant's cell, its middle]. None of these is saved: they only spare the asking
@@ -1213,8 +1236,8 @@ func _fallen(id: int) -> void:
 	var k := field.cluster_of[id] - 1
 	if cleared(k):                                 # that was its last plant: no other can be, so this is once
 		_find(k, "done")                               # cut from afar and never stood in: what it gave is known now, and not before
-		_count_up()
 		cleared_at[field.clusters[k]["id"]] = tick
+		_count_up()
 		_tell("cleared", {"field": field.clusters[k]["id"], "stat": buff(k)["stat"], "bp": int(buff(k)["bp"])})
 		_done(k)
 		if pen_key() and k == pen_field():         # the enclosure's own key, and no other's: it is had once, for this field, and is gone when it was turned
@@ -1324,7 +1347,7 @@ func porter_takes(room_for: int) -> int:
 	return takes
 
 func porter_sells(count: int) -> int:
-	var paid := over_the_counter(count)
+	var paid := over_the_counter(count, false)
 	_tell("sold", {"count": count, "cents": paid, "who": "porter"})
 	return paid
 
@@ -1670,12 +1693,7 @@ func _reconcile(s: Dictionary) -> void:
 		rising = 0.0
 	if plan != null:
 		pos.y = maxf(pos.y, ground(place()))       # a farm that was saved when the ground was level stands on the ground as it is now, and not in it
-	var late: Array = range(field.clusters.size()).filter(cleared)
-	late.sort_custom(func(a: int, b: int) -> bool:      # in the order in which they fell, as far as that is known
-		var at_a := int(cleared_at.get(field.clusters[a]["id"], 0))
-		var at_b := int(cleared_at.get(field.clusters[b]["id"], 0))
-		return at_a < at_b or (at_a == at_b and a < b))
-	for k: int in late:
+	for k: int in _as_they_fell():
 		_done(k, true)
 	_read_pen(s)
 	if plan != null and landmarks.any(func(l: Dictionary) -> bool: return (l["solid"] as Rect2).has_point(place())):
@@ -1889,8 +1907,8 @@ func from_the_tray(room_for: int) -> int:
 	return takes
 
 ## Popcorn over the counter, whoever brings it: it is paid there and then. The hundredths of a dollar it brought.
-func over_the_counter(count: int) -> int:
-	var paid := _pay(count * value("stall.cents"))
+func over_the_counter(count: int, by_hand := true) -> int:
+	var paid := _pay(count * value("stall.cents"), by_hand)
 	cents += paid
 	sold += count
 	return paid
@@ -2189,7 +2207,7 @@ func _read_lying(s: Dictionary) -> void:
 		if f is Array and f.size() == 2 and f.all(_is_number) and field.can_lie(int(f[0])) and not seen.has(int(f[0])):
 			seen[int(f[0])] = true
 			falling.append([int(f[0]), clampi(int(f[1]), tick, tick + int(data["plant"]["land_ticks"]))])
-	_none_at = Vector2.INF
+	_ask_anew()
 
 ## The region the player stands in: its id, or "" in the world of rings and outside every region.
 func region() -> String:

@@ -235,6 +235,14 @@ func both() -> void:
 	t.porter_button.pressed.emit()
 	await ticks(2)
 	ok(b.rests and not r.bot.rests and t.porter_button.icon == t._pictures["play"] and t.robot_button.icon == t._pictures["pause"], "each button is its own robot's")
+	r.tray = 2
+	r.popcorn = 0
+	r.corn = 0
+	ok(main.view.wanted() == "machine", "while it stands still the arrow is over the machine, for what is done there")
+	b.rests = false
+	ok(main.view.wanted() != "machine", "and not while it works: it brings that to the stall itself")
+	b.rests = true
+	r.tray = 0
 	t.porter_button.pressed.emit()
 	await ticks(2)
 	ok(not b.rests, "and lets it go on")

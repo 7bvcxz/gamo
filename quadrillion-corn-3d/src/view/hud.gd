@@ -171,6 +171,15 @@ func build() -> void:
 	add_child(bar)
 	bar.build(JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))["tools"])
 
+## All that is written of the field, also while the line of its gift is larger than its place: it swells when it is new.
+func field_plate() -> Rect2:
+	var all := field_box.get_rect()
+	if field_gives.visible and field_gives.scale.x > 1.0:
+		var line := Rect2(field_box.position + field_gives.position, field_gives.size)
+		var more := field_gives.scale.x - 1.0
+		all = all.merge(line.grow_individual(0.0, line.size.y * 0.5 * more, line.size.x * more, line.size.y * 0.5 * more))
+	return all
+
 ## A dark, round plate behind each group of numbers: the same as behind what a field gives and what the first run asks for, so that all of it
 ## is one glass. The numbers stay where they were; over bright corn and a bright sky they are read as easily as over dark wood.
 func _draw() -> void:
@@ -178,7 +187,7 @@ func _draw() -> void:
 	plate.bg_color = Color(0.09, 0.13, 0.11, 0.52)
 	plate.set_corner_radius_all(20)
 	if field_text.text != "":
-		draw_style_box(plate, field_box.get_rect().grow_individual(8, 2, 14, 2))
+		draw_style_box(plate, field_plate().grow_individual(8, 2, 14, 2))
 	plate_of_bags = _held().grow_individual(8, 4, 14, 4)
 	draw_style_box(plate, plate_of_bags)
 	var gold := plate.duplicate() as StyleBoxFlat
@@ -281,7 +290,7 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	robot_button.pivot_offset = robot_button.size * 0.5
 	robot_button.scale = Vector2.ONE * (1.06 + 0.08 * sin(rules.tick * 0.11) if robot_button.visible and rules.bot.work == "" else 1.0)      # it breathes while the robot has nothing to do
 	bonuses.show_tick(rules, Rect2(field_box.position + field_gives.position, field_gives.size) if field_gives.visible else Rect2(), upgrade.get_rect().get_center(), paused)
-	var plates := "%s %s %s %s %s" % [field_box.get_rect(), field_text.text != "", purse.get_rect(), _held(), size]
+	var plates := "%s %s %s %s %s" % [field_plate(), field_text.text != "", purse.get_rect(), _held(), size]
 	if plates != _plates:
 		_plates = plates
 		queue_redraw()

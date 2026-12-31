@@ -36,8 +36,8 @@ func cut(id: String, share := 1.0) -> void:
 			r.field.cut[k] += 1
 	if share >= 1.0:
 		r._find(k, "done")
-		r._count_up()
 		r.cleared_at[id] = r.tick
+		r._count_up()
 		r._done(k)
 	main.view.resync()
 
@@ -72,6 +72,7 @@ func clear_at_the_top() -> bool:
 
 func run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
+	main.luck_seed = 3                                # the same gifts, and so the same pictures, each time
 	main.world_open = true
 	main.title_first = false
 	root.add_child(main)

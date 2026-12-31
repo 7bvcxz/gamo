@@ -31,7 +31,7 @@
     { "id": "quick", "tab": "common", "icon": "quick", "at": [-1.5, -0.8], "needs": { "bag": 1 }, "cents": [500, 2000, 9000, 40000, 250000, 900000], "adds": { "player.harvest_pct": [15, 15, 15, 15, 15, 15] } },
     { "id": "feet", "tab": "common", "icon": "feet", "at": [-3, 0], "needs": { "quick": 1 }, "cents": [1500, 6000, 25000, 120000, 450000], "adds": { "player.walk_pct": [8, 8, 8, 8, 8] } },
     { "id": "kettle", "tab": "common", "icon": "machine", "at": [1.5, -0.8], "needs": { "bag": 1 }, "cents": [800, 3000, 12000, 50000], "adds": { "machine.ticks": [-30, -30, -30, -30] } },
-    { "id": "magnet", "tab": "common", "icon": "magnet", "at": [-3, -1.6], "needs": { "quick": 1 }, "with": ["rake", "rocket"], "cents": [2500, 8000, 30000, 120000], "adds": { "player.pickup_cm": [80, 100, 200, 300] } },
+    { "id": "magnet", "tab": "common", "icon": "magnet", "at": [-3, -1.6], "needs": { "quick": 1 }, "cents": [2500, 8000, 30000, 120000], "adds": { "player.pickup_cm": [80, 100, 200, 300] } },
     { "id": "sack", "tab": "common", "icon": "sack", "at": [-1.5, 0.8], "needs": { "bag": 1 }, "cents": [2500, 18000, 45000, 120000, 320000, 650000], "adds": { "player.popcorn": [7, 15, 25, 50, 150, 250] } },
     { "id": "purse", "tab": "common", "icon": "coin", "at": [1.5, 0.8], "needs": { "bag": 1 }, "cents": [1000, 4000, 16000, 80000, 320000], "adds": { "stall.cents": [100, 100, 100, 100, 100] } },
     { "id": "yield", "tab": "common", "icon": "reach", "at": [3, -1.6], "needs": { "kettle": 1 }, "cents": [1500, 5000, 20000, 80000, 250000], "adds": { "machine.reach_cm": [80, 80, 80, 80, 80], "stall.reach_cm": [80, 80, 80, 80, 80] } },

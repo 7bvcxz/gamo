@@ -11,10 +11,11 @@ func _init() -> void:
 	others()
 	stuck()
 	anew()
+	after_another()
 	midway()
 	great()
 	words()
-	done("save", ["small", "old", "old money", "broken", "others", "stuck", "anew", "midway", "great", "words"])
+	done("save", ["small", "old", "old money", "broken", "others", "stuck", "anew", "after another", "midway", "great", "words"])
 
 func sweep() -> void:
 	Save.clear(FILE)
@@ -214,6 +215,54 @@ func anew() -> void:
 		ok(Save.read(FILE).is_empty(), "%d: begun anew" % (i + 1))
 	ok(range(3).all(func(i: int) -> bool: return Save._text(Save._kept(FILE, i + 1)) == texts[i]), "the three farms that were are all there")
 	part("anew")
+
+## The game plays every farm with one object of the rules (main.gd): nothing of the farm before is in the next, begun or read. (Where the farm before had
+## last looked for corn on the ground was, until #279's review: the next one walked over corn at the same place and picked up nothing.)
+func after_another() -> void:
+	var world := func() -> Dictionary:
+		var d := rows()
+		regions_world(d)
+		return d
+	var busy := func(r: RefCounted, seed_of: int) -> void:
+		let_out(r)
+		var dice := RandomNumberGenerator.new()
+		dice.seed = seed_of
+		r.tools = {"rake": true, "vacuum": true, "gun": true, "rocket": true}
+		r.held = "rocket"
+		r.tray = 5
+		r.made = 5
+		r.cents = 5000
+		r.corn = r.carry() - 2
+		r.pos = Vector3(float(r.field.clusters[0]["x"]), 0.0, float(r.field.clusters[0]["z"]) + 8.0)
+		for i in 400:
+			r.step(want({"harvest": i % 40 < 30, "move": Vector2.from_angle(dice.randf() * TAU), "look": Vector2(0.03, 0.0)}))
+	var other := func(a: RefCounted, b: RefCounted) -> Array:
+		var out: Array = []
+		for p: Dictionary in a.get_property_list():
+			if p["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE and not a.get(p["name"]) is Object and var_to_str(a.get(p["name"])) != var_to_str(b.get(p["name"])):
+				out.append(p["name"])
+		return out
+	var one := Rules.new()
+	one.begin(world.call(), 3)
+	busy.call(one, 1)
+	ok(one.field.lying > 20 and one._near_from != Vector2.INF, "a farm with %d corn on the ground" % one.field.lying)
+	one.begin(world.call(), 5)
+	var new := Rules.new()
+	new.begin(world.call(), 5)
+	var left: Array = other.call(one, new)
+	ok(left.is_empty(), "a farm that is begun after it is as one that is begun alone %s" % [left])
+	busy.call(one, 2)
+	Save.write(one.to_save(), FILE)
+	busy.call(one, 3)
+	one.begin(world.call(), 7)
+	one.from_save(Save.read(FILE))
+	new = Rules.new()
+	new.begin(world.call(), 7)
+	new.from_save(Save.read(FILE))
+	left = other.call(one, new)
+	ok(left.is_empty(), "and so is one that is read after it %s" % [left])
+	sweep()
+	part("after another")
 
 ## Twenty-four games of anything at all, put away at some tick of it and gone on with, beside the same game that was never put away.
 func midway() -> void:

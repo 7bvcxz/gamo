@@ -53,12 +53,30 @@ func leave() -> void:
 	visible = false
 
 ## Where it goes: beside the node, down and to the right of it; where there is no room for that, to the other side, or up. Always whole on the glass, and not
-## on what is given for good (`off`).
-static func beside(node: Vector2, gap: Vector2, card: Vector2, glass: Rect2, off := Rect2()) -> Vector2:
+## on what is given for good (`off`). Of the places there is room for it is the one that hides least of the other nodes and their prices (`others`), and of those the nearest: first the four beside the node, then higher and lower on either side.
+static func beside(node: Vector2, gap: Vector2, card: Vector2, glass: Rect2, off := Rect2(), others: Array = []) -> Vector2:
+	var best := Vector2.INF
+	var least := INF
+	var tries: Array[Vector3] = []                     # [where, how far that is from where it would be best]
 	for way: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-		var at := Vector2(node.x + gap.x if way.x > 0 else node.x - gap.x - card.x, node.y - gap.y if way.y > 0 else node.y + gap.y - card.y)
-		if glass.encloses(Rect2(at, card)) and not Rect2(at, card).intersects(off):
-			return at
+		tries.append(Vector3(node.x + gap.x if way.x > 0 else node.x - gap.x - card.x, node.y - gap.y if way.y > 0 else node.y + gap.y - card.y, 0.0))
+	if not others.is_empty():
+		for by in range(1, 9):
+			for t: Vector3 in tries.slice(0, 4):
+				tries.append(Vector3(t.x, t.y + (24.0 * by if t.y < node.y - card.y * 0.5 else -24.0 * by), 24.0 * by))
+				tries.append(Vector3(t.x + (40.0 * by if t.x > node.x else -40.0 * by), t.y, 40.0 * by))
+	for t: Vector3 in tries:
+		var at := Vector2(t.x, t.y)
+		if not glass.encloses(Rect2(at, card)) or Rect2(at, card).intersects(off):
+			continue
+		var hides := t.z * 6.0
+		for o: Rect2 in others:
+			hides += Rect2(at, card).intersection(o).get_area()
+		if hides < least - 1.0:
+			least = hides
+			best = at
+	if best != Vector2.INF:
+		return best
 	# a narrow glass has no room at either side: under it, or over it
 	var under := node.y + gap.x + card.y <= glass.end.y
 	var to := Vector2(node.x - card.x * 0.5, node.y + gap.x if under else node.y - gap.x - card.y)

@@ -20,7 +20,7 @@ extends SceneTree
 ## Step 42: ROBOT=1 also saves for the harvest robot (#275) and its steps, and cuts on beside it; ROBOT=alone cuts no more once it has it and only waits at
 ## the machine and sells: what the robot does by itself. Without ROBOT it is not bought. The robot costs its price in the demo too.
 ## Step 51: PORTER=1 also saves for the one that brings the popcorn to the stall (#284) and its steps. Once it has it the hands bring corn to the machine and
-## go back to the field: they never go to the stall again but for what they hold already.
+## go back to the field: they never go to the stall again (what they held at that moment they keep). PORTER=first buys it as soon as the first robot is there.
 const Hands := preload("res://tests/play/hands.gd")
 var ROBOT: String = OS.get_environment("ROBOT")
 var robot_since := {}                  # how things stood when it was bought
@@ -153,6 +153,8 @@ func wanted() -> Dictionary:
 		all.append({"kind": "robot", "id": "robot", "cents": int(r.data["robot"]["cents"])})
 	if OS.get_environment("PORTER") != "" and buys in ["all", "tools"] and r.robot and not r.porter:
 		all.append({"kind": "porter", "id": "porter", "cents": int(r.data["porter"]["cents"])})
+		if OS.get_environment("PORTER") == "first":
+			return all[-1]
 	for i in all.size():
 		all[i]["nth"] = i
 	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["cents"] < b["cents"] or (a["cents"] == b["cents"] and a["nth"] < b["nth"]))      # of two at one price the one the data has first: the hand, then the bag

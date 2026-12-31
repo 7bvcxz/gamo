@@ -23,8 +23,8 @@ func cut(id: String, share := 1.0) -> void:
 			r.field.cut[k] += 1
 	if share >= 1.0:
 		r._find(k, "done")
-		r._count_up()
 		r.cleared_at[id] = r.tick
+		r._count_up()
 		r._done(k)
 
 func stand(id: String) -> void:
@@ -133,11 +133,7 @@ func for_good() -> void:
 	ok(not main.tree.sums.is_visible_in_tree(), "saved and read: still nothing of it while one plays")
 	main._press("upgrades")
 	await ticks(4)
-	var again: Array = main.tree.sums.told(r)
-	again.sort()
-	last = last.duplicate()
-	last.sort()
-	ok(again == last, "and the page has the same sums")
+	ok(main.tree.sums.told(r) == last, "and the page has the same sums, in the same order")
 	main._go_on()
 	main.new_game(true)
 	r = main.rules
