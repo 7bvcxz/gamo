@@ -106,10 +106,12 @@ func what_a_step_does() -> void:
 		ok(most == row[2], "the larger %s takes up to %d plants at once: %d" % [row[0], row[2], most])
 	part("steps")
 
-## A page that is to come: in the data, and nowhere else.
+## A page that is there only once its thing is the player's: until then in the data, and nowhere else.
 func reserved() -> void:
 	var r := fresh()
 	ok(r.data["tabs"].any(func(t: Dictionary) -> bool: return t["id"] == "robot") and not r.tabs().any(func(t: Dictionary) -> bool: return t["id"] == "robot") and not r.tab_open("robot"), "the robot's page is kept for later, and nothing shows it")
 	ok(r.tabs().map(func(t: Dictionary) -> String: return t["id"]) == ["common", "hand", "rake", "vacuum", "gun", "rocket"], "the six there are, in the order of the slots")
+	r.robot = true
+	ok(r.tabs().map(func(t: Dictionary) -> String: return t["id"]) == ["common", "hand", "rake", "vacuum", "gun", "rocket", "robot"] and r.tab_open("robot"), "with a robot there is a seventh, the last")
 	ok(r.data["upgrades"].all(func(u: Dictionary) -> bool: return r.tabs().any(func(t: Dictionary) -> bool: return t["id"] == u["tab"])), "and every upgrade is on one of them")
 	part("reserved")

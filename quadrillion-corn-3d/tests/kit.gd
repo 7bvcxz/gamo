@@ -28,6 +28,7 @@ func fresh(luck_seed := 1, change := Callable()) -> RefCounted:
 func regions_world(d: Dictionary) -> void:
 	d["world"]["layout"] = "regions"
 	d["world_plan"] = JSON.parse_string(FileAccess.get_file_as_string("res://data/world_regions.json"))
+	d["robot_ways"] = JSON.parse_string(FileAccess.get_file_as_string("res://data/robot_ways.json"))
 
 func let_out(r: RefCounted) -> RefCounted:
 	r.pen_at = r.PEN_GONE

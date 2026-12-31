@@ -5,6 +5,7 @@ extends Node3D
 
 const Shapes := preload("res://src/view/shapes.gd")
 const Farm := preload("res://src/view/farm.gd")
+const Told := preload("res://src/view/told.gd")
 const LONG := 2.4                          # metres of one panel, before it is fitted to its piece
 const LIES := 130                          # ticks a fallen piece lies there
 const SINKS := 50                          # and those in which it goes into the ground
@@ -214,8 +215,8 @@ func lean(i: int) -> Dictionary:
 	return {"turn": turn * way, "deep": 0.45 * sinks * sinks, "gone": sinks >= 1.0}
 
 func show_tick() -> void:
-	for n: Dictionary in _rules.news:
-		if int(n["seq"]) > _seen and String(n["kind"]) == "pen_fell":
+	for n: Dictionary in Told.fresh(_rules, _seen):
+		if String(n["kind"]) == "pen_fell":
 			var p: Dictionary = _rules.pen["pieces"][int(n["piece"])]
 			var far: float = _rules.place().distance_to((p["rect"] as Rect2).get_center())
 			shake = maxf(shake, (0.017 if p["gate"] else 0.010) / (1.0 + 0.10 * far))
@@ -252,29 +253,19 @@ func show_tick() -> void:
 	_show_key()
 
 func _since(kind: String) -> int:
-	for i in range(_rules.news.size() - 1, -1, -1):
-		if String(_rules.news[i]["kind"]) == kind:
-			return _rules.tick - int(_rules.news[i]["tick"])
-	return 100000
+	return Told.since(_rules, kind)
 
 ## Whether the key is on its way to the pocket: until then the glass does not show it there (keys.gd).
 static func on_its_way(rules: RefCounted) -> bool:
-	for i in range(rules.news.size() - 1, -1, -1):
-		if String(rules.news[i]["kind"]) == "pen_key":
-			return rules.tick - int(rules.news[i]["tick"]) < KEY_WAITS + KEY_FLIES
-	return false
+	return Told.since(rules, "pen_key") < KEY_WAITS + KEY_FLIES
 
 ## The key: out of the ground where the last plant stood, there until the field's feast is over, then to the player; and in the lock while it is turned.
 func _show_key() -> void:
 	_key.visible = false
 	if _rules.pen_key():
-		for i in range(_rules.news.size() - 1, -1, -1):
-			var n: Dictionary = _rules.news[i]
-			if String(n["kind"]) != "pen_key":
-				continue
+		if on_its_way(_rules):
+			var n: Dictionary = Told.last(_rules, "pen_key")
 			var age: int = _rules.tick - int(n["tick"])
-			if age >= KEY_WAITS + KEY_FLIES:
-				break
 			var from: Vector2 = _rules.field.centre(int(n["plant"]))
 			var up := smoothstep(14.0, 44.0, age)
 			var at := Vector3(from.x, -0.45 + 1.15 * up + 0.05 * sin(age * 0.09) * up, from.y)
@@ -283,7 +274,6 @@ func _show_key() -> void:
 			var to: Vector3 = _rules.eye() + Vector3(f.x * 0.5, -0.55, f.y * 0.5)
 			_key.visible = true
 			_key.transform = Transform3D((Basis(Vector3.UP, age * 0.07) * Basis(Vector3.BACK, -PI * 0.5)).scaled(Vector3.ONE * lerpf(1.9, 0.7, t)), at.lerp(to, t * t) + Vector3(0, 0.5 * sin(PI * t), 0))
-			break
 	elif _rules.pen_at >= 0 and not lean(0)["gone"]:
 		var age: int = _rules.tick - _rules.pen_at                # it goes in, turns once, stays there, and falls with the gate
 		var goes := smoothstep(0.0, 14.0, age)

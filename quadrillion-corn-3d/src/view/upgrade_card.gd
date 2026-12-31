@@ -22,6 +22,7 @@ var _rules: RefCounted = null
 var _icon: Texture2D = null
 var _what: Array = []                      # what it is now, and what the next one makes of it
 var _bought_at := -1000
+var _looked: Array = []                    # all that was on it when it was last drawn
 var _font: Font = ThemeDB.fallback_font
 
 func build() -> void:
@@ -56,7 +57,12 @@ func show_for(rules: RefCounted, u: Dictionary, with_button: bool, what: Array) 
 	size = Vector2(WIDE, TALL if button.visible else LOW)
 	mouse_filter = Control.MOUSE_FILTER_STOP if chosen else Control.MOUSE_FILTER_IGNORE      # a look lies under no pointer: what is behind it can be looked at next
 	visible = true
-	queue_redraw()
+	var looks := [id, chosen, size, rules.level(id), rules.price(id), rules.can_buy(id), what, button.visible, button.is_pressed(), button.is_hovered(), button.has_focus(), rules.tick - _bought_at < AGAIN]
+	if button.visible and button.disabled:
+		looks.append(rules.cents)               # what is saved towards it
+	if looks != _looked:
+		_looked = looks
+		queue_redraw()
 
 ## The page under it was changed: the button does nothing for a moment. What was pressed was the other page.
 func hush() -> void:

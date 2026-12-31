@@ -55,6 +55,8 @@ var _jumps := false                       # a jump was asked for since the last 
 var _taps := false                        # and a blow: a button that went down and up between two ticks was pressed all the same
 var _picks := ""                          # and a tool that was picked
 var _buys := ""                           # an upgrade was pressed since the last tick
+var _calls := false                       # the robot was called (#275), or
+var _rests := false                       # told on its page to stand still or go on
 var _deaf_until := 0                      # the tick from which the mouse turns the head again
 var _handheld := -1                        # 1: fingers are what this device is used with (asked once)
 var _caught := false                      # the mouse was taken: when it is free again without us, the player pressed Escape
@@ -87,12 +89,13 @@ func _ready() -> void:
 	glass.add_child(touch)
 	touch.build()
 	touch.tracing = may_qa()
-	touch.buttons = {"upgrades": hud.upgrade, "map": hud.map_button}
+	touch.buttons = {"upgrades": hud.upgrade, "map": hud.map_button, "robot": hud.robot_button}
 	for id: String in hud.bar.slots:
 		touch.buttons["tool:" + id] = hud.bar.slots[id]
 	touch.button_wanted.connect(_press)
 	hud.upgrade.pressed.connect(_press.bind("upgrades"))
 	hud.map_button.pressed.connect(_press.bind("map"))
+	hud.robot_button.pressed.connect(_press.bind("robot"))
 	touch.pause_wanted.connect(set_paused.bind(true))
 	touch.wide_wanted.connect(_whole_glass)
 	sound = Sound.new()
@@ -107,6 +110,7 @@ func _ready() -> void:
 	map.build()
 	map.closed.connect(_go_on)
 	tree.wanted.connect(func(id: String) -> void: _buys = id)
+	tree.robot_told.connect(func() -> void: _rests = true)
 	sheet = Pause.new()
 	glass.add_child(sheet)
 	settings.read()
@@ -345,6 +349,7 @@ func new_game(fresh: bool) -> void:
 	if regions():                         # the world of regions (#257–#264): what is published since 0.1.11
 		data["world"]["layout"] = "regions"
 		data["world_plan"] = JSON.parse_string(FileAccess.get_file_as_string("res://data/world_regions.json"))
+		data["robot_ways"] = JSON.parse_string(FileAccess.get_file_as_string("res://data/robot_ways.json"))
 		if world_level:
 			data["world_plan"]["terrain"] = []      # for a measurement: the same world on level ground
 	rules.begin(data, luck_seed if luck_seed != 0 else randi())
@@ -375,6 +380,7 @@ func new_game(fresh: bool) -> void:
 func show_now() -> void:
 	view.resync()
 	view.look(1.0, Vector2.ZERO)
+	hud.lit = view.lit()
 	hud.show_tick(rules, paused, touch.visible)
 	tree.begin(rules)
 	map.begin(rules)
@@ -411,6 +417,7 @@ func _physics_process(_delta: float) -> void:
 	if smooth:
 		sound.buzz = settings.buzz and touch.visible
 		sound.show_tick(rules)            # Studio runs many times faster than anyone could listen
+	hud.lit = view.lit()
 	hud.show_tick(rules, paused, touch.visible)
 	tree.show_tick()
 	map.show_tick()
@@ -434,6 +441,7 @@ func _want() -> Dictionary:
 	if page != "":                        # hands on a page: they neither walk nor strike
 		var only := Rules.NOTHING.duplicate()
 		only["buy"] = _buys
+		only["rest"] = _rests
 		_let_go()
 		return only
 	var keys := Input.get_vector("look_right", "look_left", "look_down", "look_up")
@@ -445,8 +453,11 @@ func _want() -> Dictionary:
 		"harvest": _holds or _taps or touch.strikes() or Input.is_action_pressed("harvest"),
 		"buy": "",
 		"tool": _picks,
+		"call": _calls,
+		"rest": false,
 	}
 	_picks = ""
+	_calls = false
 	_turned = Vector2.ZERO
 	_jumps = false
 	_taps = false
@@ -461,6 +472,8 @@ func _let_go() -> void:
 	_turned = Vector2.ZERO
 	_buys = ""
 	_picks = ""
+	_calls = false
+	_rests = false
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
@@ -546,6 +559,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_press("upgrades")
 	elif event.is_action_pressed("map") and not paused:
 		_press("map")
+	elif event.is_action_pressed("robot") and not paused:
+		_press("robot")
 
 ## The tool whose key this is, or "".
 func _tool_of(event: InputEvent) -> String:
@@ -558,6 +573,9 @@ func _tool_of(event: InputEvent) -> String:
 func _press(what: String) -> void:
 	if what.begins_with("tool:"):
 		_picks = what.trim_prefix("tool:")
+		return
+	if what == "robot":                        # to the field the player is in; where that cannot be, nothing
+		_calls = page == ""
 		return
 	if what == "map" and (not rules.keyed() or rules.shut_in()):
 		return                            # the world of two rings has no map, and a farm that is still in its enclosure none yet
@@ -595,6 +613,7 @@ func set_paused(on: bool) -> void:
 		sheet.over_title(titled)
 		sheet.show_now()
 		sheet.asks = ""
+	hud.lit = view.lit()
 	hud.show_tick(rules, paused, touch.visible)
 
 ## The hands leave the world: the pointer is free and nothing is held any more.

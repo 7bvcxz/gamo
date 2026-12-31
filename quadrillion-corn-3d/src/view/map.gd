@@ -22,6 +22,7 @@ var _cells := Vector2i.ZERO                # and how many it is wide and deep
 var image: Image = null                    # a dot for every cell: the ground and the corn. Made when the map is first opened, and kept
 var _picture: ImageTexture = null
 var _cut_then: PackedInt32Array = []       # how much of each field was cut when its dots were last drawn
+var _robot: Texture2D = preload("res://assets/icons/robot.svg")
 var _icons: Dictionary = {}
 var _font: Font = ThemeDB.fallback_font
 var _close: Button = null
@@ -316,6 +317,11 @@ func _draw_live() -> void:
 	for g: Dictionary in gates():                       # the gate that the key in the pocket opens: a ring that breathes
 		if g["next"]:
 			_live.draw_arc(g["at"], 17.0 + 4.0 * sin(_rules.tick * 0.12), 0.0, TAU, 32, Color("ffcf3f"), 3.5, true)
+	if _rules.bot != null:                              # the robot: a small face where it is
+		var there := to_map(_rules.bot.at)
+		_live.draw_circle(there, 15.0, Color("fff3d8"))
+		_live.draw_arc(there, 15.0, 0.0, TAU, 24, INK, 2.0, true)
+		_live.draw_texture_rect(_robot, Rect2(there - Vector2(12.0, 12.5), Vector2(24.0, 24.0)), false, Color(0.7, 0.72, 0.7) if _rules.bot.rests else Color.WHITE)
 	# the player: where they are and which way they look
 	var me := player()
 	var way: Vector2 = me["way"]

@@ -4,6 +4,7 @@ extends Node3D
 
 const Shapes := preload("res://src/view/shapes.gd")
 const Farm := preload("res://src/view/farm.gd")
+const Told := preload("res://src/view/told.gd")
 const Heaven := preload("res://src/view/sky.gd")
 const CornView := preload("res://src/view/corn_view.gd")
 const Goods := preload("res://src/view/goods.gd")
@@ -16,8 +17,10 @@ const Pen := preload("res://src/view/pen.gd")
 const Edges := preload("res://src/view/edges.gd")
 const Landmarks := preload("res://src/view/landmarks.gd")
 const Water := preload("res://src/view/water.gd")
+const RobotView := preload("res://src/view/robot_view.gd")
 const MOST_FALLING := 128                 # plants and cobs in the air at once, never more
 const FALL_TICKS := 34
+const FALLS: Array[String] = ["harvested", "mown"]      # what a plant that fell is called in the news: by the player, and by the robot (#275)
 const LATE := 9.0                          # ticks at most that a plant falls after the blow: a burst and a rake reach one after the other (#272)
 const MOST_BITS := 160                    # leaf and kernel in the air at once
 const BIT_TICKS := 32
@@ -90,6 +93,7 @@ var _rings: Dictionary = {}               # building -> its ring on the ground
 var landmarks: Node3D = null              # landmarks.gd: the trees and large rocks of the world of regions (#262)
 var water: MeshInstance3D = null          # water.gd: the sea and the creek
 var fences: Node3D = null                 # fences.gd: the fences and gates of the world of regions (#259); null in the world of two rings
+var robot: Node3D = null                  # robot_view.gd: the harvest robot and its shed (#275); null in the world of two rings
 var pen: Node3D = null                    # pen.gd: the enclosure a new farm begins in (#265); null where there is none
 var edges: MultiMeshInstance3D = null     # edges.gd: where every field ends, on the ground (#273)
 var decks := 0                            # triangles of the bridges' decks: for a test
@@ -119,6 +123,11 @@ func build(rules: RefCounted) -> void:
 	_house(paint)
 	_machine(outside)
 	_shop(paint)
+	robot = null
+	if rules.plan != null:
+		robot = RobotView.new()
+		add_child(robot)
+		robot.build(rules, paint)
 	corn = CornView.new()
 	add_child(corn)
 	corn.grow(rules.field)
@@ -166,6 +175,8 @@ func resync() -> void:
 		fences.resync()
 	if pen != null:
 		pen.resync()
+	if robot != null:
+		robot.resync()
 	show_tick()
 
 func _piece(mesh: Mesh, parent: Node = self) -> MeshInstance3D:
@@ -814,11 +825,13 @@ func show_tick() -> void:
 		pen.show_tick()
 	if water != null:
 		water.show_tick(_rules.tick)
-	for n in _rules.news:
-		if int(n["seq"]) > _seen and String(n["kind"]) == "harvested":
+	if robot != null:
+		robot.show_tick()
+	for n: Dictionary in Told.fresh(_rules, _seen):
+		if String(n["kind"]) in FALLS:
 			corn.fell(int(n["plant"]))
 			_straw.append(int(n["plant"]))
-		elif int(n["seq"]) > _seen and String(n["kind"]) == "hit":
+		elif String(n["kind"]) in ["hit", "nibbled"]:
 			corn.struck(int(n["plant"]), _rules.tick)
 	_seen = _rules.news_count
 	_show_walled()
@@ -942,6 +955,10 @@ func _show_aims(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("aims", _aims)
 	m.set_shader_parameter("aims_at", corner - Vector2i.ONE * (g / 2))
 
+## Whether something stands where the tool would strike, as it is lit now.
+func lit() -> bool:
+	return not _next.is_empty()
+
 func _show_falling() -> void:
 	var count := 0
 	var f: Vector2 = _rules.ahead()
@@ -952,7 +969,7 @@ func _show_falling() -> void:
 		var age: int = _rules.tick - int(n["tick"])
 		if age >= FALL_TICKS + LATE or count == MOST_FALLING:
 			break
-		if String(n["kind"]) != "harvested":
+		if not String(n["kind"]) in FALLS:
 			continue
 		var t := (age - late(n)) / FALL_TICKS
 		if t >= 1.0:
@@ -968,7 +985,7 @@ func _show_falling() -> void:
 		_stems.set_instance_custom_data(count, Color(1.0, float(corn._fell.get(int(n["plant"]), 0.0)), (int(n["tick"]) % 512) / 512.0, 0.0))
 		var from := stood.origin + Vector3(0, 1.25, 0)
 		var pulled := by == "vacuum"
-		var place := from.lerp(mouth if pulled else bag, t * t if pulled else smoothstep(0.25, 1.0, t)) + Vector3(0, (0.12 if pulled else (2.6 if by == "rocket" else 0.42)) * sin(PI * minf(1.0, t * 1.15)), 0) + (way * (0.8 + 1.4 * hard) * sin(PI * minf(1.0, t * 1.3)) if by == "rocket" else Vector3.ZERO)
+		var place := from.lerp(mouth if pulled else (robot.crate() if by == "robot" else bag), t * t if pulled else smoothstep(0.25, 1.0, t)) + Vector3(0, (0.12 if pulled else (2.6 if by == "rocket" else 0.42)) * sin(PI * minf(1.0, t * 1.15)), 0) + (way * (0.8 + 1.4 * hard) * sin(PI * minf(1.0, t * 1.3)) if by == "rocket" else Vector3.ZERO)
 		_cobs.set_instance_transform(count, Transform3D(Basis(_way_of(int(n["plant"])), t * (6.0 + n["plant"] % 7) + n["plant"] % 6).scaled(Vector3.ONE * lerpf(1.15, 0.30, smoothstep(0.2, 0.9, t)) * clampf((place.distance_to(_rules.eye()) - 0.15) / 2.2, 0.10, 1.0)), place))
 		count += 1
 	if count == 0 and not corn._fell.is_empty():
@@ -1007,7 +1024,7 @@ func push_of(n: Dictionary) -> Vector2:
 	match String(n["by"]):
 		"rake":
 			return Vector2(-cos(yaw), sin(yaw))
-		"rocket":
+		"rocket", "robot":
 			return Vector2(-sin(yaw), -cos(yaw))
 	var off: Vector2 = _rules.field.centre(int(n["plant"])) - _rules.place()
 	off = off.normalized() if off.length() > 0.01 else Vector2(-sin(yaw), -cos(yaw))
@@ -1038,7 +1055,7 @@ func _show_bits() -> void:
 		var age: int = _rules.tick - int(n["tick"])
 		if age >= BIT_TICKS + LATE or count >= MOST_BITS:
 			break
-		var falls := String(n["kind"]) == "harvested"
+		var falls := String(n["kind"]) in FALLS
 		if not falls and String(n["kind"]) != "hit":
 			continue
 		var since: float = age - late(n)
@@ -1048,7 +1065,7 @@ func _show_bits() -> void:
 		var at: Vector2 = _rules.field.centre(int(n["plant"]))
 		var way := push_of(n)
 		var thrown := String(n["by"]) == "rocket"
-		for b in mini(clampi(MOST_BITS / 2 / int(n["of"]), 2, 18 if falls else 7), MOST_BITS - count):      # many struck at once share them
+		for b in mini(clampi(MOST_BITS / 2 / int(n.get("of", 1)), 2, 18 if falls else 7), MOST_BITS - count):      # many struck at once share them
 			var h := hash(int(n["plant"]) * 97 + b * 13 + int(n["tick"]))
 			var x := (h & 255) / 255.0 - 0.5
 			var y := ((h >> 8) & 255) / 255.0
@@ -1120,7 +1137,7 @@ func _show_mist() -> void:
 		if age >= 50 or count >= MISTS:
 			break
 		match String(n["kind"]):
-			"harvested":
+			"harvested", "mown":
 				plants += 1
 				if age < 34 and plants <= 14:
 					var t := age / 34.0
@@ -1268,13 +1285,8 @@ func _show_hand() -> void:
 
 ## Ticks since the last news of a kind, as far as the news of the last second go.
 func _last(kind: String) -> int:
-	for i in range(_rules.news.size() - 1, -1, -1):
-		var age: int = _rules.tick - int(_rules.news[i]["tick"])
-		if age > 60:
-			break
-		if String(_rules.news[i]["kind"]) == kind:
-			return age
-	return 1000
+	var age := Told.since(_rules, kind)
+	return age if age <= 60 else 1000
 
 ## The plant that the last blow was aimed at, while the news still has it.
 func _last_blow() -> int:
@@ -1286,6 +1298,8 @@ func _last_blow() -> int:
 ## The eye between two ticks. `part` is how far the next one is, `turn` what the player has turned since the last one.
 func look(part: float, turn: Vector2) -> void:
 	camera.position = _was.lerp(_is, part)
+	if robot != null:
+		robot.look(part)
 	var shaken: float = _flights.shake + (pen.shake if pen != null else 0.0)                  # the picture only: where one aims stays where it was
 	camera.rotation = Vector3(clampf(_rules.pitch + turn.y - _kick + shaken * sin(_rules.tick * 1.9), -1.5, 1.5), _rules.yaw + turn.x, shaken * 0.8 * sin(_rules.tick * 2.3))
 	var shape := glass()                                    # upright, the width is what one needs to see

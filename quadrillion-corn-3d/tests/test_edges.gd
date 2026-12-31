@@ -118,7 +118,8 @@ func nothing_hangs() -> void:
 	await ticks(3)
 	var signs: Array = v.find_children("*", "Sprite3D", true, false) + v.find_children("*", "Label3D", true, false)
 	var house: Dictionary = r.data["house"]
-	ok(signs.all(func(s: Node3D) -> bool: return s.global_position.z > float(house["z0"]) - 1.0 and s.global_position.z < float(house["z1"]) + 1.0 and absf(s.global_position.x) < float(house["roof"]["half_x"])), "the only words and pictures in the world are the prices on the stands in the house (%d)" % signs.size())
+	var shed: Vector2 = r.shed_at()      # and what the robot costs, on its shed (#275)
+	ok(signs.all(func(s: Node3D) -> bool: return Vector2(s.global_position.x, s.global_position.z).distance_to(shed) < 2.0 or s.global_position.z > float(house["z0"]) - 1.0 and s.global_position.z < float(house["z1"]) + 1.0 and absf(s.global_position.x) < float(house["roof"]["half_x"])), "the only words and pictures in the world are the prices on the stands in the house and on the shed (%d)" % signs.size())
 	var faces := 0                                           # what turns to the eye by itself
 	for node: Node in v.find_children("*", "GeometryInstance3D", true, false):
 		var m: Material = node.material_override if node.material_override != null else (node.mesh.surface_get_material(0) if node is MeshInstance3D and node.mesh != null and node.mesh.get_surface_count() > 0 else null)

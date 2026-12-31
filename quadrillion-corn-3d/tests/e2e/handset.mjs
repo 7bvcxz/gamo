@@ -202,7 +202,49 @@ try {
     ok(Math.hypot(at(s)[0] - before[0], at(s)[1] - before[1]) > 2.0, `a tap on the map's own button shuts it, and the stick walks again (${Math.hypot(at(s)[0] - before[0], at(s)[1] - before[1]).toFixed(1)} m)`);
     fs.writeFileSync(`${out}/world.json`, JSON.stringify({ kind: `REAL PHONE: ${adb('shell', 'getprop', 'ro.product.model')}, Chrome, touches through Chrome's own touch input; scripted thumbs, not a person. FIXTURE save: the key was not earned in this run`, page, rows }, null, 1));
   }
-  if (!process.env.FIVE && !process.env.PEN && !process.env.LOCK && !process.env.HELD && !process.env.WORLD) {
+  if (process.env.UP) {      // the upgrade page alone, on a phone that has done nothing before it: the farm as it stands behind it, then the page, then the farm again. FIXTURE: every upgrade bought
+    const full = JSON.parse(await run(`localStorage.getItem('${KEY}')`)); delete full.sum;
+    const fixture = JSON.parse(process.env.UP === '1' ? 'null' : fs.readFileSync(process.env.UP, 'utf8')) ?? RULES;
+    full.rules.owned = Object.fromEntries(fixture.upgrades.map((u) => [u.id, u.cents.length])); full.rules.tools = { rake: true, vacuum: true, gun: true, rocket: true };
+    const more = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(full))})` });
+    await boot(full.rules.tick); await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: more.identifier }); page = await look(); measure();
+    console.log('PHONE', JSON.stringify({ page }));
+    for (const n of [1, 2]) {
+      await frames(`the farm, turning (${n})`, turning); await lift(9); await wait(300);
+      await put(1, W - 60, 118); await wait(60); await lift(1); await wait(2500);
+      await frames(`the upgrade page, a finger on it (${n})`, async (i) => { await put(1, 190 + 60 * Math.sin(i / 9), H - 200); await wait(12); }); await lift(1);
+      await frames(`the upgrade page, nothing touched (${n})`); if (n === 1) shot('up_page');
+      await put(1, W - 58, 58); await wait(60); await lift(1); await wait(800);
+    }
+  }
+  if (process.env.ROBOT) {      // Step 42 (#275): the robot bought by a thumb, and what it costs the phone: the same place and the same turning head before it and with it. FIXTURE: before its shed with $410 (tests/e2e/robot_save.gd)
+    const farm = (...args) => {
+      const home = path.join(out, 'made'); fs.mkdirSync(home, { recursive: true });
+      const made = spawnSync('godot', ['--headless', '--path', process.cwd(), '--script', 'res://tests/e2e/robot_save.gd', '--', ...args], { env: { ...process.env, XDG_DATA_HOME: home }, encoding: 'utf8' });
+      const line = (made.stdout ?? '').split('\n').find((l) => l.startsWith('FIXTURE\t'));
+      if (!line) throw new Error('the fixture was not made');
+      return fs.readFileSync(line.split('\t')[1], 'utf8');
+    };
+    const text = farm();
+    const fix = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('${KEY}', ${JSON.stringify(text)})` });
+    await boot(60000);
+    page = await look(); measure();
+    s = await flush(); ok(!s.robot && num(s.cents) === 41000, `FIXTURE: before the shed with $${num(s.cents) / 100}, no robot yet`);
+    await frames('before the shed, without a robot, turning', turning); await lift(9); shot('robot_01_shed');
+    await boot(60000); await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: fix.identifier }); await wait(400);      // the farm as it was once more: the head must look at the shed to buy
+    await put(2, ...spot.strike()); await wait(130); await lift(2); await wait(600); s = await flush();
+    ok(s.robot === true && num(s.cents) === 11000, `one tap of the thumb buys it ($${num(s.cents) / 100} left)`);
+    await frames('the robot just bought: it drives out', turning); await lift(9); shot('robot_02_out');
+    for (const from = Date.now(); num((s = await flush()).bot.cut) < 2 && Date.now() - from < 60000;) await wait(300);
+    await frames('the robot at work, turning', turning); await lift(9); shot('robot_03_at_work');
+    for (const from = Date.now(); num((s = await flush()).bot.trips) < 1 && Date.now() - from < 120000;) await wait(500);
+    ok(num(s.bot.trips) >= 1 && num(s.bot.brought) >= 20, `nobody presses anything, and it has brought ${num(s.bot.brought)} corn to the machine (${num(s.bot.cut)} cut)`); shot('robot_04_brought');
+    const by = farm('beside'), near = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('${KEY}', ${JSON.stringify(by)})` });
+    await boot(num(JSON.parse(by).rules.tick));      // its own tick: by 60000 the page was looked at while it still loaded await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: near.identifier }); await wait(1500); shot('robot_05_beside');
+    s = await flush(); ok(num(s.bot.cargo) >= 9, `FIXTURE: it cuts three metres before the player (${num(s.bot.cargo)} in its crate)`); await frames('the robot cutting three metres off'); shot('robot_06_beside');
+    fs.writeFileSync(`${out}/robot.json`, JSON.stringify({ kind: `REAL PHONE: ${adb('shell', 'getprop', 'ro.product.model')}, Chrome; FIXTURE: a farm before the shed with $410`, page, rows }, null, 1));
+  }
+  if (!process.env.UP && !process.env.FIVE && !process.env.PEN && !process.env.LOCK && !process.env.HELD && !process.env.WORLD && !process.env.ROBOT) {
   await frames('hub, the first seconds, turning', turning); await lift(9);
   shot('01_hub');
   // where the page is on the glass: one touch from Android tells. The glass is as large as Android says, turned with the page
@@ -218,8 +260,9 @@ try {
   ok(await locate(), `a touch of Android's own arrives in the page (its corner is at ${off.map(Math.round)})`);
   // the whole glass: the button works only for a true touch
   const widen = async () => { adb('shell', 'input', 'tap', ...real(spot.wide())); await wait(2500); page = await look(); measure(); };
-  const was_tall = page.h; await widen();
-  ok(await run('document.fullscreenElement !== null') && page.h > was_tall, `the button gives the whole glass (${was_tall} -> ${page.h} high, drawn at ${page.canvas})`);
+  const was_tall = page.h, already = await run('document.fullscreenElement !== null');      // the finger that chose the save asks for it too (#256), and a phone may have given it by then
+  await widen();
+  ok(await run('document.fullscreenElement !== null') && (already || page.h > was_tall), `${already ? 'the finger that chose the save gave the whole glass' : 'the button gives the whole glass'} (${was_tall} -> ${page.h} high, drawn at ${page.canvas})`);
   ok(await locate(), `and touches arrive there (its corner is at ${off.map(Math.round)})`);
   shot('01_whole');
   await frames('hub, whole glass, turning', turning); await lift(9);

@@ -3,6 +3,7 @@ extends Node3D
 ## Each flight follows from the rules' news and its age. The rules have counted everything already; this only shows where it went.
 
 const Shapes := preload("res://src/view/shapes.gd")
+const Told := preload("res://src/view/told.gd")
 const MOST := 40                           # pieces of a kind in the air
 const LIFE := 30                           # ticks one piece flies
 const STEP := 2                            # ticks between two pieces
@@ -49,7 +50,8 @@ func _of(building: String) -> Vector3:
 
 func show_tick() -> void:
 	var count := {"cob": 0, "kernel": 0, "coin": 0}
-	for i in range(_rules.news.size() - 1, -1, -1):
+	var flies: bool = FLIGHTS.keys().any(func(kind: String) -> bool: return Told.since(_rules, kind) <= LIFE + PILE * STEP + 14)
+	for i in range(_rules.news.size() - 1 if flies else -1, -1, -1):
 		var n: Dictionary = _rules.news[i]
 		var age: int = _rules.tick - int(n["tick"])
 		if age > LIFE + PILE * STEP + 14:

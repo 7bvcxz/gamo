@@ -326,6 +326,12 @@ Each block: what happened → how detected → root cause → fix → evidence.
 - **H-079** · 2026-12-31 · quadrillion-corn-3d — The arrow at the rim of the screen led to a place that could not be reached. After a field was wholly cut it pointed at the nearest field with corn, and that could be one behind a gate that was still locked: the player was sent along a fence. The arrow asked where there is work, and not where there is work one can get to. It now asks the rule that opens the land (`open_land`).
   Detected: while taking the floating markers out of the world, by asking of every marker that stayed what it says when a gate is locked.
   Evidence: #273; lessons/gameplay.md 2026-12-31; regression `quadrillion-corn-3d/tests/test_gates.gd`, which fails when the question is taken out again.
+- **H-080** · 2026-12-31 · quadrillion-corn-3d — A page that stood still was drawn 60 times a second. The page of upgrades asked for a redraw in every tick, whether or not anything on it had changed; each circle and smooth line is made anew for the graphics card each time. On a real S23 the page showed 50 to 62 frames a second, and 26 to 30 in front of a whole field, where the farm itself shows 118. It had been so since the page was made, the public 0.1.11 included, and no frame test had stayed on the page. It now compares what its drawing reads with the last time (`_looks()`), and only what glows is drawn in every tick: 60 to 89.
+  Detected: by measuring two builds on the same cooled phone and asking why both were slow on one screen.
+  Evidence: #275; lessons/godot.md 2026-12-31; regression `quadrillion-corn-3d/tests/test_still.gd`, which counts 60 drawings in 60 ticks when the comparison is taken out.
+- **H-081** · 2026-12-31 · quadrillion-corn-3d — The last ten corn could not be used up. The machine takes corn by tens. Since a robot carries corn too, what is over could lie in two places, seven in its crate and three in the bag: each kept its own remainder for ever, and the last popcorn of a farm was never made. Every tick's sum was right all the same, so no check of the sums saw it. The robot now brings its remainder too when it has no more to cut, and the bag makes up what is missing in the machine.
+  Detected: by a player that decides by dice and plays eight farms to the last of 62,100 plants, asked at the end what is left and where: four of the eight had ten corn over.
+  Evidence: #275, #277; lessons/gameplay.md 2026-12-31; regression `quadrillion-corn-3d/tests/test_robot.gd` (the_last_ten).
 
 ---
 

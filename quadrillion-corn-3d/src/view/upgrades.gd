@@ -6,6 +6,7 @@ extends Control
 
 signal closed
 signal wanted(id: String)
+signal robot_told                         # to stand still, or to go on (#275)
 
 const Card := preload("res://src/view/upgrade_card.gd")
 
@@ -35,6 +36,14 @@ var _side := 88.0                          # a tab's side, and
 var _low := false                          # whether they have a row of their own, under the money: on a narrow glass
 var _lock: Texture2D = load("res://assets/icons/lock.svg")
 var _font: Font = ThemeDB.fallback_font
+var robot_box := Rect2()                   # on the robot's page: how it is and what it carries, and
+var robot_button: Button = null            # the button that lets it rest or go on
+const ROBOT_DOES := {"idle": "home", "home": "home", "goes": "field", "cuts": "corn", "carries": "machine", "waits": "machine", "rests": "pause"}      # what it is about, as a picture
+var _pictures := {}
+var _breath: Control = null                # what glows behind a node that can be bought: it moves in every tick, so it is drawn by itself; and
+var _front: Control = null                 # the nodes, over that
+var _on: CanvasItem = self                 # what is being drawn on
+var _looked: Array = []                    # all that was on the page when it was last drawn
 
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -57,6 +66,26 @@ func build() -> void:
 	back.position += Vector2(-102, 14)
 	back.pressed.connect(func() -> void: closed.emit())
 	add_child(back)
+	robot_button = Button.new()
+	robot_button.expand_icon = true
+	robot_button.flat = true
+	robot_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	robot_button.size = Vector2(84, 84)
+	robot_button.visible = false
+	robot_button.pressed.connect(func() -> void: robot_told.emit())
+	add_child(robot_button)
+	for id: String in ROBOT_DOES.values() + ["play", "robot"]:
+		_pictures[id] = load("res://assets/icons/%s.svg" % id)
+	_breath = Control.new()
+	_breath.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_breath.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_breath.draw.connect(_draw_breath)
+	add_child(_breath)
+	_front = Control.new()
+	_front.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_front.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_front.draw.connect(_draw_front)
+	add_child(_front)
 	card = Card.new()
 	card.build()
 	card.buys.connect(func(id: String) -> void: wanted.emit(id))
@@ -194,7 +223,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _room() -> Rect2:
 	var top := 106.0 + (_side + 12.0 if _low else 0.0)      # under the money, the tabs and the way out
-	return Rect2(Vector2(16, top), size - Vector2(32, top + 16))
+	return Rect2(Vector2(16, top), size - Vector2(32, top + 16 + (ROBOT_HIGH + 12.0 if _tab == "robot" else 0.0)))
 
 ## The tabs lie between the money and the way out; where there is no room for that, under them.
 func _place_tabs() -> void:
@@ -232,6 +261,45 @@ func _draw_tabs() -> void:
 			draw_circle(Vector2(r.end.x - 8, r.position.y + 8), 12.0, Color("16261f"))
 			draw_circle(Vector2(r.end.x - 8, r.position.y + 8), 8.5, WARM)
 
+const ROBOT_HIGH := 104.0
+
+## At the foot of the robot's page: the robot and what it is about, how much is in its crate, and a button that lets it stand still or go on.
+func _place_robot() -> void:
+	var on: bool = _tab == "robot" and _rules.bot != null
+	robot_button.visible = on
+	robot_box = Rect2()
+	if not on:
+		return
+	var wide := minf(520.0, size.x - 32.0)
+	robot_box = Rect2(Vector2((size.x - wide) * 0.5, size.y - ROBOT_HIGH - 14.0), Vector2(wide, ROBOT_HIGH))
+	robot_button.position = Vector2(robot_box.end.x - robot_button.size.x - 12.0, robot_box.get_center().y - robot_button.size.y * 0.5)
+	robot_button.icon = _pictures["play" if _rules.bot.rests else "pause"]
+
+func _draw_robot() -> void:
+	if robot_box.size == Vector2.ZERO:
+		return
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.10, 0.18, 0.15, 0.95)
+	box.border_color = Color(0.45, 0.55, 0.47, 0.8)
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(20)
+	draw_style_box(box, robot_box)
+	var b: RefCounted = _rules.bot
+	var doing: String = b.doing(_rules)
+	var mid := robot_box.get_center().y
+	var x := robot_box.position.x + 14.0
+	draw_texture_rect(_pictures["robot"], Rect2(x, mid - 38, 76, 76), false, Color(0.62, 0.66, 0.64) if b.rests else Color.WHITE)
+	draw_circle(Vector2(x + 70, mid - 30), 11.0, Color("16261f"))
+	draw_circle(Vector2(x + 70, mid - 30), 7.5, preload("res://src/view/robot_view.gd").LAMPS[doing])
+	x += 92.0
+	draw_texture_rect(_pictures[ROBOT_DOES[doing]], Rect2(x, mid - 28, 56, 56), false)
+	x += 74.0
+	var most: int = _rules.value("robot.carry")
+	var bar := Rect2(x, mid + 12, maxf(60.0, robot_button.position.x - 18.0 - x), 14)
+	_write(Vector2(bar.get_center().x, mid - 14), "%d/%d" % [b.cargo, most], roundi(30 / _big), Color.WHITE)
+	draw_rect(bar, Color(0, 0, 0, 0.45))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * b.cargo / float(most), bar.size.y)), Color("ff9a3d") if b.cargo >= most else Color("ffcf3f"))
+
 func _show_card() -> void:
 	var id := _looked_at()
 	if id != "" and _keys():
@@ -268,8 +336,8 @@ func _fit() -> void:
 	var big := minf(1.25, minf(room.size.x / box.size.x, room.size.y / box.size.y))
 	var mid := room.get_center() - box.get_center() * big
 	var soft := 1.0 if _mid == Vector2.ZERO else 0.14            # the tree draws back a little as it grows
-	_big = lerpf(_big, big, soft)
-	_mid = _mid.lerp(mid, soft)
+	_big = lerpf(_big, big, soft) if absf(big - _big) > 0.0005 else big
+	_mid = _mid.lerp(mid, soft) if _mid.distance_to(mid) > 0.1 else mid          # it arrives: then the page stands still
 
 func show_tick() -> void:
 	if _rules == null or not visible:
@@ -279,6 +347,7 @@ func show_tick() -> void:
 			_born[u["id"]] = _rules.tick
 	_set_tabs()
 	_place_tabs()
+	_place_robot()
 	_fit()
 	_money.text = preload("res://src/view/hud.gd").money(_rules.cents)
 	for u: Dictionary in _rules.data["upgrades"]:
@@ -293,7 +362,49 @@ func show_tick() -> void:
 		b.disabled = out < 1.0                                    # a branch that is still growing is under no finger on purpose
 		b.modulate = Color.WHITE if _rules.can_buy(u["id"]) or _rules.level(u["id"]) > 0 else Color(0.72, 0.74, 0.72)
 	_show_card()
-	queue_redraw()
+	var looks := _looks()
+	if looks != _looked:                       # every line and dot of it is a thing of its own for the graphics card: 60 times a second for nothing took half of a phone's time (#275)
+		_looked = looks
+		queue_redraw()
+		_breath.queue_redraw()
+		_front.queue_redraw()
+	elif _on_page().any(func(u: Dictionary) -> bool: return _rules.can_buy(u["id"])):
+		_breath.queue_redraw()
+
+## Everything that _draw reads. What is drawn there and is not in here would be seen too late: tests/test_still.gd.
+func _looks() -> Array:
+	var on := get_viewport().gui_get_focus_owner()
+	var out := [size, _tab, _big, _mid, _chosen, _keys(), on.get_instance_id() if on != null else 0]
+	for t: String in _tabs:
+		out.append_array([_tabs[t].position, _tabs[t].size, _rules.tab_open(t), _rules.data["upgrades"].any(func(u: Dictionary) -> bool: return u["tab"] == t and _rules.can_buy(u["id"]))])
+	for u: Dictionary in _on_page():
+		var id: String = u["id"]
+		out.append_array([id, _rules.level(id), _rules.can_buy(id), _grown(id), _struck(id)])
+		out.append_array(_what(u, _rules.level(id), _rules.price(id) < 0))
+	if robot_box.size != Vector2.ZERO:
+		out.append_array([robot_box, _rules.bot.doing(_rules), _rules.bot.cargo, _rules.bot.rests, _rules.value("robot.carry")])
+	return out
+
+## What can be bought breathes: a glow behind its circle.
+func _draw_breath() -> void:
+	if _rules == null:
+		return
+	for u: Dictionary in _on_page():
+		if _rules.can_buy(u["id"]) and _out(u["id"]) > 0.0:
+			_breath.draw_circle(_place(u), _round(u["id"]) + (7.0 + 4.0 * sin(_rules.tick * 0.09)) * _big, Color(WARM, 0.28))
+
+func _draw_front() -> void:
+	if _rules == null:
+		return
+	_on = _front
+	for u: Dictionary in _on_page():
+		if _out(u["id"]) > 0.0:
+			_draw_node(u)
+	_on = self
+
+## How large the circle of a node is now.
+func _round(id: String) -> float:
+	return NODE * 0.5 * _big * _out(id) * (1.0 + 0.16 * _struck(id))
 
 func _place(u: Dictionary) -> Vector2:
 	return _mid + _at(u) * _big
@@ -317,14 +428,12 @@ func _draw() -> void:
 	if _rules == null:
 		return
 	_draw_tabs()
+	_draw_robot()
 	for u: Dictionary in _on_page():
 		for need: String in u["needs"]:
 			var a := _place(_rules.upgrade(need))
 			var b := _place(u)
 			draw_line(a, a.lerp(b, _grown(u["id"])), Color("7fae76") if _rules.level(u["id"]) > 0 else Color(0.45, 0.55, 0.47), 7.0 * _big, true)
-	for u: Dictionary in _on_page():
-		if _out(u["id"]) > 0.0:
-			_draw_node(u)
 
 func _draw_node(u: Dictionary) -> void:
 	var id: String = u["id"]
@@ -333,24 +442,22 @@ func _draw_node(u: Dictionary) -> void:
 	var has: int = _rules.level(id)
 	var price: int = _rules.price(id)
 	var can: bool = _rules.can_buy(id)
-	var r := NODE * 0.5 * _big * _out(id) * (1.0 + 0.16 * _struck(id))
+	var r := _round(id)
 	var rim := DONE if price < 0 else (WARM if can else COLD)
-	if can:                                       # what can be bought breathes
-		draw_circle(at, r + (7.0 + 4.0 * sin(_rules.tick * 0.09)) * _big, Color(WARM, 0.28))
 	if _struck(id) > 0.0:
-		draw_arc(at, r + 70.0 * _big * (1.0 - _struck(id)), 0.0, TAU, 40, Color(WARM, _struck(id)), 6.0 * _big, true)
-	draw_circle(at, r, Color("24483a") if can or has > 0 else Color("22302a"))
-	draw_arc(at, r, 0.0, TAU, 48, rim, 5.0 * _big, true)
+		_on.draw_arc(at, r + 70.0 * _big * (1.0 - _struck(id)), 0.0, TAU, 40, Color(WARM, _struck(id)), 6.0 * _big, true)
+	_on.draw_circle(at, r, Color("24483a") if can or has > 0 else Color("22302a"))
+	_on.draw_arc(at, r, 0.0, TAU, 48, rim, 5.0 * _big, true)
 	if id == _chosen or ((_nodes[id] as Button).has_focus() and _keys()):
-		draw_arc(at, r + 9.0 * _big, 0.0, TAU, 48, Color.WHITE, 3.0 * _big, true)
+		_on.draw_arc(at, r + 9.0 * _big, 0.0, TAU, 48, Color.WHITE, 3.0 * _big, true)
 	if _out(id) < 1.0:
 		return
 	if most > 1:                                  # one dot for each time it can be bought
 		for i in most:
 			var a := -PI * 0.5 + (i - (most - 1) * 0.5) * 0.42
 			var spot := at + Vector2(cos(a), sin(a)) * r
-			draw_circle(spot, 9.5 * _big, Color("16261f"))
-			draw_circle(spot, 6.5 * _big, DONE if i < has else Color(0.40, 0.47, 0.42))
+			_on.draw_circle(spot, 9.5 * _big, Color("16261f"))
+			_on.draw_circle(spot, 6.5 * _big, DONE if i < has else Color(0.40, 0.47, 0.42))
 	_write_change(at + Vector2(0, r + 28.0 * _big), _what(u, has, price < 0))
 	if price >= 0:
 		_write(at + Vector2(0, r + 60.0 * _big), preload("res://src/view/hud.gd").money(price), 28, WARM if can else COLD)
@@ -372,14 +479,14 @@ func _write_change(mid: Vector2, words: Array) -> void:
 	_write(Vector2(left + a * 0.5, mid.y), words[0], 23, Color(0.86, 0.90, 0.87))
 	_write(Vector2(left + a + gap + b * 0.5, mid.y), words[1], 23, Color.WHITE)
 	var tip := Vector2(left + a + gap * 0.5 + 6.0 * _big, mid.y - 8.0 * _big)
-	draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-11, -7) * _big, tip + Vector2(-11, 7) * _big]), DONE)
+	_on.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-11, -7) * _big, tip + Vector2(-11, 7) * _big]), DONE)
 
 func _write(mid: Vector2, words: String, size_px: int, colour: Color) -> void:
 	var px := maxi(8, roundi(size_px * _big))
 	var wide := _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var at := mid - Vector2(wide * 0.5, 0)
-	draw_string_outline(_font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, maxi(3, roundi(8 * _big)), Color(0.05, 0.08, 0.06, 0.9))
-	draw_string(_font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, colour)
+	_on.draw_string_outline(_font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, maxi(3, roundi(8 * _big)), Color(0.05, 0.08, 0.06, 0.9))
+	_on.draw_string(_font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, colour)
 
 ## The words of a node in another game's rules: for the test of the font.
 func _what_of(rules: RefCounted, u: Dictionary) -> Array:
@@ -416,6 +523,10 @@ func _say(key: String, n: int) -> String:
 			return "%.1fs" % (n / 60.0)
 		"rake.cooldown_ticks", "vacuum.cooldown_ticks", "gun.cooldown_ticks", "rocket.cooldown_ticks":
 			return "%.2fs" % (n / 60.0)
+		"robot.ticks":
+			return "%.2fs" % (n / 60.0)
+		"robot.speed_cm":
+			return "%.1fm/s" % (n / 100.0)
 		"machine.reach_cm":
 			return "%.1fm" % (float(_rules.data["machine"]["zone_m"]) + n / 100.0)
 		"stall.cents":
@@ -449,6 +560,11 @@ func _turn_by_key(event: InputEventKey) -> void:
 			_first_focus()
 			get_viewport().set_input_as_handled()
 			return
+	if get_viewport().gui_get_focus_owner() == null and ["ui_left", "ui_right", "ui_up", "ui_down"].any(func(a: String) -> bool: return event.is_action_pressed(a)):
+		set_meta("keys", true)                 # after a press beside everything nothing has the focus, and an arrow would go nowhere
+		_first_focus()
+		get_viewport().set_input_as_handled()
+		return
 	if event.physical_keycode in [KEY_Q, KEY_E]:
 		set_meta("keys", true)
 		_turn_by(-1 if event.physical_keycode == KEY_Q else 1)

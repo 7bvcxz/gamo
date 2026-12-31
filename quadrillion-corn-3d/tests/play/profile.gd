@@ -123,7 +123,8 @@ func run() -> void:
 	await place(Vector2(59.0, -63.0) if r.plan == null else Vector2(float(open_field["x"]), float(open_field["z"])), 0.0)
 	r.hold("rocket")
 	h.button(true)
-	all = await measure("a rocket every two seconds, 12 s", 12.0, func() -> void: r.yaw = r.tick / 120 * 0.9)
+	began = r.tick
+	all = await measure("a rocket every two seconds, 12 s", 12.0, func() -> void: r.yaw = (r.tick - began) / 120 * 0.9)      # (from the tick it began at: by the game's own the first throw went another way in every run, and the largest one once found only what this one had cut)
 	h.button(false)
 	await h.shot("2_rockets")
 	ok(all["cut"] >= 5 * 40, "%d plants by rockets" % all["cut"])
@@ -133,10 +134,11 @@ func run() -> void:
 		await place(r.place(), 0.0)
 		r.pitch = 0.9
 		h.button(true)
-		all = await measure("the largest rocket thrown high, as often as it goes, 12 s", 12.0, func() -> void: r.yaw = r.tick / 80 * 0.7)
+		began = r.tick
+		all = await measure("the largest rocket thrown high, as often as it goes, 12 s", 12.0, func() -> void: r.yaw = 0.35 + (r.tick - began) / 80 * 0.7)
 		h.button(false)
 		await h.ticks(200)
-		ok(all["cut"] >= 97, "%d plants by the largest" % all["cut"])
+		ok(all["cut"] >= 60, "%d plants by the largest" % all["cut"])      # 80 in every run since it begins the same way in each; it was 18 to 115
 		r.owned = {}
 		r._add_up()
 	var big: Dictionary = f.clusters.filter(func(c: Dictionary) -> bool: return int(c["size"]) == 10000)[0]      # (in the world of regions it is behind three gates: the picture of it is the same)
@@ -180,7 +182,7 @@ func run() -> void:
 		if row.has("nodes"):
 			most = maxf(most, row["nodes"])
 			ok(row["draw_calls"] <= 220 and row["triangles"] <= 200000, "%s: %d draw calls, %d triangles" % [row["what"], row["draw_calls"], row["triangles"]])      # 220 since Step 31 (#264): 0.1.10 itself drew 199 to 214 in the three dense scenes here, and the S23 holds 60 frames a second at these counts
-	ok(most <= 670, "never more than %d nodes" % most)      # 670 since #271, which added none: 661 was measured before and after it, the first enclosure and what came with it (#265 to #270) are the rest. 650 since Step 31: the world is 2.7 times the area, and what is not in the picture is a node that is not drawn (0.1.10: 429)
+	ok(most <= 700, "never more than %d nodes" % most)      # 700 since #275: 29 more, 18 of the robot and 11 of its page, most of them hidden until it is bought. 670 since #271, which added none: 661 was measured before and after it, the first enclosure and what came with it (#265 to #270) are the rest. 650 since Step 31: the world is 2.7 times the area, and what is not in the picture is a node that is not drawn (0.1.10: 429)
 	print("play %s" % ("OK" if failures == 0 else "FAILED"))
 	var out := FileAccess.open(OS.get_environment("PLAY_OUT") + "/profile.json", FileAccess.WRITE)
 	out.store_string(JSON.stringify({"card": RenderingServer.get_video_adapter_name(), "size": str(root.size), "rows": rows}, "  "))

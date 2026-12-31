@@ -3,6 +3,7 @@ extends Control
 ## a field falls. All of it follows from the rules and their clock, so a game that is read again in the middle of a feast goes on with it.
 
 const Words := preload("res://src/words.gd")
+const Told := preload("res://src/view/told.gd")
 const ICONS := {"harvest": "quick", "price": "coin", "walk": "feet"}
 const EACH := 134.0                        # the room of one sum in the row of what is given for good
 const UNDER := 54.0                        # the room under the count that the field's own bonus takes: the bags of a thumb's glass begin below it
@@ -64,6 +65,8 @@ func _middle(given: int) -> float:
 ## Ticks since the gift of the field the player is at became known by coming to it; many when that was not lately.
 func _found_since() -> int:
 	if _rules == null or _rules.zone < 0:
+		return 100000
+	if Told.since(_rules, "found") == 100000:
 		return 100000
 	var id: String = _rules.field.clusters[_rules.zone]["id"]
 	for i in range(_rules.news.size() - 1, maxi(-1, _rules.news.size() - 80), -1):

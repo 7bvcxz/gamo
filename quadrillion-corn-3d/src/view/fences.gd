@@ -7,6 +7,7 @@ extends Node3D
 
 const Shapes := preload("res://src/view/shapes.gd")
 const Farm := preload("res://src/view/farm.gd")
+const Told := preload("res://src/view/told.gd")
 const Pen := preload("res://src/view/pen.gd")
 const LONG := 3.2                          # metres of one panel, before it is fitted to its piece
 const SWING := 26                          # ticks the leaves take to open
@@ -248,15 +249,14 @@ func sunk_part(g: int) -> float:
 	return clampf((_rules.tick - int(_crossed_at.get(_gates[g]["id"], -100000))) / float(SINKS), 0.0, 1.0)
 
 func show_tick() -> void:
-	for n: Dictionary in _rules.news:
-		if int(n["seq"]) > _seen:
-			match String(n["kind"]):
-				"gate":
-					_opened_at[n["gate"]] = int(n["tick"])
-				"crossed":
-					_crossed_at[n["gate"]] = int(n["tick"])
-				"locked":
-					_tried_at[n["gate"]] = int(n["tick"])
+	for n: Dictionary in Told.fresh(_rules, _seen):
+		match String(n["kind"]):
+			"gate":
+				_opened_at[n["gate"]] = int(n["tick"])
+			"crossed":
+				_crossed_at[n["gate"]] = int(n["tick"])
+			"locked":
+				_tried_at[n["gate"]] = int(n["tick"])
 	_seen = _rules.news_count
 	var tall: float = _rules.plan.fence("tall_m")
 	var low: float = _rules.plan.fence("low_m")

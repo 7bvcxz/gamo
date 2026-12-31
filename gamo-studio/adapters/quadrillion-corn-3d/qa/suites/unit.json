@@ -625,6 +625,70 @@
       "with": {
         "script": "res://tests/test_ways.gd"
       }
+    },
+    {
+      "id": "robot",
+      "type": "godot-script",
+      "title": "The harvest robot: every way driven, whole rounds, two at one plant, the last plant, a full machine, in its way, out of reach, saves whole and broken (tests/test_robot.gd)",
+      "requirements": [
+        "REQ-ROBOT"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_robot.gd"
+      }
+    },
+    {
+      "id": "robot-seen",
+      "type": "godot-script",
+      "title": "The robot in the scene: its shed and price, the press, the key and the button that call it, its page, drawn where the rules have it (tests/test_robot_seen.gd)",
+      "requirements": [
+        "REQ-ROBOT"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_robot_seen.gd"
+      }
+    },
+    {
+      "id": "still",
+      "type": "godot-script",
+      "title": "The page of upgrades is drawn when something on it is another, and not in every tick (tests/test_still.gd)",
+      "requirements": [
+        "REQ-STILL"
+      ],
+      "paths": [
+        "src/view/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code"
+      ],
+      "risk": "medium",
+      "timeout_s": 300,
+      "with": {
+        "script": "res://tests/test_still.gd"
+      }
     }
   ]
 }

@@ -91,7 +91,7 @@ func the_list() -> void:
 		var id: String = p.regions[p.region_at(f.at(Vector2(l["x"], l["z"])))]["id"]
 		by_region[id] = (by_region.get(id, {}) as Dictionary).merged({l["kind"]: true})
 	ok((by_region["homestead"] as Dictionary).has("great_oak") and (by_region["hills"] as Dictionary).has("great_oak") and (by_region["ridge"] as Dictionary).keys() == ["pine", "boulder"] and (by_region["coast"] as Dictionary).has("palm") and not (by_region["coast"] as Dictionary).has("pine"), "each region has its own: oaks and a great oak in Homestead and the Hills, pines and boulders on the Ridge, palms at the Coast")
-	ok(fresh().landmarks.is_empty() and fresh().solids.size() == regions().solids.size() - 146, "the published world of two rings has none")
+	ok(fresh().landmarks.is_empty() and fresh().solids.size() == regions().solids.size() - 147, "the published world of two rings has none (nor the robot's shed)")
 	part("the_list")
 
 func they_are_solid() -> void:

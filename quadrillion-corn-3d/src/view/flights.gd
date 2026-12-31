@@ -3,6 +3,7 @@ extends Node3D
 ## news and the tick, as everything else that is seen. Every kind of piece has a fixed number of places: nothing here grows with what is fired.
 
 const Shapes := preload("res://src/view/shapes.gd")
+const Told := preload("res://src/view/told.gd")
 const World := preload("res://src/view/world_view.gd")
 const MOST_SHOTS := 24                     # popcorn in flight and popcorn that has just hit something
 const TRAIL := 26                          # ticks a puff of the trail stays
@@ -86,7 +87,7 @@ func show_tick() -> void:
 	_show_rockets()
 	for id in _dummies:
 		(_dummies[id] as Node3D).basis = Basis()
-	for i in range(_rules.news.size() - 1, -1, -1):
+	for i in range(_rules.news.size() - 1 if Told.since(_rules, "bonk") <= WOBBLE else -1, -1, -1):
 		var n: Dictionary = _rules.news[i]
 		var age: int = _rules.tick - int(n["tick"])
 		if age > WOBBLE:
@@ -102,7 +103,7 @@ func _show_shots() -> void:
 		if count < MOST_SHOTS:
 			_shots.set_instance_transform(count, Transform3D(Basis(Vector3(0.6, 0.0, 0.8), _rules.tick * 0.4 + count), Vector3(s[0], s[1], s[2])))
 			count += 1
-	for i in range(_rules.news.size() - 1, -1, -1):
+	for i in range(_rules.news.size() - 1 if Told.since(_rules, "spent") < 24 else -1, -1, -1):
 		var n: Dictionary = _rules.news[i]
 		var age: int = _rules.tick - int(n["tick"])
 		if age >= 24 or count == MOST_SHOTS:
@@ -127,7 +128,7 @@ func _show_rockets() -> void:
 		count = _show_trail(f, gone, 0, count)
 	shake = 0.0
 	var shown := 0
-	for i in range(_rules.news.size() - 1, -1, -1):
+	for i in range(_rules.news.size() - 1 if Told.since(_rules, "blast") < BURST else -1, -1, -1):
 		var n: Dictionary = _rules.news[i]
 		if _rules.tick - int(n["tick"]) >= BURST or shown == BURSTS:
 			break

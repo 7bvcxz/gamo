@@ -7,6 +7,7 @@ extends RefCounted
 
 const Field := preload("res://src/field.gd")
 const WorldPlan := preload("res://src/world_plan.gd")
+const Robot := preload("res://src/robot.gd")
 const TICKS_PER_SECOND := 60
 const DT := 1.0 / TICKS_PER_SECOND
 const MOST_NEWS := 384                 # three of the largest rockets, a plant each
@@ -15,7 +16,7 @@ const PARTS := 1000000000            # of a tick, in which what is left of a wai
 
 ## What a player can want in one tick. `move`: x to the right, y forward, at most 1 long. `look`: radians to the left and up.
 ## `buy`: the name of an upgrade, or "". `tool`: the name of the one to take into the hand, or "".
-const NOTHING := {"move": Vector2.ZERO, "look": Vector2.ZERO, "jump": false, "sprint": false, "harvest": false, "buy": "", "tool": ""}
+const NOTHING := {"move": Vector2.ZERO, "look": Vector2.ZERO, "jump": false, "sprint": false, "harvest": false, "buy": "", "tool": "", "call": false, "rest": false}
 
 var data: Dictionary = {}            # data/rules.json
 var field := Field.new()             # the corn
@@ -46,7 +47,7 @@ var plan: RefCounted = null          # the world of regions (world_plan.gd), whe
 var carried := ""                    # the save was of another world ("rings") and its corn was carried over field by field: not saved, and main.gd keeps a copy of it
 var old_land := false                # the save was of the map before the starter field: not saved, and main.gd keeps a copy of it too
 var cents := 0                       # money, in hundredths
-var hopper := 0                      # corn that waits in the machine for its turn, in whole batches
+var hopper := 0                      # corn that waits in the machine for its turn: whole batches, and what the robot brought last when it had no more to cut
 var popping_until := 0               # the tick what pops in the machine is done; 0: nothing pops
 var popping := 0                     # batches that pop together
 var tray := 0                        # popcorn that waits in the machine
@@ -82,6 +83,8 @@ var cleared_at: Dictionary = {}      # field -> the tick its last plant fell: fo
 var early := 0                       # parts of a tick (of PARTS) by which the last wait was longer than it had to be: the next is that much shorter
 var small := 0                       # ten-thousandths of a cent that were earned and are not yet paid: the next sale pays them
 
+var robot := false                    # whether the player has the harvest robot (#275), and
+var bot: RefCounted = null           # the robot itself (robot.gd); null until then. Saved under its own name
 var ledger: Dictionary = {"done": [], "opened": [], "crossed": []}      # keys and gates (#258, #259): the fields that were wholly cut, each once and in their order; the gates a key was spent on; the gates that were then walked through. All else of keys and fences follows from these
 var landmarks: Array = []            # the trees and large rocks of the world of regions (world_plan.landmarks), each a solid of `solids`. Not saved: they follow from the plan and the map
 var fences: Array = []               # the pieces of fence and the gates' openings (world_plan.fences), as the plan lays them. Not saved
@@ -126,6 +129,8 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	landmarks = plan.landmarks(field) if plan != null else []      # trees and large rocks (#262): each is a solid, as high as it stands over its own ground. Before the dummies, which are the last of the list (_ends)
 	for l: Dictionary in landmarks:
 		_solid(l["solid"], float(l["high"]) + ground((l["solid"] as Rect2).get_center()))
+	if plan != null:                                 # the robot's shed, on the way to the house
+		_solid(Rect2(shed_at() - Vector2(data["robot"]["shed_half"][0], data["robot"]["shed_half"][1]), 2.0 * Vector2(data["robot"]["shed_half"][0], data["robot"]["shed_half"][1])), 1.5)
 	for d in data["dummies"]:
 		_solid(Rect2(float(d["x"]) - float(d["half_m"]), float(d["z"]) - float(d["half_m"]), 2.0 * float(d["half_m"]), 2.0 * float(d["half_m"])), float(d["height_m"]))
 	tick = 0
@@ -157,6 +162,8 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	shots = []
 	flying = []
 	used = false
+	robot = false
+	bot = null
 	owned = {}
 	extra = {}
 	cleared_at = {}
@@ -206,10 +213,14 @@ func step(want: Dictionary = NOTHING) -> void:
 	holding = want["harvest"]
 	used = used and holding and not pressed
 	_shop(pressed)
+	_shed(pressed)
 	if holding and not used and not _pen_gate(pressed) and not _gate(pressed):             # before a locked gate the hand has the gate to do, and nothing else
 		strike(pressed)
 	_pen_falls()
 	_fly()
+	if bot != null:
+		_tell_robot(want)
+		bot.step(self)
 	_pop()
 	_sell()
 	_guide()
@@ -1052,21 +1063,88 @@ func _blow(id: int, what: Dictionary) -> void:
 	landed_at = tick
 	if field.hit(id, damage):
 		corn += 1
-		harvested += 1
 		_tell("harvested", what)
 		if corn == carry():
 			_tell("full", {"carry": corn})
-		var k := field.cluster_of[id] - 1
-		if cleared(k):                             # that was its last plant: no other can be, so this is once
-			_find(k, "done")                           # cut from afar and never stood in: what it gave is known now, and not before
-			_count_up()
-			cleared_at[field.clusters[k]["id"]] = tick
-			_tell("cleared", {"field": field.clusters[k]["id"], "stat": buff(k)["stat"], "bp": int(buff(k)["bp"])})
-			_done(k)
-			if pen_key() and k == pen_field():     # the enclosure's own key, and no other's: it is had once, for this field, and is gone when it was turned
-				_tell("pen_key", {"plant": id})
+		_fallen(id)
 	else:
 		_tell("hit", what)
+
+## What follows from a plant that fell, whoever cut it: it is counted, and a field that was wholly cut gives what it gives, once.
+func _fallen(id: int) -> void:
+	harvested += 1
+	if bot != null:
+		bot.fell(self, id)
+	var k := field.cluster_of[id] - 1
+	if cleared(k):                                 # that was its last plant: no other can be, so this is once
+		_find(k, "done")                               # cut from afar and never stood in: what it gave is known now, and not before
+		_count_up()
+		cleared_at[field.clusters[k]["id"]] = tick
+		_tell("cleared", {"field": field.clusters[k]["id"], "stat": buff(k)["stat"], "bp": int(buff(k)["bp"])})
+		_done(k)
+		if pen_key() and k == pen_field():         # the enclosure's own key, and no other's: it is had once, for this field, and is gone when it was turned
+			_tell("pen_key", {"plant": id})
+
+# ---- the harvest robot (#275) ------------------------------------------------------------------------------------------------------
+# One, bought once at its shed beside the house, with money that was earned: the demo's rule for the tools is not about it. What it does with its
+# time is in robot.gd; here is what it shares with the player: the corn, the machine, and the money it is bought with.
+
+func shed_at() -> Vector2:
+	return Vector2(float(data["robot"]["shed"][0]), float(data["robot"]["shed"][1]))
+
+## Whether the player stands before the shed, looks at it, and the robot in it is not theirs yet.
+func robot_offered() -> bool:
+	if plan == null or robot or penned():
+		return false
+	var to := shed_at() - place()
+	return to.length() <= float(data["robot"]["reach_m"]) and to.normalized().dot(ahead()) > 0.75
+
+func _shed(pressed: bool) -> void:
+	if not pressed or not robot_offered():
+		return
+	used = true
+	var cost := int(data["robot"]["cents"])
+	if cents < cost:
+		_tell("refused", {"id": "robot", "cents": cost})
+		return
+	cents -= cost
+	own_robot()
+	_tell("got", {"id": "robot", "cents": cost})
+
+## The robot is the player's: it stands in its shed and looks about for work.
+func own_robot() -> void:
+	robot = true
+	bot = Robot.new()
+	bot.begin(self)
+
+## The field the robot would be sent to if it were called now: the one the player is in, when it can work there and does not already. -1: none.
+func robot_wanted() -> int:
+	return zone if bot != null and zone >= 0 and bot.can_work(self, zone) and (bot.work != field.clusters[zone]["id"] or bot.rests) else -1
+
+func _tell_robot(want: Dictionary) -> void:
+	if want.get("rest", false):
+		bot.rests = not bot.rests
+		_tell("robot_rests" if bot.rests else "robot_goes", {})
+	if want.get("call", false) and robot_wanted() >= 0:
+		var id: String = field.clusters[zone]["id"]
+		bot.send(self, id)
+		_tell("called", {"field": id})
+
+## The robot strikes a plant. True when it fell: its corn is the robot's.
+func robot_strikes(id: int) -> bool:
+	if not strikeable(id):
+		return false
+	var at: Vector2 = bot.at
+	if not field.hit(id, value("robot.damage")):
+		_tell("nibbled", {"plant": id, "at": [at.x, at.y]})
+		return false
+	_tell("mown", {"plant": id, "first": id, "by": "robot", "of": 1, "yaw": bot.yaw, "at": [at.x, at.y]})
+	_fallen(id)
+	return true
+
+func robot_pours(count: int) -> void:
+	hopper += count
+	_tell("poured", {"corn": count})
 
 # ---- keys (#258) -------------------------------------------------------------------------------------------------------------
 # In the world of regions a gate is opened with a key, and a key is had for fields that are wholly cut. There is one ledger: the fields that were
@@ -1604,8 +1682,8 @@ func at_building(id: String) -> bool:
 func zone_of(id: String) -> float:
 	return float(data[id]["zone_m"]) + value(id + ".reach_cm") / 100.0
 
-## The machine works by itself, near or far: a batch at a time, from what waits in it. Whoever comes by puts in every whole batch from the bag (less
-## than one stays in the bag) and takes what is done.
+## The machine works by itself, near or far: a batch at a time, from what waits in it. Whoever comes by puts in from the bag what makes whole
+## batches with what waits there (what is over stays in the bag) and takes what is done.
 func _pop() -> void:
 	var batch := value("machine.corn")
 	if popping_until != 0 and tick >= popping_until:
@@ -1620,7 +1698,8 @@ func _pop() -> void:
 			popcorn += tray
 			_tell("collected", {"count": tray})
 			tray = 0
-		var whole := corn / batch * batch
+		var lacks := posmod(-hopper, batch)           # less than a batch may wait in it, from the robot: the bag makes it whole
+		var whole := lacks + (corn - lacks) / batch * batch if corn >= lacks else 0
 		if whole > 0:
 			corn -= whole
 			hopper += whole
@@ -1677,7 +1756,7 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "landed_at", "holding", "corn", "popcorn", "cents",
 	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "looked", "ammo", "shots", "flying",
-	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at", "ledger", "found", "gives", "pen_at"]
+	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at", "ledger", "found", "gives", "pen_at", "robot"]
 
 func to_save() -> Dictionary:
 	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "map": field.mark()}
@@ -1692,6 +1771,8 @@ func to_save() -> Dictionary:
 		out["fields"] = packed
 	for k in SAVED:
 		out[k] = get(k)
+	if bot != null:
+		out["bot"] = bot.to_save(self)
 	return out
 
 ## Called on a run that has just begun. What the save does not have, or has as another kind of value, stays as it began: it is never half read.
@@ -1779,6 +1860,12 @@ func from_save(s: Dictionary) -> void:
 		if cleared(k):
 			cleared_at[id] = int(when[id]) if when.get(id) is int or when.get(id) is float else 0
 	_reconcile(s)
+	robot = robot and plan != null
+	bot = null
+	if robot:
+		bot = Robot.new()
+		bot.begin(self)
+		bot.from_save(self, s["bot"] if s.get("bot") is Dictionary else {})
 	zone = clampi(zone, -1, field.clusters.size() - 1)       # as it was, though it may have changed since: the next tick sees that, in both games
 
 ## The corn as it was, and the counts from it: they are never read from a file, so they cannot disagree with the plants.

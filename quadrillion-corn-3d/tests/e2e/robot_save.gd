@@ -1,0 +1,57 @@
+extends SceneTree
+## FIXTURE for tests/e2e/robot.mjs: a farm after the first field, two metres before the robot's shed, looking at it, with $410 (none of it earned here).
+## With `-- field`: the robot was bought and works in the second field, and the player stands in the third.
+## With `-- beside`: it cuts in the second field and the player stands three metres behind it. Written as the game writes a save.
+const Rules := preload("res://src/rules.gd")
+const Save := preload("res://src/save.gd")
+
+func _initialize() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
+	data["world"]["layout"] = "regions"
+	data["world_plan"] = JSON.parse_string(FileAccess.get_file_as_string("res://data/world_regions.json"))
+	data["robot_ways"] = JSON.parse_string(FileAccess.get_file_as_string("res://data/robot_ways.json"))
+	var r := Rules.new()
+	r.begin(data, 7)
+	var k: int = r.field.starter()
+	for c: int in r.field.cells_of(k):
+		r.field.hp[c] = 0
+	r.field.cut[k] = int(r.field.clusters[k]["size"])
+	r._done(k)
+	r.found = ["f00", "f01", "f03"]
+	r.pen_at = r.PEN_GONE
+	r.guide = r.asks.size()
+	r.harvested = 100
+	r.tick = 60000
+	r.cents = 41000
+	var at: Vector2 = r.shed_at() + Vector2(0, -2.0)
+	var to: Vector2 = r.shed_at()
+	if "field" in OS.get_cmdline_user_args():
+		r.pos = Vector3(at.x, r.ground(at), at.y)
+		r.yaw = PI
+		r._shed(true)
+		for i in 2400:
+			r.step()
+		at = r.bot.way(r, "f03")["at"].back()
+		var middle: Vector2 = Vector2.ZERO
+		var cells: Array = Array(r.field.cells_of(r.field.clusters.find_custom(func(c: Dictionary) -> bool: return c["id"] == "f03")))
+		for c: int in cells:
+			middle += r.field.centre(c) / cells.size()
+		to = middle
+	if "beside" in OS.get_cmdline_user_args():
+		r.found = ["f00", "f01"]
+		r.pos = Vector3(at.x, r.ground(at), at.y)
+		r.yaw = PI
+		r._shed(true)
+		for i in 12000:
+			r.step()
+			if r.bot.cargo >= 9 and r.bot.aim >= 0 and r.bot.path.is_empty():
+				break
+		at = r.bot.at + Vector2(1.8, 2.9)
+		to = r.bot.at
+		r.pitch = -0.28
+	r.pos = Vector3(at.x, r.ground(at), at.y)
+	r.yaw = atan2(at.x - to.x, at.y - to.y)
+	r.step()
+	Save.write(r.to_save(), "user://robot_fixture.json", 1767000000)
+	print("FIXTURE\t%s\trobot %s, offered %s, wanted %d" % [ProjectSettings.globalize_path("user://robot_fixture.json"), r.robot, r.robot_offered(), r.robot_wanted()])
+	quit()

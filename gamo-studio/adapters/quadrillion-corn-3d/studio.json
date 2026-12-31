@@ -202,6 +202,16 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/test_robot.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/test_robot_seen.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/test_save.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -354,6 +364,31 @@
         }
       ],
       "calls": "Rules.pen_at"
+    },
+    {
+      "id": "own_robot",
+      "level": "fixture",
+      "side_effect": "fixture",
+      "summary": "The harvest robot is the player's, without its price: for a session about the robot",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef"
+          }
+        }
+      ],
+      "calls": "Rules.own_robot"
     }
   ],
   "seams": [
@@ -693,6 +728,47 @@
       "symbol": "_pen_stops",
       "purpose": "whether a piece of it still stops the body",
       "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "value",
+      "purpose": "what an upgrade has made of a number",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "robot_offered",
+      "purpose": "whether the robot can be bought here and now",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "robot_wanted",
+      "purpose": "the field the robot could be called to from here",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "shed_at",
+      "purpose": "where the robot's shed stands",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "ground",
+      "purpose": "the height of the ground at a place",
+      "query": true
+    },
+    {
+      "file": "src/robot.gd",
+      "symbol": "doing",
+      "purpose": "what the robot is about",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "bot",
+      "purpose": "the harvest robot, or null"
     }
   ],
   "hold_reasons": [
@@ -1034,6 +1110,176 @@
       "where": "src/main.gd:_rest",
       "class": "environment",
       "note": "the hands leave the world: the pointer is free and nothing is held"
+    },
+    {
+      "where": "src/robot.gd:begin",
+      "class": "presentation",
+      "note": "In its shed, new"
+    },
+    {
+      "where": "src/robot.gd:way",
+      "class": "presentation",
+      "note": "A way from the intake to its end"
+    },
+    {
+      "where": "src/robot.gd:length",
+      "class": "presentation",
+      "note": "length"
+    },
+    {
+      "where": "src/robot.gd:place",
+      "class": "presentation",
+      "note": "place"
+    },
+    {
+      "where": "src/robot.gd:shared",
+      "class": "presentation",
+      "note": "How far two ways from the intake are one"
+    },
+    {
+      "where": "src/robot.gd:can_work",
+      "class": "presentation",
+      "note": "Whether it can be sent to a field"
+    },
+    {
+      "where": "src/robot.gd:send",
+      "class": "presentation",
+      "note": "send"
+    },
+    {
+      "where": "src/robot.gd:nearest",
+      "class": "presentation",
+      "note": "The field nearest to the machine that it can work in, or \"\""
+    },
+    {
+      "where": "src/robot.gd:doing",
+      "class": "presentation",
+      "note": "What it is doing, in a word"
+    },
+    {
+      "where": "src/robot.gd:step",
+      "class": "presentation",
+      "note": "step"
+    },
+    {
+      "where": "src/robot.gd:_k",
+      "class": "presentation",
+      "note": "k"
+    },
+    {
+      "where": "src/robot.gd:_full",
+      "class": "presentation",
+      "note": "full"
+    },
+    {
+      "where": "src/robot.gd:_leaves",
+      "class": "presentation",
+      "note": "In a field"
+    },
+    {
+      "where": "src/robot.gd:_on_the_road",
+      "class": "presentation",
+      "note": "on the road"
+    },
+    {
+      "where": "src/robot.gd:_pour",
+      "class": "presentation",
+      "note": "Before the machine"
+    },
+    {
+      "where": "src/robot.gd:_in_the_field",
+      "class": "presentation",
+      "note": "in the field"
+    },
+    {
+      "where": "src/robot.gd:_point",
+      "class": "presentation",
+      "note": "point"
+    },
+    {
+      "where": "src/robot.gd:_look_up",
+      "class": "presentation",
+      "note": "The table of the field it is in"
+    },
+    {
+      "where": "src/robot.gd:anew",
+      "class": "presentation",
+      "note": "The corn is not what it was when it looked (a checkpoint of Studio was read)"
+    },
+    {
+      "where": "src/robot.gd:fell",
+      "class": "presentation",
+      "note": "A plant fell, by whomever"
+    },
+    {
+      "where": "src/robot.gd:_open",
+      "class": "presentation",
+      "note": "Whether it can stand on a cell now"
+    },
+    {
+      "where": "src/robot.gd:_next",
+      "class": "presentation",
+      "note": "The next plant"
+    },
+    {
+      "where": "src/robot.gd:_next_far",
+      "class": "presentation",
+      "note": "next far"
+    },
+    {
+      "where": "src/robot.gd:_way_to",
+      "class": "presentation",
+      "note": "The cells at which it turns on its way to another cell of the field, or [] where there is none (or it is there)"
+    },
+    {
+      "where": "src/robot.gd:_straight",
+      "class": "presentation",
+      "note": "Whether nothing stands in a straight line between two cells, as wide as it is"
+    },
+    {
+      "where": "src/robot.gd:_on_the_path",
+      "class": "presentation",
+      "note": "on the path"
+    },
+    {
+      "where": "src/robot.gd:_faces",
+      "class": "presentation",
+      "note": "Turns to look one way"
+    },
+    {
+      "where": "src/robot.gd:_stride",
+      "class": "presentation",
+      "note": "How far it gets in this tick towards a place"
+    },
+    {
+      "where": "src/robot.gd:_to",
+      "class": "presentation",
+      "note": "Straight to a place"
+    },
+    {
+      "where": "src/robot.gd:_along_to",
+      "class": "presentation",
+      "note": "Along the way it is on, to so many metres from the intake"
+    },
+    {
+      "where": "src/robot.gd:_went",
+      "class": "presentation",
+      "note": "went"
+    },
+    {
+      "where": "src/robot.gd:to_save",
+      "class": "presentation",
+      "note": "to save"
+    },
+    {
+      "where": "src/robot.gd:from_save",
+      "class": "presentation",
+      "note": "Whatever is not as it can be is left as it began"
+    },
+    {
+      "where": "src/robot.gd:_set_down",
+      "class": "presentation",
+      "note": "At the end of the way it is on, with what it has"
     },
     {
       "where": "src/rules.gd:begin",
@@ -1454,6 +1700,51 @@
       "where": "src/rules.gd:_blow",
       "class": "rule",
       "note": "The one way in which a plant is struck, whatever strikes it"
+    },
+    {
+      "where": "src/rules.gd:_fallen",
+      "class": "rule",
+      "note": "What follows from a plant that fell, whoever cut it"
+    },
+    {
+      "where": "src/rules.gd:shed_at",
+      "class": "rule",
+      "note": "shed at"
+    },
+    {
+      "where": "src/rules.gd:robot_offered",
+      "class": "rule",
+      "note": "Whether the player stands before the shed, looks at it, and the robot in it is not theirs yet"
+    },
+    {
+      "where": "src/rules.gd:_shed",
+      "class": "rule",
+      "note": "shed"
+    },
+    {
+      "where": "src/rules.gd:own_robot",
+      "class": "rule",
+      "note": "The robot is the player's"
+    },
+    {
+      "where": "src/rules.gd:robot_wanted",
+      "class": "rule",
+      "note": "The field the robot would be sent to if it were called now"
+    },
+    {
+      "where": "src/rules.gd:_tell_robot",
+      "class": "rule",
+      "note": "tell robot"
+    },
+    {
+      "where": "src/rules.gd:robot_strikes",
+      "class": "rule",
+      "note": "The robot strikes a plant"
+    },
+    {
+      "where": "src/rules.gd:robot_pours",
+      "class": "rule",
+      "note": "robot pours"
     },
     {
       "where": "src/rules.gd:_read_gifts",
@@ -2916,6 +3207,76 @@
       "note": "The key"
     },
     {
+      "where": "src/view/robot_view.gd:hull",
+      "class": "presentation",
+      "note": "The body"
+    },
+    {
+      "where": "src/view/robot_view.gd:head",
+      "class": "presentation",
+      "note": "The head, on a short neck"
+    },
+    {
+      "where": "src/view/robot_view.gd:eyes",
+      "class": "presentation",
+      "note": "eyes"
+    },
+    {
+      "where": "src/view/robot_view.gd:lids",
+      "class": "presentation",
+      "note": "The same eyes shut"
+    },
+    {
+      "where": "src/view/robot_view.gd:wheel",
+      "class": "presentation",
+      "note": "wheel"
+    },
+    {
+      "where": "src/view/robot_view.gd:reel",
+      "class": "presentation",
+      "note": "reel"
+    },
+    {
+      "where": "src/view/robot_view.gd:shed",
+      "class": "presentation",
+      "note": "The shed"
+    },
+    {
+      "where": "src/view/robot_view.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/robot_view.gd:_part",
+      "class": "presentation",
+      "note": "part"
+    },
+    {
+      "where": "src/view/robot_view.gd:resync",
+      "class": "presentation",
+      "note": "resync"
+    },
+    {
+      "where": "src/view/robot_view.gd:_stands",
+      "class": "presentation",
+      "note": "Where it stands, and how"
+    },
+    {
+      "where": "src/view/robot_view.gd:show_tick",
+      "class": "presentation",
+      "note": "show tick"
+    },
+    {
+      "where": "src/view/robot_view.gd:look",
+      "class": "presentation",
+      "note": "Between two ticks, and a little spring in it while it drives"
+    },
+    {
+      "where": "src/view/robot_view.gd:crate",
+      "class": "presentation",
+      "note": "Where its corn goes"
+    },
+    {
       "where": "src/view/shapes.gd:tri",
       "class": "presentation",
       "note": "tri"
@@ -3211,6 +3572,26 @@
       "note": "The name, and on the other pages what is asked"
     },
     {
+      "where": "src/view/told.gd:_read",
+      "class": "presentation",
+      "note": "read"
+    },
+    {
+      "where": "src/view/told.gd:fresh",
+      "class": "presentation",
+      "note": "The news after the one numbered `seen`, the oldest first"
+    },
+    {
+      "where": "src/view/told.gd:last",
+      "class": "presentation",
+      "note": "The last news of a kind, or nothing"
+    },
+    {
+      "where": "src/view/told.gd:since",
+      "class": "presentation",
+      "note": "Ticks since the last news of a kind; many when there was none"
+    },
+    {
       "where": "src/view/touch.gd:build",
       "class": "environment",
       "note": "build"
@@ -3446,6 +3827,16 @@
       "note": "A tab"
     },
     {
+      "where": "src/view/upgrades.gd:_place_robot",
+      "class": "presentation",
+      "note": "At the foot of the robot's page"
+    },
+    {
+      "where": "src/view/upgrades.gd:_draw_robot",
+      "class": "presentation",
+      "note": "draw robot"
+    },
+    {
       "where": "src/view/upgrades.gd:_show_card",
       "class": "presentation",
       "note": "show card"
@@ -3464,6 +3855,26 @@
       "where": "src/view/upgrades.gd:show_tick",
       "class": "presentation",
       "note": "show tick"
+    },
+    {
+      "where": "src/view/upgrades.gd:_looks",
+      "class": "presentation",
+      "note": "Everything that _draw reads"
+    },
+    {
+      "where": "src/view/upgrades.gd:_draw_breath",
+      "class": "presentation",
+      "note": "What can be bought breathes"
+    },
+    {
+      "where": "src/view/upgrades.gd:_draw_front",
+      "class": "presentation",
+      "note": "draw front"
+    },
+    {
+      "where": "src/view/upgrades.gd:_round",
+      "class": "presentation",
+      "note": "How large the circle of a node is now"
     },
     {
       "where": "src/view/upgrades.gd:_place",
@@ -3739,6 +4150,11 @@
       "where": "src/view/world_view.gd:_show_aims",
       "class": "presentation",
       "note": "The plants that the next blow strikes are lit"
+    },
+    {
+      "where": "src/view/world_view.gd:lit",
+      "class": "presentation",
+      "note": "Whether something stands where the tool would strike, as it is lit now"
     },
     {
       "where": "src/view/world_view.gd:_show_falling",
@@ -4132,6 +4548,16 @@
         "class": "canonical"
       },
       {
+        "path": "robot",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "robot.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
         "path": "rest",
         "type": "object",
         "class": "canonical"
@@ -4176,6 +4602,10 @@
       {
         "kind": "tab",
         "id_pattern": "^tab:[a-z][a-z0-9_]*$"
+      },
+      {
+        "kind": "robot",
+        "id_pattern": "^robot:harvest$"
       }
     ],
     "events": {
@@ -4189,7 +4619,10 @@
         "popping",
         "popped",
         "collected",
-        "sold"
+        "sold",
+        "mown",
+        "poured",
+        "called"
       ]
     }
   },
@@ -4205,6 +4638,16 @@
       "user://quadrillion-corn-3d_settings.json"
     ],
     "outside": [
+      {
+        "in": "src/view/told.gd",
+        "names": [
+          "_news",
+          "_seen",
+          "_last"
+        ],
+        "how": "cache",
+        "why": "the last news of each kind, found once in the rules' own list and not looked for in every tick: a list that is another one, or shorter, is read anew, and no rule asks it anything"
+      },
       {
         "in": "src/save.gd",
         "names": [

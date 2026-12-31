@@ -11,6 +11,7 @@ const LANDS := 104                         # until it is there, and counts
 const NO := 30                             # ticks the gauge shakes when a gate was tried without a key
 const OVER := 210                          # ticks the sign of the jump stands after a gate was passed for the first time (#259)
 const Pen := preload("res://src/view/pen.gd")
+const Told := preload("res://src/view/told.gd")
 const MOST_PIPS := 6                       # a key that costs more is a number alone
 
 var _rules: RefCounted = null
@@ -35,6 +36,8 @@ func state() -> Dictionary:
 	var g: Dictionary = _rules.gauge()
 	var held: int = _rules.keys_held()
 	var out := {"have": int(g["have"]), "need": int(g["need"]), "held": held, "full": false, "age": -1}
+	if Told.since(_rules, "key") >= WAITS + LANDS:
+		return out
 	for i in range(_rules.news.size() - 1, -1, -1):
 		var n: Dictionary = _rules.news[i]
 		var age: int = _rules.tick - int(n["tick"])
@@ -103,10 +106,7 @@ func _gauge_wide(s: Dictionary) -> float:
 	return 46.0 + pips + _font.get_string_size("%d/%d" % [s["have"], s["need"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 14.0
 
 func _since(kind: String) -> int:
-	for i in range(_rules.news.size() - 1, maxi(-1, _rules.news.size() - 64), -1):
-		if String(_rules.news[i]["kind"]) == kind:
-			return _rules.tick - int(_rules.news[i]["tick"])
-	return 100000
+	return Told.since(_rules, kind)
 
 func _plate(r: Rect2, gold: bool) -> void:
 	var plate := StyleBoxFlat.new()

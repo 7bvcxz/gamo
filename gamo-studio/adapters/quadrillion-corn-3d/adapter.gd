@@ -38,6 +38,12 @@ const LEFT := {
 	"main.gd:tree": "the upgrades' page: shown from main.page (show_now)",
 	"main.gd:_buys": "a press on the tree that no tick has seen yet",
 	"main.gd:_picks": "a tool picked that no tick has seen yet",
+	"main.gd:_calls": "the robot called by a press that no tick has seen yet",
+	"main.gd:_rests": "and told to rest or go on by one",
+	"robot.gd:_ways": "the ways it drives, with their lengths: from the data (robot_ways.json), worked out when first asked",
+	"robot.gd:_table": "which cells of the field it is in are open: from the corn, looked up anew after a restore",
+	"robot.gd:_of": "which field that table is of",
+	"robot.gd:_box": "and its cells",
 	"main.gd:sound": "what is heard: Studio listens to nothing",
 	# The map of the world: it follows from the data and the world's seed alone, the rebuilt scene has made the same one, and no tick changes it.
 	# With the world of regions (0.1.11, #264) these tables are two megabytes, more than one answer carries. What does change, every plant (field.gd:hp)
@@ -156,8 +162,8 @@ func project(select: String) -> Dictionary:
 		"tools": {"held": r.held, "owned": r.tools.keys(), "offered": r.offered(), "qa": r.qa, "ammo": r.ammo, "in_the_air": r.shots.size() + r.flying.size(), "rockets": r.flying.map(func(f: Dictionary) -> Array: return _xyz(r.rocket_at(f, r.tick - int(f["fired"])))), "last_burst": _last_burst()},
 		"upgrades": {"page": game.page, "owned": r.owned.duplicate(), "shown": _shown()},
 		"keys": {"points": r.points(), "made": r.keys_made(), "spent": r.keys_spent(), "held": r.keys_held(), "have": int(r.gauge()["have"]), "need": int(r.gauge()["need"]), "done": (r.ledger["done"] as Array).duplicate(), "opened": (r.ledger["opened"] as Array).duplicate(), "crossed": (r.ledger["crossed"] as Array).duplicate(), "region": r.region(), "gate_faced": r.gate_faced(), "fences": r.fences.size()},
-		"enclosure": _enclosure(), "bag": {"holds": r.carry(), "room": r.room()},
-		"clusters": _clusters(), "bonus": {"harvest": r.bonus("harvest"), "price": r.bonus("price"), "walk": r.bonus("walk"), "lasting": r.lasting.duplicate()}, "rest": {"rules": carry.rest(r, ["news", "data", "field"] + STILL_RULES), "field": carry.rest(r.field, STILL_FIELD), "plants": hash(r.field.hp), "luck": str(r.luck.state)}}
+		"enclosure": _enclosure(), "bag": {"holds": r.carry(), "room": r.room()}, "robot": _robot(),
+		"clusters": _clusters(), "bonus": {"harvest": r.bonus("harvest"), "price": r.bonus("price"), "walk": r.bonus("walk"), "lasting": r.lasting.duplicate()}, "rest": {"rules": carry.rest(r, ["news", "data", "field", "bot"] + STILL_RULES), "field": carry.rest(r.field, STILL_FIELD), "plants": hash(r.field.hp), "luck": str(r.luck.state)}}
 	return all if select == "" or select == "all" else carry.pick(all, select)
 
 static func _xyz(p: Vector3) -> Array:
@@ -176,6 +182,15 @@ func _enclosure() -> Dictionary:
 	var r: Object = game.rules
 	return {"stands": r.penned(), "falls": r.shut_in() and not r.penned(), "key": r.pen_key(), "faced": r.pen_faced(), "asks": r.guide_now(), "mission": r.mission(), "stuck": r.stuck(), "runs": r.runs,
 		"pieces": 0 if r.pen.is_empty() or r.pen_at == r.PEN_GONE else r.pen["pieces"].filter(r._pen_stops).size()}
+
+## The harvest robot (#275): whose it is, what it is about, where, and what it has done. `rest`: a digest of all it remembers.
+func _robot() -> Dictionary:
+	var r: Object = game.rules
+	if r.bot == null:
+		return {"owned": false, "offered": r.robot_offered()}
+	var b: Object = r.bot
+	return {"owned": true, "does": b.doing(r), "rests": b.rests, "works_in": b.work, "x": snappedf(b.at.x, 0.001), "z": snappedf(b.at.y, 0.001), "cargo": b.cargo, "holds": r.value("robot.carry"), "cut": b.cut, "brought": b.brought,
+		"trips": b.trips, "could_be_called_to": r.field.clusters[r.robot_wanted()]["id"] if r.robot_wanted() >= 0 else "", "rest": carry.rest(b, ["_ways", "_table", "_of", "_box"])}
 
 func _clusters() -> Dictionary:
 	var out := {}
@@ -197,13 +212,15 @@ func state_hash() -> String:
 
 ## The two buildings, the plant in reach and, while the tree is open, its nodes: where they are on the screen.
 func entities(kind: String, offset: int, limit: int) -> Dictionary:
-	if not kind in ["", "building", "gate", "plant", "upgrade", "buy", "tab", "stand"]:        # no kind asks for every kind
+	if not kind in ["", "building", "gate", "plant", "upgrade", "buy", "tab", "stand", "robot"]:        # no kind asks for every kind
 		return {"error": "no kind %s" % kind}
 	var ids: Array = []
 	if kind in ["", "building"]:
 		ids.append_array(["building:machine", "building:stall"])
 	if kind in ["", "gate"] and game.rules.penned():
 		ids.append("gate:enclosure")
+	if kind in ["", "robot"] and game.rules.plan != null:
+		ids.append("robot:harvest")          # in its shed until it is bought
 	if kind in ["", "stand"]:
 		for t in game.rules.data["tools"]:
 			if t.has("stand"):
@@ -242,6 +259,9 @@ func entity(id: String) -> Dictionary:
 		at = Vector3(game.rules.data[name]["x"], 1.2, game.rules.data[name]["z"])
 	elif id == "gate:enclosure" and game.rules.penned():
 		at = Vector3(game.rules.pen["gate"]["at"].x, 1.18, game.rules.pen["gate"]["at"].y)
+	elif id == "robot:harvest" and game.rules.plan != null:
+		var there: Vector2 = game.rules.bot.at if game.rules.bot != null else game.rules.shed_at()
+		at = Vector3(there.x, game.rules.ground(there) + 0.5, there.y)
 	elif id.begins_with("stand:") and game.rules.tool(name).has("stand"):
 		at = Vector3(game.rules.stand(game.rules.tool(name)).x, 1.2, game.rules.stand(game.rules.tool(name)).y)
 	elif id.begins_with("plant:") and name.is_valid_int() and game.rules.field.standing(name.to_int()):
@@ -278,6 +298,8 @@ func restore(data: Dictionary, opts := {}) -> Dictionary:
 	var why: String = carry.unpack(_run(), data, _opts())
 	if why != "":
 		return {"error": why}
+	if game.rules.bot != null:
+		game.rules.bot.anew()                # the corn is another: it looks its field up again
 	game.show_now()
 	game.touch.show_now()
 	_said = int(game.rules.news_count)
@@ -299,6 +321,13 @@ func command(name: String, args: Dictionary) -> Dictionary:
 			game.rules.pen_at = game.rules.PEN_GONE
 			game.show_now()
 			return {"done": true, "stands": game.rules.penned()}
+		"own_robot":                         # FIXTURE: the harvest robot without its price; a session about the robot begins with it
+			if game.rules.plan == null or game.rules.penned():
+				return {"error": "E_PRECONDITION", "message": "the robot's shed is outside the first enclosure: open_enclosure first"}
+			if game.rules.bot == null:
+				game.rules.own_robot()
+			game.show_now()
+			return {"done": true, "robot": _robot()}
 		"new_game":
 			game.new_game(true)          # with the luck attach named
 			_said = 0

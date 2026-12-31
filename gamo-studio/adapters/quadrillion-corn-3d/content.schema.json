@@ -27,7 +27,8 @@
     "dummies",
     "buffs",
     "policy",
-    "tabs"
+    "tabs",
+    "robot"
    ],
    "properties": {
     "format": {
@@ -1231,6 +1232,152 @@
         "paid"
        ],
        "x-role": "balance"
+      }
+     }
+    },
+    "robot": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "cents",
+      "carry",
+      "speed_cm",
+      "ticks",
+      "damage",
+      "pour_ticks",
+      "queue",
+      "turn_dps",
+      "half_m",
+      "polite_m",
+      "polite_ticks",
+      "intake",
+      "shed",
+      "shed_half",
+      "reach_m"
+     ],
+     "properties": {
+      "cents": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000000000,
+       "x-role": "balance",
+       "x-unit": "hundredths of a dollar",
+       "description": "its price, in the demo too"
+      },
+      "carry": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000000,
+       "x-role": "balance",
+       "x-unit": "corn its crate holds"
+      },
+      "speed_cm": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 3000,
+       "x-role": "balance",
+       "x-unit": "cm/s"
+      },
+      "ticks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 3600,
+       "x-role": "balance",
+       "x-unit": "ticks from one plant to the next"
+      },
+      "damage": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000,
+       "x-role": "balance",
+       "x-unit": "of a plant's 100"
+      },
+      "pour_ticks": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 3600,
+       "x-role": "balance",
+       "x-unit": "ticks before the machine until its corn goes in"
+      },
+      "queue": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000000,
+       "x-role": "balance",
+       "x-unit": "corn waiting in the machine from which the robot waits too"
+      },
+      "turn_dps": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 3600,
+       "x-role": "balance",
+       "x-unit": "deg/s"
+      },
+      "half_m": {
+       "type": "number",
+       "minimum": 0.1,
+       "maximum": 2,
+       "x-role": "area",
+       "x-unit": "m: half of its width"
+      },
+      "polite_m": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 5,
+       "x-role": "area",
+       "x-unit": "m to the player at which it stops"
+      },
+      "polite_ticks": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 3600,
+       "x-role": "balance",
+       "x-unit": "ticks for which it waits for the player in its way"
+      },
+      "intake": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2,
+       "items": {
+        "type": "number",
+        "minimum": -500,
+        "maximum": 500
+       },
+       "x-role": "area",
+       "x-unit": "m",
+       "description": "where it stands to pour"
+      },
+      "shed": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2,
+       "items": {
+        "type": "number",
+        "minimum": -500,
+        "maximum": 500
+       },
+       "x-role": "area",
+       "x-unit": "m",
+       "description": "the middle of its shed"
+      },
+      "shed_half": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2,
+       "items": {
+        "type": "number",
+        "minimum": 0.1,
+        "maximum": 20
+       },
+       "x-role": "area",
+       "x-unit": "m"
+      },
+      "reach_m": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 10,
+       "x-role": "area",
+       "x-unit": "m from which it is offered"
       }
      }
     },

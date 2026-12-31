@@ -320,6 +320,17 @@
    "risk": "medium",
    "text": "From where a farm begins hills, trees, rocks and a windmill are in sight. Seven gravel roads and eight dirt trails join the yard, the house, the machine and the stall to every gate, crossing, bridge and field; one walks and runs along each from end to end and back. No corn, water, rock or tree is on one of them, none leads round a locked gate, and each is a colour of the ground itself on any slope. Every plant is where it was and has the number it had; a farm that was saved before the hills stands on the new ground, beside what is new and solid.",
    "source": "#274; tests/test_ways.gd; tests/test_landmarks.gd; tests/test_terrain.gd; tests/test_migration.gd; tests/play/ways_frames.gd"
+  },
+  {
+   "id": "REQ-ROBOT",
+   "risk": "high",
+   "text": "One harvest robot can be bought at its shed, for its price in the demo as well. It drives on wheels to the nearest field the player knows, or to the one they stand in when they call it; it cuts by the rules of every other tool, carries what it cut in a crate of its own, drives back and pours it into the machine, and goes again. It is never anywhere it did not drive to, passes no locked gate and opens none, finds no gift out before the player, cuts nothing it has no room for, and no plant or corn counts twice or is lost, also when both reach for one plant. Where it cannot go on it waits or takes another field. The player lets it rest and go on, and its three upgrades are there only for who has it. A save keeps it where it was with all it carries.",
+   "source": "#275; tests/test_robot.gd; tests/test_robot_seen.gd; tests/play/robot_frames.gd; tests/play/session.gd (ROBOT); tests/e2e/robot.mjs"
+  },
+  {
+   "id": "REQ-STILL",
+   "risk": "medium",
+   "text": "A page that stands still is not drawn again. The page of upgrades and its card are drawn when something that is on them is another, and in no other tick; what glows round a node that can be bought is drawn by itself."
   }
  ]
 }

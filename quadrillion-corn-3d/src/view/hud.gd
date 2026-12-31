@@ -7,6 +7,7 @@ const Bonuses := preload("res://src/view/bonuses.gd")
 const Words := preload("res://src/words.gd")
 const Guide := preload("res://src/view/guide.gd")
 const Keys := preload("res://src/view/keys.gd")
+const Told := preload("res://src/view/told.gd")
 const HINT_AFTER := 20 * 60               # ticks without a first blow before the mouse is drawn (the repository's rule: help comes late, or never)
 
 var field_box: Control = null
@@ -41,6 +42,8 @@ var guide: Control = null                 # guide.gd: the first run's six things
 var deal_free: Label = null                # beside the price while the demo gives the tools away
 var map_button: Button = null             # under the money, left of the upgrades: the map of the whole world (#263). Only where there is a world of regions
 var map_key: Label = null
+var robot_button: Button = null           # left of the map: the robot is called to the field the player is in (#275). Only there, and only when it is not already at work in it
+var robot_key: Label = null
 var keys: Control = null                  # keys.gd: how far the next key is and the keys in the pocket, left of the money (the world of regions, #258)
 var turn: PanelContainer = null            # before the enclosure's gate (#265): the key and a press, or what is still to be cut for it
 var turn_icon: TextureRect = null
@@ -83,6 +86,16 @@ func build() -> void:
 	add_child(map_button)
 	map_key = _text(20, map_button)
 	map_key.position = Vector2(-2, 50)
+	robot_button = Button.new()
+	robot_button.icon = load("res://assets/icons/robot.svg")
+	robot_button.expand_icon = true
+	robot_button.flat = true
+	robot_button.focus_mode = Control.FOCUS_NONE
+	robot_button.size = Vector2(64, 64)
+	robot_button.visible = false
+	add_child(robot_button)
+	robot_key = _text(20, robot_button)
+	robot_key.position = Vector2(-2, 50)
 	bags = _row(Control.PRESET_BOTTOM_LEFT, Vector2(20, -76))
 	corn_icon = _icon("corn", 52, bags)
 	corn_icon.pivot_offset = Vector2(26, 26)
@@ -194,6 +207,7 @@ func name_keys(settings: RefCounted) -> void:
 	upgrade_key.text = settings.name_of(settings.keys["upgrade"])
 	guide.keys = {"hit": settings.name_of(settings.keys["harvest"]), "hand": upgrade_key.text}
 	map_key.text = settings.name_of(settings.keys["map"])
+	robot_key.text = settings.name_of(settings.keys["robot"])
 	bar.keys = range(bar.slots.size()).map(func(i: int) -> String: return settings.name_of(settings.keys["tool_%d" % (i + 1)]))
 
 func _row(corner: int, at: Vector2) -> HBoxContainer:
@@ -248,6 +262,11 @@ static func number(n: int) -> String:
 static func money(cents: int) -> String:
 	return "$" + number(cents / 100) + ("" if cents % 100 == 0 or cents / 100 >= SHORT_FROM else ".%02d" % (cents % 100))
 
+var lit := false                           # something stands where the tool would strike: said by who draws it lit (main.gd), it is dear to ask twice
+var call_out := false                      # there is something in the upgrades for this money
+var _asked_with := -1
+var _asked_at := 0
+
 func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	for_fingers(fingers)
 	var c: int = rules.zone
@@ -259,6 +278,9 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	field_text.modulate = Color("ffd23f") if c >= 0 and rules.cleared(c) else Color.WHITE
 	keys.show_tick(rules, purse, paused, fingers)
 	map_button.visible = rules.keyed() and not rules.shut_in()      # the world of two rings has no map, and in the enclosure a farm begins in there is nothing yet to look up
+	robot_button.visible = rules.robot_wanted() >= 0
+	robot_button.pivot_offset = robot_button.size * 0.5
+	robot_button.scale = Vector2.ONE * (1.06 + 0.08 * sin(rules.tick * 0.11) if robot_button.visible and rules.bot.work == "" else 1.0)      # it breathes while the robot has nothing to do
 	bonuses.room_right = keys.left() if absf(keys.row() - bonuses.row(fingers)) < 42.0 else INF      # on the same row: what is given for good ends where the keys begin
 	bonuses.show_tick(rules, field_box, paused, fingers)
 	var plates := "%s %s %s %s %s %s %s %s" % [field_box.get_rect(), field_text.text != "", purse.get_rect(), bags.get_rect(), size, popcorn_box.visible, machine_box.visible, corn_text.size]
@@ -274,7 +296,10 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	popcorn_box.visible = rules.made > 0          # from the first batch on, also when it is empty again
 	_show_machine(rules)
 	upgrade.pivot_offset = upgrade.size * 0.5
-	var call_out: bool = rules.data["upgrades"].any(func(u: Dictionary) -> bool: return rules.can_buy(u["id"]))
+	if rules.cents != _asked_with or rules.tick < _asked_at or rules.tick - _asked_at >= 10:      # of thirty upgrades, so not in every tick
+		_asked_with = rules.cents
+		_asked_at = rules.tick
+		call_out = rules.data["upgrades"].any(func(u: Dictionary) -> bool: return rules.can_buy(u["id"]))
 	upgrade.scale = Vector2.ONE * (1.05 + 0.07 * sin(rules.tick * 0.11) if call_out else 1.0)      # it breathes while there is something in it for this money
 	upgrade.modulate = Color.WHITE if call_out else Color(0.86, 0.90, 0.88)
 	var full: int = 10 if rules.room() == 0 else rules.corn * 10 / rules.carry()      # how full the bag is
@@ -282,7 +307,7 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 		_full = full
 		pips.queue_redraw()
 	dot.position = size * 0.5 - dot.size * 0.5
-	dot.color = Color("ffe066") if not rules.targets().is_empty() or (rules.held == "gun" and rules.ammo + rules.corn > 0) or (rules.held == "rocket" and rules.tick >= rules.ready_at and rules.room() > 0) else Color(1, 1, 1, 0.75)
+	dot.color = Color("ffe066") if lit or (rules.held == "gun" and rules.ammo + rules.corn > 0) or (rules.held == "rocket" and rules.tick >= rules.ready_at and rules.room() > 0) else Color(1, 1, 1, 0.75)
 	_show_deal(rules)
 	_show_turn(rules, fingers)
 	bar.visible = not paused
@@ -307,20 +332,12 @@ func _show_full(rules: RefCounted) -> void:
 
 ## Ticks since the last news of a kind; many when there was none lately.
 static func _since(rules: RefCounted, kind: String) -> int:
-	for i in range(rules.news.size() - 1, -1, -1):
-		if String(rules.news[i]["kind"]) == kind:
-			return rules.tick - int(rules.news[i]["tick"])
-	return 100000
+	return Told.since(rules, kind)
 
 ## After a sale the sum that is written runs up to the real one, and what came in stands beside it for a moment.
 func _show_money(rules: RefCounted) -> void:
-	var paid := 0
-	var age := 1000
-	for i in range(rules.news.size() - 1, -1, -1):
-		if String(rules.news[i]["kind"]) == "sold":
-			paid = int(rules.news[i]["cents"])
-			age = rules.tick - int(rules.news[i]["tick"])
-			break
+	var paid := int(Told.last(rules, "sold").get("cents", 0))
+	var age := mini(1000, Told.since(rules, "sold"))
 	var runs := smoothstep(14.0, 44.0, age)                 # the coins come over the counter first
 	_say(cash, money(rules.cents if runs >= 1.0 else maxi(0, rules.cents - paid + int(paid * runs) / 100 * 100)))
 	cash.pivot_offset = Vector2(cash.size.x, cash.size.y * 0.5)
@@ -333,20 +350,21 @@ func _show_money(rules: RefCounted) -> void:
 
 ## Before a stand with something on it: a coin under the aim, bright when there is the money for it. What was refused shakes it.
 func _show_deal(rules: RefCounted) -> void:
-	var id: String = rules.offered()
-	deal.visible = id != "" and not rules.owns(id)
+	var id: String = "robot" if rules.robot_offered() else rules.offered()
+	deal.visible = id == "robot" or (id != "" and not rules.owns(id))
 	if not deal.visible:
 		return
-	var free: bool = rules.free_tools()
-	var can: bool = free or rules.cents >= int(rules.tool(id)["cents"])
+	var free: bool = id != "robot" and rules.free_tools()      # the robot costs what it costs, in the demo too
+	var cost := int(rules.data["robot"]["cents"] if id == "robot" else rules.tool(id)["cents"])
+	var can: bool = free or rules.cents >= cost
 	var since := _since(rules, "refused")
-	_say(deal_text, money(int(rules.tool(id)["cents"])))
+	_say(deal_text, money(cost))
 	deal_free.visible = free                       # the price is what it will cost; here and now it is the player's for a press
 	_say(deal_free, Words.say("demo_free"))
 	deal_text.modulate = Color("ffe680") if can else Color.WHITE
 	deal.modulate = Color.WHITE if can else Color(0.62, 0.64, 0.63, 0.9)
 	deal.size = Vector2.ZERO
-	deal.position = size * 0.5 + Vector2(-deal.size.x * 0.5 + (9.0 * sin(since * 1.1) * (1.0 - since / 24.0) if since < 24 else 0.0), 26.0 - (5.0 * absf(sin(rules.tick * 0.09)) if can else 0.0))
+	deal.position = size * 0.5 + Vector2(-deal.size.x * 0.5 + (9.0 * sin(since * 1.1) * (1.0 - since / 24.0) if since < 24 else 0.0), (-150.0 if id == "robot" else 26.0) - (5.0 * absf(sin(rules.tick * 0.09)) if can else 0.0))      # over the robot's head, not on its face
 
 ## Before a gate that is locked, the enclosure's or a region's (#273): with its key, the key and a press; without it, a lock and how far its key is, in corn
 ## of the first field or in fields that are done. A press without the key shakes it. Only before the gate itself: from afar its lock is all there is.
@@ -380,6 +398,11 @@ func _show_machine(rules: RefCounted) -> void:
 	machine_bar.size = Vector2(72.0 * clampf(1.0 - float(rules.popping_until - rules.tick) / rules.value("machine.ticks"), 0.0, 1.0), 9)
 	machine_bar.color = Color("ffcf3f") if pops else Color("b8f28a")
 	_say(machine_text, number(rules.tray) if rules.tray > 0 else "")
+	if not pops and rules.tray == 0:                   # the robot brought its last corn, less than a batch: so much is there of what it takes
+		var batch: int = rules.value("machine.corn")
+		machine_bar.size.x = 72.0 * minf(1.0, float(rules.hopper) / batch)
+		machine_bar.color = Color("ffcf3f")
+		_say(machine_text, "%d/%d" % [rules.hopper, batch])
 
 ## The left thumb has the lower corner: then the bags are under the field's count.
 func for_fingers(yes: bool) -> void:
@@ -390,6 +413,9 @@ func for_fingers(yes: bool) -> void:
 	map_button.size = Vector2.ONE * (80.0 if yes else 64.0)
 	map_button.position = Vector2(upgrade.position.x - map_button.size.x - (16.0 if yes else 10.0), 72.0 + (upgrade.size.y - map_button.size.y) * 0.5)
 	map_key.visible = not yes
+	robot_button.size = map_button.size
+	robot_button.position = map_button.position - Vector2(robot_button.size.x + (16.0 if yes else 10.0), 0.0)
+	robot_key.visible = not yes
 	bar.place(size, yes)
 
 func _say(l: Label, words: String) -> void:

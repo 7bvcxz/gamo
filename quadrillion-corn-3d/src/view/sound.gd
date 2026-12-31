@@ -3,6 +3,7 @@ extends Node
 ## Every file peaks at PEAK (tools/build_sfx.py), so the loudest moment is known before it is played: a sound that would take all that sound together
 ## over MOST is played softer, or not at all. A browser plays them past the engine's buses, where no limiter can help.
 
+const Told := preload("res://src/view/told.gd")
 const PEAK := 0.5
 const MOST := 0.85                         # of full scale, for all that sound at once
 const VOICES := 12
@@ -12,6 +13,11 @@ const HEARD := {
 	"hit": [["blow_1", "blow_2", "blow_3"], 0.42, ""],
 	"harvested": [["cut_1", "cut_2"], 0.62, ""],
 	"loaded": [["load"], 0.55, "machine"],
+	"mown": [["cut_1", "cut_2"], 0.45, "robot"],
+	"poured": [["load"], 0.5, "machine"],
+	"called": [["free"], 0.45, ""],
+	"robot_rests": [["tap"], 0.5, ""],
+	"robot_goes": [["collect"], 0.45, ""],
 	"popped": [["done"], 0.36, "machine"],
 	"collected": [["collect"], 0.5, "machine"],
 	"sold": [["sale"], 0.5, "stall"],
@@ -113,10 +119,10 @@ func show_tick(rules: RefCounted) -> void:
 		_heard = 0
 	var shakes := 0
 	var told: Dictionary = {}                 # kind -> how many of it are heard in this tick: twenty plants cut together are a few sounds, not twenty
-	for n in rules.news:
-		if int(n["seq"]) > _heard and FELT.has(String(n["kind"])):
+	for n: Dictionary in Told.fresh(rules, _heard):
+		if FELT.has(String(n["kind"])):
 			shakes = maxi(shakes, int(FELT[String(n["kind"])] * _from_afar(rules, n, 30.0)))
-		if int(n["seq"]) > _heard and HEARD.has(String(n["kind"])):
+		if HEARD.has(String(n["kind"])):
 			var kind := String(n["kind"])
 			var row: Array = HEARD[kind]
 			var files: Array = row[0]
@@ -126,7 +132,7 @@ func show_tick(rules: RefCounted) -> void:
 			told[kind] = int(told.get(kind, 0)) + 1
 			if told[kind] <= files.size():
 				play(files[int(n["seq"]) % files.size()], float(row[1]) * _near(rules, row[2]) * _from_afar(rules, n, 80.0) * (1.0 if not struck or int(n["of"]) == 1 else 0.6))
-	for i in range(rules.news.size() - 1, -1, -1):      # a key is heard when it is seen, and that is later than when it was made
+	for i in range(rules.news.size() - 1 if Told.since(rules, "key") <= KEY_AFTER else -1, -1, -1):      # a key is heard when it is seen, and that is later than when it was made
 		var age: int = rules.tick - int(rules.news[i]["tick"])
 		if age > KEY_AFTER:
 			break
@@ -185,6 +191,8 @@ func _from_afar(rules: RefCounted, n: Dictionary, gone: float) -> float:
 func _near(rules: RefCounted, building: String) -> float:
 	if building == "":
 		return 1.0
+	if building == "robot":                     # it is where it is
+		return clampf(1.0 - rules.place().distance_to(rules.bot.at) / FAR, 0.0, 1.0) if rules.bot != null else 0.0
 	var b: Dictionary = rules.data[building]
 	return clampf(1.0 - rules.place().distance_to(Vector2(float(b["x"]), float(b["z"]))) / FAR, 0.0, 1.0)
 
