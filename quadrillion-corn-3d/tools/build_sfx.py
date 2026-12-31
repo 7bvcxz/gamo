@@ -80,6 +80,9 @@ def main():
         save(f"cut_{k + 1}", mix(0.42, (0, mul(band(noise(r, s), 900, 7000), fall(s, 0.0008, 0.007), 2.2)), (0.018, mul(tone(330 + 30 * k, 720 + 40 * k, p, 0.6), fall(p, 0.003, 0.032), 0.75)), (0.05, [0.7 * v for v in rustle(r, 0.36, 1100, 4300, 46)])))
     r = random.Random(300)                   # cobs into the hopper: wood, one after another
     save("load", mix(0.34, *[(0.045 * i + r.uniform(0, 0.012), mul(tone(r.uniform(230, 330), 170, n_of(0.07), 0.5), fall(n_of(0.07), 0.001, 0.016), r.uniform(0.6, 1))) for i in range(6)]))
+    for k in range(3):                       # one cob into the trough: a knock on tin with a husk round it (#281)
+        r = random.Random(310 + k); n = n_of(0.075); f = 250 + 38 * k
+        save(f"feed_{k + 1}", mix(0.10, (0, mul(tone(f, f * 0.72, n, 0.5), fall(n, 0.001, 0.014))), (0, mul(tone(f * 3.4, f * 3.3, n), fall(n, 0.0008, 0.009), 0.30)), (0, mul(band(noise(r, n), 900, 4200), fall(n, 0.0006, 0.006), 0.9))))
     for k in range(4):                       # one kernel
         r = random.Random(400 + k); p = n_of(0.055); f = 420 + 95 * k
         save(f"pop_{k + 1}", mix(0.09, (0, mul(tone(f, f * 2.1, p, 0.5), fall(p, 0.0012, 0.012), 1.0)), (0, mul(band(noise(r, p), 700, 6000), fall(p, 0.0005, 0.004), 1.1))))
@@ -88,6 +91,7 @@ def main():
     r = random.Random(600)
     save("collect", mix(0.30, (0, rustle(r, 0.26, 700, 3200, 60)), (0.02, mul(tone(300, 560, n_of(0.16)), fall(n_of(0.16), 0.02, 0.05), 0.35))))
     coins = [(0.0, 1568), (0.055, 2093), (0.11, 1760), (0.165, 2637)]
+    save("coin", mix(0.20, (0, mul(tone(1568, 1568, n_of(0.19)), fall(n_of(0.19), 0.001, 0.045))), (0, mul(tone(4327, 4327, n_of(0.10)), fall(n_of(0.10), 0.0006, 0.014), 0.45))))      # one coin on others
     save("sale", mix(0.85, *[(t, [0.7 * v for v in bell(f, 0.42)]) for t, f in coins], (0.0, mul(tone(196, 196, n_of(0.12)), fall(n_of(0.12), 0.002, 0.03), 0.5))))
     notes = [(0.0, 523), (0.07, 659), (0.14, 784), (0.21, 1047)]
     save("buy", mix(0.80, *[(t, [0.8 * v for v in bell(f, 0.45)]) for t, f in notes]))         # an upgrade: a small run upwards

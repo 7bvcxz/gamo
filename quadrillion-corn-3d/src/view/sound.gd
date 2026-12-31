@@ -4,6 +4,7 @@ extends Node
 ## over MOST is played softer, or not at all. A browser plays them past the engine's buses, where no limiter can help.
 
 const Told := preload("res://src/view/told.gd")
+const Flow := preload("res://src/view/flow.gd")
 const PEAK := 0.5
 const MOST := 0.85                         # of full scale, for all that sound at once
 const BRIM := 0.97                         # and with the music, which has its room first (#276): it cannot give way to every blow
@@ -14,15 +15,11 @@ const HEARD := {
 	"hit": [["blow_1", "blow_2", "blow_3"], 0.42, ""],
 	"harvested": [["cut_1", "cut_2"], 0.62, ""],
 	"picked": [["pop_1", "pop_2", "pop_3", "pop_4"], 0.34, ""],
-	"loaded": [["load"], 0.55, "machine"],
 	"mown": [["cut_1", "cut_2"], 0.45, "robot"],
-	"poured": [["load"], 0.5, "machine"],
 	"called": [["free"], 0.45, ""],
 	"robot_rests": [["tap"], 0.5, ""],
 	"robot_goes": [["collect"], 0.45, ""],
 	"popped": [["done"], 0.36, "machine"],
-	"collected": [["collect"], 0.5, "machine"],
-	"sold": [["sale"], 0.5, "stall"],
 	"bought": [["buy"], 0.5, ""],
 	"got": [["buy"], 0.7, ""],
 	"refused": [["no"], 0.5, ""],
@@ -46,11 +43,20 @@ const HEARD := {
 	"pen_fell": [["plank_1", "plank_2", "plank_3"], 0.72, ""],
 	"pen_down": [["free"], 0.85, ""],
 }
+## What is on its way through the hub (#281) is heard piece by piece as it comes (flow.gd), and not when the rules tell of it: leg -> [files, how loud, where,
+## how much higher the last piece of it sounds than the first]. A small run upwards says how much it was before one has read it.
+const WAY := {
+	"load": [["feed_1", "feed_2", "feed_3"], 0.36, "machine", 1.25],
+	"drop": [["pop_1", "pop_2"], 0.22, "machine", 1.0],
+	"take": [["pop_2", "pop_3"], 0.42, "machine", 1.5],
+	"sell": [["pop_3", "pop_4"], 0.34, "stall", 1.2],
+	"pay": [["coin"], 0.40, "stall", 2.0],
+}
 const KEY_AFTER := 150                    # ticks from a key being made to its sound: with its show (keys.gd WAITS), after the field's feast
 ## What a blow of a tool adds to the sound of the plants.
 const TOOLS := {"rake": ["rake", 0.5], "vacuum": ["suck", 0.42]}
 ## What a phone does at it, in thousandths of a second: the longest of a tick, and not again before BUZZ_GAP. [초안]
-const FELT := {"hit": 9, "harvested": 16, "picked": 7, "bonk": 14, "shot": 12, "refused": 28, "full": 30, "no_room": 20, "sold": 24, "bought": 24, "got": 40, "fired": 36, "blast": 80, "cleared": 140, "locked": 24, "gate": 60, "crossed": 40, "pen_key": 60, "pen_locked": 24, "pen_turned": 50, "pen_fell": 22}
+const FELT := {"hit": 9, "harvested": 16, "picked": 7, "bonk": 14, "shot": 12, "refused": 28, "full": 30, "no_room": 20, "bought": 24, "got": 40, "fired": 36, "blast": 80, "cleared": 140, "locked": 24, "gate": 60, "crossed": 40, "pen_key": 60, "pen_locked": 24, "pen_turned": 50, "pen_fell": 22}
 const PATTER := 4                          # ticks from one corn that is heard going into the bag to the next
 const BUZZ_GAP := 6                        # ticks
 const WIND := [0.07, 0.15]                 # how loud the wind is: in the yard, and in the leaves
@@ -73,6 +79,7 @@ var _stride := 0                           # footfalls so far
 var _felt_at := -1000                      # the tick of the last buzz
 var _heard := 0                            # the news already heard
 var _picked_at := -1000                    # the tick of the last corn that was heard going into the bag
+var _came_at: Dictionary = {}              # leg of the way through the hub -> the tick in which a piece of it was last heard
 var played: Dictionary = {}                # file -> how often: for tests
 
 func build() -> void:
@@ -83,7 +90,7 @@ func build() -> void:
 			_files[id] = load("res://assets/sounds/%s.wav" % id)
 	for id: String in TOOLS:
 		_files[TOOLS[id][0]] = load("res://assets/sounds/%s.wav" % TOOLS[id][0])
-	for id: String in BIRDS + ["step", "brush_1", "brush_2"]:
+	for id: String in BIRDS + ["step", "brush_1", "brush_2", "coin", "sale", "feed_1", "feed_2", "feed_3"]:
 		_files[id] = load("res://assets/sounds/%s.wav" % id)
 	if OS.has_feature("web"):                 # a page has to unpack a sound before it can play it: now, and not in the middle of the first burst
 		for id: String in _files:
@@ -109,6 +116,7 @@ func forget(rules: RefCounted) -> void:
 	_stride = int(rules.walked / STRIDE)
 	_felt_at = -1000
 	_picked_at = -1000
+	_came_at = {}
 
 ## The world stands, or nobody looks at it: the wind stops with it.
 func hush() -> void:
@@ -151,6 +159,7 @@ func show_tick(rules: RefCounted) -> void:
 			play("collect", 0.6)
 			shakes = maxi(shakes, 60)
 	_heard = rules.news_count
+	shakes = maxi(shakes, _show_way(rules))
 	if shakes > 0 and buzz and rules.tick - _felt_at >= BUZZ_GAP:
 		_felt_at = rules.tick
 		felt += 1
@@ -160,6 +169,25 @@ func show_tick(rules: RefCounted) -> void:
 		var h := hash(int(rules.tick))
 		if h & 3 != 0:
 			play(POPS[(h >> 4) & 3], (0.16 + 0.02 * ((h >> 8) & 7)) * _near(rules, "machine"))
+
+## Each piece that comes, but not two within a few ticks. With the first coin the till rings, louder for more: once for a sale, however large it is. How much
+## the hand feels of it.
+func _show_way(rules: RefCounted) -> int:
+	var shakes := 0
+	for a: Array in Flow.arrivals(rules):
+		var id: String = a[0]
+		var row: Array = WAY[id]
+		var near := _near(rules, row[2])
+		if id == "pay" and int(a[2]) == 0:
+			var loud: Dictionary = Flow.data()["sale_loud"]
+			play("sale", minf(float(loud["most"]), float(loud["one"]) + float(loud["each_doubling"]) * log(float(a[4])) / log(2.0)) * near)
+			shakes = clampi(18 + 4 * int(log(float(a[4])) / log(2.0)), 18, 54) if a[1] == "player" else 0
+		if rules.tick - int(_came_at.get(id, -1000)) < int(Flow.leg(id)["heard_every"]) and rules.tick >= int(_came_at.get(id, -1000)):
+			continue
+		_came_at[id] = rules.tick
+		var files: Array = row[0]
+		play(files[int(a[2]) % files.size()], float(row[1]) * near, pow(float(row[3]), float(a[2]) / maxf(1.0, float(a[3]) - 1.0)))
+	return shakes
 
 ## The wind, louder among leaves; a footfall for every stride, which there is a brush of leaves; and now and then a bird.
 func _show_air(rules: RefCounted) -> void:
@@ -213,7 +241,8 @@ func peak() -> float:
 		sum += _loud[i] * PEAK if _voices[i].playing else 0.0
 	return sum
 
-func play(id: String, loud: float) -> void:
+## `high` is how many times as fast it is played, and so how much higher it is.
+func play(id: String, loud: float, high := 1.0) -> void:
 	if gain <= 0.0 or loud < 0.02:
 		return
 	var room := (minf(MOST, (BRIM - beside) / gain) - peak()) / PEAK      # (peak is told before the player's own loudness)
@@ -225,6 +254,7 @@ func play(id: String, loud: float) -> void:
 			_loud[i] = loud
 			_voices[i].stream = _files[id]
 			_voices[i].volume_db = linear_to_db(loud * gain)
+			_voices[i].pitch_scale = high
 			_voices[i].play()
 			played[id] = int(played.get(id, 0)) + 1
 			return

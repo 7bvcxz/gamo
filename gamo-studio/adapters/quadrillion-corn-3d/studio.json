@@ -167,6 +167,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/test_flow.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/test_gates.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -2850,6 +2855,81 @@
       "note": "How much of its size a piece of the burst keeps so far from the eye"
     },
     {
+      "where": "src/view/flow.gd:data",
+      "class": "presentation",
+      "note": "data"
+    },
+    {
+      "where": "src/view/flow.gd:leg",
+      "class": "presentation",
+      "note": "leg"
+    },
+    {
+      "where": "src/view/flow.gd:pieces",
+      "class": "presentation",
+      "note": "How many pieces are drawn for so many"
+    },
+    {
+      "where": "src/view/flow.gd:_doubled",
+      "class": "presentation",
+      "note": "doubled"
+    },
+    {
+      "where": "src/view/flow.gd:_pace",
+      "class": "presentation",
+      "note": "So many pieces set out within so many ticks"
+    },
+    {
+      "where": "src/view/flow.gd:sets_out",
+      "class": "presentation",
+      "note": "The tick after the first one's in which piece `k` of `of` sets out"
+    },
+    {
+      "where": "src/view/flow.gd:lasts",
+      "class": "presentation",
+      "note": "From the first that sets out to the last that has come"
+    },
+    {
+      "where": "src/view/flow.gd:gone",
+      "class": "presentation",
+      "note": "How many of the pieces have set out `age` ticks after the first could, and how many have come"
+    },
+    {
+      "where": "src/view/flow.gd:come",
+      "class": "presentation",
+      "note": "come"
+    },
+    {
+      "where": "src/view/flow.gd:on",
+      "class": "presentation",
+      "note": "All that is on its way now, the oldest first"
+    },
+    {
+      "where": "src/view/flow.gd:_take_up",
+      "class": "presentation",
+      "note": "take up"
+    },
+    {
+      "where": "src/view/flow.gd:_put",
+      "class": "presentation",
+      "note": "put"
+    },
+    {
+      "where": "src/view/flow.gd:still",
+      "class": "presentation",
+      "note": "What the numbers on the glass, the tray and the trough still have to say otherwise than the rules, for what is on its way"
+    },
+    {
+      "where": "src/view/flow.gd:_runs",
+      "class": "presentation",
+      "note": "The money runs up from the first coin that comes to the last"
+    },
+    {
+      "where": "src/view/flow.gd:arrivals",
+      "class": "presentation",
+      "note": "How many pieces of a leg come in this very tick, and which of its pieces the first of them is"
+    },
+    {
       "where": "src/view/gear.gd:mesh",
       "class": "presentation",
       "note": "mesh"
@@ -2885,14 +2965,29 @@
       "note": "build"
     },
     {
-      "where": "src/view/goods.gd:spot",
-      "class": "presentation",
-      "note": "spot"
-    },
-    {
       "where": "src/view/goods.gd:_of",
       "class": "presentation",
       "note": "of"
+    },
+    {
+      "where": "src/view/goods.gd:_bag",
+      "class": "presentation",
+      "note": "bag"
+    },
+    {
+      "where": "src/view/goods.gd:_spot",
+      "class": "presentation",
+      "note": "Where a piece is before its way or after it"
+    },
+    {
+      "where": "src/view/goods.gd:_place_in_tray",
+      "class": "presentation",
+      "note": "The same places as those of the heap's own pieces"
+    },
+    {
+      "where": "src/view/goods.gd:_place_on_counter",
+      "class": "presentation",
+      "note": "Between the money and the paper bags that stand there"
     },
     {
       "where": "src/view/goods.gd:show_tick",
@@ -2900,9 +2995,19 @@
       "note": "show tick"
     },
     {
-      "where": "src/view/goods.gd:_show_waiting",
+      "where": "src/view/goods.gd:_show_leg",
       "class": "presentation",
-      "note": "As many cobs as wait, up to what the trough holds"
+      "note": "show leg"
+    },
+    {
+      "where": "src/view/goods.gd:_show_trough",
+      "class": "presentation",
+      "note": "As many cobs as have come and are not popped yet, up to what the trough shows"
+    },
+    {
+      "where": "src/view/goods.gd:_show_tray",
+      "class": "presentation",
+      "note": "One is seen as one and seven as seven; from forty on it is a heap, which grows up to the glass"
     },
     {
       "where": "src/view/guide.gd:build",
@@ -3037,7 +3142,7 @@
     {
       "where": "src/view/hud.gd:_show_money",
       "class": "presentation",
-      "note": "After a sale the sum that is written runs up to the real one, and what came in stands beside it for a moment"
+      "note": "After a sale the sum that is written runs up to the real one while the coins come, and what came in stands beside it for a moment"
     },
     {
       "where": "src/view/hud.gd:_show_deal",
@@ -3685,6 +3790,11 @@
       "note": "show tick"
     },
     {
+      "where": "src/view/sound.gd:_show_way",
+      "class": "presentation",
+      "note": "Each piece that comes, but not two within a few ticks"
+    },
+    {
       "where": "src/view/sound.gd:_show_air",
       "class": "presentation",
       "note": "The wind, louder among leaves; a footfall for every stride, which there is a brush of leaves; and now and then a bird"
@@ -3712,7 +3822,7 @@
     {
       "where": "src/view/sound.gd:play",
       "class": "presentation",
-      "note": "play"
+      "note": "`high` is how many times as fast it is played, and so how much higher it is"
     },
     {
       "where": "src/view/title.gd:build",
@@ -4935,7 +5045,7 @@
         "collected",
         "sold",
         "mown",
-        "poured",
+        "loaded",
         "called"
       ]
     }
@@ -4952,6 +5062,19 @@
       "user://quadrillion-corn-3d_settings.json"
     ],
     "outside": [
+      {
+        "in": "src/view/flow.gd",
+        "names": [
+          "_data",
+          "_news",
+          "_seen",
+          "_on",
+          "_asked",
+          "_still"
+        ],
+        "how": "cache",
+        "why": "which corn, popcorn and money of the last two seconds is still seen on its way through the hub, read from the rules' own news, and data/flow.json: the rules moved all of it already and ask it nothing; another list, or a shorter one, is read anew"
+      },
       {
         "in": "src/view/told.gd",
         "names": [

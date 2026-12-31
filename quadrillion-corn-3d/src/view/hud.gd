@@ -8,6 +8,8 @@ const Words := preload("res://src/words.gd")
 const Guide := preload("res://src/view/guide.gd")
 const Keys := preload("res://src/view/keys.gd")
 const Told := preload("res://src/view/told.gd")
+const Flow := preload("res://src/view/flow.gd")
+const GAIN_STAYS := 90                     # ticks that what a sale brought stands beside the money
 const HINT_AFTER := 20 * 60               # ticks without a first blow before the mouse is drawn (the repository's rule: help comes late, or never)
 
 var field_box: Control = null
@@ -58,6 +60,14 @@ var _gold_key: Texture2D = preload("res://assets/icons/key.svg")
 var _lock: Texture2D = preload("res://assets/icons/lock.svg")
 var _corn: Texture2D = preload("res://assets/icons/corn.svg")
 var gain: Label = null                    # what the last sale brought
+var _still := {"corn": 0, "popcorn": 0, "tray": 0, "hopper": 0, "cents": 0}
+var _hand_had := -1                        # how many popcorn were seen in the hand, and
+var _took_at := -1000                      # the tick in which one more was, and
+var _brim_at := -1000                      # in which it was the last that goes in
+var _gained := 0                           # what the sales of the last moment brought together, and
+var _gained_at := -1000                    # the tick of the last of them
+var _sale_seen := 0                        # the news read for it
+var _swell := 0.0                          # how much larger the money is written while coins come
 
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -296,17 +306,24 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 		_plates = plates
 		queue_redraw()
 	guide.show_tick(rules, Rect2(upgrade.position, upgrade.size), paused, fingers)
+	_still = Flow.still(rules)                              # what is still on its way through the hub is seen on its way (#281)
 	_show_money(rules)
-	_say(corn_text, number(rules.corn))
+	_say(corn_text, number(rules.corn + int(_still["corn"])))
 	_say(carry_text, "/" + number(rules.carry()))
 	_show_full(rules)
-	_say(popcorn_text, number(rules.popcorn))
+	var in_hand: int = rules.popcorn + int(_still["popcorn"])
+	_say(popcorn_text, number(in_hand))
 	_say(popcorn_most, "/" + number(rules.popcorn_carry()))
-	var laden: bool = rules.popcorn_room() == 0
+	var laden: bool = in_hand >= rules.popcorn_carry()
 	popcorn_text.modulate = Color("ffb45e") if laden else Color.WHITE
 	popcorn_most.modulate = Color("ffb45e") if laden else Color(1, 1, 1, 0.72)
-	var took := mini(_since(rules, "collected"), 12)      # it jumps when some come in, and twice when no more go in
-	var brim := _since(rules, "popcorn_full")
+	if in_hand > _hand_had and _hand_had >= 0:            # it jumps for each that comes in, and twice when no more go in
+		_took_at = rules.tick
+		if laden:
+			_brim_at = rules.tick
+	_hand_had = in_hand
+	var took := clampi(rules.tick - _took_at, 0, 12)
+	var brim := maxi(0, rules.tick - _brim_at)
 	popcorn_icon.scale = Vector2.ONE * (1.0 + maxf(0.3 * (1.0 - took / 12.0), 0.3 * absf(sin(brim * PI / 14.0)) if brim < 28 else 0.0))
 	popcorn_box.visible = rules.made > 0          # from the first batch on, also when it is empty again
 	_show_machine(rules)
@@ -352,17 +369,25 @@ func _show_full(rules: RefCounted) -> void:
 static func _since(rules: RefCounted, kind: String) -> int:
 	return Told.since(rules, kind)
 
-## After a sale the sum that is written runs up to the real one, and what came in stands beside it for a moment.
+## After a sale the sum that is written runs up to the real one while the coins come, and what came in stands beside it for a moment. Sales that follow each
+## other closely are one sum: a bag that is sold in five goes, or what the robot brings meanwhile, does not write five.
 func _show_money(rules: RefCounted) -> void:
-	var paid := int(Told.last(rules, "sold").get("cents", 0))
-	var age := mini(1000, Told.since(rules, "sold"))
-	var runs := smoothstep(14.0, 44.0, age)                 # the coins come over the counter first
-	_say(cash, money(rules.cents if runs >= 1.0 else maxi(0, rules.cents - paid + int(paid * runs) / 100 * 100)))
+	var out: int = -int(_still["cents"])                   # paid already, and not come yet
+	if rules.news_count < _sale_seen:                      # another farm
+		_sale_seen = 0
+	for n: Dictionary in Told.fresh(rules, _sale_seen) if Told.since(rules, "sold") <= 1 else []:
+		if String(n["kind"]) == "sold":
+			_gained = int(n["cents"]) + (_gained if rules.tick - _gained_at < GAIN_STAYS and rules.tick >= _gained_at else 0)
+			_gained_at = rules.tick
+	_sale_seen = rules.news_count
+	var age: int = rules.tick - _gained_at if rules.tick >= _gained_at else 1000
+	_say(cash, money(rules.cents if out == 0 else (rules.cents - out) / 100 * 100))
 	cash.pivot_offset = Vector2(cash.size.x, cash.size.y * 0.5)
-	cash.scale = Vector2.ONE * (1.0 + 0.22 * sin(PI * clampf((age - 14) / 34.0, 0.0, 1.0)))
-	gain.visible = age < 90
+	_swell = move_toward(_swell, 1.0 if out > 0 else 0.0, 0.10)
+	cash.scale = Vector2.ONE * (1.0 + 0.20 * _swell)
+	gain.visible = age < GAIN_STAYS
 	if gain.visible:
-		_say(gain, "+" + money(paid))
+		_say(gain, "+" + money(_gained))
 		gain.position = Vector2(minf(size.x - 52.0 - cash.size.x * 1.2, keys.left() - 12.0) - gain.size.x, 24.0 - 10.0 * minf(1.0, age / 30.0))      # left of the money, and of the keys where there are keys
 		gain.modulate.a = 1.0 - smoothstep(60.0, 90.0, age)
 
@@ -415,7 +440,8 @@ func _show_machine(rules: RefCounted) -> void:
 		return
 	machine_bar.size = Vector2(72.0 * clampf(1.0 - float(rules.popping_until - rules.tick) / rules.value("machine.ticks"), 0.0, 1.0), 9)
 	machine_bar.color = Color("ffcf3f") if pops else Color("b8f28a")
-	_say(machine_text, number(rules.tray) if rules.tray > 0 else "")
+	var done: int = rules.tray + int(_still["tray"])
+	_say(machine_text, number(done) if done > 0 else "")
 	if not pops and rules.tray == 0:                   # the robot brought its last corn, less than a batch: so much is there of what it takes
 		var batch: int = rules.value("machine.corn")
 		machine_bar.size.x = 72.0 * minf(1.0, float(rules.hopper) / batch)

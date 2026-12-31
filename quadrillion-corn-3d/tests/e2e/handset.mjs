@@ -260,6 +260,32 @@ try {
     }
     fs.writeFileSync(`${out}/drops.json`, JSON.stringify({ kind: `REAL PHONE: ${adb('shell', 'getprop', 'ro.product.model')}, Chrome; scripted thumbs; FIXTURE farms`, page, rows }, null, 1));
   }
+  if (process.env.FLOW) {      // Step 48 (#281): a sale of 500 popcorn and a load of 5,000 corn on the phone, against the same place where nothing moves; and how long after the picture its sound is. FIXTURE farms (tests/e2e/flow_save.gd)
+    const farm = (how) => {
+      const home = path.join(out, 'made'); fs.mkdirSync(home, { recursive: true });
+      const made = spawnSync('godot', ['--headless', '--path', process.cwd(), '--script', 'res://tests/e2e/flow_save.gd', '--', how], { env: { ...process.env, XDG_DATA_HOME: home }, encoding: 'utf8' });
+      const line = (made.stdout ?? '').split('\n').find((l) => l.startsWith('FIXTURE\t'));
+      if (!line) throw new Error('the fixture was not made');
+      return fs.readFileSync(line.split('\t')[1], 'utf8');
+    };
+    // when each sound was begun, and when the frame in which that was done was drawn; what the phone adds after that is its own to say
+    const ears = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `window.__starts = []; { const b = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { const t = performance.now(), c = this.context; requestAnimationFrame((f) => window.__starts.push([t, f, c.baseLatency || 0, c.outputLatency || 0])); return b.apply(this, a); }; }` });
+    for (const [how, n] of [['large', 1], ['large', 2]]) {
+      const fix = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('${KEY}', ${JSON.stringify(farm(how))})` });
+      await boot(60000); await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: fix.identifier }); page = await look(); measure(); await wait(1500);
+      await frames(`before the stall, nothing moves (${n})`); let s = await flush(); const had = num(s.cents);
+      await run('window.__starts.splice(0)');
+      { const [x, y] = spot.stick(); await put(1, x, y); await put(1, x, y - 90); }
+      await frames(`walking up to it, and 500 popcorn go over the counter (${n})`); await lift(1); s = await flush();
+      ok(num(s.sold) === 500 && num(s.cents) - had >= 500000, `500 popcorn are sold for $${(num(s.cents) - had) / 100}`);
+      const starts = await run('window.__starts.splice(0)'), gaps = starts.map(([t, f]) => f - t).sort((a, b) => a - b), last = starts.at(-1) ?? [0, 0, 0, 0];
+      const row = { what: `sound against picture (${n})`, sounds: starts.length, frame_after_ms_p50: +(gaps[gaps.length >> 1] ?? 0).toFixed(1), frame_after_ms_p95: +(gaps[Math.floor(gaps.length * 0.95)] ?? 0).toFixed(1), base_latency_ms: Math.round(last[2] * 1000), output_latency_ms: Math.round(last[3] * 1000) };
+      rows.push(row); console.log('PHONE', JSON.stringify(row)); shot(`flow_${n}_after`);
+      ok(starts.length >= 8 && row.frame_after_ms_p95 < 40, `its sounds are begun in the frame that shows it (${row.frame_after_ms_p95} ms before the next)`);
+    }
+    await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: ears.identifier });
+    fs.writeFileSync(`${out}/flow.json`, JSON.stringify({ kind: `REAL PHONE: ${adb('shell', 'getprop', 'ro.product.model')}, Chrome; scripted thumbs; FIXTURE farms`, page, rows }, null, 1));
+  }
   if (process.env.UP) {      // the upgrade page alone, on a phone that has done nothing before it: the farm as it stands behind it, then the page, then the farm again. FIXTURE: every upgrade bought
     const full = JSON.parse(await run(`localStorage.getItem('${KEY}')`)); delete full.sum;
     const fixture = JSON.parse(process.env.UP === '1' ? 'null' : fs.readFileSync(process.env.UP, 'utf8')) ?? RULES;
@@ -296,7 +322,7 @@ try {
     await frames('with music, turning', turning); await lift(9);
     fs.writeFileSync(`${out}/music.json`, JSON.stringify({ kind: `REAL PHONE: ${adb('shell', 'getprop', 'ro.product.model')}, Chrome; the page's own signal, the phone silent`, page, rows }, null, 1));
   }
-  if (!process.env.UP && !process.env.MUSIC && !process.env.FIVE && !process.env.PEN && !process.env.LOCK && !process.env.HELD && !process.env.WORLD && !process.env.ROBOT && !process.env.DROPS) {
+  if (!process.env.UP && !process.env.MUSIC && !process.env.FIVE && !process.env.PEN && !process.env.LOCK && !process.env.HELD && !process.env.WORLD && !process.env.ROBOT && !process.env.DROPS && !process.env.FLOW) {
   await frames('hub, the first seconds, turning', turning); await lift(9);
   shot('01_hub');
   // where the page is on the glass: one touch from Android tells. The glass is as large as Android says, turned with the page

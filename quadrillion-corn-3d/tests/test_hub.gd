@@ -101,5 +101,5 @@ func sounds() -> void:
 	r.corn = 10
 	await ticks(200)
 	at("stall")
-	await ticks(30)
-	ok(["load", "done", "collect", "sale"].all(func(id: String) -> bool: return s.played.has(id)) and ["pop_1", "pop_2", "pop_3", "pop_4"].any(func(id: String) -> bool: return s.played.has(id)), "a batch and its sale are heard: %s" % [s.played])
+	await ticks(90)                               # (what is heard of it is heard as it is seen to come: #281)
+	ok(["feed_1", "done", "coin", "sale"].all(func(id: String) -> bool: return s.played.has(id)) and ["pop_1", "pop_2", "pop_3", "pop_4"].any(func(id: String) -> bool: return s.played.has(id)), "a batch and its sale are heard: %s" % [s.played])

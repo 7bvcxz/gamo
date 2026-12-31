@@ -1,0 +1,139 @@
+{
+ "kind": "REAL PHONE: SM-S911N, Chrome; scripted thumbs; FIXTURE farms",
+ "page": {
+  "w": 705,
+  "h": 280,
+  "dpr": 3,
+  "canvas": [
+   2115,
+   840
+  ],
+  "card": "ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)"
+ },
+ "rows": [
+  {
+   "what": "before the stall, nothing moves (1)",
+   "fps": 59.8,
+   "p50_ms": 16.7,
+   "p95_ms": 16.8,
+   "max_ms": 33.3,
+   "longest_at_ms": [
+    [
+     5173,
+     33.3
+    ],
+    [
+     34,
+     16.8
+    ],
+    [
+     84,
+     16.8
+    ],
+    [
+     134,
+     16.8
+    ]
+   ],
+   "phone_free_mb": 2510,
+   "sounds_begun": 4
+  },
+  {
+   "what": "walking up to it, and 500 popcorn go over the counter (1)",
+   "fps": 59.4,
+   "p50_ms": 16.7,
+   "p95_ms": 16.8,
+   "max_ms": 50,
+   "longest_at_ms": [
+    [
+     134,
+     50
+    ],
+    [
+     67,
+     33.4
+    ],
+    [
+     167,
+     16.9
+    ],
+    [
+     200,
+     16.8
+    ]
+   ],
+   "phone_free_mb": 2467,
+   "sounds_begun": 23
+  },
+  {
+   "what": "sound against picture (1)",
+   "sounds": 19,
+   "frame_after_ms_p50": 2.9,
+   "frame_after_ms_p95": 6.1,
+   "base_latency_ms": 4,
+   "output_latency_ms": 24
+  },
+  {
+   "what": "before the stall, nothing moves (2)",
+   "fps": 59.9,
+   "p50_ms": 16.7,
+   "p95_ms": 16.8,
+   "max_ms": 16.8,
+   "longest_at_ms": [
+    [
+     167,
+     16.8
+    ],
+    [
+     317,
+     16.8
+    ],
+    [
+     517,
+     16.8
+    ],
+    [
+     667,
+     16.8
+    ]
+   ],
+   "phone_free_mb": 2450,
+   "sounds_begun": 4
+  },
+  {
+   "what": "walking up to it, and 500 popcorn go over the counter (2)",
+   "fps": 59.7,
+   "p50_ms": 16.7,
+   "p95_ms": 16.8,
+   "max_ms": 33.3,
+   "longest_at_ms": [
+    [
+     108,
+     33.3
+    ],
+    [
+     42,
+     25.1
+    ],
+    [
+     142,
+     16.9
+    ],
+    [
+     292,
+     16.8
+    ]
+   ],
+   "phone_free_mb": 2478,
+   "sounds_begun": 23
+  },
+  {
+   "what": "sound against picture (2)",
+   "sounds": 19,
+   "frame_after_ms_p50": 4.3,
+   "frame_after_ms_p95": 8.7,
+   "base_latency_ms": 4,
+   "output_latency_ms": 24
+  }
+ ]
+}

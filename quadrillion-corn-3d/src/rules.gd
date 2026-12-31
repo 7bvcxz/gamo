@@ -1283,7 +1283,7 @@ func robot_strikes(id: int) -> bool:
 
 func robot_pours(count: int) -> void:
 	hopper += count
-	_tell("poured", {"corn": count})
+	_tell("loaded", {"corn": count, "who": "robot"})
 
 # ---- keys (#258) -------------------------------------------------------------------------------------------------------------
 # In the world of regions a gate is opened with a key, and a key is had for fields that are wholly cut. There is one ledger: the fields that were
@@ -1858,7 +1858,7 @@ func _pop() -> void:
 		var takes := from_the_tray(popcorn_room())
 		if takes > 0:
 			popcorn += takes
-			_tell("collected", {"count": takes, "left": tray})
+			_tell("collected", {"count": takes, "left": tray, "who": "player"})
 			if popcorn_room() == 0:
 				_tell("popcorn_full", {"carry": popcorn, "left": tray})
 		var lacks := posmod(-hopper, batch)           # less than a batch may wait in it, from the robot: the bag makes it whole
@@ -1866,7 +1866,7 @@ func _pop() -> void:
 		if whole > 0:
 			corn -= whole
 			hopper += whole
-			_tell("loaded", {"corn": whole})
+			_tell("loaded", {"corn": whole, "who": "player"})
 	if popping_until == 0 and hopper >= batch:
 		popping = mini(hopper / batch, value("machine.pots"))
 		hopper -= popping * batch
@@ -1878,7 +1878,7 @@ func _sell() -> void:
 		return
 	var count := popcorn
 	popcorn = 0
-	_tell("sold", {"count": count, "cents": over_the_counter(count)})
+	_tell("sold", {"count": count, "cents": over_the_counter(count), "who": "player"})
 
 ## Where the player is, for the count at the top: "hub", "field" (in one, or with a plant of one in reach) or "outside" (beyond the fields, or on ground
 ## between them that is nobody's). A field that is only near is not named.

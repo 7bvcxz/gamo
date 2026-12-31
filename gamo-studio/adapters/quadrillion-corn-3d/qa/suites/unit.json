@@ -538,6 +538,28 @@
       }
     },
     {
+      "id": "flow",
+      "type": "godot-script",
+      "title": "The way of corn, popcorn and money through the hub: moved and paid in one tick, seen and heard one after another on one schedule that gives nothing back to the rules (tests/test_flow.gd)",
+      "requirements": [
+        "REQ-FLOW"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_flow.gd"
+      }
+    },
+    {
       "id": "tabs",
       "type": "godot-script",
       "title": "Each tool's own page of upgrades: an older farm keeps what it paid for, once; steps only for who has the tool; what each changes; the page that is to come (tests/test_tabs.gd)",

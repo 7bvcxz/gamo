@@ -304,6 +304,12 @@
    "source": "#280; tests/test_popcorn.gd; tests/play/popcorn_frames.gd; tests/play/session.gd"
   },
   {
+   "id": "REQ-FLOW",
+   "risk": "high",
+   "text": "What goes into the machine, is taken from it and is sold is moved and paid in one tick of the rules, as it was; the picture, the numbers on the glass and the ear follow it on one schedule and give nothing back to the rules: whether anybody looks or not, every tick has the same corn, popcorn and money, and who leaves, pauses, saves or is put away by the browser in the middle of it has all of it once; one is seen as one and twelve as twelve, of many never more than the leg's own number of pieces; what is seen is never less than nothing and ends as what there is; the till rings once for a sale",
+   "source": "#281; tests/test_flow.gd; tests/e2e/flow.mjs; tests/play/goods_frames.gd"
+  },
+  {
    "id": "REQ-TABS",
    "risk": "high",
    "text": "What all tools share is on one page of upgrades and each tool's own on a page of its own; a tool's page opens for who has the tool and changes that tool and no other; turning a page spends nothing; a farm that had paid for the one strong grip has the strong hand, rake and vacuum it had, once, and keeps every other step; a page that is to come is seen nowhere",

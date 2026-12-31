@@ -1,0 +1,16 @@
+{
+  "about": "How what the rules have moved at once is seen and heard to move (src/view/flow.gd, DESIGN.md section 34). Ticks are sixtieths of a second. None of it is asked by a rule: a number changed here changes no corn, no popcorn and no cent.",
+  "one_each_up_to": 12,
+  "waits_most": 90,
+  "legs": {
+    "load": { "most": 36, "every": 4, "within": 78, "flies": 26, "high_m": 0.55, "heard_every": 4 },
+    "drop": { "most": 24, "every": 3, "within": 42, "flies": 18, "high_m": 0.30, "heard_every": 4 },
+    "take": { "most": 30, "every": 6, "within": 48, "flies": 20, "high_m": 0.45, "heard_every": 4 },
+    "sell": { "most": 48, "every": 3, "within": 34, "flies": 16, "high_m": 0.65, "heard_every": 3 },
+    "pay": { "most": 16, "every": 3, "within": 30, "flies": 26, "high_m": 0.85, "heard_every": 3 }
+  },
+  "lies_on_the_counter": 10,
+  "into_the_bags": 16,
+  "coins": { "at_least": 2, "each_doubling": 1.5 },
+  "sale_loud": { "one": 0.34, "each_doubling": 0.045, "most": 0.72 }
+}

@@ -157,6 +157,8 @@ func build(rules: RefCounted) -> void:
 	_goods = Goods.new()
 	add_child(_goods)
 	_goods.build(rules, paint, _many, _tray)
+	if robot != null:
+		_goods.crate = robot.crate
 	_make_mist()
 	_flights = Flights.new()
 	add_child(_flights)
