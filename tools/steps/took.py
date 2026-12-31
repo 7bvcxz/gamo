@@ -103,6 +103,12 @@ def table(out):
     return "\n".join(rows)
 
 
+def there(lines, since, until):
+    """That time, cut to when this helper was there at all: from its first word to its last."""
+    at = [stamp(t) for t in re.findall(r'"timestamp": ?"([^"]+)"', "\n".join(lines))]
+    return (max(since, min(at)), min(until, max(at))) if at else (0, 0)
+
+
 def helpers(session, since, until):
     """What the session's helpers did in that time: [(what it was for, minutes at work, of them with a command running)]"""
     out = []
@@ -111,8 +117,11 @@ def helpers(session, since, until):
             continue
         meta = f.with_name(f.stem + ".meta.json")
         name = json.loads(meta.read_text()).get("description", "") if meta.exists() else ""
-        with open(f) as lines:
-            m = measure(lines, since, until, side=True)
+        lines = f.read_text().splitlines()
+        a, b = there(lines, since, until)
+        if a >= b:                                  # it had not begun then, or had ended
+            continue
+        m = measure(lines, a, b, side=True)
         ran = sum(m[k[0]] for k in KINDS) + m[WAIT]
         worked = sum(v for k, v in m.items() if k != IDLE)
         if worked >= 30:
@@ -152,6 +161,7 @@ def check():
     beside = [json.dumps({**json.loads(l), "isSidechain": True}) for l in (use(1, "h", "Bash", command="python3 tools/lane/lane.py check g --step 1"), done(4, "h"), say(5, "assistant"))]
     got = {k: round(v / 60) for k, v in measure(beside, stamp(at(0)), stamp(at(5)), side=True).items() if v}
     assert got == {"빠른 레인": 3, PLAN: 2}, got
+    assert there(beside, stamp(at(0)), stamp(at(3))) == (stamp(at(1)), stamp(at(3))) and (lambda s: s[0] >= s[1])(there(beside, stamp(at(0)), stamp(at(0)))), "a helper is not counted before it began"
     print("ok")
 
 

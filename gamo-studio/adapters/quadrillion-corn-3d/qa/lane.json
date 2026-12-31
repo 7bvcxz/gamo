@@ -2,7 +2,7 @@
   "format": "gamo-lane-manifest",
   "_why": "Which checks a change of this game asks for in the fast lane, and what its batch checkpoint runs (AGENTS.md, 검증의 박자; tools/lane/README.md)",
   "warnings_fail": true,
-  "screens": 3,
+  "screens": 4,
   "tests": {"glob": "tests/test_*.gd", "count": "\\((\\d+) checks\\)"},
   "always": ["compile", "boot", "studio", "test_rules", "test_loop", "test_tools", "test_economy"],
   "near": 16,
@@ -20,6 +20,7 @@
     {"paths": ["src/porter.gd", "src/wheels.gd", "src/view/porter_view.gd"], "checks": ["test_porter", "test_robot_seen", "play:porter_frames", "web:porter"], "why": "the delivery robot, its picture and its round in the browser"},
     {"paths": ["src/view/goods.gd", "src/view/flow.gd", "src/view/flights.gd"], "checks": ["play:goods_frames"], "why": "the goods on their way are drawn; who reviews the step looks at the pictures"},
     {"paths": ["src/view/fuse.gd", "src/view/gear.gd"], "checks": ["play:fuse_frames"], "why": "the tools in the hands are drawn; who reviews the step looks at the pictures"},
+    {"paths": ["src/view/hud.gd", "src/view/bonuses.gd", "src/view/sums.gd", "src/view/map.gd"], "checks": ["test_glass", "test_map", "play:glass_frames"], "why": "the field's block, the map and what is given for good"},
     {"paths": ["src/view/hud.gd", "src/view/bonuses.gd", "src/view/hotbar.gd", "src/view/told.gd"], "checks": ["play:bag_frames"], "why": "the glass is drawn; who reviews the step looks at the pictures"},
     {"paths": ["src/view/edges.gd", "src/view/fences.gd", "src/view/pen.gd"], "checks": ["play:edge_frames"], "why": "the edges and fences are drawn; who reviews the step looks at the pictures"},
     {"paths": ["src/view/corn*", "src/view/ground*", "src/view/grass*", "src/view/sky*", "src/view/water*", "src/view/paint*", "src/view/air*", "src/view/mist*", "src/view/shapes.gd", "src/view/farm.gd", "src/view/landmarks.gd", "src/view/world_view.gd"], "checks": ["play:feel"], "why": "the field and the farm are drawn; who reviews the step looks at the pictures"},
@@ -36,7 +37,11 @@
     "boot": {"run": ["godot", "--headless", "--path", ".", "--quit-after", "300"], "pass": "Godot Engine", "s": 6},
     "studio": {"run": ["tools/conformance.sh"], "pass": "^conformance OK", "s": 2},
     "play:*": {"run": ["tests/play.sh", "{name}"], "pass": "^PLAY PASSED", "count": "^ok ", "screen": true, "s": 20},
-    "web:*": {"run": ["tests/web.sh", "{name}"], "pass": "^web OK", "count": "^ok ", "screen": true, "build": "web-debug", "s": 45}
+    "web:drops": {"run": ["tests/web.sh", "drops"], "pass": "^web OK", "count": "^ok ", "screen": true, "build": "web-debug", "s": 45, "cores": 6},
+    "web:flow": {"run": ["tests/web.sh", "flow"], "pass": "^web OK", "count": "^ok ", "screen": true, "build": "web-debug", "s": 45, "cores": 6},
+    "web:gun": {"run": ["tests/web.sh", "gun"], "pass": "^web OK", "count": "^ok ", "screen": true, "build": "web-debug", "s": 45, "cores": 6},
+    "web:workers": {"run": ["tests/web.sh", "workers"], "pass": "^web OK", "count": "^ok ", "screen": true, "build": "web-debug", "s": 45, "cores": 8},
+    "web:*": {"run": ["tests/web.sh", "{name}"], "pass": "^web OK", "count": "^ok ", "screen": true, "build": "web-debug", "s": 30, "cores": 3}
   },
   "batch": {
     "every": 18,
@@ -47,7 +52,7 @@
       {"id": "headless", "run": ["tests/run.sh"], "env": {"JOBS": "6"}, "pass": "^ok +test_whole", "count": "^ok ", "covers": ["test_*", "compile", "boot"], "limit_s": 3600},
       {"id": "web", "each": ["smoke", "carry", "drops", "fields", "five", "flow", "gates", "guide", "gun", "hurt", "map", "mouse", "music", "pen", "phone", "porter", "qa", "ready", "robot", "rocket", "running", "save", "sideways", "slots", "sound", "thumbs", "tree", "workers"], "at_once": 2, "run": ["tests/web.sh", "{name}"], "pass": "^web OK", "count": "^ok ", "covers": ["web:*"], "limit_s": 1200},
       {"id": "release", "run": ["tests/web.sh", "smoke"], "env": {"RELEASE": "1"}, "pass": "^web OK", "count": "^ok ", "covers": [], "limit_s": 600},
-      {"id": "play", "each": ["first_sale", "behind_wall", "bag_frames", "card_frames", "drop_frames", "edge_frames", "feast", "feel", "fence_top", "fields", "force_frames", "fuse_frames", "gates", "goods_frames", "hub", "hurt_frames", "mission_frames", "mow", "paints", "pen", "pen_frames", "popcorn_frames", "porter_frames", "range", "robot_frames", "robot_sounds", "rocket_frames", "session", "shop", "terrain", "upgrades", "views", "ways_frames"], "at_once": 2, "run": ["tests/play.sh", "{name}"], "pass": "^PLAY PASSED", "count": "^ok ", "covers": ["play:*"], "limit_s": 1200},
+      {"id": "play", "each": ["bag_frames", "behind_wall", "card_frames", "drop_frames", "edge_frames", "feast", "feel", "fence_top", "fields", "first_sale", "force_frames", "fuse_frames", "gates", "glass_frames", "goods_frames", "hub", "hurt_frames", "mission_frames", "mow", "paints", "pen", "pen_frames", "popcorn_frames", "porter_frames", "range", "robot_frames", "robot_sounds", "rocket_frames", "session", "shop", "terrain", "upgrades", "views", "ways_frames"], "at_once": 2, "run": ["tests/play.sh", "{name}"], "pass": "^PLAY PASSED", "count": "^ok ", "covers": ["play:*"], "limit_s": 1200},
       {"id": "gate", "run": ["tools/gate.sh"], "pass": "^gate passed", "count": "^passed ", "covers": ["gate:*", "studio"], "limit_s": 7200}
     ]
   }

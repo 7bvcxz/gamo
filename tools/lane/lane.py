@@ -104,7 +104,7 @@ def select(m, changed, tests, seconds, own, also=(), budget=BUDGET, jobs=6):
     entry = lambda i: m["checks"].get(i) or m["checks"].get(i.split(":")[0] + ":*") or {}
     cost = lambda i: seconds.get(i, entry(i).get("s", 20))
     drawn = lambda i: bool(entry(i).get("screen"))
-    room = lambda ids: max(sum(map(cost, ids)) / jobs, sum(cost(i) for i in ids if drawn(i)) / m.get("screens", 2), max(map(cost, ids), default=0))
+    room = lambda ids: max(sum(cost(i) * min(jobs, entry(i).get("cores", 1)) for i in ids) / jobs, sum(cost(i) for i in ids if drawn(i)) / m.get("screens", 2), max(map(cost, ids), default=0))
     group = {p["id"]: set(p["each"]) for p in m.get("batch", {}).get("runs", []) if p.get("each")}
 
     def take(i, reason, share=None):
@@ -180,7 +180,7 @@ def others(g):
     return f"{g} (the others)"
 
 
-KEYS = {"": "format folder leave_out beside tests always always_docs impact helpers long near budget_s jobs screens warnings_fail checks batch", "impact": "paths has checks why", "checks": "run pass fail count s limit_s env screen writes build strict warnings_fail",
+KEYS = {"": "format folder leave_out beside tests always always_docs impact helpers long near budget_s jobs screens warnings_fail checks batch", "impact": "paths has checks why", "checks": "run pass fail count s cores limit_s env screen writes build strict warnings_fail",
         "tests": "glob run pass fail count s limit_s env strict warnings_fail", "batch": "every latest planned always_later runs", "runs": "id run pass fail count env limit_s each at_once covers strict of_docs"}
 
 
@@ -344,9 +344,45 @@ def config(repo, h):
     return r.stdout.strip() if r and r.returncode == 0 else str(h / "config")
 
 
+class Turns:
+    """Which check begins next: in their order, as many as the processor has cores for. A browser that draws keeps three busy and a check with three
+    browsers eight; counted as one each they made each other three times as slow (#307). One that waits for cores is not passed by a smaller one."""
+    def __init__(self, ids, specs, cores, screens):
+        self.waiting, self.specs, self.cores, self.all, self.screens, self.change = list(ids), specs, cores, cores, screens, threading.Condition()
+
+    def needs(self, i):
+        return min(self.all, self.specs[i].get("cores", 1)), 1 if self.specs[i].get("screen") else 0
+
+    def fits(self):
+        for i in self.waiting:
+            cores, screen = self.needs(i)
+            if screen > self.screens:
+                continue
+            return i if cores <= self.cores else None
+        return None
+
+    def next(self):
+        """The next one, when there is room for it; None when none is left."""
+        with self.change:
+            while self.waiting and self.fits() is None:
+                self.change.wait()
+            if not self.waiting:
+                return None
+            i = self.fits()
+            self.waiting.remove(i)
+            self.cores, self.screens = self.cores - self.needs(i)[0], self.screens - self.needs(i)[1]
+            self.change.notify_all()
+            return i
+
+    def done(self, i):
+        with self.change:
+            self.cores, self.screens = self.cores + self.needs(i)[0], self.screens + self.needs(i)[1]
+            self.change.notify_all()
+
+
 def run_checks(ids, specs, kept, m, work, runs, jobs, repo, key):
-    """All of them side by side; of those that draw or need a browser no more than `screens` at once. {id: [status, seconds, how much was checked, why]}"""
-    out, screen, builds = {}, threading.Semaphore(m.get("screens", 2)), home() / "builds" / key
+    """All of them side by side, as many as there are cores for (`jobs`); of those that draw or need a browser no more than `screens` at once. {id: [status, seconds, how much was checked, why]}"""
+    out, turns, builds = {}, Turns(ids, specs, jobs, m.get("screens", 2)), home() / "builds" / key
 
     def one(i):
         s = specs[i]
@@ -354,19 +390,18 @@ def run_checks(ids, specs, kept, m, work, runs, jobs, repo, key):
         for x in ("tmp", "out"):
             (d / x).mkdir(parents=True)
         game = kept / m["folder"]
-        with screen if s.get("screen") else contextlib.nullcontext():
-            if time.monotonic() > runs.end:
-                return i, ["timeout", 0, None, "no time was left to begin it"]
-            if s.get("screen") or s.get("writes"):      # it imports, or puts something beside the game: a copy of its own
-                game = d / "tree" / m["folder"]
-                game.parent.mkdir(parents=True)
-                copy(kept / m["folder"], game)
-                (d / "tree/gamo-studio").symlink_to(kept / "gamo-studio")
-            build = s.get("build")                      # a folder under $SCRATCH that the check makes from the tree and nothing else: kept by the tree's id, once a check with it has passed
-            if build and (builds / build).exists():
-                copy(builds / build, d / "tmp" / build)
-            env = {**os.environ, "XDG_DATA_HOME": str(d / "home"), "GAMO_STUDIO_HOME": str(d / "studio"), "XDG_CONFIG_HOME": config(repo, home()), "SCRATCH": str(d / "tmp"), "TMPDIR": str(d / "tmp"), "PLAY_OUT": str(d / "out"), **s.get("env", {})}
-            code, took = runs.one(s["run"], game, env, d / "log.txt", s.get("limit_s"))
+        if time.monotonic() > runs.end:
+            return i, ["timeout", 0, None, "no time was left to begin it"]
+        if s.get("screen") or s.get("writes"):      # it imports, or puts something beside the game: a copy of its own
+            game = d / "tree" / m["folder"]
+            game.parent.mkdir(parents=True)
+            copy(kept / m["folder"], game)
+            (d / "tree/gamo-studio").symlink_to(kept / "gamo-studio")
+        build = s.get("build")                      # a folder under $SCRATCH that the check makes from the tree and nothing else: kept by the tree's id, once a check with it has passed
+        if build and (builds / build).exists():
+            copy(builds / build, d / "tmp" / build)
+        env = {**os.environ, "XDG_DATA_HOME": str(d / "home"), "GAMO_STUDIO_HOME": str(d / "studio"), "XDG_CONFIG_HOME": config(repo, home()), "SCRATCH": str(d / "tmp"), "TMPDIR": str(d / "tmp"), "PLAY_OUT": str(d / "out"), **s.get("env", {})}
+        code, took = runs.one(s["run"], game, env, d / "log.txt", s.get("limit_s"))
         text = (d / "log.txt").read_text(errors="replace") if (d / "log.txt").exists() else ""
         if code is None:
             r = ["timeout", round(took, 1), None, "not over in time" if took else "no time was left to begin it"]
@@ -389,9 +424,15 @@ def run_checks(ids, specs, kept, m, work, runs, jobs, repo, key):
         for x in ("tree", "home", "studio", "tmp"):
             gone(d / x)
         return i, r
+    def work_on():
+        while (i := turns.next()) is not None:
+            try:
+                out[i] = one(i)[1]
+            finally:
+                turns.done(i)
     with cf.ThreadPoolExecutor(jobs) as pool:
-        for i, r in pool.map(one, ids):
-            out[i] = r
+        for f in [pool.submit(work_on) for _ in range(jobs)]:
+            f.result()
     return out
 
 
@@ -487,9 +528,9 @@ def cmd_check(a, repo, root=HERE):
             if i not in m.get("helpers", []) and i not in files]
     tests = {i: git(repo, "show", f"{tree}:{folder}/{f}") for i, f in files.items()}
     times = json.loads((h / "times.json").read_text()).get(a.game, {}) if (h / "times.json").exists() else {}
-    jobs = max(2, min(int(m.get("jobs", 8)), int(idle * 0.7), int(free / 1.5)))
+    jobs = max(2, min(int(m.get("jobs", 11)), int(idle * 0.8), int(free / 1.5)))      # cores that the checks may keep busy (Turns)
     pick, why, later, unknown, unseen = select(m, changed, tests, times, declared(repo, {t for s in spans for t in s} | {tree}, folder), a.also, budget, jobs)
-    print("lane %s step %s: %d files changed, %d checks of %d chosen, %d at once (%.0f idle cores, load %.1f, %.0f GB free)" % (a.game, a.step, len(changed), len(pick), len(tests) + len(m["checks"]), jobs, idle, load, free))
+    print("lane %s step %s: %d files changed, %d checks of %d chosen, on %d cores (%.0f idle, load %.1f, %.0f GB free)" % (a.game, a.step, len(changed), len(pick), len(tests) + len(m["checks"]), jobs, idle, load, free))
     for i in pick:
         print("  %-22s %s" % (i, why[i]))
     if late := [i for i, r in later.items() if "NO TIME" in r]:
@@ -520,7 +561,7 @@ def cmd_check(a, repo, root=HERE):
         gone(keep)
         keep.parent.mkdir(parents=True, exist_ok=True)
         work.rename(keep)
-        remember(h, a.game, {i: r[1] if r[0] == "passed" else budget for i, r in results.items() if r[0] in ("passed", "timeout")})      # one that was not over is not chosen next time for being near
+        remember(h, a.game, took_now(results, times))
     total = time.monotonic() - began
     result = worst(results)
     if result == "passed" and total > budget:
@@ -556,6 +597,13 @@ def idle_cores():
     time.sleep(0.4)
     b = read()
     return os.cpu_count() * (b[0] - a[0]) / max(1, b[1] - a[1])
+
+
+def took_now(results, before):
+    """What is known of the time each check takes after this run. One that began late and was cut off says nothing new; one that was given longer than it was known
+    to need takes longer than that."""
+    out = {i: r[1] for i, r in results.items() if r[0] == "passed"}
+    return out | {i: round(1.5 * r[1] + 5, 1) for i, r in results.items() if r[0] == "timeout" and r[1] > before.get(i, 20)}
 
 
 def remember(h, game, took):
@@ -818,6 +866,8 @@ def own_test_in(t):
     st = standing([r(3, "qa", "T1", "a"), r(3, "developer", "T2", "b"), r(4, "developer", "T1", "a"), r(4, "qa", "T2", "a")])
     fine("a review of an earlier build is told apart from one of the last", st["reviewed_before"] == [3])
     fine("a slow check that must run does not push out what is near to the change", beside_a_slow_one())
+    fine("a check that began late and was cut off is not taken for a slow one", took_now({"a": ["passed", 3.0], "b": ["timeout", 2.0], "c": ["timeout", 40.0], "d": ["failed", 9.0]}, {"b": 14.0, "c": 30.0}) == {"a": 3.0, "c": 65.0})
+    fine("a check is counted by the cores it keeps busy, and none that waits for them is passed by", by_cores())
     fine("one that is stopped takes with it what it began", stopped(repo, root, t, g, put))
     counted = [{"kind": "step", "role": "developer", "checks": {}, "step": n, "result": "passed", "ended": f"2026-01-01T00:{n:02d}:00Z", "deferred": {}} for n in range(1, 21)]
     fine("by the common rule: 17 no, 18 due, 20 stop", [(s["due"], s["stop"]) for s in (standing(counted[:n]) for n in (17, 18, 19, 20))] == [(False, False), (True, False), (True, False), (True, True)])
@@ -832,6 +882,18 @@ def beside_a_slow_one():
     change = {"src/rules.gd": ' func _shoot():\n-\tcorn -= 1\n+\tcorn -= 0\n \t_tell("shot")\n'}
     pick = lambda s: select(m, change, texts, {"test_gun": s}, {"corn", "_shoot", "_tell"})
     return "test_gun" in pick(20)[0] and "NO TIME" in pick(110)[2].get("test_gun", "")
+
+
+def by_cores():
+    specs = {"a": {}, "web": {"cores": 3, "screen": True}, "three": {"cores": 8, "screen": True}, "b": {}, "play": {"screen": True}, "c": {}}
+    t = Turns(["three", "web", "a", "b", "play", "c"], specs, 9, 2)
+    began = [t.next()]                                  # eight of nine cores: the browser has to wait, and the small ones behind it as well
+    nobody = t.fits() is None
+    t.done("three")
+    began += [t.next(), t.next(), t.next(), t.next()]
+    held = t.fits()                                     # two that draw are at work, and three cores are free: only `c` may
+    t.next()
+    return nobody and began == ["three", "web", "a", "b", "play"] and held == "c" and t.cores == 2 and t.next() is None
 
 
 def stopped(repo, root, t, g, put):

@@ -42,10 +42,10 @@ python3 -I tools/lane/lane.py batch <게임> --name step62 --resume             
 | `impact[]` | `paths`가 바뀌면 `checks`를 돌린다. `has`: 바뀐 내용이 이 정규식에 맞을 때만. `why`: 기록에 남길 까닭. `{stem}`: 바뀐 파일의 이름 | 없음 |
 | `helpers` | `{stem}`에 걸리지만 검사가 아닌 파일의 이름(`web:lib`). 적지 않으면 "관문의 어느 실행에도 없다"는 까닭으로 미룬 것이 된다 | 없음 |
 | `long` / `near` | 걸려도 관문으로 미루는 검사 / 이름으로 고르는 시험의 최대 개수 | 없음 / 8 |
-| `budget_s` / `jobs` / `screens` | 예산(초) / 함께 도는 검사의 최대 수 / 그중 그리거나 브라우저를 쓰는 것의 최대 수 | 120 / 8 / 2 |
+| `budget_s` / `jobs` / `screens` | 예산(초) / 검사들이 함께 쓰는 코어의 최대 수(노는 코어의 8할을 넘지 않는다) / 그리거나 브라우저를 쓰는 것이 함께 도는 최대 수 | 120 / 11 / 2 |
 | `warnings_fail` | 엔진의 경고도 실패로 본다 | 아니오 |
 | `checks` | 이름 → 검사 하나. `play:*`로 적으면 `play:feel`의 `feel`이 `{name}`에 들어간다 | `boot` |
-| 검사 하나 | `run` 명령, `pass` 통과라고 말하는 줄(정규식), `fail` 있으면 실패인 줄(정규식), `count` 확인한 수를 읽는 정규식, `s` 처음 재기 전의 짐작(초), `limit_s` 상한, `env`, `screen` 그리거나 브라우저를 쓴다, `writes` 게임 폴더에 쓴다(자기 사본을 받는다), `build` `$SCRATCH`에 만들어 같은 나무에서 다시 쓸 폴더, `strict` 엔진의 `ERROR:` 줄을 실패로 본다(기본: 그렇다). 스크립트 오류는 이것을 꺼도 실패다 | |
+| 검사 하나 | `run` 명령, `pass` 통과라고 말하는 줄(정규식), `fail` 있으면 실패인 줄(정규식), `count` 확인한 수를 읽는 정규식, `s` 처음 재기 전의 짐작(초), `limit_s` 상한, `env`, `screen` 그리거나 브라우저를 쓴다, `cores` 바쁘게 하는 코어의 수(없으면 1. 소프트웨어로 그리는 브라우저 하나는 3쯤이다), `writes` 게임 폴더에 쓴다(자기 사본을 받는다), `build` `$SCRATCH`에 만들어 같은 나무에서 다시 쓸 폴더, `strict` 엔진의 `ERROR:` 줄을 실패로 본다(기본: 그렇다). 스크립트 오류는 이것을 꺼도 실패다 | |
 | `batch.every` / `latest` / `planned` | 관문이 필요해지는 Step 수 / 다음 Step을 거절하는 수 / `status`에 보일 계획 | 18 / 20 / 없음 |
 | `batch.always_later` | Step마다 미룬 것으로 적을 긴 검사의 이름 | 없음 |
 | `batch.runs[]` | 관문의 긴 검사: `id`, `run`, `pass`, `count`, `env`, `limit_s`(3600), `each` 이름마다 한 번씩, `at_once` 함께 도는 수, `covers` 통과하면 갚은 것으로 치는 검사의 이름(`each`가 있으면 거기 적힌 이름만 갚는다), `strict`, `of_docs` `docs/`에 배포된 판을 여는 브라우저 시험이다: 그 판이 게임의 마지막 변경보다 오래됐으면 `blocked`(배포하고 push하지 않은 커밋에서 다시 부른다) | 없으면 관문이 `blocked` |
