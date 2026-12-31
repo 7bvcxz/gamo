@@ -12,6 +12,7 @@ func run() -> void:
 	await page()
 	await turning()
 	await fits()
+	await full_pages()
 	main.queue_free()
 	await create_timer(0.4).timeout
 	print("%s upgrades (%d checks)" % ["PASS" if failures == 0 and checks >= 90 else "FAILED", checks])
@@ -725,3 +726,35 @@ func fits() -> void:
 		ok(bad.is_empty() and absf(least) < 0.01, "%s: every card is whole on the glass, off its own node, the tabs, the money and the way out %s" % [s, bad.slice(0, 3)])
 		main._go_on()
 	root.size = Vector2i(1280, 720)
+
+## Cards beside everything there can be on the two fullest pages (#278's review: with six nodes nothing was hidden, with nine a card lay on a whole price).
+func full_pages() -> void:
+	var r: RefCounted = main.rules
+	if main.page != "upgrades":
+		main._press("upgrades")
+		await ticks(60)
+	# FIXTURE: every node of the two fullest pages is there, on a large glass and a small one
+	r.lasting = {"harvest": 90, "price": 60, "walk": 30}
+	r.own_robot()
+	r.own_porter()
+	for u: Dictionary in r.data["upgrades"]:
+		r.owned[u["id"]] = 1
+	r._add_up()
+	var full := {}
+	var glass: Vector2i = root.size
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
+		root.size = size
+		await ticks(6)
+		for page: String in ["common", "robot"]:
+			main.tree.turn_to(page)
+			await ticks(80)
+			for u: Dictionary in main.tree._on_page():
+				main.tree.pin(u["id"])
+				await ticks(40)
+				var one := 0.0
+				for o: Rect2 in main.tree._others(u["id"]):
+					one += o.intersection(card().get_rect()).get_area() / (main.tree._big * main.tree._big)
+				full["%s %s %d" % [page, u["id"], size.x]] = roundi(one)
+	root.size = glass
+	var said := full.keys().filter(func(k: String) -> bool: return full[k] > 0).map(func(k: String) -> String: return "%s: %d" % [k, full[k]])
+	ok(full.size() >= 28 and full.values().max() <= 6000, "with every node there, on two glasses, a card hides at most %d square units of the others (%s)" % [full.values().max(), ", ".join(said)])

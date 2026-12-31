@@ -54,7 +54,9 @@ func leave() -> void:
 
 ## Where it goes: beside the node, down and to the right of it; where there is no room for that, to the other side, or up. Always whole on the glass, and not
 ## on what is given for good (`off`). Of the places there is room for it is the one that hides least of the other nodes and their prices (`others`), and of those the nearest: first the four beside the node, then higher and lower on either side.
-static func beside(node: Vector2, gap: Vector2, card: Vector2, glass: Rect2, off := Rect2(), others: Array = []) -> Vector2:
+## Where one of them would be hidden wherever it goes at its side, it goes over the node or under it, or along the edge of a neighbour (`own`: the node with its
+## price, which it never lies on).
+static func beside(node: Vector2, gap: Vector2, card: Vector2, glass: Rect2, off := Rect2(), others: Array = [], own := Rect2()) -> Vector2:
 	var best := Vector2.INF
 	var least := INF
 	var tries: Array[Vector3] = []                     # [where, how far that is from where it would be best]
@@ -65,6 +67,18 @@ static func beside(node: Vector2, gap: Vector2, card: Vector2, glass: Rect2, off
 			for t: Vector3 in tries.slice(0, 4):
 				tries.append(Vector3(t.x, t.y + (24.0 * by if t.y < node.y - card.y * 0.5 else -24.0 * by), 24.0 * by))
 				tries.append(Vector3(t.x + (40.0 * by if t.x > node.x else -40.0 * by), t.y, 40.0 * by))
+	if not others.is_empty() and own.has_area():
+		var xs := PackedFloat32Array([own.position.x - card.x, own.end.x, own.get_center().x - card.x * 0.5, glass.position.x, glass.end.x - card.x])
+		var ys := PackedFloat32Array([own.position.y - card.y, own.end.y, own.get_center().y - card.y * 0.5, glass.position.y, glass.end.y - card.y])
+		for o: Rect2 in others:
+			xs.append_array([o.position.x - card.x, o.end.x])
+			ys.append_array([o.position.y - card.y, o.end.y])
+		for x: float in xs:
+			for y: float in ys:
+				var there := Rect2(Vector2(x, y), card)
+				if glass.encloses(there) and not there.grow(-0.5).intersects(own):
+					var apart := Vector2(maxf(0.0, maxf(own.position.x - there.end.x, x - own.end.x)), maxf(0.0, maxf(own.position.y - there.end.y, y - own.end.y)))
+					tries.append(Vector3(x, y, 8.0 + apart.length()))
 	for t: Vector3 in tries:
 		var at := Vector2(t.x, t.y)
 		if not glass.encloses(Rect2(at, card)) or Rect2(at, card).intersects(off):

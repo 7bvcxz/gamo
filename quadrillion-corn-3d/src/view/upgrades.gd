@@ -420,6 +420,9 @@ func _draw_robot(id: String, place: Rect2, b: RefCounted, does: Dictionary) -> v
 	draw_rect(bar, Color(0, 0, 0, 0.45))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * b.cargo / float(most), bar.size.y)), Color("ff9a3d") if b.cargo >= most else Color("ffcf3f"))
 
+var _card_by: Array = []
+var _card_to := Vector2.ZERO
+
 func _show_card() -> void:
 	if _pressed != "" and _by_finger and not _void and _rules.tick - _press_tick >= HOLD:
 		pin(_pressed)
@@ -433,7 +436,11 @@ func _show_card() -> void:
 	if card.id != id:
 		_slide = Vector2.INF
 	card.show_for(_rules, u, _what(u, _rules.level(id), _rules.price(id) < 0), id == _pinned or _keys())
-	var to: Vector2 = Card.beside(_place(u), Vector2(maxf(NODE * 0.5 * _big + 16.0, 92.0 * _big), NODE * 0.3 * _big), card.size, _room(), sums.get_rect() if sums.visible else Rect2(), _others(id))
+	var by: Array = [_place(u), Vector2(maxf(NODE * 0.5 * _big + 16.0, 92.0 * _big), NODE * 0.3 * _big), card.size, _room(), sums.get_rect() if sums.visible else Rect2(), _others(id), _taken(u)]
+	if by != _card_by:                             # looked for anew only when something moved
+		_card_by = by
+		_card_to = Card.beside.callv(by)
+	var to := _card_to
 	_slide = to if _slide == Vector2.INF else _slide.lerp(to, 0.2)
 	card.position = _slide
 
@@ -442,9 +449,12 @@ func _others(but: String) -> Array:
 	var out: Array = []
 	for id: String in _nodes:
 		if id != but and _born.has(id) and (_nodes[id] as Control).is_visible_in_tree():
-			var at := _place(_rules.upgrade(id))
-			out.append(Rect2(at - Vector2(60.0, NODE * 0.5) * _big, Vector2(120.0, NODE + 34.0) * _big))
+			out.append(_taken(_rules.upgrade(id)))
 	return out
+
+## The room a node takes, with its price under it.
+func _taken(u: Dictionary) -> Rect2:
+	return Rect2(_place(u) - Vector2(60.0, NODE * 0.5) * _big, Vector2(120.0, NODE + 34.0) * _big)
 
 func _at(u: Dictionary) -> Vector2:
 	var p := Vector2(float(u["at"][0]), float(u["at"][1]))

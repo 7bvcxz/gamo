@@ -59,11 +59,12 @@ func run() -> void:
 	await it_is_the_world()
 	await what_is_known()
 	await gates_and_keys()
+	await robots_at_home()
 	await on_every_glass()
 	await the_keys()
 	main.queue_free()
 	await create_timer(0.3).timeout
-	done("map", ["it_opens_and_shuts", "it_is_the_world", "what_is_known", "gates_and_keys", "on_every_glass", "the_keys"])
+	done("map", ["it_opens_and_shuts", "it_is_the_world", "what_is_known", "gates_and_keys", "robots_at_home", "on_every_glass", "the_keys"])
 
 func it_opens_and_shuts() -> void:
 	var r: RefCounted = main.rules
@@ -211,6 +212,39 @@ func gates_and_keys() -> void:
 	ok(r.gate_state(0) == r.CROSSED and m.gates()[0]["state"] == "passed", "walked through: a gate that was passed")
 	await key(KEY_M)
 	part("gates_and_keys")
+
+## Both robots, wherever they are in the yard: the marks of the machine and the stall and the faces of the two lie on nothing of each other (#285's review:
+## at home both stood on the machine's mark, and one on the other).
+func robots_at_home() -> void:
+	var r: RefCounted = main.rules
+	var m: Control = main.map
+	r.own_robot()                                  # FIXTURE: both are bought
+	r.own_porter()
+	await ticks(2)
+	await key(KEY_M)
+	var d: Dictionary = r.data
+	var machine: Vector2 = m.to_map(Vector2(float(d["machine"]["x"]), float(d["machine"]["z"])))
+	var stall: Vector2 = m.to_map(Vector2(float(d["stall"]["x"]), float(d["stall"]["z"])))
+	var home: Array = [r.porter_bot.at, r.bot.at]
+	var wrong := ""
+	var farthest := 0.0
+	for at: Array in [home, [Vector2(float(d["machine"]["x"]), float(d["machine"]["z"])), Vector2(float(d["machine"]["x"]), float(d["machine"]["z"]))], [Vector2(float(d["stall"]["x"]), float(d["stall"]["z"])), home[1]], [home[0], Vector2(40, 60)]]:
+		r.porter_bot.at = at[0]
+		r.bot.at = at[1]
+		var faces: Array = m.robots() if m.has_method("robots") else [[r.porter_bot, m.to_map(at[0])], [r.bot, m.to_map(at[1])]]
+		for face: Array in faces:
+			farthest = maxf(farthest, (face[1] as Vector2).distance_to(m.to_map(face[0].at)))
+			if (face[1] as Vector2).distance_to(machine) < 26.0 or (face[1] as Vector2).distance_to(stall) < 24.0:
+				wrong += " a mark %s" % [at]
+		if (faces[0][1] as Vector2).distance_to(faces[1][1]) < 29.0:
+			wrong += " each other %s" % [at]
+		if at[1] == Vector2(40, 60) and (faces[1][1] as Vector2) != m.to_map(at[1]):
+			wrong += " moved with nothing near it"
+	r.porter_bot.at = home[0]
+	r.bot.at = home[1]
+	ok(wrong == "" and farthest < 90.0, "both robots at home, at the machine and at the stall: their faces hide neither mark nor each other, and are %d units from where they are at most%s" % [roundi(farthest), wrong])
+	await key(KEY_M)
+	part("robots_at_home")
 
 func on_every_glass() -> void:
 	var m: Control = main.map

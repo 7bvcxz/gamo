@@ -181,19 +181,35 @@ func build(rules: RefCounted) -> void:
 var paced := true                          # whether a slow device gets the coarser corn sooner. A test that compares pictures turns it off
 var _slow := 0
 var _frames := 0
-## A frame took so long. On a device on which most of them take too long the finer shapes of the corn reach less far from then on: once, and not back
-## again, for a picture that keeps changing is worse than either (data/corn.json; #286). It has nothing to do with what a theme looks like.
+var _took := 0.0
+var _before := 0.0                         # milliseconds a frame before less was drawn; 0 when it was not tried
+## A frame took so long. On a device on which most of them take too long the finer shapes of the corn reach less far from then on, for a picture that keeps
+## changing is worse than either (data/corn.json; #286). But a device that only shows thirty a second to save its battery is not slow: drawing less gains
+## nothing there. So it is tried, once: when the frames then are no quicker, all of it comes back and stays. It has nothing to do with what a theme looks like.
 func pace(delta: float) -> void:
-	if not paced or corn.reach < 1.0:
+	if not paced:
 		return
 	var by: Dictionary = corn._by["slow"]
 	_frames += 1
+	_took += delta * 1000.0
 	_slow += 1 if delta * 1000.0 > float(by["frame_ms"]) else 0
-	if _frames >= int(by["of_frames"]):
+	if _frames < int(by["of_frames"]):
+		return
+	var each := _took / _frames
+	if _before == 0.0:
 		if _slow > _frames * float(by["share"]):
-			corn.reach = float(corn._by["reach"]["less"])
-		_frames = 0
-		_slow = 0
+			_before = each
+			_reach(float(corn._by["reach"]["less"]))
+	else:
+		paced = false                          # one way or the other, this was the only time
+		if each > _before * float(by["gains"]):
+			_reach(1.0)
+	_frames = 0
+	_slow = 0
+	_took = 0.0
+
+func _reach(much: float) -> void:
+	corn.reach = much
 
 ## Everything anew from the rules: after a save or a checkpoint was read.
 func resync() -> void:

@@ -5,5 +5,5 @@
   "made_ahead_m": 8,
   "kept_for_m": 12,
   "reach": { "full": 1.0, "less": 0.72 },
-  "slow": { "frame_ms": 24, "of_frames": 180, "share": 0.6 }
+  "slow": { "frame_ms": 24, "of_frames": 180, "share": 0.6, "gains": 0.93 }
 }

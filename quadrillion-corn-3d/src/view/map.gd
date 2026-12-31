@@ -325,16 +325,44 @@ func _draw() -> void:
 	if _rules.keys_held() > 0:
 		draw_string(_font, Vector2(x + 8.0, 52.0), "x%d" % _rules.keys_held(), HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("ffd23f"))
 
+## [robot, where its face is drawn]: where it is, but moved off what stands in the yard and off the other one. At home they stood on the machine's mark
+## and on each other (#285's review).
+func robots() -> Array:
+	var out: Array = []
+	var d: Dictionary = _rules.data
+	var marks: Array = [[to_map(Vector2(float(d["machine"]["x"]), float(d["machine"]["z"]))), 12.0], [to_map(Vector2(float(d["stall"]["x"]), float(d["stall"]["z"]))), 10.0]]
+	for bot: RefCounted in [_rules.porter_bot, _rules.bot]:
+		if bot == null:
+			continue
+		var there := to_map(bot.at)
+		for turn in 12:
+			var moved := false
+			for mark: Array in marks:
+				var off: Vector2 = there - mark[0]
+				var apart: float = 15.0 + float(mark[1])
+				if off.length() < apart - 0.1:
+					there = mark[0] + (off.normalized() if off.length() > 0.5 else Vector2(0, -1)) * apart
+					moved = true
+			if not moved:
+				break
+		out.append([bot, there])
+		marks.append([there, 16.0])
+	return out
+
 func _draw_live() -> void:
 	if _plan == null or _picture == null:
 		return
 	for g: Dictionary in gates():                       # the gate that the key in the pocket opens: a ring that breathes
 		if g["next"]:
 			_live.draw_arc(g["at"], 17.0 + 4.0 * sin(_rules.tick * 0.12), 0.0, TAU, 32, Color("ffcf3f"), 3.5, true)
-	for bot: RefCounted in [_rules.porter_bot, _rules.bot]:      # the robots: a small face where each is
-		if bot == null:
-			continue
-		var there := to_map(bot.at)
+	for face: Array in robots():                                 # the robots: a small face beside where each is
+		var bot: RefCounted = face[0]
+		var there: Vector2 = face[1]
+		var stands := to_map(bot.at)
+		if there.distance_to(stands) > 15.0:                      # moved aside: a point like a pin's says where it is
+			var to := (stands - there).normalized() * 13.0
+			var wide := Vector2(-to.y, to.x) * 0.5
+			_live.draw_colored_polygon(PackedVector2Array([there + to + wide, stands, there + to - wide]), INK)
 		_live.draw_circle(there, 15.0, Color("fff3d8"))
 		_live.draw_arc(there, 15.0, 0.0, TAU, 24, INK, 2.0, true)
 		_live.draw_texture_rect(_porter if bot == _rules.porter_bot else _robot, Rect2(there - Vector2(12.0, 12.5), Vector2(24.0, 24.0)), false, Color(0.7, 0.72, 0.7) if bot.rests else Color.WHITE)

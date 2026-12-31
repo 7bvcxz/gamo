@@ -121,6 +121,7 @@ func slow_device() -> void:
 	w.paced = true
 	w._frames = 0
 	w._slow = 0
+	w.set("_took", 0.0)
 	var after := 0
 	while w.corn.reach == 1.0 and after < 1000:
 		w.pace(1.0 / 30.0)
@@ -129,6 +130,15 @@ func slow_device() -> void:
 	for i in 2000:
 		w.pace(1.0 / 120.0)
 	ok(w.corn.reach < 1.0, "and it stays so: a picture that keeps changing is worse than either")
+	w.paced = true                                   # FIXTURE: another device, that shows thirty a second whatever is drawn
+	w.set("_before", 0.0)
+	w.corn.reach = 1.0
+	var said: Array = [1.0]
+	for i in 4000:
+		w.pace(1.0 / 30.0 + (0.0004 if i % 2 == 0 else -0.0004))
+		if w.corn.reach != said.back():
+			said.append(w.corn.reach)
+	ok(said.size() == 3 and said.back() == 1.0, "a device that shows thirty a second to save its battery keeps the finer shapes: less was tried once and gained nothing %s" % [said])
 	main.free()
 	part("slow_device")
 

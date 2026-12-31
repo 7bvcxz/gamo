@@ -3584,6 +3584,11 @@
       "note": "draw"
     },
     {
+      "where": "src/view/map.gd:robots",
+      "class": "presentation",
+      "note": "[robot, where its face is drawn]"
+    },
+    {
       "where": "src/view/map.gd:_draw_live",
       "class": "presentation",
       "note": "draw live"
@@ -4634,6 +4639,11 @@
       "note": "Where the other nodes are that one can see, each with its price under it"
     },
     {
+      "where": "src/view/upgrades.gd:_taken",
+      "class": "presentation",
+      "note": "The room a node takes, with its price under it"
+    },
+    {
       "where": "src/view/upgrades.gd:_at",
       "class": "presentation",
       "note": "at"
@@ -4787,6 +4797,11 @@
       "where": "src/view/world_view.gd:pace",
       "class": "presentation",
       "note": "A frame took so long"
+    },
+    {
+      "where": "src/view/world_view.gd:_reach",
+      "class": "presentation",
+      "note": "reach"
     },
     {
       "where": "src/view/world_view.gd:resync",
