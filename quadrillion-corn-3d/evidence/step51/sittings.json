@@ -1,0 +1,431 @@
+{
+ "what": "Six sittings of forty game minutes played by a script (tests/play/session.gd, 60 ticks a second, nothing drawn). Nobody played them: they say what the rules give to somebody who always buys the cheapest thing next, not what a person would do.",
+ "sittings": [
+  {
+   "route": "demo",
+   "buys": "the first robot only",
+   "corn": 7152,
+   "earned_dollars": 8709,
+   "presses": 101,
+   "machine_visits": 51,
+   "sale_visits": 49,
+   "robot": {
+    "bought_at_s": 1142,
+    "button_down_share": [
+     0.09,
+     0.04
+    ],
+    "corn_a_minute": [
+     117.9,
+     231.4
+    ],
+    "did": {
+     "brought": 1590,
+     "cut": 1596,
+     "driven_m": 1655.0,
+     "trips": 21,
+     "works_in": "f01"
+    },
+    "dollars_a_minute": [
+     144.0,
+     281.4
+    ],
+    "mode": "1",
+    "of_which_the_robot": 75.2,
+    "presses_a_minute": [
+     3.7,
+     1.4
+    ],
+    "walks_to_the_machine_a_minute": [
+     1.8,
+     0.8
+    ]
+   },
+   "porter": null,
+   "earned_dollars_every_5_minutes": [
+    128,
+    510,
+    1336,
+    2870,
+    3897,
+    5431,
+    7108,
+    8709
+   ]
+  },
+  {
+   "route": "demo",
+   "buys": "the second robot when its turn comes",
+   "corn": 6685,
+   "earned_dollars": 8266,
+   "presses": 103,
+   "machine_visits": 52,
+   "sale_visits": 47,
+   "robot": {
+    "bought_at_s": 1278,
+    "button_down_share": [
+     0.08,
+     0.03
+    ],
+    "corn_a_minute": [
+     105.0,
+     230.9
+    ],
+    "did": {
+     "brought": 1320,
+     "cut": 1438,
+     "driven_m": 1521.0,
+     "trips": 18,
+     "works_in": "f01"
+    },
+    "dollars_a_minute": [
+     128.1,
+     287.5
+    ],
+    "mode": "1",
+    "of_which_the_robot": 74.6,
+    "presses_a_minute": [
+     3.4,
+     1.6
+    ],
+    "walks_to_the_machine_a_minute": [
+     1.7,
+     0.8
+    ]
+   },
+   "porter": {
+    "a_minute_from_the_first_robot_to_it_and_after": {
+     "corn": [
+      235.0,
+      124.5
+     ],
+     "dollars": [
+      298.5,
+      0.0
+     ],
+     "of_these_only_for_popcorn": [
+      0.1,
+      0.0
+     ],
+     "presses": [
+      1.5,
+      4.2
+     ],
+     "walked_m": [
+      267.9,
+      283.9
+     ],
+     "walks_to_the_machine": [
+      0.9,
+      0.0
+     ],
+     "walks_to_the_stall": [
+      0.8,
+      0.0
+     ]
+    },
+    "bought_at_s": 2391,
+    "did": {
+     "dollars": 0,
+     "driven_m": 0.0,
+     "sold": 0,
+     "trips": 0
+    }
+   },
+   "earned_dollars_every_5_minutes": [
+    128,
+    510,
+    1194,
+    2130,
+    3560,
+    4915,
+    6531,
+    8266
+   ]
+  },
+  {
+   "route": "demo",
+   "buys": "the second robot right after the first",
+   "corn": 5775,
+   "earned_dollars": 6471,
+   "presses": 103,
+   "machine_visits": 56,
+   "sale_visits": 36,
+   "robot": {
+    "bought_at_s": 1142,
+    "button_down_share": [
+     0.09,
+     0.03
+    ],
+    "corn_a_minute": [
+     117.9,
+     165.6
+    ],
+    "did": {
+     "brought": 1290,
+     "cut": 1320,
+     "driven_m": 1670.0,
+     "trips": 24,
+     "works_in": "f01"
+    },
+    "dollars_a_minute": [
+     144.0,
+     175.0
+    ],
+    "mode": "1",
+    "of_which_the_robot": 61.9,
+    "presses_a_minute": [
+     3.7,
+     1.5
+    ],
+    "walks_to_the_machine_a_minute": [
+     1.8,
+     1.0
+    ]
+   },
+   "porter": {
+    "a_minute_from_the_first_robot_to_it_and_after": {
+     "corn": [
+      283.1,
+      151.7
+     ],
+     "dollars": [
+      346.7,
+      154.7
+     ],
+     "of_these_only_for_popcorn": [
+      0.4,
+      0.0
+     ],
+     "presses": [
+      1.8,
+      1.5
+     ],
+     "walked_m": [
+      235.9,
+      292.2
+     ],
+     "walks_to_the_machine": [
+      1.8,
+      0.9
+     ],
+     "walks_to_the_stall": [
+      1.3,
+      0.0
+     ]
+    },
+    "bought_at_s": 1277,
+    "did": {
+     "dollars": 2951,
+     "driven_m": 953.0,
+     "sold": 227,
+     "trips": 42
+    }
+   },
+   "earned_dollars_every_5_minutes": [
+    128,
+    510,
+    1336,
+    2740,
+    3897,
+    4651,
+    5496,
+    6393
+   ]
+  },
+  {
+   "route": "paid",
+   "buys": "the first robot only",
+   "corn": 7023,
+   "earned_dollars": 8671,
+   "presses": 107,
+   "machine_visits": 55,
+   "sale_visits": 54,
+   "robot": {
+    "bought_at_s": 1525,
+    "button_down_share": [
+     0.38,
+     0.34
+    ],
+    "corn_a_minute": [
+     101.1,
+     301.7
+    ],
+    "did": {
+     "brought": 600,
+     "cut": 711,
+     "driven_m": 1863.0,
+     "trips": 9,
+     "works_in": "f02"
+    },
+    "dollars_a_minute": [
+     124.3,
+     373.3
+    ],
+    "mode": "1",
+    "of_which_the_robot": 48.2,
+    "presses_a_minute": [
+     3.0,
+     2.0
+    ],
+    "walks_to_the_machine_a_minute": [
+     1.5,
+     1.1
+    ]
+   },
+   "porter": null,
+   "earned_dollars_every_5_minutes": [
+    150,
+    585,
+    1065,
+    1703,
+    2860,
+    4329,
+    6344,
+    8671
+   ]
+  },
+  {
+   "route": "paid",
+   "buys": "the second robot when its turn comes",
+   "corn": 6889,
+   "earned_dollars": 8020,
+   "presses": 106,
+   "machine_visits": 54,
+   "sale_visits": 53,
+   "robot": {
+    "bought_at_s": 1543,
+    "button_down_share": [
+     0.38,
+     0.36
+    ],
+    "corn_a_minute": [
+     99.7,
+     302.8
+    ],
+    "did": {
+     "brought": 600,
+     "cut": 632,
+     "driven_m": 1864.0,
+     "trips": 9,
+     "works_in": "f02"
+    },
+    "dollars_a_minute": [
+     122.8,
+     340.4
+    ],
+    "mode": "1",
+    "of_which_the_robot": 44.2,
+    "presses_a_minute": [
+     3.0,
+     2.0
+    ],
+    "walks_to_the_machine_a_minute": [
+     1.5,
+     1.1
+    ]
+   },
+   "porter": null,
+   "earned_dollars_every_5_minutes": [
+    150,
+    585,
+    1065,
+    1702,
+    2859,
+    4016,
+    5823,
+    8020
+   ]
+  },
+  {
+   "route": "paid",
+   "buys": "the second robot right after the first",
+   "corn": 6100,
+   "earned_dollars": 7226,
+   "presses": 117,
+   "machine_visits": 67,
+   "sale_visits": 42,
+   "robot": {
+    "bought_at_s": 1485,
+    "button_down_share": [
+     0.4,
+     0.31
+    ],
+    "corn_a_minute": [
+     103.5,
+     227.3
+    ],
+    "did": {
+     "brought": 690,
+     "cut": 690,
+     "driven_m": 1568.0,
+     "trips": 13,
+     "works_in": ""
+    },
+    "dollars_a_minute": [
+     127.6,
+     261.4
+    ],
+    "mode": "1",
+    "of_which_the_robot": 44.3,
+    "presses_a_minute": [
+     3.1,
+     2.6
+    ],
+    "walks_to_the_machine_a_minute": [
+     1.5,
+     1.9
+    ]
+   },
+   "porter": {
+    "a_minute_from_the_first_robot_to_it_and_after": {
+     "corn": [
+      236.8,
+      225.2
+     ],
+     "dollars": [
+      305.6,
+      251.5
+     ],
+     "of_these_only_for_popcorn": [
+      0.0,
+      0.0
+     ],
+     "presses": [
+      1.8,
+      2.8
+     ],
+     "walked_m": [
+      189.1,
+      228.9
+     ],
+     "walks_to_the_machine": [
+      1.4,
+      2.0
+     ],
+     "walks_to_the_stall": [
+      1.1,
+      0.2
+     ]
+    },
+    "bought_at_s": 1656,
+    "did": {
+     "dollars": 2548,
+     "driven_m": 683.0,
+     "sold": 196,
+     "trips": 29
+    }
+   },
+   "earned_dollars_every_5_minutes": [
+    150,
+    511,
+    1063,
+    1909,
+    3157,
+    4184,
+    6134,
+    7226
+   ]
+  }
+ ]
+}

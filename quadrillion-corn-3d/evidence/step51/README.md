@@ -4,4 +4,4 @@ Step 51 (#284), 2026-12-31. Claude Code. 손은 모두 스크립트이고 사람
 |---|---|---|
 | `one_round_of_the_porter.jpg` | 값표를 달고 선 두 번째 로봇, 사서 눈을 뜬 것, 기계의 쟁반에서 담기, 통이 가득 찬 채 가기, 판매대에서 팔기, 돈이 올라간 것 | `tests/play.sh porter_frames`, 리눅스, 게임의 렌더러(CPU가 그린다), 1280×720. Step 52 전에 찍어서 위 가운데에 지금은 없는 누적 효과 줄이 있다 |
 | `its_body.jpg` | 자는 모습, 앞, 뒤, 담는 순간 | 같은 것. 카메라를 옆에 둔 그림으로, **플레이어가 보는 화면이 아니다** |
-| `sittings.json` | 새 농장의 40분씩 네 판(체험판과 유료 흉내, 두 번째 로봇이 있고 없고): 산 때, 1분에 번 돈, 판매대까지 걸은 횟수, 누른 횟수 | `MINUTES=40 ROBOT=1 [PORTER=1] [POLICY=paid] tests/play.sh session` |
+| `sittings.json` | 새 농장의 40분씩 여섯 판(체험판과 유료 흉내; 두 번째 로봇이 없거나, 차례가 되면 사거나, 첫 로봇 바로 뒤에 사거나): 산 때, 1분에 번 돈, 판매대까지 걸은 횟수, 누른 횟수 | `DRAW=0 PLAY_ARGS="--fixed-fps 60" MINUTES=40 ROBOT=1 [PORTER=1\|first] [POLICY=paid] tests/play.sh session`. 그리지 않고 돌렸다. 차례가 되면 산 두 판은 `235e59de` 앞의 판이라 새 업그레이드의 이름이 없어 스크립트 오류가 났다(숫자에는 닿지 않는다). 바로 산 두 판은 `c84b0d7b`다 |
