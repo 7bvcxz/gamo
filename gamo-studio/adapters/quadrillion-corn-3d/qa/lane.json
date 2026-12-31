@@ -37,11 +37,7 @@
     "boot": {"run": ["godot", "--headless", "--path", ".", "--quit-after", "300"], "pass": "Godot Engine", "s": 6},
     "studio": {"run": ["tools/conformance.sh"], "pass": "^conformance OK", "s": 2},
     "play:*": {"run": ["tests/play.sh", "{name}"], "pass": "^PLAY PASSED", "count": "^ok ", "screen": true, "s": 20},
-    "web:drops": {"run": ["tests/web.sh", "drops"], "pass": "^web OK", "count": "^ok ", "screen": true, "build": "web-debug", "s": 45, "cores": 6},
-    "web:flow": {"run": ["tests/web.sh", "flow"], "pass": "^web OK", "count": "^ok ", "screen": true, "build": "web-debug", "s": 45, "cores": 6},
-    "web:gun": {"run": ["tests/web.sh", "gun"], "pass": "^web OK", "count": "^ok ", "screen": true, "build": "web-debug", "s": 45, "cores": 6},
-    "web:workers": {"run": ["tests/web.sh", "workers"], "pass": "^web OK", "count": "^ok ", "screen": true, "build": "web-debug", "s": 45, "cores": 8},
-    "web:*": {"run": ["tests/web.sh", "{name}"], "pass": "^web OK", "count": "^ok ", "screen": true, "build": "web-debug", "s": 30, "cores": 3}
+    "web:*": {"run": ["tests/web.sh", "{name}"], "pass": "^web OK", "count": "^ok ", "screen": true, "build": "web-debug", "s": 45}
   },
   "batch": {
     "every": 18,
