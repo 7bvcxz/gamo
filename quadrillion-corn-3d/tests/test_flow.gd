@@ -222,7 +222,7 @@ func scene() -> void:
 	ok(took < 80, "and is there %.1f seconds later" % (took / 60.0))
 	ok(pieces <= 72, "no more than %d pieces are in the air" % pieces)
 	var sounds: int = main.sound.played.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
-	ok(main.sound.played.get("sale", 0) == 1 and main.sound.played.get("coin", 0) >= 4 and sounds <= 40 and worst <= main.sound.MOST + 0.0001, "the till rings once, %d coins, %d sounds in all, and never over %.2f of full scale" % [main.sound.played.get("coin", 0), sounds, main.sound.MOST])
+	ok(main.sound.played.get("sale", 0) == 1 and main.sound.played.get("coin", 0) >= 4 and sounds <= 40 and worst <= main.sound.most + 0.0001, "the till rings once, %d coins, %d sounds in all, and never over %.2f of full scale" % [main.sound.played.get("coin", 0), sounds, main.sound.most])
 	# two sales close to each other are one sum
 	r.cents = 0
 	r.popcorn = 2

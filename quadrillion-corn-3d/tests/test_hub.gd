@@ -1,5 +1,7 @@
 extends "res://tests/test_controls.gd"
 ## Step 04 in the real scene: the machine while the game stands, the upgrade button, and that all sounds together never clip.
+
+const Feel := preload("res://src/view/feel.gd")
 func run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	main.title_first = false                    # FIXTURE: straight into the game. The title has tests/test_title.gd, and first_sale and session press Play
@@ -154,16 +156,20 @@ func button() -> void:
 
 func sounds() -> void:
 	var s: Node = main.sound
+	var heard: Dictionary = Feel.table()["events"].duplicate()
+	for k: String in heard.keys():
+		if not heard[k].has("sounds"):
+			heard.erase(k)
 	s.played.clear()
 	var worst := 0.0
 	for i in 240:                                 # far more at once than any play: four of everything on every second tick
 		if i % 2 == 0:
-			for k: String in s.HEARD:
+			for k: String in heard:
 				for n in 4:
-					s.play(s.HEARD[k][0][n % s.HEARD[k][0].size()], float(s.HEARD[k][1]))
+					s._play_event(heard[k], n, 1.0)
 		worst = maxf(worst, s.peak())
 		await physics_frame
-	ok(worst > 0.5 and worst <= s.MOST + 0.0001, "everything at once reaches %.3f of full scale and never more than %.2f" % [worst, s.MOST])
+	ok(worst > 0.5 and worst <= s.most + 0.0001, "everything at once reaches %.3f of full scale and never more than %.2f" % [worst, s.most])
 	s.gain = 0.0
 	var was: Dictionary = s.played.duplicate()
 	s.play("sale", 0.5)

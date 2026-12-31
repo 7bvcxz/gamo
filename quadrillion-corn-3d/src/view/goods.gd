@@ -7,6 +7,7 @@ const Shapes := preload("res://src/view/shapes.gd")
 const Flow := preload("res://src/view/flow.gd")
 const MOST := 72                           # pieces of a kind in the air, and on the counter
 const PILE := 24                           # cobs seen in the trough
+const PLAIN := 12.0                        # metres from which on a piece in the tray is two clouds and not four: forty of them were eight thousand triangles
 const HEAP := 40                           # popcorn seen one by one in the tray: more of it is the heap, and the heap grows
 ## A leg of the way: what flies, from, to. "bag" is of whoever brings it.
 const WAYS := {"load": ["cob", "bag", "trough"], "drop": ["kernel", "kettle", "tray"], "take": ["kernel", "tray", "bag"], "sell": ["kernel", "bag", "counter"], "pay": ["coin", "counter", "bag"]}
@@ -15,6 +16,7 @@ var _rules: RefCounted = null
 var _air: Dictionary = {}                  # kind -> MultiMesh
 var _waiting: MultiMesh = null             # cobs in the machine's trough
 var _few: MultiMesh = null                 # popcorn in its tray, one by one
+var _few_looks: Array = []                 # from close by, and from where a piece is a finger-nail
 var _heap: Node3D = null                   # and when it is more
 var _from: Dictionary = {}                 # [the news' number, the leg, the piece] -> where it set out from: whoever walks on does not draw it along
 var in_tray := 0                           # how many are seen in it: for tests
@@ -38,7 +40,10 @@ func build(rules: RefCounted, paint: Material, many: Callable, heap: Node3D) -> 
 	var cob_mesh := cob.mesh(paint)
 	_air = {"cob": many.call(cob_mesh, MOST), "kernel": many.call(kernel.mesh(Shapes.bright()), MOST), "coin": many.call(coin.mesh(Shapes.bright()), MOST)}
 	_waiting = many.call(cob_mesh, PILE)
-	_few = many.call(large.mesh(Shapes.bright()), HEAP)
+	var plain := Shapes.new()
+	preload("res://src/view/farm.gd").popcorn(plain, Vector3.ZERO, 0.13, 2, Vector2i(6, 3))
+	_few_looks = [large.mesh(Shapes.bright()), plain.mesh(Shapes.bright())]
+	_few = many.call(_few_looks[0], HEAP)
 
 func _of(building: String) -> Vector3:
 	return Vector3(float(_rules.data[building]["x"]), 0.0, float(_rules.data[building]["z"]))
@@ -146,6 +151,9 @@ func _show_tray(waits: int) -> void:
 	if _heap.visible:
 		_heap.scale = Vector3(1.0, clampf(1.0 + 0.32 * log(waits / float(HEAP)), 1.0, 2.4), 1.0)
 	var on := 0 if _heap.visible else waits
+	var looks: Mesh = _few_looks[int(_rules.place().distance_to(Vector2(_of("machine").x, _of("machine").z)) > PLAIN)]
+	if _few.mesh != looks:
+		_few.mesh = looks
 	if _few.visible_instance_count == on:
 		return
 	_few.visible_instance_count = on

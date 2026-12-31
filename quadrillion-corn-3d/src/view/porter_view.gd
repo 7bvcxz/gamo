@@ -23,6 +23,8 @@ var _top: Node3D = null                    # the head with the bucket: it goes u
 var _neck: MeshInstance3D = null
 var _eyes: MeshInstance3D = null
 var _lids: MeshInstance3D = null
+var _whole: MeshInstance3D = null
+var _fine: Array[Node3D] = []
 var _lamp: MeshInstance3D = null
 var _lamp_paint: StandardMaterial3D = null
 var _wheels: MeshInstance3D = null
@@ -101,7 +103,7 @@ func build(rules: RefCounted, paint: Material) -> void:
 	is_doing.kind = "porter"
 	_body = Node3D.new()
 	add_child(_body)
-	Other.part(body().mesh(paint), _body)
+	var hull := Other.part(body().mesh(paint), _body)
 	_wheels = Other.part(wheels().mesh(paint), _body)
 	_wheels.position = Vector3(0, WHEEL, 0.03)
 	var pipe := Shapes.new()
@@ -109,6 +111,7 @@ func build(rules: RefCounted, paint: Material) -> void:
 	pipe.pipe(Vector3.ZERO, Vector3(0, 1, 0), 0.042, 0.042, 14, Color("c9c2b4"))
 	_neck = Other.part(pipe.mesh(paint), _body)
 	_neck.position = NECK
+	_neck.scale.y = 0.10
 	_top = Node3D.new()
 	_body.add_child(_top)
 	Other.part(top().mesh(paint), _top)
@@ -121,6 +124,13 @@ func build(rules: RefCounted, paint: Material) -> void:
 	var light := Shapes.new()                                                                    # its lamp: a button on the apron, for the head has the bucket
 	light.lump(Vector3(0, 0.355, -0.205), Vector3(0.036, 0.036, 0.020), 8, 6, Color.WHITE)
 	_lamp = Other.part(light.mesh(_lamp_paint), _body)
+	var all := Shapes.new()                                                                      # all of it in one piece, for an eye that is not near
+	for piece: Array in [[body(), Vector3.ZERO], [top(), Vector3.ZERO], [Other.eyes(true), FACE]]:
+		all.join(piece[0], piece[1])
+	for side: float in [-1.0, 1.0]:
+		Other.plain_wheel(all, _wheels.position + Vector3(side * 0.274, 0, 0), WHEEL, 0.030, Color("ffcf3f"))
+	_whole = Other.part(all.mesh(paint), _body)
+	_fine = [hull, _wheels, _neck, _top]
 	var one := Shapes.new()
 	Farm.popcorn(one, Vector3.ZERO, 0.092)
 	_heap = MultiMesh.new()
@@ -163,6 +173,19 @@ func _stands() -> Transform3D:
 	var right := ahead.cross(up).normalized()
 	return Transform3D(Basis(right, up, right.cross(up)), Vector3(at.x, _rules.ground(at), at.y))
 
+## As the other robot's (robot_view.gd): what is small on it, for an eye that is near.
+func seen_from(eye: Vector2) -> bool:
+	var close: bool = Vector2(_is.origin.x, _is.origin.z).distance_to(eye) <= Other.NEAR
+	var asleep: bool = is_doing.doing in ["asleep", "rests"]
+	_lamp.visible = close
+	_eyes.visible = close and not asleep
+	_lids.visible = close and asleep
+	_load.visible = close and seen > 0
+	_whole.visible = not close and _up <= 0.0 and _bow <= 0.0      # its bucket may be up to be filled: then it is not the shape that was made in one
+	for n: Node3D in _fine:
+		n.visible = not _whole.visible
+	return close
+
 func show_tick() -> void:
 	visible = _rules.porter_here()
 	_was = _is
@@ -173,9 +196,7 @@ func show_tick() -> void:
 	if not visible:
 		return
 	var b: RefCounted = _rules.porter_bot
-	var far: bool = Vector2(_is.origin.x, _is.origin.z).distance_to(_rules.place()) > Other.NEAR
-	for n: Node3D in [_eyes, _lids, _lamp, _load]:
-		n.visible = not far
+	var far: bool = not seen_from(_rules.place())
 	_tag.visible = b == null
 	if b == null and not far:
 		Other.price(_tag, _rules, "porter")

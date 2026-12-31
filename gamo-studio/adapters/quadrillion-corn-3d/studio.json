@@ -82,6 +82,11 @@
       "consumer": "the two pieces of music and how one gives way to the other: wall time, and no rule asks"
     },
     {
+      "where": "src/main.gd:_opens",
+      "domain": "presentation-free",
+      "consumer": "a page that has just been opened comes from a little nearer in a tenth of a second, while the game stands or goes on behind it; it can be used from its first frame, and no rule reads it"
+    },
+    {
       "where": "tests/play/art_frames.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -98,6 +103,11 @@
     },
     {
       "where": "tests/play/far_corn.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/play/feel_tour.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
@@ -1261,6 +1271,11 @@
       "where": "src/main.gd:_tool_of",
       "class": "environment",
       "note": "the tool whose key this is"
+    },
+    {
+      "where": "src/main.gd:_opens",
+      "class": "presentation",
+      "note": "a page comes from a little nearer in the time of a blink; it can be used from its first frame"
     },
     {
       "where": "src/main.gd:_press",
@@ -2514,6 +2529,11 @@
       "note": "read"
     },
     {
+      "where": "src/settings.gd:_asks_for_calm",
+      "class": "io",
+      "note": "Whether the device was told to move its pages less"
+    },
+    {
       "where": "src/settings.gd:_yes",
       "class": "io",
       "note": "A yes or a no of the file"
@@ -2552,6 +2572,36 @@
       "where": "src/settings.gd:name_of",
       "class": "io",
       "note": "What is written on that key of this keyboard"
+    },
+    {
+      "where": "src/view/body.gd:forget",
+      "class": "presentation",
+      "note": "Nothing that has been is told again"
+    },
+    {
+      "where": "src/view/body.gd:show_tick",
+      "class": "presentation",
+      "note": "show tick"
+    },
+    {
+      "where": "src/view/body.gd:_struck",
+      "class": "presentation",
+      "note": "struck"
+    },
+    {
+      "where": "src/view/body.gd:under",
+      "class": "presentation",
+      "note": "What a foot falls on"
+    },
+    {
+      "where": "src/view/body.gd:in_leaves",
+      "class": "presentation",
+      "note": "Whether corn stands within an arm of the player"
+    },
+    {
+      "where": "src/view/body.gd:in_leaves_at",
+      "class": "presentation",
+      "note": "in leaves at"
     },
     {
       "where": "src/view/bonuses.gd:build",
@@ -2992,6 +3042,26 @@
       "where": "src/view/farm.gd:fence",
       "class": "presentation",
       "note": "fence"
+    },
+    {
+      "where": "src/view/feel.gd:table",
+      "class": "presentation",
+      "note": "table"
+    },
+    {
+      "where": "src/view/feel.gd:event",
+      "class": "presentation",
+      "note": "{sounds, loud, high, varies, buzz_ms, from} of an event, what is not said left out"
+    },
+    {
+      "where": "src/view/feel.gd:budget",
+      "class": "presentation",
+      "note": "The most of something at once"
+    },
+    {
+      "where": "src/view/feel.gd:eye",
+      "class": "presentation",
+      "note": "How much something moves the picture; `calm` for whom a moving picture makes ill"
     },
     {
       "where": "src/view/fences.gd:low_panel",
@@ -3649,6 +3719,11 @@
       "note": "[robot, where its face is drawn]"
     },
     {
+      "where": "src/view/map.gd:_pin",
+      "class": "presentation",
+      "note": "A mark that was moved aside has a point like a pin's, to where it is"
+    },
+    {
       "where": "src/view/map.gd:_draw_live",
       "class": "presentation",
       "note": "draw live"
@@ -3666,7 +3741,17 @@
     {
       "where": "src/view/map.gd:_contour",
       "class": "presentation",
-      "note": "Half a ring of a hill, from an angle on; what would be over the edge of the paper is not drawn"
+      "note": "Half a ring of a hill, `far` cells from its middle, from an angle on"
+    },
+    {
+      "where": "src/view/map.gd:contour",
+      "class": "presentation",
+      "note": "contour"
+    },
+    {
+      "where": "src/view/map.gd:_rises",
+      "class": "presentation",
+      "note": "rises"
     },
     {
       "where": "src/view/map.gd:_peak",
@@ -3782,6 +3867,11 @@
       "where": "src/view/pause.gd:_change_buzz",
       "class": "presentation",
       "note": "change buzz"
+    },
+    {
+      "where": "src/view/pause.gd:_change_sway",
+      "class": "presentation",
+      "note": "change sway"
     },
     {
       "where": "src/view/pause.gd:_swap_hands",
@@ -3919,6 +4009,11 @@
       "note": "stands"
     },
     {
+      "where": "src/view/porter_view.gd:seen_from",
+      "class": "presentation",
+      "note": "As the other robot's (robot_view.gd)"
+    },
+    {
       "where": "src/view/porter_view.gd:show_tick",
       "class": "presentation",
       "note": "show tick"
@@ -3964,6 +4059,11 @@
       "note": "wheel"
     },
     {
+      "where": "src/view/robot_view.gd:plain_wheel",
+      "class": "presentation",
+      "note": "And as it is from there"
+    },
+    {
       "where": "src/view/robot_view.gd:reel",
       "class": "presentation",
       "note": "reel"
@@ -4007,6 +4107,11 @@
       "where": "src/view/robot_view.gd:_stands",
       "class": "presentation",
       "note": "Where it stands, and how"
+    },
+    {
+      "where": "src/view/robot_view.gd:seen_from",
+      "class": "presentation",
+      "note": "What is small on it is there for an eye that is near"
     },
     {
       "where": "src/view/robot_view.gd:show_tick",
@@ -4249,6 +4354,21 @@
       "note": "show tick"
     },
     {
+      "where": "src/view/sound.gd:says",
+      "class": "presentation",
+      "note": "Something of the glass and not of the farm"
+    },
+    {
+      "where": "src/view/sound.gd:_play_event",
+      "class": "presentation",
+      "note": "play event"
+    },
+    {
+      "where": "src/view/sound.gd:_high",
+      "class": "presentation",
+      "note": "No two of a kind are quite the same, and the same one is always the same again"
+    },
+    {
       "where": "src/view/sound.gd:_show_way",
       "class": "presentation",
       "note": "Each piece that comes, but not two within a few ticks"
@@ -4276,12 +4396,7 @@
     {
       "where": "src/view/sound.gd:_show_air",
       "class": "presentation",
-      "note": "The wind, louder among leaves; a footfall for every stride, which there is a brush of leaves; and now and then a bird"
-    },
-    {
-      "where": "src/view/sound.gd:_in_leaves",
-      "class": "presentation",
-      "note": "Whether corn stands within an arm of the player"
+      "note": "The wind, louder among leaves; and now and then a bird"
     },
     {
       "where": "src/view/sound.gd:_from_afar",
@@ -4939,6 +5054,11 @@
       "note": "A frame took so long"
     },
     {
+      "where": "src/view/world_view.gd:_draw_less",
+      "class": "presentation",
+      "note": "draw less"
+    },
+    {
       "where": "src/view/world_view.gd:_reach",
       "class": "presentation",
       "note": "reach"
@@ -5204,6 +5324,11 @@
       "note": "cloud"
     },
     {
+      "where": "src/view/world_view.gd:_show_puffs",
+      "class": "presentation",
+      "note": "show puffs"
+    },
+    {
       "where": "src/view/world_view.gd:_show_mist",
       "class": "presentation",
       "note": "show mist"
@@ -5222,6 +5347,11 @@
       "where": "src/view/world_view.gd:_show_hub",
       "class": "presentation",
       "note": "show hub"
+    },
+    {
+      "where": "src/view/world_view.gd:lowered",
+      "class": "presentation",
+      "note": "How far below its place the hand is, in metres, so many ticks after another tool was taken"
     },
     {
       "where": "src/view/world_view.gd:_show_hand",
@@ -5731,6 +5861,14 @@
         ],
         "how": "cache",
         "why": "data/looks.json, read once: how each material looks. It is the same file for every run, no rule reads it, and nothing of a run is in it"
+      },
+      {
+        "in": "src/view/feel.gd",
+        "names": [
+          "_table"
+        ],
+        "how": "cache",
+        "why": "data/feel.json as it was read once: what each thing is for the ear, the hand and the eye, and the most there may be of anything. Written by nobody, read by the views, the same after a save is read"
       },
       {
         "in": "src/view/told.gd",

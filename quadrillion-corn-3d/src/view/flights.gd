@@ -28,7 +28,7 @@ func build(rules: RefCounted, paint: Material, many: Callable) -> void:
 	Farm.popcorn(pop, Vector3.ZERO, 0.075)
 	_shots = many.call(pop.mesh(Shapes.bright()), MOST_SHOTS)
 	var puff := Shapes.new()
-	Farm.popcorn(puff, Vector3.ZERO, 0.16, 2)                # a hundred of them for a moment: two clouds each (#287)
+	Farm.popcorn(puff, Vector3.ZERO, 0.16, 2, Vector2i(6, 3))                # a hundred of them for a moment: two clouds each (#287)
 	_puffs = many.call(puff.mesh(Shapes.bright()), int(rules.data["rocket"]["most"]) * (TRAIL / EVERY) + BURSTS * (TRAIL / EVERY + SPRAY))
 	var cob := Shapes.new()                           # a corncob with its leaves for fins, nose to -z
 	cob.lump(Vector3(0, 0, -0.10), Vector3(0.10, 0.10, 0.30), 14, 10, Color("ffcf3f"))

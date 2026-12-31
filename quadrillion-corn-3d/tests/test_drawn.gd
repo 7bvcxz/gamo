@@ -3,6 +3,8 @@ extends "res://tests/kit.gd"
 ## player and has its trees; a tower beside one is there when one looks up; a group of which there is nothing now is not asked of the card; and
 ## neither a cob nor a chip of a rock is made as nobody meant it.
 const Shapes := preload("res://src/view/shapes.gd")
+const Farm := preload("res://src/view/farm.gd")
+const Corn := preload("res://src/view/corn_view.gd")
 var Marks: GDScript = load("res://src/view/landmarks.gd")
 var main: Node = null
 
@@ -16,11 +18,14 @@ func run() -> void:
 		await physics_frame
 		await process_frame
 	title()
+	await left_behind_the_house()
 	await nothing_of_nothing()
 	towers()
 	kernels()
 	chips()
-	done("drawn", ["title", "nothing of nothing", "towers", "kernels", "chips"])
+	eaves()
+	low_leaves()
+	done("drawn", ["title", "left behind the house", "eaves", "low leaves", "nothing of nothing", "towers", "kernels", "chips"])
 
 ## Which landmarks are in the picture, by their places.
 func drawn() -> Dictionary:
@@ -45,6 +50,65 @@ func title() -> void:
 			missing += 0 if there.has(Vector2i(roundi(at.x * 10.0), roundi(at.z * 10.0))) else 1
 	ok(before > 20 and missing == 0, "of %d trees, rocks and towers before the title's eye %d are not drawn" % [before, missing])
 	part("title")
+
+## Who goes to the title from behind the house, far from the robots, still leaves a shop with its tools and robots with eyes in the picture.
+func left_behind_the_house() -> void:
+	var r: RefCounted = main.rules
+	var v: Node3D = main.view
+	main.titled = false
+	var at := Vector2(0.0, 58.0)
+	r.pos = Vector3(at.x, r.ground(at), at.y)
+	for i in 4:
+		await physics_frame
+		await process_frame
+	ok(not v._shelves.visible and not v.robot._lamp.visible, "from behind the house, %d m away, the shop's insides and the robot's small parts are left out" % int(at.y))
+	main.titled = true
+	for i in 3:
+		await process_frame
+	var tools := 0
+	for id: String in v._stands:
+		tools += int(v._stands[id]["tool"].visible)
+	ok(v._shelves.visible and tools == v._stands.size(), "and on the title they are there: the stands, and %d of %d tools" % [tools, v._stands.size()])
+	var c: Node3D = v.corn
+	var stands := Vector2(v.camera.position.x, v.camera.position.z)
+	var plain := 0
+	for b: Variant in c._big:
+		plain += int(c._away(c._big[b]["box"], stands) < 6.0 and not c._big[b]["near"])
+	ok(plain == 0, "the corn before it is the corn of near fields: %d blocks of it are not" % plain)
+	ok(v.robot._lamp.visible and (v.robot._eyes.visible != v.robot._lids.visible), "the robot has its lamp, and its eyes open or shut")
+	part("left behind the house")
+
+## Straight up past the edge of the roof there is wood or sky, and no strip of sky between the shingles and the boards under them.
+func eaves() -> void:
+	var data: Dictionary = main.rules.data
+	var tris: PackedVector3Array = Farm.house(data).mesh(null).get_faces()
+	var h: Dictionary = data["house"]["roof"]
+	var half := float(h["half_x"])
+	for side: float in [-1.0, 1.0]:
+		var seen := ""
+		for k in 60:                                   # from the ground beside the wall, outwards over the edge
+			var from := Vector3(side * (half - 0.55), 1.6, 6.03)
+			var to := Vector3(side * (half - 0.30 + k * 0.01), float(h["eave_m"]), 6.03)
+			var hit := false
+			for t in range(0, tris.size(), 3):
+				var p: Variant = Geometry3D.ray_intersects_triangle(from, to - from, tris[t], tris[t + 1], tris[t + 2])
+				if p != null and (tris[t + 2] - tris[t]).cross(tris[t + 1] - tris[t]).dot(to - from) < 0.0:      # and it is the side that is drawn
+					hit = true
+					break
+			if not seen.ends_with("w" if hit else "s"):
+				seen += "w" if hit else "s"
+		ok(seen == "ws", "past the eaves (%d) one sees wood and then sky, once: %s" % [int(side), seen])
+	part("eaves")
+
+## No leaf at the foot of the plainer corn is a wide plate that stands on its edge.
+func low_leaves() -> void:
+	var tris: PackedVector3Array = Corn.plain_mesh(null).get_faces()
+	var most := 0.0
+	for t in range(0, tris.size(), 3):
+		if maxf(tris[t].y, maxf(tris[t + 1].y, tris[t + 2].y)) < 0.9:
+			most = maxf(most, (tris[t + 1] - tris[t]).cross(tris[t + 2] - tris[t]).length() * 0.5)
+	ok(most > 0.0 and most < 0.05, "the largest triangle at its foot has %.3f m2" % most)
+	part("low leaves")
 
 func nothing_of_nothing() -> void:
 	main.titled = false

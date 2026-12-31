@@ -8,6 +8,7 @@ extends Control
 
 signal closed
 signal wanted(id: String)
+signal turned(event: String)              # another tab, or one that cannot be opened: for the ear
 signal robot_told(which: String)          # "robot" or "porter": to stand still, or to go on (#275, #284)
 
 const Card := preload("res://src/view/upgrade_card.gd")
@@ -164,6 +165,7 @@ func _set_tabs() -> void:
 func turn_to(tab: String) -> void:
 	if not _rules.tab_open(tab):
 		_shaken[tab] = _rules.tick             # a tool that is not the player's: its tab shakes its head
+		turned.emit("tab_locked")
 		return
 	if tab == _tab:
 		return
@@ -171,6 +173,7 @@ func turn_to(tab: String) -> void:
 	_tab = tab
 	_mid = Vector2.ZERO
 	_deaf = _rules.tick + AGAIN
+	turned.emit("page_turn")
 	show_tick()
 
 ## The next page that can be opened, or the one before it.

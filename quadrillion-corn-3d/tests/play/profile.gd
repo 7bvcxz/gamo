@@ -69,6 +69,24 @@ func behind_the_house(seconds: float) -> void:
 	await place(Vector2(-22.0, 37.2), 0.0, 0.0)
 	await measure("behind the house with both robots, turning", seconds, func() -> void: r.yaw = wrapf(r.yaw + 0.03, -PI, PI))
 	await h.shot("6_behind_the_house")
+	# and with the launcher in use while one looks about (#287's second review: standing it was within the limits, and throwing it was not)
+	for spot: Array in [[Vector2(-22.0, 37.2), -0.17], [Vector2(-22.0, 28.0), -0.35], [Vector2(12.0, -30.0), 1.92]]:
+		r._regrow(hp.duplicate())
+		r._count_up()
+		r.tray = 40
+		main.show_now()
+		r.hold("rocket")
+		var from: Vector2 = spot[0]
+		r.pos = Vector3(from.x, r.ground(from), from.y)
+		await h.ticks(30)
+		h.button(true)
+		var began: int = r.tick
+		await measure("throwing at %d, %d" % [int(from.x), int(from.y)], seconds, func() -> void:
+			r.pos = Vector3(from.x, r.ground(from), from.y)
+			r.pitch = -0.06
+			r.yaw = float(spot[1]) + 0.5 * sin((r.tick - began) / 54.0))
+		h.button(false)
+		await h.ticks(20)
 
 func saves(what: String) -> void:
 	var r: RefCounted = main.rules

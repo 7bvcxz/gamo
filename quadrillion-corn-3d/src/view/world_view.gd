@@ -19,32 +19,29 @@ const Pen := preload("res://src/view/pen.gd")
 const Edges := preload("res://src/view/edges.gd")
 const Landmarks := preload("res://src/view/landmarks.gd")
 const Water := preload("res://src/view/water.gd")
+const Feel := preload("res://src/view/feel.gd")
+const Body := preload("res://src/view/body.gd")
 const RobotView := preload("res://src/view/robot_view.gd")
 const PorterView := preload("res://src/view/porter_view.gd")
-const MOST_FALLING := 128                 # plants and cobs in the air at once, never more
 const FALL_TICKS := 34
 const PICK_TICKS := 16                    # that a corn takes from the ground into the bag (#279)
 const FALLS: Array[String] = ["harvested", "mown"]      # what a plant that fell is called in the news: by the player, and by the robot (#275)
 const CROWD := 24                         # more than so many falling or flying at once are drawn coarser
-const MOST_LOOSE := 243                   # corn on its way to the ground or from it: what three rockets cut
 const HOUSE_TO := 34.0                     # and the house with every plank of its own
+const HOUSE_BACK_TO := 27.0                # the same from behind it, where there is nothing but planks to see
 const GOODS_TO := 36.0                     # what lies on the machine and the stall
 const SMALL_TO := 45.0                     # metres up to which small things in the yard are drawn
 const LATE := 9.0                          # ticks at most that a plant falls after the blow: a burst and a rake reach one after the other (#272)
-const MOST_BITS := 160                    # leaf and kernel in the air at once
 const BIT_TICKS := 32
 const DRAW_BACK := 14                     # ticks before a blow in which the hand goes back for it
 const KICK := 0.007                       # radians the eye nods at a blow, twice that when the plant falls; the aim does not move
-const MISTS := 40                        # soft clouds in the air
 const ROLL := PI * 0.5                    # the rolled eye: the top of the picture at the right edge of an upright glass (a phone turned to the left)
 const WARM := 4                          # frames in which what is not seen yet is drawn all the same
 const TUFTS := 760                      # of grass in the yard
 const FLOWERS := 110
 const GRASS_TO := 48.0                   # metres from the middle of the yard at which nobody can tell it any more
-const STUBS := 256                        # cut stalks that are drawn, round the player
 const STUB_CELLS := 9
 const AIMS := 16                          # cells along one side of the picture that tells the shader which plants the next blow strikes
-const PULLED := 26                        # leaves in the air on their way into the vacuum
 const PULL_TICKS := 22
 const REGION_GRASS := [Color("86ab50"), Color("8aad4e"), Color("74ad52"), Color("97a257"), Color("9db458")]      # outside the world, Homestead (warm), the Hills (lush), the Ridge (dry), the Coast (sunny)
 const ROCK := Color("8f8b80")
@@ -73,6 +70,7 @@ var _fuse: MultiMeshInstance3D = null     # what glows on the gun while it is th
 var _gears: Dictionary = {}               # tool -> its shape
 var _stands: Dictionary = {}              # tool -> what is seen of it in the house: {tool, shape, price, at}
 var _stand_ring: MeshInstance3D = null
+var _homes: Array = []                     # the house, from near and from afar
 var _shelves: MeshInstance3D = null           # what the tools stand on
 var _done: Mesh = null                    # what is on a stand whose tool is the player's
 var _cobs: MultiMesh = null
@@ -88,6 +86,19 @@ var _aims: ImageTexture = null            # which plants the next blow strikes, 
 var _next: Array = []                     # and the same as their numbers
 var _straw: PackedInt32Array = []         # cells cut since the ground was last sent to the card
 var _kick := 0.0
+var body := Body.new()                     # what the player's own body does, for the eye here and for the ear in sound.gd (#288)
+var calm := false                          # for whom a moving picture makes ill: main.gd says so
+var most_falling: int = Feel.budget("falling")      # plants and cobs in the air at once, never more. All of these are of data/feel.json
+var most_loose: int = Feel.budget("loose")          # corn on its way to the ground or from it: what three rockets cut
+var most_bits: int = Feel.budget("bits")            # leaf and kernel in the air
+var mists: int = Feel.budget("mists")               # soft clouds in the air
+var pulled_most: int = Feel.budget("pulled")        # leaves in the air on their way into the vacuum
+var stubs: int = Feel.budget("stubs")               # cut stalks that are drawn, round the player
+var few := 1.0                             # of the bits and clouds, on a device that is slow (pace)
+var _held_now := ""                        # the tool in the hand and the one that was there before, for the hand that puts it away
+var _held_was := ""
+var _swapped_at := -1000
+var _puffs: Array = []                     # dust under the player's own feet: [tick, place, how much], the newest last
 var _kettle: MultiMesh = null             # what jumps while it pops
 var _lamps: MultiMesh = null
 var _maker: MeshInstance3D = null         # the popcorn maker: it shakes while it pops
@@ -195,10 +206,13 @@ var paced := true                          # whether a slow device gets the coar
 var _slow := 0
 var _frames := 0
 var _took := 0.0
-var _before := 0.0                         # milliseconds a frame before less was drawn; 0 when it was not tried
+var _before := 0.0                         # milliseconds a frame before the way that is being tried; 0 when none is
+var _less := 0                             # which of LESS is tried next, or now
+const LESS := ["reach", "sharp"]           # finer shapes less far; and then the world with fewer dots, and fewer bits and clouds in the air (#288)
 ## A frame took so long. On a device on which most of them take too long the finer shapes of the corn reach less far from then on, for a picture that keeps
 ## changing is worse than either (data/corn.json; #286). But a device that only shows thirty a second to save its battery is not slow: drawing less gains
-## nothing there. So it is tried, once: when the frames then are no quicker, all of it comes back and stays. It has nothing to do with what a theme looks like.
+## nothing there. So each way to draw less is tried, once and one after the other as long as it is slow: when the frames then are no quicker, all of it
+## comes back and stays. A phone that is hot is slow too, and draws less from then on. It has nothing to do with what a theme looks like.
 func pace(delta: float) -> void:
 	if not paced:
 		return
@@ -209,17 +223,26 @@ func pace(delta: float) -> void:
 	if _frames < int(by["of_frames"]):
 		return
 	var each := _took / _frames
-	if _before == 0.0:
-		if _slow > _frames * float(by["share"]):
-			_before = each
-			_reach(float(corn._by["reach"]["less"]))
-	else:
-		paced = false                          # one way or the other, this was the only time
+	if _before > 0.0:
 		if each > _before * float(by["gains"]):
-			_reach(1.0)
+			_draw_less(LESS[_less], false)
+		_before = 0.0
+		_less += 1                             # one way or the other, this was the only time for it
+		paced = _less < LESS.size()
+	elif _slow > _frames * float(by["share"]):
+		_before = each
+		_draw_less(LESS[_less], true)
 	_frames = 0
 	_slow = 0
 	_took = 0.0
+
+func _draw_less(way: String, yes: bool) -> void:
+	var by: Dictionary = corn._by["slow"]
+	if way == "reach":
+		_reach(float(corn._by["reach"]["less"]) if yes else 1.0)
+	else:
+		few = float(by["few"]) if yes else 1.0
+		get_viewport().scaling_3d_scale = float(by["sharp"]) if yes else 1.0      # the world only: what is written on the glass stays sharp
 
 func _reach(much: float) -> void:
 	corn.reach = much
@@ -242,6 +265,11 @@ func resync() -> void:
 	_seen = _rules.news_count
 	_is = _rules.eye()
 	_was = _is
+	body.forget(_rules)
+	_puffs = []
+	_held_now = _rules.held
+	_held_was = _rules.held
+	_swapped_at = -1000
 	if fences != null:
 		fences.resync()
 	if pen != null:
@@ -555,8 +583,10 @@ func _house(paint: Material) -> void:
 			node.visibility_range_end = SMALL_TO
 		elif whole == house:
 			node.visibility_range_end = HOUSE_TO
+			_homes = [node]
 		else:
 			node.visibility_range_begin = HOUSE_TO
+			_homes.append(node)
 
 func _over(plant: int) -> Vector3:
 	var c: Vector2 = _rules.field.centre(plant)
@@ -655,10 +685,14 @@ func _shop(paint: Material) -> void:
 		_stands[t["id"]]["tool"].layers |= INDOORS
 
 ## What can be paid is bright, what is looked at turns to the player and grows, what is owned is gone from its stand.
-func _show_shop() -> void:
-	var behind: bool = _rules.place().y > float(_rules.data["house"]["z1"]) + 1.0      # the back wall has no window: from the south field nothing of the shop is seen
-	var near: bool = _rules.place().y > -4.0 and not behind
+func _show_shop(eye: Vector2) -> void:
+	var behind: bool = eye.y > float(_rules.data["house"]["z1"]) + 1.0      # the back wall has no window: from the south field nothing of the shop is seen
+	var near: bool = eye.y > -4.0 and not behind
 	_shelves.visible = not behind
+	var to := HOUSE_BACK_TO if behind else HOUSE_TO
+	if _homes[0].visibility_range_end != to:
+		_homes[0].visibility_range_end = to
+		_homes[1].visibility_range_begin = to
 	var before: String = _rules.offered()
 	_stand_ring.visible = before != "" and not _rules.owns(before)
 	if before != "":
@@ -709,16 +743,16 @@ func _make_falling(paint: Material) -> void:
 		_cob_looks.append(cob.mesh(paint))
 	_cobs = _many(_cob_looks[0])
 	_loose_looks = [Drops.cob_mesh(paint), Drops.cob_mesh(paint, true, false)]
-	_loose = _many(_loose_looks[0], MOST_LOOSE)
+	_loose = _many(_loose_looks[0], most_loose)
 	_fallen_looks = [corn.looks["whole"], corn.looks["plain"]]
-	_stems = _many(_fallen_looks[0], MOST_FALLING, true, true)      # with what the plant had lost before: it falls from the way it stood (#271)
+	_stems = _many(_fallen_looks[0], most_falling, true, true)      # with what the plant had lost before: it falls from the way it stood (#271)
 	var bit := Shapes.new()
 	for face: Vector3 in [Vector3.UP, Vector3.DOWN]:                   # a torn piece of leaf: folded, with a point at either end
 		bit.tri(Vector3(0, 0, 0.085), Vector3(-0.036, 0.014, 0.01), Vector3(0, -0.004, -0.10), Color(0.90, 0.90, 0.90), face)
 		bit.tri(Vector3(0, 0, 0.085), Vector3(0.036, 0.014, 0.01), Vector3(0, -0.004, -0.10), Color.WHITE, face)
-	_bits = _many(bit.mesh(paint), MOST_BITS + PULLED, true)
+	_bits = _many(bit.mesh(paint), most_bits + pulled_most, true)
 
-func _many(mesh: Mesh, most := MOST_FALLING, coloured := false, says := false) -> MultiMesh:
+func _many(mesh: Mesh, most: int = Feel.budget("falling"), coloured := false, says := false) -> MultiMesh:
 	var m := MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_3D
 	m.use_colors = coloured
@@ -783,7 +817,7 @@ func _make_grass() -> void:
 		var a := i * 2.1 + 0.4
 		var out := Vector3(cos(a), 0, sin(a))
 		stub.tri(out * 0.02 + Vector3(0, 0.02, 0), out * 0.30 + Vector3(0, 0.02, 0) + out.cross(Vector3.UP) * 0.03, out * 0.36 + Vector3(0, 0.035, 0), Color("ecd58e") if i != 1 else Color("b9b45c"), Vector3.UP)
-	_stubble = _many(stub.mesh(_grass), STUBS)
+	_stubble = _many(stub.mesh(_grass), stubs)
 
 ## Only what is near is worth a stub: the list is made anew when the player stands on another cell or something near was cut.
 func _show_stubble() -> void:
@@ -799,7 +833,7 @@ func _show_stubble() -> void:
 	for y in range(maxi(0, here.y - STUB_CELLS), mini(g, here.y + STUB_CELLS + 1)):
 		for x in range(maxi(0, here.x - STUB_CELLS), mini(g, here.x + STUB_CELLS + 1)):
 			var id := y * g + x
-			if f.hp[id] == 0 and f.cluster_of[id] != 0 and count < STUBS and Vector2i(x, y).distance_squared_to(here) <= STUB_CELLS * STUB_CELLS:
+			if f.hp[id] == 0 and f.cluster_of[id] != 0 and count < stubs and Vector2i(x, y).distance_squared_to(here) <= STUB_CELLS * STUB_CELLS:
 				_stubble.set_instance_transform(count, CornView.stand(f, id))
 				count += 1
 	_stubble.visible_instance_count = count
@@ -874,6 +908,14 @@ func vista(delta: float) -> void:
 	if landmarks != null:                      # what is behind an eye is not drawn, and this is not the player's: a new farm's title had no trees
 		var looks := -camera.basis.z
 		landmarks.near(Vector2(from.x, from.z), Vector2(looks.x, looks.z).normalized())
+	var eye := Vector2(from.x, from.z)         # and the same for whatever else is left out where the player stands: who had gone to the title from behind the house saw a shop with nothing in it
+	_show_shop(eye)
+	corn.near(eye, eye.distance_to(corn._eye) > 5.0)      # (all at once when the player was somewhere else: the corn before it was the one of far fields)
+	edges.near(eye)
+	drops.show_tick(eye)
+	for r: Node3D in [robot, porter]:
+		if r != null:
+			r.seen_from(eye)
 
 ## Where to next: for a quarter of a minute after a field's feast, the middle of the nearest field that still stands. Else null.
 func next_field() -> Variant:
@@ -951,6 +993,8 @@ func show_tick() -> void:
 	corn.refresh(false, _rules.tick)
 	_was = _is
 	_is = _rules.eye()
+	body.calm = calm
+	body.show_tick(_rules)
 	_show_blows()
 	_show_falling()
 	_show_bits()
@@ -1081,7 +1125,7 @@ func _show_falling() -> void:
 	for i in range(_rules.news.size() - 1, -1, -1):
 		var n: Dictionary = _rules.news[i]
 		var age: int = _rules.tick - int(n["tick"])
-		if age >= FALL_TICKS + LATE or count == MOST_FALLING:
+		if age >= FALL_TICKS + LATE or count == most_falling:
 			break
 		if not String(n["kind"]) in FALLS:
 			continue
@@ -1127,7 +1171,7 @@ func _show_loose(bag: Vector3) -> void:
 	for i in range(_rules.news.size() - 1 if busy else -1, -1, -1):
 		var n: Dictionary = _rules.news[i]
 		var age: int = _rules.tick - int(n["tick"])
-		if age >= maxi(lands, PICK_TICKS) or count == MOST_LOOSE:
+		if age >= maxi(lands, PICK_TICKS) or count == most_loose:
 			break
 		if n["kind"] == "picked" and age < PICK_TICKS:
 			var t := float(age) / PICK_TICKS
@@ -1209,7 +1253,7 @@ func _show_bits() -> void:
 	for i in range(_rules.news.size() - 1, -1, -1):
 		var n: Dictionary = _rules.news[i]
 		var age: int = _rules.tick - int(n["tick"])
-		if age >= BIT_TICKS + LATE or count >= MOST_BITS:
+		if age >= BIT_TICKS + LATE or count >= most_bits * few:
 			break
 		var falls := String(n["kind"]) in FALLS
 		if not falls and String(n["kind"]) != "hit":
@@ -1221,7 +1265,7 @@ func _show_bits() -> void:
 		var at: Vector2 = _rules.field.centre(int(n["plant"]))
 		var way := push_of(n)
 		var thrown := String(n["by"]) == "rocket"
-		for b in mini(clampi(MOST_BITS / 2 / int(n.get("of", 1)), 2, 18 if falls else 7), MOST_BITS - count):      # many struck at once share them
+		for b in mini(clampi(int(most_bits * few) / 2 / int(n.get("of", 1)), 2, 18 if falls else 7), int(most_bits * few) - count):      # many struck at once share them
 			var h := hash(int(n["plant"]) * 97 + b * 13 + int(n["tick"]))
 			var x := (h & 255) / 255.0 - 0.5
 			var y := ((h >> 8) & 255) / 255.0
@@ -1242,13 +1286,13 @@ func _show_bits() -> void:
 	_bits.visible_instance_count = _show_pull(count)
 
 ## While the vacuum runs, leaves leave the plants it will strike next and fly into its mouth, turning as they go: which way it pulls, from where, and
-## how wide. Each leaf's place follows from the tick and its own number; there are never more than PULLED.
+## how wide. Each leaf's place follows from the tick and its own number; there are never more than pulled_most.
 func _show_pull(count: int) -> int:
 	if _rules.held != "vacuum" or not _rules.holding or _next.is_empty():
 		return count
 	var mouth := _mouth()
-	for s in mini(PULLED, MOST_BITS + PULLED - count):
-		var at: int = _rules.tick + s * PULL_TICKS / PULLED
+	for s in mini(pulled_most, most_bits + pulled_most - count):
+		var at: int = _rules.tick + s * PULL_TICKS / pulled_most
 		var h := hash(at / PULL_TICKS * 131 + s * 17)
 		var t := float(at % PULL_TICKS) / PULL_TICKS
 		var id: int = _next[h % _next.size()]
@@ -1262,21 +1306,40 @@ func _show_pull(count: int) -> int:
 	return count
 
 ## Dust where a plant falls, steam over the popcorn, and what a shot and a burst leave in the air: soft round clouds that always face the eye, in one mesh
-## and never more than MISTS of them.
+## and never more than mists of them.
 func _make_mist() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://src/view/mist.gdshader")
 	var quad := QuadMesh.new()
 	quad.material = m
-	_mist = _many(quad, MISTS, true)
+	_mist = _many(quad, mists, true)
 
 func _cloud(count: int, at: Vector3, wide: float, c: Color, thick: float) -> int:
 	var near := clampf((at.distance_to(_is) - 0.6 - wide * 0.5) / 1.4, 0.0, 1.0)      # none lies on the eye
-	if count >= MISTS or thick * near < 0.01:
+	if count >= mists * few or thick * near < 0.01:
 		return count
 	_mist.set_instance_transform(count, Transform3D(Basis().scaled(Vector3.ONE * wide), at))
 	_mist.set_instance_color(count, Color(c, thick * near))
 	return count + 1
+
+## The ground under the player's own feet answers: dust where they come down, and a little of it at every step of a run where it is dry.
+const PUFF_TICKS := 26
+
+func _show_puffs(count: int) -> int:
+	for did: Array in body.said:
+		if did[0] == "came_down" or (did[0] in ["step_way", "step_straw"] and body.fast > 0.9):
+			_puffs.append([_rules.tick, _rules.pos, float(did[1]) if did[0] == "came_down" else 0.35, (_puffs.size() & 1) * 2 - 1])
+	while not _puffs.is_empty() and (_rules.tick - int(_puffs[0][0]) >= PUFF_TICKS or _puffs.size() > 6):
+		_puffs.pop_front()
+	for p: Array in _puffs:
+		var t := float(_rules.tick - int(p[0])) / PUFF_TICKS
+		var much: float = p[2]
+		var lands: bool = much > 0.5 or p[3] == 0
+		for k in 5 if much > 0.5 else 1:
+			var a := TAU * k / 5.0 + 0.4
+			var off := Vector3(cos(a), 0.0, sin(a)) * (0.16 + 0.42 * (1.0 - (1.0 - t) * (1.0 - t))) * minf(much, 1.4) if much > 0.5 else Vector3(-_rules.ahead().y, 0.0, _rules.ahead().x) * 0.11 * float(p[3])
+			count = _cloud(count, p[1] + off + Vector3(0, 0.07 + 0.16 * t, 0), 0.22 + 0.38 * t * minf(much, 1.4), Color("d8c39a"), (0.34 if lands else 0.22) * (1.0 - t) * minf(1.0, t * 8.0 + 0.3))
+	return count
 
 func _show_mist() -> void:
 	var count := 0
@@ -1290,7 +1353,7 @@ func _show_mist() -> void:
 	for i in range(_rules.news.size() - 1, -1, -1):
 		var n: Dictionary = _rules.news[i]
 		var age: int = _rules.tick - int(n["tick"])
-		if age >= 50 or count >= MISTS:
+		if age >= 50 or count >= mists:
 			break
 		match String(n["kind"]):
 			"harvested", "mown":
@@ -1319,6 +1382,7 @@ func _show_mist() -> void:
 					count = _cloud(count, Vector3(mid.x + cos(a) * (0.8 + 3.4 * far), mid.y + 0.35 + 0.7 * t, mid.z + sin(a) * (0.8 + 3.4 * far)), 1.1 + 1.9 * far, Color("dcc79c"), 0.55 * (1.0 - t) * (1.0 - t))
 				for k in 4:                                # the smoke of it rises over the middle
 					count = _cloud(count, mid + Vector3(0.35 * sin(k * 2.4), 0.5 + (0.9 + 0.75 * k) * far, 0.35 * cos(k * 2.4)), 1.0 + (1.5 - 0.2 * k) * far, Color("a89880"), 0.5 * (1.0 - t) * minf(1.0, age / 5.0))
+	count = _show_puffs(count)
 	_mist.visible_instance_count = count
 
 ## Everything that will first be seen in the middle of a burst is drawn once at the start, as small as a grain of dust before the eye: the graphics card has then
@@ -1376,7 +1440,7 @@ func _show_hub() -> void:
 			_lamps.set_instance_color(i, Color("ffe066") if on else Color("6b4a3a"))
 	_maker.position = _spot("machine") + (Vector3(0.007 * sin(_rules.tick * 1.7), 0.006 * absf(sin(_rules.tick * 1.1)), 0.0) if pops else Vector3.ZERO)
 	_goods.show_tick()
-	_show_shop()
+	_show_shop(_rules.place())
 	var to := wanted()
 	_arrow.visible = to != "" and _rules.stuck()          # nothing hangs over the world (#273) but for who has not got on for twenty seconds (#269)
 	if _arrow.visible:
@@ -1388,16 +1452,38 @@ func _show_hub() -> void:
 		var wide: float = _rules.zone_of(id) / float(_rules.data[id]["zone_m"])
 		_rings[id].scale = Vector3(wide, 1.0, wide)
 
+const PUTS_AWAY := 4                       # ticks for the tool that was in the hand to go below the glass; the other is up when it may strike (draw_ticks)
+
+## How far below its place the hand is, in metres, so many ticks after another tool was taken: down with the old one, and up with the new one a little
+## past where it rests and back, as something with a weight comes to rest.
+func lowered(ticks: int) -> float:
+	var deep := Feel.eye("swap_down", calm)
+	if ticks < 0 or ticks >= 22:
+		return 0.0
+	if ticks < PUTS_AWAY:
+		return deep * smoothstep(0.0, 1.0, float(ticks) / PUTS_AWAY)
+	var up := float(_rules.data["house"]["draw_ticks"]) - PUTS_AWAY
+	var t := (ticks - PUTS_AWAY) / up
+	if t < 1.0:
+		return lerpf(deep, -deep * Feel.eye("swap_over", calm), 1.0 - (1.0 - t) * (1.0 - t))
+	return -deep * Feel.eye("swap_over", calm) * (1.0 - smoothstep(0.0, 1.0, (ticks - PUTS_AWAY - up) / 10.0))
+
 ## The hand goes back a moment before the next blow, is at the plant in the tick of the blow, and comes home. It goes to where that plant is, also
 ## when it stands beside the middle of the picture.
 func _show_hand() -> void:
-	_glove.mesh = _hands[Gear.HOLDS[_rules.held]]
-	_gear.visible = _gears.has(_rules.held)
+	if _rules.held != _held_now:                    # the one that was in the hand goes down, and then the other comes up. The rules have it already
+		_held_was = _held_now if _rules.tick - _swapped_at > PUTS_AWAY else _held_was      # of three in a row the first is still going down
+		_held_now = _rules.held
+		_swapped_at = _rules.tick
+	var swap: int = _rules.tick - _swapped_at
+	var in_hand := _held_was if swap < PUTS_AWAY else _held_now
+	_glove.mesh = _hands[Gear.HOLDS[in_hand]]
+	_gear.visible = _gears.has(in_hand)
 	if _gear.visible:
-		_gear.mesh = _gears[_rules.held]
-		_gear.scale = Vector3.ONE * float(Gear.IN_HAND[_rules.held][0])
-		_gear.position = Gear.IN_HAND[_rules.held][1]
-	_fuse.visible = _rules.held == "gun"                       # it glows as long as it is in the hand, and is nothing on its stand or in another hand (#282)
+		_gear.mesh = _gears[in_hand]
+		_gear.scale = Vector3.ONE * float(Gear.IN_HAND[in_hand][0])
+		_gear.position = Gear.IN_HAND[in_hand][1]
+	_fuse.visible = in_hand == "gun"                       # it glows as long as it is in the hand, and is nothing on its stand or in another hand (#282)
 	if _fuse.visible:
 		_fuse.show_tick(_rules.tick)
 	var since: int = _rules.tick - _rules.struck_at
@@ -1406,7 +1492,8 @@ func _show_hand() -> void:
 	var back := 0.0
 	if _rules.holding and since > 16 and till >= 0 and till < DRAW_BACK and not _next.is_empty():
 		back = smoothstep(0.0, 1.0, 1.0 - till / float(DRAW_BACK))
-	var bob := Vector3(sin(_rules.walked * 2.6) * 0.012, -absf(cos(_rules.walked * 2.6)) * 0.016, 0.0)
+	var bob := Vector3(sin(_rules.walked * 2.6) * 0.012, -absf(cos(_rules.walked * 2.6)) * 0.016, 0.0) * (1.0 + 0.5 * body.fast) * Feel.eye("bob", calm)
+	bob.y -= body.dip * 0.6 + 0.016 * clampf(_rules.rising / float(_rules.data["player"]["jump_mps"]), -1.0, 1.0) * Feel.eye("bob", calm)      # what one carries comes after: down as one goes up
 	var rest := Vector3(0.15 if _upright and _rules.held in ["vacuum", "gun", "rocket"] else 0.24, -0.23, -0.52) + bob      # what is broad is nearer to the middle where the glass is narrow
 	var to := Vector3(0.06, -0.10, -0.80)
 	var hit := _last_blow()
@@ -1415,12 +1502,8 @@ func _show_hand() -> void:
 		var seen: Vector3 = Basis.from_euler(Vector3(_rules.pitch, _rules.yaw, 0.0)).inverse() * (Vector3(at.x, clampf(_rules.eye().y + tan(_rules.pitch) * at.distance_to(_rules.place()), 0.8, 1.7), at.y) - _rules.eye())
 		if seen.z < -0.1:
 			to = (seen.normalized() * 0.80).clamp(Vector3(-0.42, -0.34, -0.80), Vector3(0.42, 0.24, -0.55)) + Vector3(0.03, -0.05, 0.0)
-	var drawn := 1.0                                  # a tool that was just taken comes up from below
-	for i in range(_rules.news.size() - 1, maxi(-1, _rules.news.size() - 12), -1):
-		if String(_rules.news[i]["kind"]) == "held":
-			drawn = smoothstep(0.0, float(_rules.data["house"]["draw_ticks"]) + 4.0, _rules.tick - int(_rules.news[i]["tick"]))
-			break
-	_hand.position = (rest.lerp(to, out) + back * Vector3(0.05, 0.03, 0.13) + Vector3(0.04, -0.42, 0.05) * (1.0 - drawn)) * NEAR
+	var low := lowered(swap)
+	_hand.position = (rest.lerp(to, out) + back * Vector3(0.05, 0.03, 0.13) + Vector3(0.04, -1.0, 0.05) * low) * NEAR
 	_hand.rotation = Vector3(0.10 + 0.25 * out + 0.30 * back, 0.18 + 0.45 * out - 0.25 * back, -0.15 - 0.9 * out + 0.15 * back)
 	if _rules.held == "rake" and since >= 0 and since < 26:      # from right to left through all that it strikes, low, and back over it
 		var t := since / 26.0
@@ -1432,15 +1515,15 @@ func _show_hand() -> void:
 	elif _rules.held == "vacuum":                              # it does not strike: it shakes while it pulls, and jumps a little at each gulp
 		var runs: bool = _rules.holding and not _next.is_empty()
 		var shake := Vector3(sin(_rules.tick * 2.1), cos(_rules.tick * 2.7), 0.0) * (0.006 if runs else 0.0)
-		_hand.position = (rest + Vector3(-0.05, 0.01, 0.05 * out) + shake + Vector3(0.04, -0.42, 0.05) * (1.0 - drawn)) * NEAR
+		_hand.position = (rest + Vector3(-0.05, 0.01, 0.05 * out) + shake + Vector3(0.04, -1.0, 0.05) * low) * NEAR
 		_hand.rotation = Vector3(0.06 + 0.10 * out, 0.10, -0.06)
-	elif _rules.held in ["gun", "rocket"]:                      # a jolt back and up, and the gun goes down while it is loaded
+	elif _rules.held in ["gun", "rocket"]:                      # a jolt back and up, and the gun goes down while it is loaded. The launcher is long: farther back its end came through the glass and was cut open (#288)
 		var jolt := 0.0 if since < 0 else exp(-since / (3.0 if _rules.held == "gun" else 9.0)) * (0.5 if _rules.held == "gun" else 1.0)
 		var fills := sin(PI * clampf(till / float(_rules.value("gun.load_ticks")), 0.0, 1.0)) if _rules.held == "gun" and since > till and _last("armed") < 60 else 0.0
-		_hand.position = (rest + Vector3(-0.03, 0.03 * jolt - 0.16 * fills, 0.16 * jolt) + Vector3(0.04, -0.42, 0.05) * (1.0 - drawn)) * NEAR
-		_hand.rotation = Vector3(0.05 + 0.30 * jolt - 0.55 * fills, 0.10, -0.04 + 0.25 * fills)
+		_hand.position = (rest + Vector3(-0.03, (0.03 if _rules.held == "gun" else 0.055) * jolt - 0.16 * fills, (0.16 if _rules.held == "gun" else 0.045) * jolt) + Vector3(0.04, -1.0, 0.05) * low) * NEAR
+		_hand.rotation = Vector3(0.05 + (0.30 if _rules.held == "gun" else 0.20) * jolt - 0.55 * fills, 0.10, -0.04 + 0.25 * fills)
 	var fell: bool = hit >= 0 and _rules.field.hp[hit] == 0
-	_kick = KICK * (2.0 if fell else 1.0) * sin(PI * minf(1.0, since / 9.0)) if since >= 0 and since < 9 else 0.0
+	_kick = KICK * Feel.eye("kick", calm) * (2.0 if fell else 1.0) * sin(PI * minf(1.0, since / 9.0)) if since >= 0 and since < 9 else 0.0
 
 ## Ticks since the last news of a kind, as far as the news of the last second go.
 func _last(kind: String) -> int:
@@ -1456,16 +1539,16 @@ func _last_blow() -> int:
 
 ## The eye between two ticks. `part` is how far the next one is, `turn` what the player has turned since the last one.
 func look(part: float, turn: Vector2) -> void:
-	camera.position = _was.lerp(_is, part)
+	camera.position = _was.lerp(_is, part) - Vector3(0, lerpf(body.dip_was, body.dip, part), 0)
 	if robot != null:
 		robot.look(part)
 		porter.look(part)
-	var shaken: float = _flights.shake + (pen.shake if pen != null else 0.0)                  # the picture only: where one aims stays where it was
+	var shaken: float = (_flights.shake + (pen.shake if pen != null else 0.0)) * Feel.eye("shake", calm)                  # the picture only: where one aims stays where it was
 	camera.rotation = Vector3(clampf(_rules.pitch + turn.y - _kick + shaken * sin(_rules.tick * 1.9), -1.5, 1.5), _rules.yaw + turn.x, shaken * 0.8 * sin(_rules.tick * 2.3))
 	var shape := glass()                                    # upright, the width is what one needs to see
 	_upright = shape.y > shape.x
 	camera.keep_aspect = Camera3D.KEEP_WIDTH if _upright else Camera3D.KEEP_HEIGHT
-	camera.fov = 64.0 if _upright else 74.0
+	camera.fov = (64.0 if _upright else 74.0) + Feel.eye("sprint_fov", calm) * smoothstep(0.0, 1.0, lerpf(body.fast_was, body.fast, part))      # a run opens it a little
 	_roll()
 	if _warm > 0:
 		_warm_up()

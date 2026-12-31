@@ -50,6 +50,7 @@ var map: Control = null                   # view/map.gd: the map of the whole wo
 var sound: Node = null                    # view/sound.gd
 var music: Node = null                    # view/music.gd: one piece on the title, another in the game (#276)
 var page := ""                            # what lies over the world while it goes on: "" or "upgrades". The hands rest, the machine does not
+var _opening: Tween = null                # a page that is just coming
 var _turned := Vector2.ZERO               # what the mouse has turned since the last tick, in radians, before the player's own speed
 var _down := {"sprint": false, "jump": false, "harvest": false}      # these keys went down on the world, and nothing let them go since
 var _holds := false                       # the mouse button is down on the world
@@ -118,6 +119,7 @@ func _ready() -> void:
 	glass.add_child(map)
 	map.build()
 	map.closed.connect(_go_on)
+	tree.turned.connect(sound.says)
 	tree.wanted.connect(func(id: String) -> void: _buys = id)
 	tree.robot_told.connect(func(which: String) -> void: _rests.append(which))
 	sheet = Pause.new()
@@ -130,6 +132,8 @@ func _ready() -> void:
 	sheet.again_wanted.connect(_begin_again)
 	sheet.title_wanted.connect(to_title)
 	sheet.qa_wanted.connect(func() -> void: set_qa(not rules.qa))
+	view.calm = settings.calm
+	hud.guide.calm = settings.calm
 	sound.gain = settings.gain()
 	music.gain = settings.music_gain()
 	hud.name_keys(settings)
@@ -245,6 +249,8 @@ func _into_the_game(by_key := false) -> void:
 		catch_mouse()                     # a click on the button is the click that takes the pointer. After Enter the first click on the world takes it, as ever
 
 func _settings_changed() -> void:
+	view.calm = settings.calm
+	hud.guide.calm = settings.calm
 	settings.apply()
 	settings.write()
 	music.gain = settings.music_gain()
@@ -399,15 +405,19 @@ func show_now() -> void:
 
 ## What lies over the world: the pause screen, the tree, or nothing.
 func _show_page() -> void:
+	if paused and not sheet.visible:
+		_opens(sheet)
 	sheet.visible = paused
 	if page == "upgrades" and not paused:
 		if not tree.visible:
 			tree.open()
+			_opens(tree)
 	else:
 		tree.visible = false
 	if page == "map" and not paused and rules.keyed() and not rules.shut_in():
 		if not map.visible:
 			map.open()
+			_opens(map)
 	else:
 		map.visible = false
 	hud.visible = not tree.visible and not map.visible and not titled
@@ -428,6 +438,7 @@ func _physics_process(_delta: float) -> void:
 	if smooth:
 		sound.buzz = settings.buzz and touch.visible
 		sound.workers = view.workers
+		sound.body = view.body
 		sound.show_tick(rules)            # Studio runs many times faster than anyone could listen
 	hud.lit = view.lit()
 	hud.show_tick(rules, paused, touch.visible)
@@ -595,6 +606,22 @@ func _tool_of(event: InputEvent) -> String:
 			return rules.data["tools"][i]["id"]
 	return ""
 
+## A page comes from a little nearer in the time of a blink, and can be used from its first frame. It goes at once: whoever closes it wants the farm.
+func _opens(page_of: Control) -> void:
+	if not smooth:
+		return
+	if page_of != sheet:                       # (behind the pause page the farm stands, and is still)
+		sound.says("page")
+	if _opening != null:
+		_opening.custom_step(1.0)              # another one was on its way: it is there
+	_opening = create_tween().set_parallel()
+	page_of.pivot_offset = page_of.size * 0.5
+	page_of.modulate.a = 0.4
+	_opening.tween_property(page_of, "modulate:a", 1.0, 0.10)
+	if not settings.calm:
+		page_of.scale = Vector2.ONE * 1.03
+		_opening.tween_property(page_of, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
 ## A button that lies over the world: a tool, or a page. The world goes on behind a page, the hands are on it.
 func _press(what: String) -> void:
 	if what.begins_with("tool:"):
@@ -611,6 +638,8 @@ func _press(what: String) -> void:
 
 ## The pause screen's button, and a page's. The click that ends it also takes the pointer again; it strikes nothing.
 func _go_on() -> void:
+	if page != "" and smooth:
+		sound.says("page_shut")
 	page = ""
 	set_paused(false)
 	if titled:

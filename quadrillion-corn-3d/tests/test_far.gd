@@ -131,15 +131,25 @@ func slow_device() -> void:
 	for i in 2000:
 		w.pace(1.0 / 120.0)
 	ok(w.corn.reach < 1.0, "and it stays so: a picture that keeps changing is worse than either")
+	ok(w.paced and root.scaling_3d_scale == 1.0 and w.few == 1.0, "quick enough with that, it is asked for no more")
+	for i in 200:                                    # then it gets hot
+		w.pace(1.0 / 30.0)
+	ok(is_equal_approx(root.scaling_3d_scale, 0.8) and w.few == 0.5 and w.corn.reach < 1.0, "slow again, as a phone that is hot: the world has fewer dots, and less flies")
+	for i in 400:
+		w.pace(1.0 / 60.0)
+	ok(is_equal_approx(root.scaling_3d_scale, 0.8) and not w.paced, "that helps and stays, and there is no more to try")
 	w.paced = true                                   # FIXTURE: another device, that shows thirty a second whatever is drawn
 	w.set("_before", 0.0)
-	w.corn.reach = 1.0
-	var said: Array = [1.0]
+	w.set("_less", 0)
+	w._draw_less("reach", false)
+	w._draw_less("sharp", false)
+	var said: Array = [[1.0, 1.0, 1.0]]
 	for i in 4000:
 		w.pace(1.0 / 30.0 + (0.0004 if i % 2 == 0 else -0.0004))
-		if w.corn.reach != said.back():
-			said.append(w.corn.reach)
-	ok(said.size() == 3 and said.back() == 1.0, "a device that shows thirty a second to save its battery keeps the finer shapes: less was tried once and gained nothing %s" % [said])
+		var now: Array = [snappedf(w.corn.reach, 0.01), snappedf(root.scaling_3d_scale, 0.01), w.few]
+		if now != said.back():
+			said.append(now)
+	ok(said == [[1.0, 1.0, 1.0], [0.72, 1.0, 1.0], [1.0, 1.0, 1.0], [1.0, 0.8, 0.5], [1.0, 1.0, 1.0]] and not w.paced, "a device that shows thirty a second to save its battery keeps all of it: each was tried once and gained nothing %s" % [said])
 	main.free()
 	part("slow_device")
 

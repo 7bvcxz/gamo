@@ -198,8 +198,14 @@
   {
    "id": "REQ-LOOKS",
    "risk": "medium",
-   "text": "Every part of a shape names what it is made of, and how that looks is one table of data; the grain makes a colour lighter and darker about its mean and never another colour. What is drawn of a tree, a rock or a tower is where the rules say it is solid, the same outline at each distance. No view of the tour and none of the dense scenes costs more than 200,000 triangles or 220 draw calls. What is sent to be drawn is what is before the eye that looks, the title's as well as the player's, and a group with nothing in it is not",
+   "text": "Every part of a shape names what it is made of, and how that looks is one table of data; the grain makes a colour lighter and darker about its mean and never another colour. What is drawn of a tree, a rock or a tower is where the rules say it is solid, the same outline at each distance. No view of the tour and none of the dense scenes, standing, turning or with the launcher in use, costs more than 200,000 triangles or 220 draw calls. What is sent to be drawn is what is before the eye that looks, the title's as well as the player's, and a group with nothing in it is not",
    "source": "#287; tests/test_looks.gd; tests/test_drawn.gd; tests/play/looks.gd; tests/play/profile.gd"
+  },
+  {
+   "id": "REQ-FEEL",
+   "risk": "medium",
+   "text": "What each thing that happens is for the ear, the hand and the eye is one table of data, by what it means. A footfall, a jump, a landing and what stops the body are each told once, and none is told while nothing of it happens; the aim is never moved by any of it, and the eye is back where the rules have it within a third of a second. What the rules tell is heard within two ticks. A player who wants a picture that keeps still gets one, kept with the settings. There is never more of any sound, chip or cloud than the table allows, and nothing is left behind after two minutes of everything at once",
+   "source": "#288; tests/test_feel.gd; tests/play/feel_tour.gd; tests/play/tour_heard.py"
   },
   {
    "id": "REQ-GLASS",

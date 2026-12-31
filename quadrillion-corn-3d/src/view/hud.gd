@@ -427,10 +427,10 @@ func for_fingers(yes: bool) -> void:
 	upgrade.position = Vector2(size.x - upgrade.size.x - 14.0, 72.0)
 	upgrade_key.visible = not yes
 	map_button.size = Vector2.ONE * (80.0 if yes else 64.0)
-	map_button.position = Vector2(upgrade.position.x - map_button.size.x - (16.0 if yes else 10.0), 72.0 + (upgrade.size.y - map_button.size.y) * 0.5)
+	map_button.position = Vector2(upgrade.position.x - map_button.size.x - (16.0 if yes else 14.0), 72.0 + (upgrade.size.y - map_button.size.y) * 0.5)
 	map_key.visible = not yes
 	robot_button.size = map_button.size
-	robot_button.position = map_button.position - Vector2(robot_button.size.x + (16.0 if yes else 10.0), 0.0)
+	robot_button.position = map_button.position - Vector2(robot_button.size.x + (16.0 if yes else 14.0), 0.0)
 	robot_key.visible = not yes
 	bar.place(size, yes)
 

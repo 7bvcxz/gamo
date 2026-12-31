@@ -8,6 +8,8 @@ const Words := preload("res://src/words.gd")
 const ICONS := {"hit": "palm", "one": "corn", "ten": "corn", "pop": "machine", "sell": "coin", "hand": "up", "bag": "bag", "field": "field", "gate": "pen_key"}
 const HELPS := {"hit": "help_hit", "one": "help_one", "ten": "help_ten", "pop": "help_arrow", "sell": "help_arrow", "hand": "help_hand", "field": "help_arrow", "gate": "help_gate"}
 const SAYS := 54                           # ticks for which a thing that was just done is shown with its tick
+const COMES := 14                          # ticks in which the next one comes
+const LEAVES := 9                          # and those in which the one that is done goes before it
 const FADES := 40                          # and those in which the last one goes
 const WIDE := 300.0
 const TITLE := 24
@@ -24,6 +26,8 @@ var words := ""                            # the title with its count, as it is 
 var more := ""                             # the line under it
 var help := ""                             # and the one for who is stuck
 var part := -1.0                           # how far it is, 0 to 1; -1 where there is nothing to count
+var calm := false                          # who wants a picture that keeps still sees it fade and not slide
+var _bar := 0.0                            # how far the bar is drawn: it runs after `part`
 var big := 1.0                             # on a small glass a unit of the canvas is small: everything larger
 
 func build() -> void:
@@ -79,8 +83,11 @@ func show_tick(rules: RefCounted, under: Rect2, paused: bool, fingers := false) 
 	big = 1.32 if size.y > size.x else (1.12 if fingers else 1.0)
 	var wide := maxf(WIDE * big, needs(words, more, help))
 	box = Rect2(under.end.x - wide, under.end.y + 30.0, wide, high() * big) if visible else Rect2()
-	var all := "%s|%s|%s %.2f %d %s %s %s %s" % [words, more, help, part, rules.guide, box, since < SAYS + 14, Words.lang, big]
-	if since < SAYS + 14 or all != _shown:
+	self_modulate.a = 1.0 if done else (smoothstep(-2.0, 3.0, float(since)) * (1.0 - smoothstep(float(SAYS - LEAVES), float(SAYS), float(since))) if since < SAYS and rules.guide_last != "" else smoothstep(0.0, float(COMES), float(since - SAYS + 1)))
+	var runs := part if part <= 0.0 or absf(part - _bar) < 0.002 or since < SAYS else lerpf(_bar, part, 0.22)
+	var all := "%s|%s|%s %.3f %d %s %s %s %s" % [words, more, help, runs, rules.guide, box, since < SAYS + COMES, Words.lang, big]
+	_bar = runs
+	if since < SAYS + COMES or all != _shown:
 		_shown = all
 		queue_redraw()
 
@@ -105,7 +112,7 @@ func _draw() -> void:
 	var what: String = _rules.mission()
 	if what == "":
 		return
-	var slide := (1.0 - smoothstep(0.0, 14.0, float(since - SAYS))) * 26.0      # the next one comes in from the right
+	var slide := 0.0 if calm else (1.0 - smoothstep(0.0, float(COMES), float(since - SAYS))) * 26.0      # the next one comes in from the right
 	var at := Rect2(box.position + Vector2(slide, 0), box.size)
 	_plate(at, Color(0.09, 0.13, 0.11, 0.82), Color(1.0, 0.82, 0.25, 0.95))
 	draw_texture_rect(_icons[ICONS[what]], Rect2(at.position + Vector2(12, 12) * big, Vector2(46, 46) * big), false)
@@ -119,7 +126,7 @@ func _draw() -> void:
 	if part >= 0.0:
 		var bar := Rect2(left + Vector2(0, y - 2.0) * big, Vector2(at.size.x - 88.0 * big, 7.0 * big))
 		draw_rect(bar, Color(1, 1, 1, 0.20))
-		draw_rect(Rect2(bar.position, Vector2(bar.size.x * part, bar.size.y)), Color("9be870"))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * _bar, bar.size.y)), Color("9be870"))
 
 ## Done: green, with a tick that swells once.
 func _draw_done(said: String, icon: String, since: int) -> void:
@@ -129,7 +136,7 @@ func _draw_done(said: String, icon: String, since: int) -> void:
 	draw_texture_rect(_icons[icon], Rect2(at.position + Vector2(12, 12) * big, Vector2(46, 46) * big), false)
 	draw_string(_font, at.position + Vector2(70, 44) * big, said, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(TITLE * big), Color("d9f7c4"))
 	var mark := Vector2(at.end.x - 28.0 * big, at.get_center().y)
-	var up := (1.0 + 0.5 * sin(PI * clampf(since / 16.0, 0.0, 1.0))) * big
+	var up := (1.0 + (0.0 if calm else 0.5 * sin(PI * clampf(since / 16.0, 0.0, 1.0)))) * big
 	draw_circle(mark, 12.0 * up, Color("9be870"))
 	draw_polyline(PackedVector2Array([mark + Vector2(-6, 0) * up, mark + Vector2(-2, 5) * up, mark + Vector2(7, -5) * up]), Color("12300c"), 3.5 * big, true)
 

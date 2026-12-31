@@ -181,12 +181,24 @@ func fields() -> Array:
 			"locked": not _rules.unlocked(_plan.place(c["region"]))})
 	return out
 
-## What stands for a gate: {id, at, state: "locked", "open" or "passed", next: the one the key in the pocket opens}.
+const GATE_APART := 30.0
+
+## What stands for a gate: {id, at, mark: where it is drawn, state: "locked", "open" or "passed", next: the one the key in the pocket opens}.
 func gates() -> Array:
 	var out: Array = []
 	for g in _plan.gates.size():
 		var state: int = _rules.gate_state(g)
-		out.append({"id": _plan.gates[g]["id"], "at": to_map(_plan.gate_place(_plan.gates[g])["at"]), "state": ["locked", "open", "passed"][state], "next": g == _rules.next_gate() and _rules.keys_held() > 0})
+		out.append({"id": _plan.gates[g]["id"], "at": to_map(_plan.gate_place(_plan.gates[g])["at"]), "mark": to_map(_plan.gate_place(_plan.gates[g])["at"]), "state": ["locked", "open", "passed"][state], "next": g == _rules.next_gate() and _rules.keys_held() > 0})
+	# Three of the four regions' corners are one crossing, and there three locks were drawn as one: each is moved until it can be told from the others, and
+	# a point like a pin's says where it is (#288)
+	for turn in 24:
+		for a in out.size():
+			for b in a:
+				var off: Vector2 = out[a]["mark"] - out[b]["mark"]
+				if off.length() < GATE_APART:
+					var push := (off.normalized() if off.length() > 0.01 else Vector2.from_angle(a * 2.1)) * ((GATE_APART - off.length()) * 0.5 + 0.05)
+					out[a]["mark"] += push
+					out[b]["mark"] -= push
 	return out
 
 ## Where the player is on the map, and the way they look as a step on it.
@@ -212,10 +224,9 @@ func _draw() -> void:
 	for t: Dictionary in _plan.data.get("terrain", []):
 		match String(t["kind"]):
 			"hill":
-				var mid := to_map(Vector2(float(t["at"][0]), float(t["at"][1])) * _plan.cell)
 				for ring: float in [0.82, 0.52, 0.24]:      # lit from the upper left, and in its own shade on the other side
-					_contour(mid, float(t["radius"]) * each * ring, -PI * 1.25, Color(1.0, 1.0, 0.92, 0.42))
-					_contour(mid, float(t["radius"]) * each * ring, -PI * 0.25, Color(INK, 0.26))
+					_contour(t, float(t["radius"]) * ring, -PI * 1.25, Color(1.0, 1.0, 0.92, 0.42))
+					_contour(t, float(t["radius"]) * ring, -PI * 0.25, Color(INK, 0.26))
 			"ridge":
 				var r: Array = t["rect"]
 				var z := (float(r[1]) + float(r[3])) * 0.5
@@ -297,7 +308,8 @@ func _draw() -> void:
 	_stamp("coin", to_map(Vector2(float(d["stall"]["x"]), float(d["stall"]["z"]))), 20.0)
 	# the gates: a lock, an open gate, or a gate that was passed
 	for g: Dictionary in gates():
-		var at: Vector2 = g["at"]
+		var at: Vector2 = g["mark"]
+		_pin(self, at, g["at"], 12.0, Color("5b5346"))
 		draw_circle(at, 13.0, Color(0, 0, 0, 0.3))
 		match String(g["state"]):
 			"locked":
@@ -349,20 +361,25 @@ func robots() -> Array:
 		marks.append([there, 16.0])
 	return out
 
+## A mark that was moved aside has a point like a pin's, to where it is.
+func _pin(on: Control, there: Vector2, stands: Vector2, round: float, colour: Color) -> void:
+	if there.distance_to(stands) <= round:
+		return
+	var to := (stands - there).normalized() * (round - 2.0)
+	var wide := Vector2(-to.y, to.x) * 0.5
+	on.draw_colored_polygon(PackedVector2Array([there + to + wide, stands, there + to - wide]), colour)
+
 func _draw_live() -> void:
 	if _plan == null or _picture == null:
 		return
 	for g: Dictionary in gates():                       # the gate that the key in the pocket opens: a ring that breathes
 		if g["next"]:
-			_live.draw_arc(g["at"], 17.0 + 4.0 * sin(_rules.tick * 0.12), 0.0, TAU, 32, Color("ffcf3f"), 3.5, true)
+			_live.draw_arc(g["mark"], 17.0 + 4.0 * sin(_rules.tick * 0.12), 0.0, TAU, 32, Color("ffcf3f"), 3.5, true)
 	for face: Array in robots():                                 # the robots: a small face beside where each is
 		var bot: RefCounted = face[0]
 		var there: Vector2 = face[1]
 		var stands := to_map(bot.at)
-		if there.distance_to(stands) > 15.0:                      # moved aside: a point like a pin's says where it is
-			var to := (stands - there).normalized() * 13.0
-			var wide := Vector2(-to.y, to.x) * 0.5
-			_live.draw_colored_polygon(PackedVector2Array([there + to + wide, stands, there + to - wide]), INK)
+		_pin(_live, there, stands, 15.0, INK)
 		_live.draw_circle(there, 15.0, Color("fff3d8"))
 		_live.draw_arc(there, 15.0, 0.0, TAU, 24, INK, 2.0, true)
 		_live.draw_texture_rect(_porter if bot == _rules.porter_bot else _robot, Rect2(there - Vector2(12.0, 12.5), Vector2(24.0, 24.0)), false, Color(0.7, 0.72, 0.7) if bot.rests else Color.WHITE)
@@ -393,14 +410,31 @@ func _light(at: Vector2, side: float) -> void:
 	draw_colored_polygon(PackedVector2Array([at + Vector2(-0.17, -0.42) * side, at + Vector2(0, -0.62) * side, at + Vector2(0.17, -0.42) * side]), Color("b5402c"))
 	draw_polyline(PackedVector2Array([at + Vector2(-0.13, -0.28) * side, at + Vector2(-0.22, 0.5) * side, at + Vector2(0.22, 0.5) * side, at + Vector2(0.13, -0.28) * side]), INK, 1.5, true)
 
-## Half a ring of a hill, from an angle on; what would be over the edge of the paper is not drawn.
-func _contour(mid: Vector2, far: float, from: float, colour: Color) -> void:
+## Half a ring of a hill, `far` cells from its middle, from an angle on. It ends where its region ends and where the hill beside it is the higher one: rings
+## that went through each other said nothing about the ground (#288).
+func _contour(hill: Dictionary, far: float, from: float, colour: Color) -> void:
+	for part: PackedVector2Array in contour(hill, far, from):
+		draw_polyline(part, colour, 1.8, true)
+
+func contour(hill: Dictionary, far: float, from: float) -> Array[PackedVector2Array]:
+	var parts: Array[PackedVector2Array] = []
 	var line := PackedVector2Array()
-	for i in 25:
-		line.append(mid + Vector2.from_angle(from + PI * i / 24.0) * far)
-	for part: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(line, PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])):
-		if part.size() > 1:
-			draw_polyline(part, colour, 1.8, true)
+	var land: Array = _plan.regions[_plan.place(hill["region"])]["rect"]
+	var room := Rect2(float(land[0]), float(land[1]), float(land[2]) - float(land[0]), float(land[3]) - float(land[1]))
+	for i in 49:
+		var at := Vector2(float(hill["at"][0]), float(hill["at"][1])) + Vector2.from_angle(from + PI * i / 48.0) * far
+		if room.has_point(at) and _plan.data["terrain"].all(func(other: Dictionary) -> bool: return other == hill or String(other["kind"]) != "hill" or _rises(other, at) < _rises(hill, at)):
+			line.append(to_map(at * _plan.cell))
+		else:
+			if line.size() > 1:
+				parts.append(line)
+			line = PackedVector2Array()
+	if line.size() > 1:
+		parts.append(line)
+	return parts
+
+static func _rises(hill: Dictionary, at: Vector2) -> float:
+	return float(hill["height_m"]) * maxf(0.0, 1.0 - at.distance_squared_to(Vector2(float(hill["at"][0]), float(hill["at"][1]))) / pow(float(hill["radius"]), 2.0))
 
 func _peak(at: Vector2, wide: float, high: float) -> void:
 	draw_colored_polygon(PackedVector2Array([at + Vector2(-wide * 0.5, high * 0.4), at + Vector2(0, -high * 0.6), at + Vector2(wide * 0.5, high * 0.4)]), Color("8f8b80"))

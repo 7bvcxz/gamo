@@ -8,6 +8,7 @@ const Farm := preload("res://src/view/farm.gd")
 const Words := preload("res://src/words.gd")
 const Worker := preload("res://src/view/worker.gd")
 const NEAR := 30.0                         # metres up to which its wheels, eyes and corn are drawn; farther off it is one shape
+const IN_ONE := 12.0                       # metres from which on it is drawn in one piece, as long as its crate lies flat
 const WHEEL := 0.135                       # metres: a wheel's radius
 const WHEELS := [Vector3(0.31, WHEEL, -0.22), Vector3(-0.31, WHEEL, -0.22), Vector3(0.31, WHEEL, 0.27), Vector3(-0.31, WHEEL, 0.27)]
 const REEL := Vector3(0, 0.17, -0.44)
@@ -31,6 +32,10 @@ var _lamp: MeshInstance3D = null
 var _lamp_paint: StandardMaterial3D = null
 var _wheels: Array[MeshInstance3D] = []
 var _reel: MeshInstance3D = null
+var _whole: MeshInstance3D = null          # the seven of its hull, crate, wheels and blades in one piece, for an eye from which nobody sees them turn
+var _fine: Array[Node3D] = []              # and those seven
+var _one: Mesh = null
+var _afar: Mesh = null                     # and with its head and its eyes, for an eye that is not near at all
 var cobs_lie: Array[Transform3D] = []      # where each of them lies in the crate: a multimesh of a headless game tells nothing
 var _cobs: MultiMesh = null
 var _load: MultiMeshInstance3D = null
@@ -95,10 +100,12 @@ static func head() -> RefCounted:
 		s.leaf(Vector3(0, 0.72, -0.08), Vector3(cos(a * PI + 0.5), 0, 0.3), 0.17, 0.035, 0.10, 0.10, 4, Color("5f9a3a"), Color("8fc653"))
 	return s
 
-static func eyes() -> RefCounted:
+static func eyes(plain := false) -> RefCounted:      # `plain`: as they are from thirty metres on, a point high
 	var s := Shapes.new()
 	for side: float in [-1.0, 1.0]:
-		s.lump(EYES + Vector3(side * 0.082, 0.02, 0), Vector3(0.050, 0.062, 0.036), 14, 9, Color(0.14, 0.16, 0.17, 0.35))
+		s.lump(EYES + Vector3(side * 0.082, 0.02, 0), Vector3(0.050, 0.062, 0.036), 6 if plain else 14, 4 if plain else 9, Color(0.14, 0.16, 0.17, 0.35))
+		if plain:
+			continue
 		s.lump(EYES + Vector3(side * 0.082 + 0.016, 0.045, -0.029), Vector3(0.017, 0.020, 0.012), 6, 4, Color("ffffff"))
 	return s
 
@@ -131,6 +138,13 @@ static func wheel() -> RefCounted:
 		s.bar(Vector3(side * 0.064, 0, 0), Vector3(side * 0.072, 0, 0), 0.020, 0.016, 6, Farm.IRON)
 	return s
 
+## And as it is from there.
+static func plain_wheel(s: RefCounted, at: Vector3, radius: float, half: float, hub: Color) -> void:
+	s.of("rubber")
+	s.bar(at - Vector3(half, 0, 0), at + Vector3(half, 0, 0), radius, radius, 12, DARK)
+	s.of("enamel")
+	s.bar(at - Vector3(half + 0.012, 0, 0), at + Vector3(half + 0.012, 0, 0), radius * 0.5, radius * 0.5, 8, hub)
+
 static func reel() -> RefCounted:
 	var s := Shapes.new()
 	s.of("metal")
@@ -161,6 +175,7 @@ static func shed(half: Vector2) -> RefCounted:
 		for i in 5:
 			var z := -half.y + (i + 0.5) * half.y * 2.0 / 5.0
 			s.box(Vector3(side * (half.x - 0.05), under(half, half.x) * 0.5, z), Vector3(0.07, under(half, half.x), half.y * 2.0 / 5.0 - 0.012), Farm._aged(wood, 200 + i + int(side) * 7, 0.20))
+		s.box(Vector3(side * (half.x - 0.05), under(half, half.x) * 0.5, 0), Vector3(0.03, under(half, half.x), half.y * 2.0 - 0.02), Farm.BEAM, Basis.IDENTITY, 63 - Shapes.ENDS[0])      # behind their joints: a thin bright line was in the wall
 		s.box(Vector3(side * (half.x - 0.05), tall * 0.5, -half.y + 0.03), Vector3(0.13, tall, 0.10), Farm.CREAM.darkened(0.06))
 	for i in 6:                                                                                  # the back wall: each plank is sawn off along the roof
 		var x0 := -half.x + i * half.x / 3.0
@@ -203,7 +218,8 @@ func build(rules: RefCounted, paint: Material) -> void:
 	_crate = Node3D.new()
 	_crate.position = HINGE
 	_body.add_child(_crate)
-	part(box().mesh(paint), _crate).position = -HINGE
+	var crate_box := part(box().mesh(paint), _crate)
+	crate_box.position = -HINGE
 	var two := Shapes.new()
 	for side: float in [-1.0, 1.0]:
 		two.pipe(Vector3(side * 0.13, 0, 0), Vector3(side * 0.13, 1, 0), 0.022, 0.022, 6, Color("c9c2b4"))
@@ -227,6 +243,19 @@ func build(rules: RefCounted, paint: Material) -> void:
 		_wheels.append(m)
 	_reel = part(reel().mesh(paint), _body)
 	_reel.position = REEL
+	var all := Shapes.new()
+	for piece: Array in [[hull(), Vector3.ZERO], [box(), Vector3.ZERO], [reel(), REEL]] + WHEELS.map(func(w: Vector3) -> Array: return [wheel(), w]):
+		all.join(piece[0], piece[1])
+	_one = all.mesh(paint)
+	all = Shapes.new()
+	for piece: Array in [[hull(), Vector3.ZERO], [box(), Vector3.ZERO], [reel(), REEL], [head(), Vector3.ZERO], [eyes(true), Vector3.ZERO]]:
+		all.join(piece[0], piece[1])
+	for w: Vector3 in WHEELS:
+		plain_wheel(all, w, WHEEL, 0.054, Farm.CREAM)
+	_afar = all.mesh(paint)
+	_whole = part(_one, _body)
+	_fine = [_hull, crate_box, _reel]
+	_fine.append_array(_wheels)
 	var cob := Shapes.new()
 	cob.of("cob")                                     # (the one with every kernel is for the machine's sign: fourteen of those were as much as a small field)
 	cob.lump(Vector3.ZERO, Vector3(0.033, 0.147, 0.033), 8, 6, Color("ffcf3f"))
@@ -311,6 +340,24 @@ func _stands() -> Transform3D:
 	var right := ahead.cross(up).normalized()
 	return Transform3D(Basis(right, up, right.cross(up)), Vector3(at.x, _rules.ground(at) + (0.05 if at.distance_to(_rules.shed_at()) < 0.95 else 0.0), at.y))
 
+## What is small on it is there for an eye that is near: the player's, or on the title the one that goes about the farm. Says whether it is near.
+func seen_from(eye: Vector2) -> bool:
+	var close: bool = Vector2(_is.origin.x, _is.origin.z).distance_to(eye) <= NEAR
+	var in_one: bool = not Vector2(_is.origin.x, _is.origin.z).distance_to(eye) <= IN_ONE and is_doing.tips <= 0.0
+	for n: Node3D in _fine:
+		n.visible = not in_one
+	_whole.visible = in_one
+	_head.visible = close or not in_one
+	var looks := _one if close else _afar
+	if _whole.mesh != looks:
+		_whole.mesh = looks
+	_lamp.visible = close
+	var asleep: bool = is_doing.doing in ["asleep", "rests"]
+	_eyes.visible = close and not asleep
+	_lids.visible = close and asleep
+	_load.visible = close and _laden > 0
+	return close
+
 func show_tick() -> void:
 	_was = _is
 	_is = _stands()
@@ -318,9 +365,7 @@ func show_tick() -> void:
 		_was = _is
 	is_doing.take(_rules)
 	var b: RefCounted = _rules.bot
-	var far: bool = Vector2(_is.origin.x, _is.origin.z).distance_to(_rules.place()) > NEAR
-	for n: Node3D in [_eyes, _lids, _lamp, _reel, _load] + _wheels:
-		n.visible = not far
+	var far: bool = not seen_from(_rules.place())
 	_tag.visible = b == null
 	if b == null and not far:
 		price(_tag, _rules, "robot")

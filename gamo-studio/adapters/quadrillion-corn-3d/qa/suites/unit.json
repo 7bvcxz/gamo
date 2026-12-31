@@ -803,6 +803,28 @@
       }
     },
     {
+      "id": "feel",
+      "type": "godot-script",
+      "title": "One table says what each thing is for the ear, the hand and the eye; the body's steps, jumps and blows are told once each and never move the aim; whoever wants a still picture has one; and nothing piles up (tests/test_feel.gd)",
+      "requirements": [
+        "REQ-FEEL"
+      ],
+      "paths": [
+        "src/view/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_feel.gd"
+      }
+    },
+    {
       "id": "glass",
       "type": "godot-script",
       "title": "One block for the field, nothing of what is given for good while one plays, and all of it on the page of upgrades (tests/test_glass.gd)",

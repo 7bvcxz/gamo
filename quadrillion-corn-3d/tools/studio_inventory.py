@@ -43,6 +43,7 @@ MAIN = {
     '_tell_title': ('environment', "a build under test tells the page where the title's buttons are, for a test's finger"),
     'leave': ('environment', "Exit: the program ends; in a browser the game says that the page may be closed"),
     'to_title': ('environment', 'out of the game to the title: the save is written first'),
+    '_opens': ('presentation', 'a page comes from a little nearer in the time of a blink; it can be used from its first frame'),
     '_whole_glass': ('environment', "the whole glass, and where the game is on its side the browser is asked to lay the glass down"),
     'handheld': ('environment', 'whether this is a device of fingers held in the hands: asked of the device once'),
     '_tell_glass': ('environment', "a build under test tells the page how its glass lies, for a test's finger"),
@@ -81,7 +82,7 @@ d = json.loads(manifest.read_text(encoding='utf-8'))
 domains = [c for c in d['clock_domains'] if not c['where'].startswith('tests/')]
 for f in sorted((here / 'tests').rglob('*.gd')):
     text = f.read_text(encoding='utf-8')
-    if re.search(r'Time\.get_|frame_post_draw|create_timer|AudioStreamPlayer3D|\.pitch_scale', text):
+    if re.search(r'Time\.get_|get_process_frames|frame_post_draw|create_timer|AudioStreamPlayer3D|\.pitch_scale', text):
         domains.append({'where': f'{f.relative_to(here)}:*', 'domain': 'wall-operational', 'consumer': 'a test of the game: never shipped, the export leaves it out'})
 same = d['frame_loop_inventory'] == out and d['clock_domains'] == domains
 d['clock_domains'] = domains

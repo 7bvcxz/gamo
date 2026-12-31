@@ -143,7 +143,7 @@ func run() -> void:
 	ok(s._wind.stream is AudioStreamWAV and s._wind.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD and s._wind.stream.loop_end > 170000, "the wind closes on itself")
 	for voice: Node in s._voices:
 		voice.stop()
-	ok(is_equal_approx(s.peak(), Sound.WIND[1] * Sound.PEAK) and s.get_child_count() == Sound.VOICES + Sound.AROUND + s._loops.size() + 1, "it has its place among %d voices, whatever is heard" % (Sound.VOICES + Sound.AROUND))
+	ok(is_equal_approx(s.peak(), Sound.WIND[1] * Sound.PEAK) and s.get_child_count() == s.voices + s.around + s._loops.size() + 1, "it has its place among %d voices, whatever is heard" % (s.voices + s.around))
 	main.set_paused(true)
 	var sheet: Control = main.sheet
 	sheet.loud.value = 0.5

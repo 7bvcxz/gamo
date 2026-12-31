@@ -151,14 +151,21 @@ static func house_from_afar(data: Dictionary) -> RefCounted:
 		s.box(Vector3(mid.x, 0.17, mid.y), Vector3(long, 0.34, 0.42) if along_x else Vector3(0.42, 0.34, long), Color("b0a695"))
 		s.of("wood")
 		s.box(Vector3(mid.x, 1.95, mid.y), Vector3(long, 3.24, 0.30) if along_x else Vector3(0.30, 3.24, long), _dim(WOOD, 1.14))      # (its eight corners are all by the ground or under the eaves, where _inside makes it dark)
+		if mid.y > 3.0:                                   # and from within as dark as the planks are there: its corners lie outside the room, and it was lighter from afar
+			var into := Vector3(0, 0, -1) if along_x else Vector3(-signf(mid.x), 0, 0)
+			var along := Vector3(long * 0.5 - 0.02, 0, 0) if along_x else Vector3(0, 0, long * 0.5 - 0.02)
+			var at := Vector3(mid.x, 0, mid.y) + into * 0.17
+			s.quad(at - along + Vector3(0, 0.06, 0), at + along + Vector3(0, 0.06, 0), at + along + Vector3(0, 3.5, 0), at - along + Vector3(0, 3.5, 0), _dim(WOOD, 0.80), into)
 	s.shade(0, _inside)
-	s.box(Vector3(0, 0.03, 6.7), Vector3(11.4, 0.06, 8.4), _dim(Color("c4935c"), 0.55))
+	s.box(Vector3(0, 0.03, 6.7), Vector3(11.4, 0.06, 8.4), _dim(Color("c4935c"), 0.72))
 	for x: float in [-6.0, -2.2, 2.2, 6.0]:
 		s.box(Vector3(x, 1.80, 2.5), Vector3(0.34, 3.6, 0.42), BEAM.lightened(0.05))
 	s.box(Vector3(0.0, 3.35, 2.42), Vector3(12.5, 0.42, 0.40), BEAM.lightened(0.05))
 	for x: float in [-4.1, 4.1]:
 		s.of("plain")
-		s.box(Vector3(x, 1.95, 2.35), Vector3(1.24, 1.24, 0.06), CREAM.lerp(PANE, 0.62))
+		s.box(Vector3(x, 1.95, 2.35), Vector3(1.24, 1.24, 0.06), CREAM)
+		for i in 4:                                       # its four panes: one grey plate was seen to come and go with the distance
+			s.box(Vector3(x - 0.275 + 0.55 * (i % 2), 1.70 + 0.5 * (i / 2), 2.31), Vector3(0.47, 0.42, 0.04), PANE.lightened(0.18 * (i / 2)), Basis.IDENTITY, 63 - 16)
 		for side: float in [-1.0, 1.0]:
 			s.box(Vector3(x + side * 0.88, 1.95, 2.33), Vector3(0.44, 1.16, 0.07), TEAL)
 		s.box(Vector3(x, 1.27, 2.25), Vector3(1.30, 0.36, 0.28), BEAM.lerp(Color("5d9440"), 0.45))
@@ -178,8 +185,8 @@ static func house_from_afar(data: Dictionary) -> RefCounted:
 			for i in 5:
 				var z0 := lerpf(front, end, i / 5.0)
 				var z1 := lerpf(front, end, (i + 1) / 5.0)
-				s.quad(at.call(z0, low), at.call(z1, low), at.call(z1, up - 0.022), at.call(z0, up - 0.022), _aged(Color("b8523d"), 300 + row * 11 + i, 0.24), out)
-			s.quad(at.call(front, up - 0.022), at.call(end, up - 0.022), at.call(end, up), at.call(front, up), Color("b8523d").darkened(0.42), out)
+				s.quad(at.call(z0, low), at.call(z1, low), at.call(z1, up - 0.036), at.call(z0, up - 0.036), _aged(Color("b8523d"), 300 + row * 11 + i, 0.24), out)
+			s.quad(at.call(front, up - 0.036), at.call(end, up - 0.036), at.call(end, up), at.call(front, up), _dim(Color("b8523d"), 0.50), (Vector3(side * half, eave - ridge, 0.0).normalized() + out * 0.5).normalized())      # (it is the edge of the row above, and looks down the slope as that does)
 		s.quad(Vector3(side * half, eave, front), Vector3(0, ridge, front), Vector3(0, ridge, end), Vector3(side * half, eave, end), _dim(BEAM, 0.62), -out)
 		s.of("painted")
 		for z: float in [front + 0.01, end - 0.01]:
@@ -190,8 +197,12 @@ static func house_from_afar(data: Dictionary) -> RefCounted:
 	s.of("stone")
 	s.box(Vector3(3.3, 5.60, 8.7), Vector3(0.70, 2.30, 0.80), Color("9b5d49"))
 	s.of("plain")
-	s.bar(Vector3(0, 4.62, 2.28), Vector3(0, 4.62, 2.17), 0.88, 0.88, 12, CREAM.darkened(0.05))
-	s.lump(Vector3(0, 4.60, 2.12), Vector3(0.21, 0.55, 0.10), 6, 4, Color("ffc93c"), Basis(Vector3.BACK, -0.28))
+	s.bar(Vector3(0, 4.62, 2.28), Vector3(0, 4.62, 2.19), 0.92, 0.92, 16, BEAM.lightened(0.05))
+	s.bar(Vector3(0, 4.62, 2.19), Vector3(0, 4.62, 2.17), 0.80, 0.80, 16, CREAM)
+	var leans := Basis(Vector3.BACK, -0.28)
+	s.lump(Vector3(0, 4.60, 2.10), Vector3(0.24, 0.58, 0.20), 8, 6, Color("ffcf3f"), leans)
+	for side: float in [-1.0, 1.0]:
+		s.leaf(Vector3(0, 4.60, 2.10) + leans * Vector3(side * 0.07, -0.52, -0.10), (leans * Vector3(side, 0, -0.25)).normalized(), 0.44, 0.13, 0.82, 0.25, 3, Color("4f8a34"), Color("9ccb57"))
 	return s
 
 ## What a tool takes with one blow, as cells of a field on a board behind its stand, the player at the lower edge. No word says what a tool is for, so
@@ -288,7 +299,9 @@ static func _roof(s: RefCounted, data: Dictionary) -> void:
 				s.quad(low + Vector3(0, 0, a), low + Vector3(0, 0, b - 0.012), top + Vector3(0, 0, b - 0.012), top + Vector3(0, 0, a), c, out)
 				s.quad(low + Vector3(0, 0, a), low + Vector3(0, 0, b - 0.012), low - out * 0.08 + Vector3(0, 0, b - 0.012), low - out * 0.08 + Vector3(0, 0, a), _dim(c, 0.55), -up.normalized())
 				z += 0.60
-		s.quad(Vector3(side * (half - 0.05), eave, front + 0.05), Vector3(0.0, ridge - 0.02, front + 0.05), Vector3(0.0, ridge - 0.02, back - 0.05), Vector3(side * (half - 0.05), eave, back - 0.05), _dim(BEAM, 0.62), -out)
+		var lip := Vector3(side * half, eave, 0.0)                  # a board behind the lowest shingles, down to the one under the roof: a hand's breadth of sky was between the two
+		s.quad(lip + out * 0.06 + Vector3(0, 0, front + 0.05), lip + out * 0.06 + Vector3(0, 0, back - 0.05), lip - out * 0.03 + Vector3(0, 0, back - 0.05), lip - out * 0.03 + Vector3(0, 0, front + 0.05), _dim(BEAM, 0.55), Vector3(side, 0, 0))
+		s.quad(lip - out * 0.03 + Vector3(0, 0, front + 0.05), Vector3(0.0, ridge - 0.02, front + 0.05), Vector3(0.0, ridge - 0.02, back - 0.05), lip - out * 0.03 + Vector3(0, 0, back - 0.05), _dim(BEAM, 0.62), -out)
 		s.of("painted")
 		for z: float in [front + 0.01, back - 0.01]:                         # the boards at its ends
 			s.box(Vector3(side * 3.52, (ridge + eave) * 0.5 - 0.05, z), Vector3(7.72, 0.24, 0.10), CREAM.darkened(0.06), Basis(Vector3.BACK, -side * atan2(ridge - eave, half)))
@@ -522,14 +535,14 @@ static func stall() -> RefCounted:
 	return s
 
 ## One popcorn, `size` from its middle to its rim. A heap that is seen from a way off is made of pieces with fewer clouds.
-static func popcorn(s: RefCounted, at: Vector3, size: float, clouds := 4) -> void:
+static func popcorn(s: RefCounted, at: Vector3, size: float, clouds := 4, round := Vector2i(7, 4)) -> void:
 	var from: int = s.corners()
 	var turned := at.x * 7.0 + at.z * 3.0
 	for i: int in Array(range(clouds)) + ([4] if clouds > 2 else []):      # four clouds that burst out of one skin, none like the next, and a bit of the skin
 		var a := i * 1.75 + turned
 		var way := Vector3(cos(a), [0.35, -0.25, 0.75, 0.05, -0.55][i], sin(a) * 0.9)
 		var big: float = [0.62, 0.55, 0.52, 0.47, 0.30][i]
-		s.knob(at + way * size * [0.40, 0.44, 0.38, 0.50, 0.34][i], Vector3(big, big * 0.88, big) * size, 7, 4, Color("fffaf0") if i < 4 else Color("e0a23c"), 0.22, i + 3)
+		s.knob(at + way * size * [0.40, 0.44, 0.38, 0.50, 0.34][i], Vector3(big, big * 0.88, big) * size, round.x, round.y, Color("fffaf0") if i < 4 else Color("e0a23c"), 0.22, i + 3)
 	s.shade(from, func(p: Vector3, out: Vector3, c: Color) -> Color:      # it is drawn without light: white where it swells, butter in the folds and underneath
 		var folds := 1.0 - smoothstep(0.42, 0.88, p.distance_to(at) / size)
 		return c.lerp(Color("eec778"), 0.80 * folds).lerp(Color("d9b98a"), 0.38 * smoothstep(0.05, -0.9, out.y)))

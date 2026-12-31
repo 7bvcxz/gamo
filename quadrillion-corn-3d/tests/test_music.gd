@@ -204,5 +204,5 @@ func room() -> void:
 	ok(s.peak() * s.gain + s.beside <= s.BRIM + 0.001 and s.peak() > 0.5, "everything at once and the music: %.2f of full scale" % (s.peak() * s.gain + s.beside))
 	for v: Node in s._voices:
 		v.stop()
-	var least: float = (minf(s.MOST, s.BRIM - s.beside) - s.peak()) / s.PEAK
+	var least: float = (minf(s.most, s.BRIM - s.beside) - s.peak()) / s.PEAK
 	ok(least >= 1.0, "and one burst of a rocket, the loudest there is, is not made softer for it (%.2f)" % least)

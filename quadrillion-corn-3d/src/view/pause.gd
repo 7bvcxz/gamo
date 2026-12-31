@@ -27,6 +27,7 @@ var _speed: TextureRect = null
 var _sound: Button = null
 var _music: Button = null
 var _buzz: Button = null                    # a phone shakes at a blow, or it does not
+var _sway: Button = null                    # the picture shakes and dips with what happens, or it keeps still
 var _qa: Button = null                      # only in builds under test: into the QA run and back
 
 func build(of: RefCounted) -> void:
@@ -53,6 +54,9 @@ func build(of: RefCounted) -> void:
 	slider = _slider(line, -1.0, _slide)    # as many times faster to the right as slower to the left
 	_play.focus_neighbor_bottom = _play.get_path_to(slider)      # down is the row below, and not whatever button lies nearest under the middle
 	slider.focus_neighbor_top = slider.get_path_to(_play)
+	_sway = _button("sway", 64)
+	_sway.pressed.connect(_change_sway)
+	line.add_child(_sway)
 	_qa = Button.new()
 	_qa.text = "QA"
 	_qa.custom_minimum_size = Vector2(72, 56)
@@ -213,6 +217,11 @@ func _change_buzz() -> void:
 	show_now()
 	changed.emit()
 
+func _change_sway() -> void:
+	settings.calm = not settings.calm
+	show_now()
+	changed.emit()
+
 func _swap_hands() -> void:
 	settings.swapped = not settings.swapped
 	show_now()
@@ -253,6 +262,7 @@ func show_now() -> void:
 	_music.icon = load("res://assets/icons/%s.svg" % ("music" if settings.music else "no_music"))
 	music_loud.set_value_no_signal(settings.music_loud if settings.music else 0.0)
 	_buzz.modulate = Color.WHITE if settings.buzz else Color(1, 1, 1, 0.35)
+	_sway.modulate = Color(1, 1, 1, 0.35) if settings.calm else Color.WHITE
 	_swap.modulate = Color("ffd23f") if settings.swapped else Color.WHITE
 	for a in _keys:
 		(_keys[a] as Button).text = "…" if asks == a else settings.name_of(settings.keys[a])

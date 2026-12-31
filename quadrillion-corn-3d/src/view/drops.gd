@@ -8,7 +8,7 @@ extends Node3D
 const Shapes := preload("res://src/view/shapes.gd")
 const SIDE := 16                           # cells along one side of a square
 const WHOLE_WITHIN := 5.0                  # metres to a square in which its corn is drawn whole; beyond it a few triangles
-const CROWD := Vector2i(24, 40)            # where more than 40 lie in a square they are drawn a little simpler, until fewer than 24 are left: a rocket leaves sixty-nine (#287)
+const CROWD := Vector2i(16, 26)            # where more than 26 lie in a square they are drawn a little simpler, until fewer than 16 are left: a rocket leaves sixty-nine (#287)
 const SEEN := 44.0                         # and from which it is not drawn: there it is as high as two dots
 const GIVEN_UP := 54.0                     # and from which its mesh is given up
 const BIG := 1.25                          # how much larger than on the plant: it is looked down on from the height of a man

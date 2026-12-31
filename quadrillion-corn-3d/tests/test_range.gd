@@ -259,6 +259,8 @@ func spark() -> void:
 	for id: String in ["hand", "gun", "rake", "gun", "vacuum", "rocket", "hand"]:
 		r.held = id
 		main.view.show_tick()
+		r.tick += main.view.PUTS_AWAY                 # the one before goes down first (#288)
+		main.view.show_tick()
 		seen[id] = main.view._fuse.is_visible_in_tree()
 	ok(seen == {"hand": false, "gun": true, "rake": false, "vacuum": false, "rocket": false}, "it is seen while the gun is in the hand, and with nothing else in it: %s" % seen)
 	main.queue_free()

@@ -59,12 +59,13 @@ func run() -> void:
 	await it_is_the_world()
 	await what_is_known()
 	await gates_and_keys()
+	await rings_of_hills()
 	await robots_at_home()
 	await on_every_glass()
 	await the_keys()
 	main.queue_free()
 	await create_timer(0.3).timeout
-	done("map", ["it_opens_and_shuts", "it_is_the_world", "what_is_known", "gates_and_keys", "robots_at_home", "on_every_glass", "the_keys"])
+	done("map", ["it_opens_and_shuts", "it_is_the_world", "what_is_known", "gates_and_keys", "rings_of_hills", "robots_at_home", "on_every_glass", "the_keys"])
 
 func it_opens_and_shuts() -> void:
 	var r: RefCounted = main.rules
@@ -190,6 +191,13 @@ func gates_and_keys() -> void:
 	var m: Control = main.map
 	await key(KEY_M)
 	var g: Array = m.gates()
+	var near := INF
+	var off := 0.0
+	for i in g.size():
+		off = maxf(off, (g[i].get("mark", g[i]["at"]) as Vector2).distance_to(g[i]["at"]))
+		for j in i:
+			near = minf(near, (g[i].get("mark", g[i]["at"]) as Vector2).distance_to(g[j].get("mark", g[j]["at"])))
+	ok(near >= 27.0 and off < 24.0, "three gates at one crossing are three marks, each beside its gate (%.0f units apart, %.0f from it at most)" % [near, off])
 	ok(g.map(func(x: Dictionary) -> String: return x["state"]) == ["locked", "locked", "locked"] and r.keys_held() == 1 and g[0]["next"], "a field was done above: one point, and that is a key (the first costs one). The first gate is marked")
 	var line: float = m.to_map(Vector2(-48.0, 0.0)).x
 	ok(absf((g[0]["at"] as Vector2).x - line) < 0.01 and absf((g[2]["at"] as Vector2).x - line) < 0.01 and absf((g[1]["at"] as Vector2).y - m.to_map(Vector2(0.0, -64.0)).y) < 0.01, "each stands on the fence it is in")
@@ -215,6 +223,35 @@ func gates_and_keys() -> void:
 
 ## Both robots, wherever they are in the yard: the marks of the machine and the stall and the faces of the two lie on nothing of each other (#285's review:
 ## at home both stood on the machine's mark, and one on the other).
+## The rings of two hills do not go through each other, and none leaves its region (#288).
+func rings_of_hills() -> void:
+	var m: Control = main.map
+	await key(KEY_M)
+	var plan: RefCounted = main.rules.plan
+	var hills: Array = plan.data["terrain"].filter(func(t: Dictionary) -> bool: return t["kind"] == "hill")
+	var lines: Array = []                            # [hill, line]
+	for t: Dictionary in hills:
+		for part_of: float in [0.82, 0.52, 0.24]:
+			for from: float in [-PI * 1.25, -PI * 0.25]:
+				for line: PackedVector2Array in m.contour(t, float(t["radius"]) * part_of, from):
+					lines.append([t["id"], line])
+	var crossed := 0
+	for a in lines.size():
+		for b in a:
+			if lines[a][0] == lines[b][0]:
+				continue
+			for i in range(1, (lines[a][1] as PackedVector2Array).size()):
+				for j in range(1, (lines[b][1] as PackedVector2Array).size()):
+					if Geometry2D.segment_intersects_segment(lines[a][1][i - 1], lines[a][1][i], lines[b][1][j - 1], lines[b][1][j]) != null:
+						crossed += 1
+	var out := 0
+	for l: Array in lines:
+		for at: Vector2 in l[1]:
+			out += 0 if m.box.grow(0.5).has_point(at) else 1
+	ok(lines.size() >= hills.size() * 4 and crossed == 0 and out == 0, "%d lines of %d hills on the map, none through another's and none off the paper" % [lines.size(), hills.size()])
+	await key(KEY_M)
+	part("rings_of_hills")
+
 func robots_at_home() -> void:
 	var r: RefCounted = main.rules
 	var m: Control = main.map

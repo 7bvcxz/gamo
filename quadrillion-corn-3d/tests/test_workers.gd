@@ -231,7 +231,7 @@ func gives_way() -> void:
 			for id: String in ["cut_1", "blow_1", "boom", "collect"]:
 				s.play(id, 0.6)
 		worst = maxf(worst, s.peak())
-	ok(worst > 0.6 and worst <= s.MOST + float(table["rises_per_tick"]) * 2.0 * s.PEAK + 0.0001, "beside a player who is as loud as can be, all of it together stays below %.2f (%.3f)" % [s.MOST, worst])
+	ok(worst > 0.6 and worst <= s.most + float(table["rises_per_tick"]) * 2.0 * s.PEAK + 0.0001, "beside a player who is as loud as can be, all of it together stays below %.2f (%.3f)" % [s.most, worst])
 	ends = true
 	s.free()
 	part("gives_way")

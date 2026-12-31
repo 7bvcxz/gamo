@@ -107,7 +107,7 @@ static func plain_mesh(paint: Material) -> ArrayMesh:
 	var joint := Vector3(0.0, BREAKS, 0.0)
 	s.quad(Vector3(0, 0, -0.040), Vector3(0, 0, 0.040), joint + Vector3(0, 0, 0.024), joint - Vector3(0, 0, 0.024), STEM, Vector3.RIGHT)      # a flat stem is one: the shader lights the side that is seen
 	s.quad(joint - Vector3(0, 0, 0.024), joint + Vector3(0, 0, 0.024), Vector3(0, 2.05, 0.018), Vector3(0, 2.05, -0.018), STEM, Vector3.RIGHT)
-	s.tri(Vector3(0.0, 0.24, 0.0), Vector3(0.34, 0.50, 0.05), Vector3(0.68, 0.20, 0.0), of(DARK.lerp(LIGHT, 0.36), 0), Vector3(0.3, 0.95, 0.0))      # the lowest leaf, that the others stand before
+	s.tri(Vector3(0.0, 0.22, -0.035), Vector3(0.0, 0.31, 0.035), Vector3(0.64, 0.40, 0.04), of(DARK.lerp(LIGHT, 0.36), 0), Vector3(0.3, 0.95, 0.0))      # the lowest leaf, slender: a high one stood at the foot of every field as a row of dark tents (#287)
 	for i in range(1, 5):
 		var a := i * 2.4
 		var up := i / 4.0

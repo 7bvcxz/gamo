@@ -131,10 +131,18 @@ func as_it_is() -> void:
 	var home: Vector2 = b.at
 	b.at = r.place() + Vector2(0, 61)                          # FIXTURE: far off, for one tick's picture
 	v.show_tick()
-	var hidden: bool = [v._eyes, v._lids, v._lamp, v._reel, v._load].all(func(n: Node3D) -> bool: return not n.visible) and v._wheels.all(func(n: Node3D) -> bool: return not n.visible)
+	var hidden: bool = ([v._eyes, v._lids, v._lamp, v._load] + v._fine).all(func(n: Node3D) -> bool: return not n.visible) and v._whole.visible
+	var parts: int = v._fine.reduce(func(sum: int, n: MeshInstance3D) -> int: return sum + n.mesh.get_faces().size(), 0)
+	b.at = r.place() + Vector2(0, 20)
+	v.show_tick()
+	hidden = hidden and v._whole.visible and v._head.visible and v._lamp.visible and not v._reel.visible
+	var one: int = v._whole.mesh.get_faces().size()
+	b.at = r.place() + Vector2(0, 5)
+	v.show_tick()
+	ok(hidden and v._reel.visible and not v._whole.visible, "sixty metres off it is one piece, twenty metres off one with a head that turns, and from close by it is all its own")
 	b.at = home
 	v.resync()
-	ok(hidden and v._reel.visible, "sixty metres off it is its body alone")
+	ok(one == parts and parts > 0, "that one piece is the hull, the crate, the wheels and the blades, all of them: %d triangles of %d" % [one / 3, parts / 3])
 	await ticks(1)
 	v.show_tick()                                              # a tick with no frame after it: what is left on the screen when the game is paused between two ticks of one frame
 	var stays: float = v._body.position.distance_to(v._is.origin)

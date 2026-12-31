@@ -22,9 +22,11 @@ var loud := 1.0                            # how far the slider beside it is to 
 var music := true                          # the same two for the music, which is a thing of its own (#276)
 var music_loud := 0.8
 var buzz := true                           # a phone may shake a little at a blow
+var calm := false                          # for whom a moving picture makes ill: no shaking, no dip at a landing, no wider view at a run (#288)
 var swapped := false                       # for whoever has no mouse: the keys of walking turn the head, and the arrows walk
 
 func read() -> void:
+	calm = _asks_for_calm()
 	var json := JSON.new()
 	if json.parse(Save._text(PATH)) != OK or not json.data is Dictionary:
 		return
@@ -34,6 +36,7 @@ func read() -> void:
 	swapped = _yes(got.get("swapped"), false)
 	sound = _yes(got.get("sound"), true)
 	buzz = _yes(got.get("buzz"), true)
+	calm = _yes(got.get("calm"), calm)
 	if got.get("loud") is float:
 		loud = clampf(got["loud"], 0.0, 1.0)
 	music = _yes(got.get("music"), sound)      # who had silenced the game before there was music has silenced that too
@@ -56,12 +59,16 @@ func read() -> void:
 		if each.size() == mine.size():     # a file with one key for two things is not believed
 			keys = mine
 
+## Whether the device was told to move its pages less: a new player's game begins so. Whoever then presses the button has the last word.
+static func _asks_for_calm() -> bool:
+	return OS.has_feature("web") and bool(JavaScriptBridge.eval("matchMedia('(prefers-reduced-motion: reduce)').matches", true))
+
 ## A yes or a no of the file. Anything else there is not believed: to compare a word with a yes ends the function, and what comes after it would not be read.
 static func _yes(v: Variant, otherwise: bool) -> bool:
 	return v if v is bool else otherwise
 
 func write() -> void:
-	Save._keep(PATH, JSON.stringify({"look": look, "swapped": swapped, "sound": sound, "loud": loud, "music": music, "music_loud": music_loud, "buzz": buzz, "keys": keys}))
+	Save._keep(PATH, JSON.stringify({"look": look, "swapped": swapped, "sound": sound, "loud": loud, "music": music, "music_loud": music_loud, "buzz": buzz, "calm": calm, "keys": keys}))
 
 ## A key for an action. What had that key gets the one this action had: no key ever does two things, and none is lost.
 func bind(action: String, key: Key) -> void:
