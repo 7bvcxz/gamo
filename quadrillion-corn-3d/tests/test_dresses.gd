@@ -13,7 +13,7 @@ var Marks: GDScript = load("res://src/view/landmarks.gd")
 const WRITTEN := [["text.main", "glass.plate"], ["text.main", "glass.panel"], ["text.main", "glass.card"], ["text.main", "glass.page"], ["text.small", "glass.panel"], ["text.head", "glass.panel"], ["text.row", "glass.panel"],
 	["gold.money", "glass.plate"], ["gold.main", "glass.plate"], ["gold.main", "glass.page"], ["good.gain", "glass.plate"], ["good.text", "glass.panel"], ["gold.ink", "gold.main"], ["title.ink", "title.first"], ["title.pale", "title.glass"], ["title.badge_ink", "title.pale"], ["text.cold", "glass.page"], ["text.cold", "glass.card"], ["title.stopped", "title.outline"], ["feast.text", "edge.text"]]      # (the last two: a price one cannot pay, #291's review)
 ## What has to be told from one another at a glance. The first of each is compared with all the others of its row.
-const APART := [["lamp.good", "lamp.full", "lamp.idle", "lamp.off"], ["lamp.full", "lamp.waits", "lamp.off"], ["good.main", "warn.bad", "text.idle"], ["sign.can", "sign.cannot"], ["map.corn", "map.cut", "map.home"], ["map.me", "map.paper", "map.corn", "map.road"], ["map.gate", "map.gate_open", "map.paper"], ["gold.main", "glass.node", "glass.off"], ["good.done", "text.cold", "gold.main"]]
+const APART := [["lamp.good", "lamp.full", "lamp.idle", "lamp.off"], ["lamp.full", "lamp.waits", "lamp.off"], ["good.main", "warn.bad", "text.idle"], ["sign.can", "sign.cannot"], ["map.corn", "map.cut", "map.home"], ["map.me", "map.paper", "map.corn", "map.road"], ["map.gate", "map.gate_open", "map.paper"], ["gold.main", "glass.node", "glass.off"], ["good.done", "text.cold", "gold.main"], ["lamp.idle", "lamp.rests", "lamp.waits"]]
 const READS := 4.5
 var solids: Array = []                     # of the rules' world: {kind, x, z, size, turn, solid}
 var only := OS.get_environment("THEME")
@@ -90,6 +90,23 @@ func worn_and_heard(t: Dictionary) -> void:
 	var code := ""
 	for f: String in ["hud", "upgrades", "hotbar", "upgrade_card", "lab", "title", "bonuses", "keys", "guide"]:
 		code += FileAccess.get_file_as_string("res://src/view/%s.gd" % f)
+	code += FileAccess.get_file_as_string("res://src/view/map.gd")
+	var drawn := RegEx.create_from_string("draw_texture_rect\\([^\\n]*Look\\.c\\(&\"text\\.").search_all(code).size() + int(code.contains("draw_circle(there, 15.0, Look.c(&\"text."))      # (rims of pale rounds may be of that colour: bonuses.gd, keys.gd)
+	var kept := FileAccess.get_file_as_string("res://src/view/style.gdshaderinc").contains("abs(turned)") and FileAccess.get_file_as_string("res://src/view/paint.gdshader").contains("abs(dot(NORMAL, VIEW))") and FileAccess.get_file_as_string("res://src/view/title.gd").contains("absf(PALE.get_luminance() - ink.get_luminance())") and FileAccess.get_file_as_string("res://tests/play/theme_preview.gd").contains("for i in 45:")
+	ok(drawn == 0 and kept, "%s: no picture or round is drawn in the colour of words (%d), and what was mended for light plates and for the ink is still there" % [says, drawn])
+	ok(Look.number(&"air.around") <= 0.9 or Look.c(&"sky.low").get_luminance() < 0.3, "%s: by day the light around is no more than 0.9 (%.2f): at 1.4 two thirds of a picture are burnt out" % [says, Look.number(&"air.around")])
+	if id == &"monochrome":
+		var hues := []
+		for n: StringName in (dress.profile.colours as Dictionary).keys():
+			var c: Color = Look.c(n)
+			if maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b)) > 0.012:
+				hues.append(String(n))
+		for n: StringName in (dress.profile.paints as Dictionary).keys():
+			var c := Color(String(dress.profile.paints[n]))
+			if maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b)) > 0.012:
+				hues.append(String(n))
+		var rocket: RefCounted = Look.model(&"tool_rocket", func() -> RefCounted: return Shapes.new(), [])
+		ok(hues.is_empty() and Look.c(&"ground.grass").s < 0.02 and rocket.corners() >= 4 * 14 * 6, "%s: nothing it names has a hue, what it does not name has none either, and the rocket has its four rings: %s" % [says, hues])
 	var tints := RegEx.create_from_string("modulate = [^\\n]*Look\\.c\\(&\"text\\.").search_all(code).size() + int(not code.contains("Look.faded(&\"text.cannot\", 0.4, 0.80)"))
 	ok(black.is_empty() and tints == 0, "%s: a picture that is put back grows pale and never black: %s, and %d places still multiply by the colour of words" % [says, black, tints])
 	ok(dress.music("title") != dress.music("rows"), "%s: the title and the field have each a piece of their own" % says)

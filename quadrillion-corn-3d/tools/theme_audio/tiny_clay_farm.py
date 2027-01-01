@@ -67,7 +67,7 @@ class Clay(sfx.Voice):
         o = super().sheet(); r = s.r(9)
         o["tap"] = mix(0.07, (0, s.bell(1397, 0.07)))
         o["no"] = mix(0.30, *[(at, s.bell(f, 0.16)) for at, f in ((0.0, 262), (0.13, 208))])
-        o["step"] = mix(0.14, (0, 1.6 * tone(150, 70, 0.09, 0.4) * fall(0.09, 0.008, 0.02)), (0, 0.8 * band(noise(r, 0.06), 100, 700) * fall(0.06, 0.006, 0.012)))
+        o["step"] = mix(0.14, (0, 3.4 * tone(170, 80, 0.09, 0.4) * fall(0.09, 0.006, 0.022)), (0, 2.2 * band(noise(r, 0.06), 120, 900) * fall(0.06, 0.005, 0.013)))
         return o
 
 def sounds(folder): sfx.write(Clay(83), folder)

@@ -121,7 +121,7 @@ func _draw() -> void:
 		_check(Vector2(WIDE - 58, 88), 1.0)      # all of it is bought
 	x = 24.0
 	for need: Texture2D in _needs:             # what had to be there first, and is
-		draw_texture_rect(need, Rect2(x, 134, 42, 42), false, Look.c(&"text.old"))
+		draw_texture_rect(need, Rect2(x, 134, 42, 42), false, Look.faded(&"text.old", 0.6))
 		_check(Vector2(x + 26, 166), 0.62)
 		x += 72.0
 	if price >= 0:

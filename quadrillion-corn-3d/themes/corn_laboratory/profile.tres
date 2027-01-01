@@ -162,8 +162,9 @@ colours = Dictionary[StringName, String]({
 tones = Dictionary[StringName, Dictionary]({
 &"*": {"tint": "eef3f6", "keep": 0.78, "light": 0.98},
 &"leaf": {"tint": "78c060", "keep": 0.62, "light": 1.04},
-&"wood": {"tint": "dcd8cc", "keep": 0.35, "light": 1.12},
-&"painted": {"tint": "f0f2f3", "keep": 0.3, "light": 1.1},
+&"wood": {"tint": "e4e2da", "keep": 0.12, "light": 1.06},
+&"painted": {"tint": "f0f2f3", "keep": 0.12, "light": 1.04},
+&"shingle": {"tint": "c8d2d8", "keep": 0.1, "light": 1.0},
 &"stone": {"tint": "d4d8dc", "keep": 0.4, "light": 1.1},
 &"cob": {"tint": "ffd050", "keep": 0.85, "light": 1.04},
 &"lit": {"tint": "ffffff", "keep": 1.0, "light": 1.0},

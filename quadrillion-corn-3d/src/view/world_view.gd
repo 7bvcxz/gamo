@@ -427,9 +427,9 @@ func _earth_colours(from: float, to: float) -> void:
 				c = c.lerp(of_sand, clampf(-f.base(id) / 0.35, 0.0, 1.0))
 				bare = f.base(id) < -0.2
 		var much := 0.94 + 0.12 * (hash(id) & 255) / 255.0
-		out[id * 4] = int(c.r * much * 255.0)
-		out[id * 4 + 1] = int(c.g * much * 255.0)
-		out[id * 4 + 2] = int(c.b * much * 255.0)
+		out[id * 4] = int(minf(c.r * much, 1.0) * 255.0)      # (a pale sand went past the top and came round as turquoise: #293's review)
+		out[id * 4 + 1] = int(minf(c.g * much, 1.0) * 255.0)
+		out[id * 4 + 2] = int(minf(c.b * much, 1.0) * 255.0)
 		out[id * 4 + 3] = (64 if bare else 0) if grass else 128      # (a quarter: neither blades nor furrows: bare ground)
 	_soil = out
 	if to < 1.0:

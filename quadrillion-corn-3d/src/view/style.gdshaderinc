@@ -33,7 +33,7 @@ float hatched(float much, vec2 on) {
 // `turned`: 1 where a side looks at the eye, 0 where it is seen from its edge
 vec3 at_the_rim(vec3 c, float turned) {
 #ifdef INK
-	c = mix(style_ink, c, smoothstep(style_line * 0.55, style_line, turned));
+	c = mix(style_ink, c, smoothstep(style_line * 0.55, style_line, abs(turned)));      // (abs: a leaf seen from behind is no edge)
 #endif
 #ifdef GLOW
 	c += style_glow * pow(1.0 - clamp(turned, 0.0, 1.0), style_rim);

@@ -410,7 +410,7 @@ func _draw_robot(id: String, place: Rect2, b: RefCounted, does: Dictionary) -> v
 	var doing: String = b.doing(_rules)
 	var mid := place.get_center().y
 	var x := place.position.x + 14.0
-	draw_texture_rect(_pictures[id], Rect2(x, mid - 38, 76, 76), false, Look.c(&"text.rests") if b.rests else Color.WHITE)
+	draw_texture_rect(_pictures[id], Rect2(x, mid - 38, 76, 76), false, Look.faded(&"text.rests", 0.45) if b.rests else Color.WHITE)
 	draw_circle(Vector2(x + 70, mid - 30), 11.0, Look.c(&"glass.well"))
 	draw_circle(Vector2(x + 70, mid - 30), 7.5, preload("res://src/view/robot_view.gd").lamp(doing))
 	x += 92.0

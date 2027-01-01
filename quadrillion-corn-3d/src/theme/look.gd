@@ -146,6 +146,17 @@ static func faded(name: StringName, thin := 0.5, a := 1.0) -> Color:
 	var is_now := c(name, a)
 	return is_now if is_now.get_luminance() > 0.35 else Color(1, 1, 1, thin)
 
+## A colour that marks something (gold for what is pressed, for the way to the gate) beside the same thing unmarked, which is white. In a theme where the
+## mark is white too (one without colours: #293's review) it is told by how bright it is instead.
+static func marked(name: StringName, a := 1.0) -> Color:
+	var is_now := c(name, a)
+	return is_now if Vector3(1.0 - is_now.r, 1.0 - is_now.g, 1.0 - is_now.b).length() > 0.16 else Color(0.58, 0.58, 0.58, a)
+
+## White pictures on the glass (the door, the two hands): as they are where words are light, and in the colour of words where plates are light.
+static func inked() -> Color:
+	var words := c(&"text.main")
+	return Color.WHITE if words.get_luminance() > 0.5 else words
+
 static func write(label: Control, colour: Color) -> void:
 	if label.get_theme_color("font_color") != colour:
 		label.add_theme_color_override("font_color", colour)

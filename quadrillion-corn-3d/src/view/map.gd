@@ -382,7 +382,7 @@ func _draw_live() -> void:
 		var there: Vector2 = face[1]
 		var stands := to_map(bot.at)
 		_pin(_live, there, stands, 15.0, INK)
-		_live.draw_circle(there, 15.0, Look.c(&"text.pale"))
+		_live.draw_circle(there, 15.0, Look.c(&"map.light"))      # (a pale round under the robot: the colour of pale words is a dark one where plates are light)
 		_live.draw_arc(there, 15.0, 0.0, TAU, 24, INK, 2.0, true)
 		_live.draw_texture_rect(_porter if bot == _rules.porter_bot else _robot, Rect2(there - Vector2(12.0, 12.5), Vector2(24.0, 24.0)), false, Look.c(&"map.rests") if bot.rests else Color.WHITE)
 	# the player: where they are and which way they look

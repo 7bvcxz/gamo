@@ -27,8 +27,8 @@ static func _rings(s: RefCounted, from: Vector3, to: Vector3, r: float, count: i
 	s.of("enamel")
 	var along := (to - from).normalized()
 	for i in count:
-		var at := from + along * (i * r * 2.6)
-		s.bar(at, at + along * r * 1.1, r, r, 7, WHITE)
+		var at := from + along * (i * maxf(r * 2.6, 0.11 if r > 0.1 else 0.0))
+		s.bar(at, at + along * r * 1.1, r, r, 14, WHITE)
 
 static func house(usual: Callable, _of: Array) -> RefCounted:
 	var s: RefCounted = usual.call()
@@ -55,12 +55,12 @@ static func stall(usual: Callable, _of: Array) -> RefCounted:
 
 static func tool_rake(usual: Callable, _of: Array) -> RefCounted:
 	var s: RefCounted = usual.call()
-	_rings(s, Vector3(0, -0.12, 0.46).lerp(Vector3(0, 0.09, -0.58), 0.36), Vector3(0, 0.09, -0.58), 0.026, 1)
+	_rings(s, Vector3(0, -0.12, 0.46).lerp(Vector3(0, 0.09, -0.58), 0.62), Vector3(0, 0.09, -0.58), 0.030, 1)      # (beyond the hand, where it is seen)
 	return s
 
 static func tool_vacuum(usual: Callable, _of: Array) -> RefCounted:
 	var s: RefCounted = usual.call()
-	_rings(s, Vector3(0, 0.024, -0.12), Vector3(0, 0.024, -0.60), 0.070, 2)
+	_rings(s, Vector3(0, 0.024, -0.20), Vector3(0, 0.024, -0.60), 0.074, 2)
 	return s
 
 static func tool_gun(usual: Callable, _of: Array) -> RefCounted:
@@ -70,7 +70,7 @@ static func tool_gun(usual: Callable, _of: Array) -> RefCounted:
 
 static func tool_rocket(usual: Callable, _of: Array) -> RefCounted:
 	var s: RefCounted = usual.call()
-	_rings(s, Vector3(0, 0.08, 0.30), Vector3(0, 0.08, -0.40), 0.122, 4)
+	_rings(s, Vector3(0, 0.08, 0.16), Vector3(0, 0.08, -0.40), 0.130, 4)
 	return s
 
 static func robot_hull(usual: Callable, _of: Array) -> RefCounted:

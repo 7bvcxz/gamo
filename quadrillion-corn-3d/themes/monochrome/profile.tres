@@ -107,11 +107,11 @@ colours = Dictionary[StringName, String]({
 &"lamp.off": "484848",
 &"lamp.on": "fafafa",
 &"lamp.house": "ffffff",
-&"lamp.idle": "808080",
+&"lamp.idle": "707070",
 &"lamp.good": "f4f4f4",
 &"lamp.full": "b8b8b8",
-&"lamp.waits": "8c8c8c",
-&"lamp.rests": "646464",
+&"lamp.waits": "9c9c9c",
+&"lamp.rests": "545454",
 &"lamp.dark": "383838",
 &"fuse.ember": "ffffff",
 &"fuse.hot": "ffffff",
@@ -121,7 +121,7 @@ colours = Dictionary[StringName, String]({
 &"sign.edge": "101010",
 &"sign.free": "f0f0f0",
 &"sign.free_edge": "101010",
-&"style.ink": "161616"
+&"style.ink": "2c2c2c"
 })
 tones = Dictionary[StringName, Dictionary]({
 &"*": {"tint": "ffffff", "keep": 0.0, "light": 1.0, "contrast": 1.08, "lift": 0.05},
@@ -144,7 +144,7 @@ paints = Dictionary[StringName, String]({
 })
 numbers = Dictionary[StringName, float]({
 &"air.sun": 1.0,
-&"air.around": 1.0,
+&"air.around": 0.86,
 &"air.thick": 0.005,
 &"lamp.house": 1.2,
 &"plate.round": 0.4,

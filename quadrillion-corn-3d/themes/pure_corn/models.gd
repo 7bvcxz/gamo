@@ -38,8 +38,8 @@ static func _house(data: Dictionary, near: bool) -> RefCounted:
 	var s := _new()
 	P.walls(data, func(from: Vector3, along: Vector3, long: float, out: Vector3) -> void:
 		s.of("plaster")
-		P.sheet(s, from, along, out, 0.0, long, 0.0, 0.40, 0.19, MINT)
-		P.sheet(s, from, along, out, 0.0, long, 0.40, 3.5, 0.16, CREAM)
+		P.sheet(s, from, along, out, -0.19, long + 0.19, 0.0, 0.40, 0.19, MINT)      # (past its ends: the corners were open, #293's review)
+		P.sheet(s, from, along, out, -0.16, long + 0.16, 0.40, 3.5, 0.16, CREAM)
 		P.sheet(s, from, along, -out, 0.0, long, 0.06, 3.5, 0.15, CREAM.darkened(0.06)))
 	s.shade(0, func(p: Vector3, out: Vector3, c: Color) -> Color: return Farm._inside(p, out, c))
 	s.of("plaster")
@@ -78,7 +78,7 @@ static func machine(_usual: Callable, _of: Array) -> RefCounted:
 		for z: float in [-0.90, 0.90]:
 			s.bar(Vector3(x * 0.74, 0.98, z * 0.74), Vector3(x * 0.74, 2.52, z * 0.74), 0.028, 0.028, 8, GOLD)
 	s.of("enamel")
-	s.bar(Vector3(0, 2.50, 0), Vector3(0, 2.60, 0), 1.25, 1.25, 28, MINT)
+	s.bar(Vector3(0, 2.56, 0), Vector3(0, 2.66, 0), 1.25, 1.25, 28, MINT)      # (over the three lamps, which hang at 2.52)
 	s.of("metal")
 	s.lump(Vector3(0, 2.86, 0), Vector3(0.26, 0.26, 0.26), 16, 10, GOLD)
 	s.lump(Vector3(0, 1.90, 0), Vector3(0.34, 0.18, 0.34), 18, 9, GOLD)      # the kettle

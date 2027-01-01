@@ -290,6 +290,7 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 		field_gives.modulate = Color.WHITE
 		Look.write(field_gives, gives)
 	else:
+		Look.write(field_gives, Look.c(&"text.main"))      # (what a theme of light plates wrote into it must not stay: #293's review)
 		field_gives.modulate = gives      # green while it counts here, gold when it is cut and counts everywhere
 	field_gives.pivot_offset = Vector2(0.0, field_gives.size.y * 0.5)
 	field_gives.scale = Vector2.ONE * bonuses.swell()
@@ -448,7 +449,7 @@ func _say(l: Label, words: String) -> void:
 
 ## The arrow at the rim: where the wanted building is when it is not in sight.
 func point(view: Node3D, to: Variant, gold := false) -> void:
-	way.modulate = Look.c(&"gold.main") if gold else Color.WHITE      # gold: to the gate the key in the pocket opens
+	way.modulate = Look.marked(&"gold.main") if gold else Color.WHITE      # gold: to the gate the key in the pocket opens
 	if to == null:
 		way.visible = false
 		return

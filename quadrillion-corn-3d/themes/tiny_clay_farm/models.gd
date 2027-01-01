@@ -51,12 +51,12 @@ static func house_far(_usual: Callable, of: Array) -> RefCounted:
 static func _house(data: Dictionary, near: bool) -> RefCounted:
 	var s := _new()
 	P.walls(data, func(from: Vector3, along: Vector3, long: float, out: Vector3) -> void:
-		P.sheet(s, from, along, out, 0.0, long, 0.0, 3.5, 0.17, CREAM)
+		P.sheet(s, from, along, out, -0.17, long + 0.17, 0.0, 3.5, 0.17, CREAM)      # (past its ends: the corners were open, #293's review)
 		P.sheet(s, from, along, -out, 0.0, long, 0.06, 3.5, 0.15, CREAM.darkened(0.07))
 		var n := maxi(2, roundi(long / (0.75 if near else 2.2)))      # a row of pebbles along its foot, and a roll under the eaves
 		for k in n:
 			var at := from + along * long * (k + 0.5) / n + out * 0.16
-			s.lump(at + Vector3(0, 0.20, 0), Vector3(long / n * 0.52, 0.26, 0.16), 7 if near else 5, 4, [LILAC, SKY, PEACH][k % 3])
+			s.lump(at + out * 0.06 + Vector3(0, 0.20, 0), Vector3(long / n * 0.52 if absf(along.x) > 0.5 else 0.10, 0.26, 0.10 if absf(along.x) > 0.5 else long / n * 0.52), 7 if near else 5, 4, [LILAC, SKY, PEACH][k % 3])
 		s.bar(from + out * 0.17 + Vector3(0, 3.42, 0), from + along * long + out * 0.17 + Vector3(0, 3.42, 0), 0.11, 0.11, 7 if near else 4, PINK))
 	s.shade(0, func(p: Vector3, out: Vector3, c: Color) -> Color: return Farm._inside(p, out, c))
 	P.room(s, PEACH.darkened(0.06), 1, 0.0, 0.05)
@@ -112,10 +112,10 @@ static func machine(_usual: Callable, _of: Array) -> RefCounted:
 	for x: float in [-0.90, 0.90]:
 		for z: float in [-0.90, 0.90]:
 			s.bar(Vector3(x * 0.82, 0.95, z * 0.82), Vector3(x * 0.82, 2.50, z * 0.82), 0.075, 0.065, 8, CREAM)
-	s.lump(Vector3(0, 2.50, 0), Vector3(1.28, 0.70, 1.28), 16, 8, PINK)      # a cap like a mushroom's, with dots, and a cherry on it
+	s.lump(Vector3(0, 2.66, 0), Vector3(1.02, 0.62, 1.02), 16, 8, PINK)      # a cap like a mushroom's, with dots, and a cherry on it (no wider than this: the three lamps hang at 1.08)
 	for k in 6:
 		var a := TAU * k / 6.0
-		s.lump(Vector3(cos(a) * 0.80, 2.92, sin(a) * 0.80), Vector3(0.15, 0.08, 0.15), 7, 4, CREAM)
+		s.lump(Vector3(cos(a) * 0.62, 3.10, sin(a) * 0.62), Vector3(0.13, 0.07, 0.13), 7, 4, CREAM)
 	_ball(s, Vector3(0, 3.36, 0), Vector3(0.24, 0.24, 0.24), Color(0.90, 0.36, 0.42, 0.8), 10, 3)
 	s.bar(Vector3(0, 2.40, 0), Vector3(0, 2.06, 0), 0.03, 0.03, 5, BROWN)
 	_ball(s, Vector3(0, 1.88, 0), Vector3(0.36, 0.22, 0.36), BUTTER, 12, 5)      # the kettle
@@ -172,7 +172,7 @@ static func tool_vacuum(_usual: Callable, _of: Array) -> RefCounted:
 	var s := _new()
 	_ball(s, Vector3(0, 0.02, 0.17), Vector3(0.135, 0.13, 0.17), SKY, 14, 2)
 	s.bar(Vector3(0, 0.02, 0.19), Vector3(0, 0.02, 0.15), 0.142, 0.142, 14, CREAM)
-	for i in 4:                                               # a hose of four rings
+	for i in 5:                                               # a hose of five rings, as far as the horn
 		s.lump(Vector3(0, 0.024, -0.03 - 0.075 * i), Vector3(0.066, 0.066, 0.045), 10, 5, PEACH if i % 2 == 0 else CREAM)
 	s.pipe(Vector3(0, 0.028, -0.33), Vector3(0, 0.03, -0.655), 0.07, 0.205, 16, PINK)
 	s.pipe(Vector3(0, 0.03, -0.654), Vector3(0, 0.028, -0.34), 0.185, 0.05, 16, PINK.darkened(0.28), true)
@@ -211,6 +211,7 @@ static func tool_rocket(_usual: Callable, _of: Array) -> RefCounted:
 	var s := _new()
 	s.pipe(Vector3(0, 0.08, 0.47), Vector3(0, 0.08, -0.40), 0.116, 0.116, 14, LILAC)
 	s.pipe(Vector3(0, 0.08, -0.40), Vector3(0, 0.08, 0.47), 0.100, 0.100, 14, DARK, true)
+	s.bar(Vector3(0, 0.08, 0.455), Vector3(0, 0.08, 0.47), 0.116, 0.116, 14, LILAC.darkened(0.06))
 	s.lump(Vector3(0, 0.08, 0.47), Vector3(0.116, 0.116, 0.05), 14, 5, LILAC.darkened(0.06))
 	for z: float in [0.30, -0.36]:
 		for k in 14:

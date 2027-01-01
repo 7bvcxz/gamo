@@ -298,7 +298,8 @@ func show_now() -> void:
 	music_loud.set_value_no_signal(settings.music_loud if settings.music else 0.0)
 	_buzz.modulate = Color.WHITE if settings.buzz else Color(1, 1, 1, 0.35)
 	_sway.modulate = Color(1, 1, 1, 0.35) if settings.calm else Color.WHITE
-	_swap.modulate = Look.c(&"gold.main") if settings.swapped else Color.WHITE
+	_swap.modulate = Look.marked(&"gold.main") if settings.swapped else Look.inked()
+	_out.modulate = Look.inked()
 	for a in _keys:
 		(_keys[a] as Button).text = "…" if asks == a else settings.name_of(settings.keys[a])
 

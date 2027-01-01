@@ -162,10 +162,10 @@ func _land(finger: int, at: Vector2) -> void:
 		"harvest":
 			harvest = true
 			_taps = true
-			_hand.modulate = Look.c(&"gold.touch")
+			_hand.modulate = Look.marked(&"gold.touch")
 		"jump":
 			_jumps = true
-			_jump.modulate = Look.c(&"gold.touch")
+			_jump.modulate = Look.marked(&"gold.touch")
 
 func _note(finger: int, was: Vector2, at: Vector2, by: Vector2, took: Vector2) -> void:
 	if tracing:
@@ -191,8 +191,8 @@ func _drag(finger: int, at: Vector2, by: Vector2) -> void:
 		"stick":
 			var far := at.distance_to(_from[finger]) / REACH
 			runs = far >= (WALK_AT if runs else RUN_AT)
-			_base.modulate = Look.c(&"gold.touch", 0.9) if runs else Color(1, 1, 1, 0.9)
-			_knob.modulate = Look.c(&"gold.touch") if runs else Color.WHITE
+			_base.modulate = Look.marked(&"gold.touch", 0.9) if runs else Color(1, 1, 1, 0.9)
+			_knob.modulate = Look.marked(&"gold.touch") if runs else Color.WHITE
 			var off := (at - (_from[finger] as Vector2)).limit_length(REACH * (OUT if runs else 1.0))
 			_middle(_knob, (_from[finger] as Vector2) + off)
 			var much := off.length() / REACH
@@ -233,8 +233,8 @@ func _leave(finger: int) -> void:
 ## The pictures where the fingers are, whatever they were before.
 func show_now() -> void:
 	visible = visible or not _job.is_empty()
-	_hand.modulate = Look.c(&"gold.touch") if harvest else Color.WHITE
-	_jump.modulate = Look.c(&"gold.touch") if "jump" in _job.values() else Color.WHITE
+	_hand.modulate = Look.marked(&"gold.touch") if harvest else Color.WHITE
+	_jump.modulate = Look.marked(&"gold.touch") if "jump" in _job.values() else Color.WHITE
 	_place()
 	var thumb: Variant = _job.find_key("stick")
 	if thumb != null:

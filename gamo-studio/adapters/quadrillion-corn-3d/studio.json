@@ -322,6 +322,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/test_nine.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/test_popcorn.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -2924,6 +2929,16 @@
       "where": "src/theme/look.gd:faded",
       "class": "presentation",
       "note": "What is written changes its colour"
+    },
+    {
+      "where": "src/theme/look.gd:marked",
+      "class": "presentation",
+      "note": "A colour that marks something (gold for what is pressed, for the way to the gate) beside the same thing unmarked, which is white"
+    },
+    {
+      "where": "src/theme/look.gd:inked",
+      "class": "presentation",
+      "note": "White pictures on the glass (the door, the two hands)"
     },
     {
       "where": "src/theme/look.gd:write",
