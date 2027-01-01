@@ -1,0 +1,162 @@
+{
+ "format": "gamo-lane",
+ "kind": "step",
+ "game": "quadrillion-corn-3d",
+ "step": 62,
+ "issue": 295,
+ "role": "developer",
+ "result": "passed",
+ "budget_s": 900.0,
+ "began": "2027-01-01T10:02:26Z",
+ "ended": "2027-01-01T10:03:38Z",
+ "seconds": {
+  "wall": 72.0,
+  "waited_for_another_lane": 0.0,
+  "import": 3.5,
+  "until_the_checks_began": 7.5,
+  "checks_wall": 64.5,
+  "checks_added_up": 189.5,
+  "of_them_drawn_or_in_a_browser": 56.4,
+  "longest_check": 64.4
+ },
+ "import_kept_from_before": false,
+ "import_tries": 1,
+ "commit": null,
+ "base": "9df1978f3d713c7cd37c1f04d87d752572d89b50",
+ "of": [],
+ "tree": "d2824e395898804713a4b6a96fc5a4dbeaf459d9",
+ "studio_tree": "d555dc83d807061abbd5c4060b7c8f6805bf6110",
+ "engine": "4.7.stable.official.5b4e0cb0f",
+ "host": {
+  "idle_cores": 13.9,
+  "load": 2.8,
+  "at_once": 8
+ },
+ "exception": null,
+ "changed": [
+  "export_presets.cfg",
+  "project.godot",
+  "tests/test_nine.gd"
+ ],
+ "checks": {
+  "boot": {
+   "status": "passed",
+   "seconds": 5.1,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "compile": {
+   "status": "passed",
+   "seconds": 3.4,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "test_economy": {
+   "status": "passed",
+   "seconds": 1.9,
+   "checked": 66,
+   "chosen_because": "always"
+  },
+  "studio": {
+   "status": "passed",
+   "seconds": 1.9,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "test_tools": {
+   "status": "passed",
+   "seconds": 1.4,
+   "checked": 42,
+   "chosen_because": "always"
+  },
+  "test_loop": {
+   "status": "passed",
+   "seconds": 1.4,
+   "checked": 40,
+   "chosen_because": "always"
+  },
+  "test_rules": {
+   "status": "passed",
+   "seconds": 0.9,
+   "checked": 14,
+   "chosen_because": "always"
+  },
+  "test_theme": {
+   "status": "passed",
+   "seconds": 64.4,
+   "checked": 113,
+   "chosen_because": "it speaks of version"
+  },
+  "test_nine": {
+   "status": "passed",
+   "seconds": 52.7,
+   "checked": 14,
+   "chosen_because": "tests/test_nine.gd changed"
+  },
+  "web:smoke": {
+   "status": "passed",
+   "seconds": 56.4,
+   "checked": 9,
+   "chosen_because": "a real browser, a mouse and a keyboard as far as the first corn, and a reload"
+  }
+ },
+ "deferred": {
+  "test_again": "nothing in it speaks of what changed",
+  "test_art": "nothing in it speaks of what changed",
+  "test_buffs": "nothing in it speaks of what changed",
+  "test_carry": "nothing in it speaks of what changed",
+  "test_controls": "nothing in it speaks of what changed",
+  "test_drawn": "nothing in it speaks of what changed",
+  "test_dresses": "nothing in it speaks of what changed",
+  "test_drops": "nothing in it speaks of what changed",
+  "test_edges": "nothing in it speaks of what changed",
+  "test_far": "nothing in it speaks of what changed",
+  "test_feel": "nothing in it speaks of what changed",
+  "test_field": "nothing in it speaks of what changed",
+  "test_flow": "nothing in it speaks of what changed",
+  "test_gates": "nothing in it speaks of what changed",
+  "test_gifts": "nothing in it speaks of what changed",
+  "test_glass": "nothing in it speaks of what changed",
+  "test_guide": "nothing in it speaks of what changed",
+  "test_hub": "nothing in it speaks of what changed",
+  "test_hurt": "nothing in it speaks of what changed",
+  "test_keys": "nothing in it speaks of what changed",
+  "test_lab": "nothing in it speaks of what changed",
+  "test_landmarks": "nothing in it speaks of what changed",
+  "test_looks": "nothing in it speaks of what changed",
+  "test_map": "nothing in it speaks of what changed",
+  "test_migration": "nothing in it speaks of what changed",
+  "test_music": "nothing in it speaks of what changed",
+  "test_pacing": "nothing in it speaks of what changed",
+  "test_pen": "nothing in it speaks of what changed",
+  "test_popcorn": "nothing in it speaks of what changed",
+  "test_porter": "nothing in it speaks of what changed",
+  "test_range": "nothing in it speaks of what changed",
+  "test_reach": "nothing in it speaks of what changed",
+  "test_robot": "nothing in it speaks of what changed",
+  "test_robot_seen": "nothing in it speaks of what changed",
+  "test_rocket": "nothing in it speaks of what changed",
+  "test_save": "nothing in it speaks of what changed",
+  "test_shop": "nothing in it speaks of what changed",
+  "test_sideways": "nothing in it speaks of what changed",
+  "test_still": "nothing in it speaks of what changed",
+  "test_tabs": "nothing in it speaks of what changed",
+  "test_terrain": "nothing in it speaks of what changed",
+  "test_title": "too long for the fast lane",
+  "test_upgrades": "nothing in it speaks of what changed",
+  "test_walk": "nothing in it speaks of what changed",
+  "test_ways": "nothing in it speaks of what changed",
+  "test_whole": "a long check: it belongs to the batch checkpoint",
+  "test_workers": "nothing in it speaks of what changed",
+  "test_world": "nothing in it speaks of what changed",
+  "web:sound": "a long check: it belongs to the batch checkpoint",
+  "web:thumbs": "a long check: it belongs to the batch checkpoint",
+  "gate:all": "a long check: it belongs to the batch checkpoint",
+  "play:robot_sounds": "a long check: it belongs to the batch checkpoint",
+  "web (the others)": "27 of 30 are not of what changed",
+  "wear (the others)": "8 of 8 are not of what changed",
+  "play (the others)": "39 of 40 are not of what changed",
+  "cost (the others)": "8 of 8 are not of what changed",
+  "look (the others)": "8 of 8 are not of what changed"
+ }
+}
