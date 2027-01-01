@@ -467,10 +467,20 @@ func _has_shared(v: Variant) -> bool:
 					return true
 	return false
 
+## A value as text. One that is large (a field of 300,000 plants is two arrays of as many bytes) is pressed together first, and says so with a "z" and
+## its length before a colon, which no base64 has: a checkpoint of such a game was over a megabyte and was refused (quadrillion-corn-3d, #295).
+const PRESSED_FROM := 4096
+
 func _bytes(v: Variant) -> String:
-	return Marshalls.raw_to_base64(var_to_bytes(v))
+	var raw := var_to_bytes(v)
+	if raw.size() >= PRESSED_FROM:
+		return "z%d:%s" % [raw.size(), Marshalls.raw_to_base64(raw.compress(FileAccess.COMPRESSION_ZSTD))]
+	return Marshalls.raw_to_base64(raw)
 
 func _value(text: String) -> Variant:
+	var at := text.find(":")
+	if at > 0:                                 # (a base64 text may begin with a z, but has no colon)
+		return bytes_to_var(Marshalls.base64_to_raw(text.substr(at + 1)).decompress(int(text.substr(1, at - 1)), FileAccess.COMPRESSION_ZSTD))
 	return bytes_to_var(Marshalls.base64_to_raw(text))
 
 ## The connections of an object's own signals. The game made them; a rebuilt object must have as many.

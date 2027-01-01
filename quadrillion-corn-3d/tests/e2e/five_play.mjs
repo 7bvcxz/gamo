@@ -111,7 +111,7 @@ export async function five(io, { seconds = 300, tool = 'rocket', until = '' } = 
   // the bag on the shared page, the hand on its own (#268). A finger that stays looks, a short tap buys (#278)
   { const p = page(data, W, H), two = ['bag'], one = ['hand']; await tap(...p.tab('common')); await wait(500); await tap(...p.node('bag', two), 1200); await wait(300); await tick(); ok(!s.owned.bag && num(s.cents) === 1000, 'a finger that stays on the bag buys nothing'); await shot('five_02a_the_bag_is_looked_at');
     await tap(...p.node('bag', two)); await wait(700); await tick(); ok(s.owned.bag === 1 && num(s.cents) === 500 && holds() === 25, `a tap buys it for $5: it holds ${holds()} (${JSON.stringify(s.owned)})`);
-    await tap(...p.tab('hand')); await wait(500); await tap(...p.node('hand', one)); await wait(1200); await tick(); }
+    for (let n = 0; n < 3 && !s.owned.hand; n++) { await tap(...p.tab('hand')); await wait(700 + 500 * n); await tap(...p.node('hand', one)); await wait(1200); await tick(); } }      // (a page that is slow to turn took the tap for the tab it left: once in four runs beside another browser)
   note('hand'); ok(s.owned.hand === 1 && num(s.cents) === 0 && s.guide === (s.pen_at === -1 ? 6 : 8), `the hand is bought with the other $5: all six of the first run are done (${JSON.stringify(s.owned)})`);
   await shot('five_02_hand_bought'); await tap(W - 58, 58); await wait(700);
 
@@ -191,7 +191,8 @@ export async function five(io, { seconds = 300, tool = 'rocket', until = '' } = 
   // Until #279–#281 two rounds with a full bag went into five minutes, and five sales. What a rocket cuts lies on the ground now and is walked over, the hands
   // hold three popcorn, and the first sale comes twelve seconds later: one whole round after the first run, three sales. (Measured at the gate of #295; the
   // minutes of a longer play are tests/play.sh session.)
-  ok(rounds >= 1 && s.sold >= 3 && s.harvested >= 40, `in ${Math.round(seconds / 60)} minutes: ${s.harvested} plants cut, ${s.made} popcorn made, ${s.sold} sold, $${num(s.cents) / 100} in the purse, ${rounds} rounds of harvest, machine and stall after the first run, ${full} of them with a full bag`);
+  // A farm that begins in its enclosure (a real phone: tests/e2e/handset.mjs) spends the five minutes on its hundred plants: nine popcorn, the first sale.
+  ok((rounds >= 1 && s.sold >= 3 && s.harvested >= 40) || (rounds === 0 && s.harvested >= 100 && s.made >= 9 && s.sold >= 1), `in ${Math.round(seconds / 60)} minutes: ${s.harvested} plants cut, ${s.made} popcorn made, ${s.sold} sold, $${num(s.cents) / 100} in the purse, ${rounds} rounds of harvest, machine and stall after the first run, ${full} of them with a full bag`);
   ok(s.made * 10 + s.hopper + s.corn <= s.harvested && num(s.cents) === (s.sold - 1) * 1000, `the books are whole: ten corn a popcorn and $10 a popcorn, to the cent (${s.made} made of ${s.harvested} corn, ${s.sold} sold)`);
   return { firsts_game_s: at, marks, rounds, radians_per_unit: +per.toFixed(5), end: { harvested: s.harvested, made: s.made, sold: s.sold, dollars: num(s.cents) / 100, corn_waiting: s.corn + s.hopper, popcorn_unsold: s.tray + s.popcorn, tools: Object.keys(s.tools ?? {}), yaw: +end[0].toFixed(3), game_s: Math.round((s.tick - t0) / 60), wall_s: Math.round((Date.now() - began) / 1000) } };
 }

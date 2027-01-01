@@ -152,6 +152,14 @@ func _run() -> void:
 		ring.add("e", i, {"i": i})
 	ok(ring.window() == {"oldest": 3, "last": 5, "size": 3} and ring.since(4).size() == 1 and ring.since(0).size() == 3, "the ring keeps the last and says which", ring.window())
 	ok(carry.pick({"a": {"b": 2}}, "a.b") == {"value": 2} and carry.pick({"a": {}}, "a.c").has("error"), "a value by its path, or why not")
+	# a long row (a field of plants: a byte each) is pressed together on its way, and a short value is written as it always was
+	var row := PackedByteArray()
+	row.resize(300000)
+	for i in 300000:
+		row[i] = 3 if i % 977 < 900 else i % 4
+	var long: String = carry._bytes(row)
+	ok(long.length() < 30000 and carry._value(long) == row, "a row of 300,000 plants travels in a tenth of its size and comes back to the byte", long.length())
+	ok(carry._bytes(7) == Marshalls.raw_to_base64(var_to_bytes(7)) and carry._value(Marshalls.raw_to_base64(var_to_bytes(row))) == row, "a small value is written as before, and a checkpoint of before is still read")
 	for n in [b, d]:
 		n.free()
 	print("carry %s" % ("OK" if bad == 0 else "FAILED %d" % bad))

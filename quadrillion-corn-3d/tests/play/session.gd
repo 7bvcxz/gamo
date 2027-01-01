@@ -610,5 +610,8 @@ func run() -> void:
 	var tag: String = OS.get_environment("TAG")
 	h.write(OS.get_environment("PLAY_OUT") + "/session_%s.json" % (tag if tag != "" else "%s_%s" % [buys, str(minutes).replace(".", "_")]), all)
 	h.note("the end", {"share": spent, "corn": r.harvested, "earned_dollars": earned() / 100, "presses": pressed, "longest_gap_s": longest_gap / 60})
+	var whole: bool = r.harvested > 0 and earned() > 0      # (that every corn is somewhere is test_flow's and test_carry's; this says the hands got as far as selling)
+	print("%s the sitting came to its end after %d minutes of the game: %d corn cut, $%d earned, %d presses" % ["ok" if whole and failures == 0 else "FAIL", r.tick / 3600, r.harvested, earned() / 100, pressed])
+	failures += 0 if whole else 1
 	print("play %s" % ("OK" if failures == 0 else "FAILED"))
 	await h.end(failures)

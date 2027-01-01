@@ -1723,6 +1723,19 @@ side effect **fixture** · timeout 30000 ms · runs in the daemon · session req
 
 Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
 
+### `game.quadrillion-corn-3d.theme` (v0.1.0)
+
+Another look and sound of the farm, as the player would ask for it: it is put on while the game stands, never while it goes on, and changes no rule, no save and no checkpoint.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--id` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
 ## game:snowball-relay
 
 ### `game.snowball-relay.buy` (v0.1.0)

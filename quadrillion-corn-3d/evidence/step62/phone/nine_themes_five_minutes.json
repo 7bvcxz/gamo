@@ -1,0 +1,920 @@
+{
+ "golden_harvest": {
+  "kind": "REAL PHONE: Galaxy S23, Chrome, the release export served from the same computer over USB; scripted thumbs; five minutes from the title, in the first enclosure",
+  "phone": "SM-S911N, Android 15, {\"w\":705,\"h\":280,\"dpr\":3,\"canvas\":[2115,840],\"card\":\"ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)\"}, playing after 17403 ms",
+  "p50_ms": 16.7,
+  "p95_ms": 16.9,
+  "p99_ms": 25.3,
+  "max_ms": 50.1,
+  "frames_over_34_ms": 3,
+  "frames_over_100_ms": 0,
+  "fps_along_the_clock_[s,fps,over_34]": [
+   [
+    0,
+    60,
+    1
+   ],
+   [
+    30,
+    59.6,
+    0
+   ],
+   [
+    60,
+    59.9,
+    0
+   ],
+   [
+    90,
+    58.5,
+    0
+   ],
+   [
+    120,
+    58.9,
+    0
+   ],
+   [
+    150,
+    59.3,
+    0
+   ],
+   [
+    180,
+    58.6,
+    1
+   ],
+   [
+    210,
+    58.6,
+    0
+   ],
+   [
+    240,
+    59.1,
+    0
+   ],
+   [
+    270,
+    58.7,
+    0
+   ],
+   [
+    300,
+    58.8,
+    0
+   ],
+   [
+    330,
+    58.6,
+    0
+   ],
+   [
+    360,
+    58.9,
+    0
+   ],
+   [
+    390,
+    58.5,
+    0
+   ],
+   [
+    420,
+    58.7,
+    0
+   ],
+   [
+    450,
+    59.2,
+    1
+   ],
+   [
+    480,
+    12.1,
+    0
+   ]
+  ],
+  "battery_tenths_of_a_degree_from_to": [
+   281,
+   348
+  ],
+  "ms_from_the_page_to_playing": 17403
+ },
+ "midnight_harvest": {
+  "kind": "REAL PHONE: Galaxy S23, Chrome, the release export served from the same computer over USB; scripted thumbs; five minutes from the title, in the first enclosure",
+  "phone": "SM-S911N, Android 15, {\"w\":705,\"h\":280,\"dpr\":3,\"canvas\":[2115,840],\"card\":\"ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)\"}, playing after 21869 ms",
+  "p50_ms": 16.7,
+  "p95_ms": 16.9,
+  "p99_ms": 25.3,
+  "max_ms": 50.2,
+  "frames_over_34_ms": 5,
+  "frames_over_100_ms": 0,
+  "fps_along_the_clock_[s,fps,over_34]": [
+   [
+    0,
+    59.8,
+    1
+   ],
+   [
+    30,
+    59.4,
+    2
+   ],
+   [
+    60,
+    59.9,
+    0
+   ],
+   [
+    90,
+    58.6,
+    0
+   ],
+   [
+    120,
+    58.7,
+    1
+   ],
+   [
+    150,
+    58.8,
+    0
+   ],
+   [
+    180,
+    58.7,
+    0
+   ],
+   [
+    210,
+    58.6,
+    0
+   ],
+   [
+    240,
+    59,
+    0
+   ],
+   [
+    270,
+    58.5,
+    0
+   ],
+   [
+    300,
+    59.1,
+    0
+   ],
+   [
+    330,
+    58.5,
+    0
+   ],
+   [
+    360,
+    59,
+    0
+   ],
+   [
+    390,
+    58.9,
+    0
+   ],
+   [
+    420,
+    58.5,
+    0
+   ],
+   [
+    450,
+    58.6,
+    1
+   ],
+   [
+    480,
+    11.6,
+    0
+   ]
+  ],
+  "battery_tenths_of_a_degree_from_to": [
+   349,
+   374
+  ],
+  "ms_from_the_page_to_playing": 21869
+ },
+ "neon_corn": {
+  "kind": "REAL PHONE: Galaxy S23, Chrome, the release export served from the same computer over USB; scripted thumbs; five minutes from the title, in the first enclosure",
+  "phone": "SM-S911N, Android 15, {\"w\":753,\"h\":360,\"dpr\":3,\"canvas\":[2259,1080],\"card\":\"ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)\"}, playing after 21560 ms",
+  "p50_ms": 16.6,
+  "p95_ms": 16.8,
+  "p99_ms": 33.4,
+  "max_ms": 83.4,
+  "frames_over_34_ms": 11,
+  "frames_over_100_ms": 0,
+  "fps_along_the_clock_[s,fps,over_34]": [
+   [
+    0,
+    72.3,
+    2
+   ],
+   [
+    30,
+    61.2,
+    0
+   ],
+   [
+    60,
+    59.9,
+    0
+   ],
+   [
+    90,
+    71.2,
+    1
+   ],
+   [
+    120,
+    72.9,
+    2
+   ],
+   [
+    150,
+    72.5,
+    0
+   ],
+   [
+    180,
+    72.8,
+    0
+   ],
+   [
+    210,
+    72.6,
+    0
+   ],
+   [
+    240,
+    73.2,
+    0
+   ],
+   [
+    270,
+    72.6,
+    1
+   ],
+   [
+    300,
+    74.5,
+    0
+   ],
+   [
+    330,
+    73.7,
+    0
+   ],
+   [
+    360,
+    72.9,
+    0
+   ],
+   [
+    390,
+    73.5,
+    0
+   ],
+   [
+    420,
+    67.9,
+    0
+   ],
+   [
+    450,
+    65.2,
+    4
+   ],
+   [
+    480,
+    12.3,
+    1
+   ]
+  ],
+  "battery_tenths_of_a_degree_from_to": [
+   353,
+   384
+  ],
+  "ms_from_the_page_to_playing": 21560
+ },
+ "corn_laboratory": {
+  "kind": "REAL PHONE: Galaxy S23, Chrome, the release export served from the same computer over USB; scripted thumbs; five minutes from the title, in the first enclosure",
+  "phone": "SM-S911N, Android 15, {\"w\":753,\"h\":360,\"dpr\":3,\"canvas\":[2259,1080],\"card\":\"ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)\"}, playing after 22041 ms",
+  "p50_ms": 16.6,
+  "p95_ms": 16.8,
+  "p99_ms": 33.4,
+  "max_ms": 66.6,
+  "frames_over_34_ms": 12,
+  "frames_over_100_ms": 0,
+  "fps_along_the_clock_[s,fps,over_34]": [
+   [
+    0,
+    71.7,
+    1
+   ],
+   [
+    30,
+    61.1,
+    0
+   ],
+   [
+    60,
+    59.9,
+    0
+   ],
+   [
+    90,
+    70.5,
+    0
+   ],
+   [
+    120,
+    72.5,
+    4
+   ],
+   [
+    150,
+    73.3,
+    0
+   ],
+   [
+    180,
+    72,
+    0
+   ],
+   [
+    210,
+    72.3,
+    0
+   ],
+   [
+    240,
+    71.2,
+    0
+   ],
+   [
+    270,
+    74.1,
+    0
+   ],
+   [
+    300,
+    71.5,
+    1
+   ],
+   [
+    330,
+    74.4,
+    0
+   ],
+   [
+    360,
+    73.6,
+    0
+   ],
+   [
+    390,
+    71.8,
+    0
+   ],
+   [
+    420,
+    68.3,
+    1
+   ],
+   [
+    450,
+    62.5,
+    4
+   ],
+   [
+    480,
+    18.7,
+    1
+   ]
+  ],
+  "battery_tenths_of_a_degree_from_to": [
+   355,
+   384
+  ],
+  "ms_from_the_page_to_playing": 22041
+ },
+ "corn_odyssey": {
+  "kind": "REAL PHONE: Galaxy S23, Chrome, the release export served from the same computer over USB; scripted thumbs; five minutes from the title, in the first enclosure",
+  "phone": "SM-S911N, Android 15, {\"w\":753,\"h\":360,\"dpr\":3,\"canvas\":[2259,1080],\"card\":\"ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)\"}, playing after 21258 ms",
+  "p50_ms": 16.7,
+  "p95_ms": 16.8,
+  "p99_ms": 33.4,
+  "max_ms": 66.7,
+  "frames_over_34_ms": 14,
+  "frames_over_100_ms": 0,
+  "fps_along_the_clock_[s,fps,over_34]": [
+   [
+    0,
+    72,
+    2
+   ],
+   [
+    30,
+    61.1,
+    0
+   ],
+   [
+    60,
+    59.9,
+    0
+   ],
+   [
+    90,
+    72.4,
+    1
+   ],
+   [
+    120,
+    71.3,
+    2
+   ],
+   [
+    150,
+    70.9,
+    0
+   ],
+   [
+    180,
+    71.6,
+    0
+   ],
+   [
+    210,
+    71.3,
+    0
+   ],
+   [
+    240,
+    70.9,
+    0
+   ],
+   [
+    270,
+    72.7,
+    0
+   ],
+   [
+    300,
+    72.8,
+    0
+   ],
+   [
+    330,
+    72.9,
+    1
+   ],
+   [
+    360,
+    73,
+    0
+   ],
+   [
+    390,
+    70.4,
+    0
+   ],
+   [
+    420,
+    68.4,
+    1
+   ],
+   [
+    450,
+    63.5,
+    6
+   ],
+   [
+    480,
+    15.4,
+    1
+   ]
+  ],
+  "battery_tenths_of_a_degree_from_to": [
+   355,
+   384
+  ],
+  "ms_from_the_page_to_playing": 21258
+ },
+ "corn_sketchbook": {
+  "kind": "REAL PHONE: Galaxy S23, Chrome, the release export served from the same computer over USB; scripted thumbs; five minutes from the title, in the first enclosure",
+  "phone": "SM-S911N, Android 15, {\"w\":753,\"h\":360,\"dpr\":3,\"canvas\":[2259,1080],\"card\":\"ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)\"}, playing after 21548 ms",
+  "p50_ms": 16.6,
+  "p95_ms": 16.8,
+  "p99_ms": 33.4,
+  "max_ms": 66.7,
+  "frames_over_34_ms": 26,
+  "frames_over_100_ms": 0,
+  "fps_along_the_clock_[s,fps,over_34]": [
+   [
+    0,
+    71.6,
+    2
+   ],
+   [
+    30,
+    61.1,
+    0
+   ],
+   [
+    60,
+    59.9,
+    0
+   ],
+   [
+    90,
+    71,
+    1
+   ],
+   [
+    120,
+    71.5,
+    11
+   ],
+   [
+    150,
+    72.4,
+    0
+   ],
+   [
+    180,
+    71.9,
+    0
+   ],
+   [
+    210,
+    73.5,
+    0
+   ],
+   [
+    240,
+    71.9,
+    0
+   ],
+   [
+    270,
+    74.2,
+    0
+   ],
+   [
+    300,
+    71.9,
+    0
+   ],
+   [
+    330,
+    75.7,
+    0
+   ],
+   [
+    360,
+    72.2,
+    0
+   ],
+   [
+    390,
+    72.3,
+    0
+   ],
+   [
+    420,
+    68.8,
+    0
+   ],
+   [
+    450,
+    61.1,
+    8
+   ],
+   [
+    480,
+    22.4,
+    4
+   ]
+  ],
+  "battery_tenths_of_a_degree_from_to": [
+   355,
+   384
+  ],
+  "ms_from_the_page_to_playing": 21548
+ },
+ "pure_corn": {
+  "kind": "REAL PHONE: Galaxy S23, Chrome, the release export served from the same computer over USB; scripted thumbs; five minutes from the title, in the first enclosure",
+  "phone": "SM-S911N, Android 15, {\"w\":753,\"h\":360,\"dpr\":3,\"canvas\":[2259,1080],\"card\":\"ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)\"}, playing after 20512 ms",
+  "p50_ms": 16.6,
+  "p95_ms": 16.8,
+  "p99_ms": 33.4,
+  "max_ms": 50.1,
+  "frames_over_34_ms": 4,
+  "frames_over_100_ms": 0,
+  "fps_along_the_clock_[s,fps,over_34]": [
+   [
+    0,
+    71.9,
+    0
+   ],
+   [
+    30,
+    61.1,
+    0
+   ],
+   [
+    60,
+    59.9,
+    0
+   ],
+   [
+    90,
+    71.2,
+    0
+   ],
+   [
+    120,
+    70.7,
+    3
+   ],
+   [
+    150,
+    72.5,
+    0
+   ],
+   [
+    180,
+    73.3,
+    0
+   ],
+   [
+    210,
+    73,
+    0
+   ],
+   [
+    240,
+    72.2,
+    0
+   ],
+   [
+    270,
+    72.8,
+    0
+   ],
+   [
+    300,
+    71.2,
+    0
+   ],
+   [
+    330,
+    73.4,
+    0
+   ],
+   [
+    360,
+    72.5,
+    0
+   ],
+   [
+    390,
+    72.8,
+    0
+   ],
+   [
+    420,
+    68.1,
+    0
+   ],
+   [
+    450,
+    66.2,
+    1
+   ],
+   [
+    480,
+    12.3,
+    0
+   ]
+  ],
+  "battery_tenths_of_a_degree_from_to": [
+   356,
+   383
+  ],
+  "ms_from_the_page_to_playing": 20512
+ },
+ "monochrome": {
+  "kind": "REAL PHONE: Galaxy S23, Chrome, the release export served from the same computer over USB; scripted thumbs; five minutes from the title, in the first enclosure",
+  "phone": "SM-S911N, Android 15, {\"w\":753,\"h\":360,\"dpr\":3,\"canvas\":[2259,1080],\"card\":\"ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)\"}, playing after 22049 ms",
+  "p50_ms": 16.6,
+  "p95_ms": 16.8,
+  "p99_ms": 33.4,
+  "max_ms": 50.1,
+  "frames_over_34_ms": 4,
+  "frames_over_100_ms": 0,
+  "fps_along_the_clock_[s,fps,over_34]": [
+   [
+    0,
+    72,
+    1
+   ],
+   [
+    30,
+    60.7,
+    0
+   ],
+   [
+    60,
+    59.9,
+    0
+   ],
+   [
+    90,
+    72,
+    0
+   ],
+   [
+    120,
+    71.9,
+    1
+   ],
+   [
+    150,
+    75,
+    0
+   ],
+   [
+    180,
+    72,
+    0
+   ],
+   [
+    210,
+    72.4,
+    0
+   ],
+   [
+    240,
+    72.1,
+    0
+   ],
+   [
+    270,
+    72.7,
+    0
+   ],
+   [
+    300,
+    71.3,
+    0
+   ],
+   [
+    330,
+    74.1,
+    0
+   ],
+   [
+    360,
+    73.6,
+    0
+   ],
+   [
+    390,
+    73.9,
+    0
+   ],
+   [
+    420,
+    73,
+    1
+   ],
+   [
+    450,
+    69.5,
+    1
+   ],
+   [
+    480,
+    15.8,
+    0
+   ]
+  ],
+  "battery_tenths_of_a_degree_from_to": [
+   355,
+   382
+  ],
+  "ms_from_the_page_to_playing": 22049
+ },
+ "tiny_clay_farm": {
+  "kind": "REAL PHONE: Galaxy S23, Chrome, the release export served from the same computer over USB; scripted thumbs; five minutes from the title, in the first enclosure",
+  "phone": "SM-S911N, Android 15, {\"w\":753,\"h\":360,\"dpr\":3,\"canvas\":[2259,1080],\"card\":\"ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)\"}, playing after 21818 ms",
+  "p50_ms": 16.6,
+  "p95_ms": 16.8,
+  "p99_ms": 33.4,
+  "max_ms": 83.5,
+  "frames_over_34_ms": 5,
+  "frames_over_100_ms": 0,
+  "fps_along_the_clock_[s,fps,over_34]": [
+   [
+    0,
+    71.8,
+    0
+   ],
+   [
+    30,
+    61.2,
+    0
+   ],
+   [
+    60,
+    59.9,
+    0
+   ],
+   [
+    90,
+    72.7,
+    0
+   ],
+   [
+    120,
+    72.1,
+    1
+   ],
+   [
+    150,
+    73.6,
+    0
+   ],
+   [
+    180,
+    72.7,
+    0
+   ],
+   [
+    210,
+    72.6,
+    0
+   ],
+   [
+    240,
+    71.8,
+    0
+   ],
+   [
+    270,
+    73.8,
+    0
+   ],
+   [
+    300,
+    73.2,
+    0
+   ],
+   [
+    330,
+    73.8,
+    0
+   ],
+   [
+    360,
+    73.8,
+    0
+   ],
+   [
+    390,
+    73.9,
+    0
+   ],
+   [
+    420,
+    70.3,
+    1
+   ],
+   [
+    450,
+    66.3,
+    3
+   ],
+   [
+    480,
+    16.8,
+    0
+   ]
+  ],
+  "battery_tenths_of_a_degree_from_to": [
+   356,
+   383
+  ],
+  "ms_from_the_page_to_playing": 21818
+ }
+}

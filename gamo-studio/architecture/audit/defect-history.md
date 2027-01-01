@@ -351,6 +351,10 @@ Each block: what happened → how detected → root cause → fix → evidence.
   Detected: by an independent reviewer who decoded the pieces with the engine and compared them with the profiles.
   Evidence: #291 (review), #292; lessons/testing.md 2027-01-01; regression `quadrillion-corn-3d/tools/build_pack.py --check`, which named nine pieces of five themes on the profiles before.
 
+- **H-088** · 2027-01-01 · GAMO Studio / quadrillion-corn-3d — A checkpoint that grew past one answer and nobody was told for sixteen Steps. A checkpoint carries every variable of the rules as base64 of the engine's bytes; the game got a second table of a byte a plant (what lies on the ground, 331,776 bytes), and the checkpoint became 995 KB where one answer carries 900 KB: every save suite and the time matrix were refused as unsupported. The per-Step lane did not run them.
+  Repair: the carrier writes a value of 4 KB or more pressed together (zstd, marked by a length before a colon, which no base64 has), and reads both forms; the same checkpoint is under 100 KB.
+  Evidence: #295; regression `gamo-studio/tests/fixtures/carry/carry_test.gd` (a row of 300,000 plants: 400,012 characters with the carrier of before), and the game's `tools/gate.sh save time`.
+
 ---
 
 ## C. Synthesis

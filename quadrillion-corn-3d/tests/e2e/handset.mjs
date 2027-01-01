@@ -66,10 +66,16 @@ try {
     // First where the first save is, then on the first of the menu: in this order a finger never lands on the second save, which lies where the menu's first is.
     const tap = async (x, y) => { const p = [{ id: 77, x, y }]; await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: p }).catch(() => null); await wait(80); await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: p }).catch(() => null); };
     for (;;) { await wait(700);
+      if (process.env.THEME && Date.now() - from < 12000) continue;      // (the theme is put on at the title first)
       const v = await run('[innerWidth, innerHeight]').catch(() => null);
       if (v) { await tap(...(v[1] > v[0] ? [v[0] * (1 - 0.56), v[1] * 0.2] : [v[0] * 0.2, v[1] * 0.56])); }      // held upright the game is on its side: a place (x, y) of the picture is at (1 - y, x) of the page
       await wait(250); const s = await flush().catch(() => null); if (s?.tick > after + 5) return Date.now() - from; if (Date.now() - from > 60000) throw new Error('the game did not start: ' + errors.join(' | '));
       if (v) await tap(v[0] * 0.5, v[1] * 0.5); } };
+  // THEME=<id>: the player of this phone has chosen that theme before (their settings say so, as the game itself writes them): the title fetches its pack
+  // and puts it on, and a moment is waited for that before a finger chooses the save. A release build says nothing of what it wears: the pictures do.
+  if (process.env.THEME) { await cdp('Page.navigate', { url }); await wait(2500);
+    await run(`localStorage.setItem('user://quadrillion-corn-3d_settings.json', JSON.stringify({ theme: '${process.env.THEME}' }))`);
+    await cdp('Page.navigate', { url }); await wait(14000); shot('theme_title'); }
   const first = await boot();
   const look = () => run(`(() => { const g = document.createElement('canvas').getContext('webgl2'); const x = g.getExtension('WEBGL_debug_renderer_info'); const c = document.querySelector('canvas'); return { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, canvas: [c.width, c.height], card: x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '' }; })()`);
   let page = await look();

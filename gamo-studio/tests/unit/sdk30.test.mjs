@@ -28,7 +28,7 @@ test('T-CARRY: a small scene is carried to the bit into the scene rebuilt, and w
   const dir = tmp('gs-carry-'); for (const f of fs.readdirSync(path.join(STUDIO_ROOT, 'tests', 'fixtures', 'carry')).filter((x) => x.endsWith('.gd'))) fs.copyFileSync(path.join(STUDIO_ROOT, 'tests', 'fixtures', 'carry', f), path.join(dir, f));
   fs.writeFileSync(path.join(dir, 'project.godot'), 'config_version=5\n[application]\nconfig/name="GAMO Studio Carry Test"\n'); const x = path.join(dir, 'x'); fs.mkdirSync(x);
   const r = spawnSync(process.env.GODOT || 'godot', ['--headless', '--path', dir, '--script', 'res://carry_test.gd', '--', path.join(STUDIO_ROOT, 'sdk', 'godot', 'studio', 'carry.gd')], { encoding: 'utf8', timeout: 60000, killSignal: 'SIGKILL', env: { ...process.env, XDG_DATA_HOME: x, XDG_CONFIG_HOME: x, XDG_CACHE_HOME: x } });
-  const text = `${r.stdout}${r.stderr}`; assert.equal(r.status, 0, text); assert.match(text, /^carry OK$/m); assert.doesNotMatch(text, /SCRIPT ERROR|^BAD/m, text); assert.equal((text.match(/^ok /gm) ?? []).length, 33);
+  const text = `${r.stdout}${r.stderr}`; assert.equal(r.status, 0, text); assert.match(text, /^carry OK$/m); assert.doesNotMatch(text, /SCRIPT ERROR|^BAD/m, text); assert.equal((text.match(/^ok /gm) ?? []).length, 35);
 });
 
 test('T-CONTROL-UNDER: the control a press begins on is the one the engine\'s window finds, at 1,500 points of a random screen', () => {
