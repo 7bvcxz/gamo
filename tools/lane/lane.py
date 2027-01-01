@@ -489,6 +489,7 @@ def now():
 def records(game, root=HERE):
     d = root / "records" / game
     rows = [json.loads(f.read_text()) for f in d.glob("*.json")] if d.exists() else []
+    rows = [r for r in rows if r.get("format") == "gamo-lane"]      # (the folder also holds the records of previews, preview.py: they are no lane's)
     return sorted(rows, key=lambda r: r["ended"])
 
 
