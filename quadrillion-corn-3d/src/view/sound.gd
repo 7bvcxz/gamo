@@ -350,14 +350,23 @@ func play(id: String, loud: float, high := 1.0, at := Vector3.INF) -> void:
 	loud = minf(loud, room)
 	if loud < 0.04:
 		return
-	for i in range(0, voices) if at == Vector3.INF else range(voices, _voices.size()):
+	var those: Array = range(0, voices) if at == Vector3.INF else range(voices, _voices.size())
+	var takes := -1
+	var oldest := 0.18                         # seconds: one that has sounded for less is not cut off
+	for i: int in those:
 		if not _voices[i].playing:
-			if at != Vector3.INF:
-				_voices[i].position = at
-			_loud[i] = loud
-			_voices[i].stream = _files[id]
-			_voices[i].volume_db = linear_to_db(loud * gain)
-			_voices[i].pitch_scale = high
-			_voices[i].play()
-			played[id] = int(played.get(id, 0)) + 1
-			return
+			takes = i
+			break
+		if _voices[i].get_playback_position() > oldest:      # none is free (twenty-five planks in a second: #288's review heard six): the one whose sound is nearest its end gives way
+			oldest = _voices[i].get_playback_position()
+			takes = i
+	if takes >= 0:
+		if at != Vector3.INF:
+			_voices[takes].position = at
+		_loud[takes] = loud
+		_voices[takes].stream = _files[id]
+		_voices[takes].volume_db = linear_to_db(loud * gain)
+		_voices[takes].pitch_scale = high
+		_voices[takes].play()
+		played[id] = int(played.get(id, 0)) + 1
+		return

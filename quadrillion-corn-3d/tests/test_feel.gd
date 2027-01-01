@@ -34,6 +34,7 @@ func run() -> void:
 	await pages()
 	await missions()
 	await title_from_afar()
+	await the_fence_falls()
 	await long()
 	print("%s feel (%d checks)" % ["PASS" if failures == 0 else "FAILED", checks])
 	quit(failures)
@@ -412,6 +413,32 @@ func missions() -> void:
 
 ## Two and a half minutes of everything at once: a rocket every second into the thick of it, running, jumping, tools changed. Nothing grows.
 ## Who goes to the title from the far end of the land sees the farm as whoever begins there does.
+## The first enclosure comes down plank by plank, two every tenth of a second, and then the farm is free: all of that is heard. (#288's review counted
+## six planks of twenty-two in a film, and never the end: each plank was so loud that two of them left no room for a third.)
+func the_fence_falls() -> void:
+	var feel: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/feel.json"))["events"]
+	var q: RefCounted = load("res://src/rules.gd").new()
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
+	data["world"]["layout"] = "regions"
+	data["world_plan"] = JSON.parse_string(FileAccess.get_file_as_string("res://data/world_regions.json"))
+	q.begin(data, 7)
+	var pieces: int = q.pen["pieces"].size()
+	for i in 90:
+		await physics_frame
+	main.sound.played.clear()
+	for i in pieces:
+		main.sound.play(feel["pen_fell"]["sounds"][i % 3], float(feel["pen_fell"]["loud"]))
+		if i % 2 == 1:
+			for k in 6:
+				await physics_frame
+	main.sound.play(feel["pen_down"]["sounds"][0], float(feel["pen_down"]["loud"]))
+	var planks := 0
+	for id: String in feel["pen_fell"]["sounds"]:
+		planks += int(main.sound.played.get(id, 0))
+	ok(pieces >= 12 and planks == pieces and main.sound.played.get(feel["pen_down"]["sounds"][0], 0) == 1, "the enclosure falls: %d of %d planks are heard, and its end %d time" % [planks, pieces, main.sound.played.get(feel["pen_down"]["sounds"][0], 0)])
+	for i in 60:
+		await physics_frame
+
 func title_from_afar() -> void:
 	var out: Array = []
 	for far: Vector2 in [Vector2(-47, -40), Vector2(0, 40), Vector2(3, 4)]:

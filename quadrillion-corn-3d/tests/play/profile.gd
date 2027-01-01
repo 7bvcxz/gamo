@@ -4,6 +4,9 @@ extends SceneTree
 ##   tests/play.sh profile        THEME=neon_corn: in that theme
 const Hands := preload("res://tests/play/hands.gd")
 const Save := preload("res://src/save.gd")
+## EVERY=1 with PLAY_ARGS="--fixed-fps 60": every tick is drawn, so the most is the most. Without it a machine that draws slowly sees a part of the
+## ticks and misses the peak: the usual theme passed at 197,512 on a tree that reached 204,765 (#294 and its review). The lane and the checkpoint measure so.
+var EVERY := OS.get_environment("EVERY") == "1"
 var failures := 0
 var main: Node = null
 var h: RefCounted = null
@@ -30,7 +33,7 @@ func measure(what: String, seconds: float, each := Callable()) -> Dictionary:
 	var fields: Dictionary = {}
 	var from := Time.get_ticks_usec()
 	var last := from
-	while last - from < seconds * 1000000.0 or (what.ends_with("turning") and ms.size() < 210):      # and once wholly round: a slow machine saw a quarter of it (#274)
+	while (ms.size() < int(seconds * 60.0) if EVERY else last - from < seconds * 1000000.0) or (what.ends_with("turning") and ms.size() < 210):      # and once wholly round: a slow machine saw a quarter of it (#274)
 		if each.is_valid():
 			each.call()
 		await process_frame
@@ -54,6 +57,8 @@ func measure(what: String, seconds: float, each := Callable()) -> Dictionary:
 ## The dearest place of the world that anyone stood in (#287's review): the field south of the yard, over which one sees the house, the stall, both robots, the
 ## hills with their trees and all the first region's corn at once.
 func behind_the_house(seconds: float) -> void:
+	if OS.get_environment("LONG") != "":        # LONG=20: as many seconds at each place, to look for the most there can be
+		seconds = float(OS.get_environment("LONG"))
 	var r: RefCounted = main.rules
 	if r.plan == null:
 		return
@@ -288,7 +293,8 @@ func limits() -> void:
 	for row: Dictionary in rows:
 		if row.has("nodes"):
 			most = maxf(most, row["nodes"])
-			ok(row["draw_calls"] <= 220 and row["triangles"] <= 200000, "%s: %d draw calls, %d triangles" % [row["what"], row["draw_calls"], row["triangles"]])      # 220 since Step 31 (#264): 0.1.10 itself drew 199 to 214 in the three dense scenes here, and the S23 holds 60 frames a second at these counts
+			var most_of := 191000 if EVERY and OS.get_environment("SOME") == "1" and OS.get_environment("LONG") == "" else 200000      # the short look leaves room for what twenty seconds at the same place find: 9,100 more (#294's review)
+			ok(row["draw_calls"] <= 220 and row["triangles"] <= most_of, "%s: %d draw calls, %d triangles (of %d)" % [row["what"], row["draw_calls"], row["triangles"], most_of])      # 220 since Step 31 (#264): 0.1.10 itself drew 199 to 214 in the three dense scenes here, and the S23 holds 60 frames a second at these counts
 	ok(most <= 780, "never more than %d nodes" % most)      # 780 since #287: a farm of 0.1.12 begins with 646, of Steps 45 to 53 with 681 (14 of the second robot, 7 of its page and the field's block, 7 sounds, 7 of the drops and what flies) and now with 692 (what is seen from near alone is a node of its own, so that it is not drawn from afar: +11 nodes, -40,000 triangles); 760 was the most in a dense field. 705 since #276: 5 more, the players of the two pieces and the button and slider of the music. 700 since #275: 18 of the robot and 11 of its page, most of them hidden until it is bought. 670 since #271, which added none: 661 was measured before and after it, the first enclosure and what came with it (#265 to #270) are the rest. 650 since Step 31: the world is 2.7 times the area, and what is not in the picture is a node that is not drawn (0.1.10: 429)
 	print("play %s" % ("OK" if failures == 0 else "FAILED"))
 	var out := FileAccess.open(OS.get_environment("PLAY_OUT") + "/profile.json", FileAccess.WRITE)

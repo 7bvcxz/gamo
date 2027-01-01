@@ -38,8 +38,11 @@ static func _house(data: Dictionary, near: bool) -> RefCounted:
 	var s := _new()
 	P.walls(data, func(from: Vector3, along: Vector3, long: float, out: Vector3) -> void:
 		s.of("plaster")
-		P.sheet(s, from, along, out, -0.19, long + 0.19, 0.0, 0.40, 0.19, MINT)      # (past its ends: the corners were open, #293's review)
-		P.sheet(s, from, along, out, -0.16, long + 0.16, 0.40, 3.5, 0.16, CREAM)
+		P.sheet(s, from, along, out, 0.0, long, 0.0, 0.40, 0.19, MINT)
+		P.sheet(s, from, along, out, 0.0, long, 0.40, 3.5, 0.16, CREAM)
+		for end: Vector3 in [from, from + along * long]:      # a post where two walls meet behind: the corner was open (#293's review; a wall drawn past its end came through the posts in front, #294's)
+			if end.z > 6.0:
+				s.box(end + Vector3(0, 1.75, 0), Vector3(0.40, 3.5, 0.40), CREAM)
 		P.sheet(s, from, along, -out, 0.0, long, 0.06, 3.5, 0.15, CREAM.darkened(0.06)))
 	s.shade(0, func(p: Vector3, out: Vector3, c: Color) -> Color: return Farm._inside(p, out, c))
 	s.of("plaster")

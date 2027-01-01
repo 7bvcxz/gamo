@@ -51,7 +51,10 @@ static func house_far(_usual: Callable, of: Array) -> RefCounted:
 static func _house(data: Dictionary, near: bool) -> RefCounted:
 	var s := _new()
 	P.walls(data, func(from: Vector3, along: Vector3, long: float, out: Vector3) -> void:
-		P.sheet(s, from, along, out, -0.17, long + 0.17, 0.0, 3.5, 0.17, CREAM)      # (past its ends: the corners were open, #293's review)
+		P.sheet(s, from, along, out, 0.0, long, 0.0, 3.5, 0.17, CREAM)
+		for end: Vector3 in [from, from + along * long]:      # a roll where two walls meet behind: the corner was open (#293's review; a wall drawn past its end came through the posts in front, #294's)
+			if end.z > 6.0:
+				s.bar(end + Vector3(0, 0.0, 0), end + Vector3(0, 3.5, 0), 0.24, 0.22, 8, CREAM)
 		P.sheet(s, from, along, -out, 0.0, long, 0.06, 3.5, 0.15, CREAM.darkened(0.07))
 		var n := maxi(2, roundi(long / (0.75 if near else 2.2)))      # a row of pebbles along its foot, and a roll under the eaves
 		for k in n:
@@ -111,7 +114,7 @@ static func machine(_usual: Callable, _of: Array) -> RefCounted:
 			s.lump(turn * Vector3(-0.36 + 0.36 * k, 0.44, 0.94), Vector3(0.11, 0.11, 0.05), 8, 5, [PINK, BUTTER, LEAF][k])
 	for x: float in [-0.90, 0.90]:
 		for z: float in [-0.90, 0.90]:
-			s.bar(Vector3(x * 0.82, 0.95, z * 0.82), Vector3(x * 0.82, 2.50, z * 0.82), 0.075, 0.065, 8, CREAM)
+			s.bar(Vector3(x * 0.68, 0.95, z * 0.68), Vector3(x * 0.68, 2.50, z * 0.68), 0.075, 0.065, 8, CREAM)      # (under the cap, which is 1.02 wide)
 	s.lump(Vector3(0, 2.66, 0), Vector3(1.02, 0.62, 1.02), 16, 8, PINK)      # a cap like a mushroom's, with dots, and a cherry on it (no wider than this: the three lamps hang at 1.08)
 	for k in 6:
 		var a := TAU * k / 6.0

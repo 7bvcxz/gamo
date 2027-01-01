@@ -1673,7 +1673,7 @@ func look(part: float, turn: Vector2) -> void:
 	var shape := glass()                                    # upright, the width is what one needs to see
 	_upright = shape.y > shape.x
 	camera.keep_aspect = Camera3D.KEEP_WIDTH if _upright else Camera3D.KEEP_HEIGHT
-	camera.fov = (64.0 if _upright else 74.0) + Feel.eye("sprint_fov", calm) * smoothstep(0.0, 1.0, lerpf(body.fast_was, body.fast, part))      # a run opens it a little
+	camera.fov = (78.0 if _upright else 74.0) + Feel.eye("sprint_fov", calm) * smoothstep(0.0, 1.0, lerpf(body.fast_was, body.fast, part))      # a run opens it a little
 	_roll()
 	if _warm > 0:
 		_warm_up()

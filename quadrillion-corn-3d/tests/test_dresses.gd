@@ -95,7 +95,11 @@ func worn_and_heard(t: Dictionary) -> void:
 	var kept := FileAccess.get_file_as_string("res://src/view/style.gdshaderinc").contains("abs(turned)") and FileAccess.get_file_as_string("res://src/view/paint.gdshader").contains("abs(dot(NORMAL, VIEW))") and FileAccess.get_file_as_string("res://src/view/title.gd").contains("absf(PALE.get_luminance() - ink.get_luminance())") and FileAccess.get_file_as_string("res://tests/play/theme_preview.gd").contains("for i in 45:")
 	ok(drawn == 0 and kept, "%s: no picture or round is drawn in the colour of words (%d), and what was mended for light plates and for the ink is still there" % [says, drawn])
 	ok(Look.number(&"air.around") <= 0.9 or Look.c(&"sky.low").get_luminance() < 0.3, "%s: by day the light around is no more than 0.9 (%.2f): at 1.4 two thirds of a picture are burnt out" % [says, Look.number(&"air.around")])
+	var light: bool = Look.c(&"text.main").get_luminance() < 0.5
+	ok(Look.inked() == (Look.c(&"text.main") if light else Color.WHITE) and FileAccess.get_file_as_string("res://src/view/world_view.gd").contains("minf(c.b * much, 1.0)"), "%s: white pictures on the glass are %s, and no colour of the ground goes past the top" % [says, "in the colour of words" if light else "white"])
 	if id == &"monochrome":
+		ok(Look.marked(&"gold.main").get_luminance() < 0.8 and Look.marked(&"gold.touch").get_luminance() < 0.8, "%s: what is marked is not white as the unmarked is" % says)
+
 		var hues := []
 		for n: StringName in (dress.profile.colours as Dictionary).keys():
 			var c: Color = Look.c(n)

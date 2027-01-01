@@ -4446,6 +4446,16 @@
       "note": "draw"
     },
     {
+      "where": "src/view/map.gd:again",
+      "class": "presentation",
+      "note": "What does not move is drawn anew"
+    },
+    {
+      "where": "src/view/map.gd:_draw_sheet",
+      "class": "presentation",
+      "note": "draw sheet"
+    },
+    {
       "where": "src/view/map.gd:robots",
       "class": "presentation",
       "note": "[robot, where its face is drawn]"

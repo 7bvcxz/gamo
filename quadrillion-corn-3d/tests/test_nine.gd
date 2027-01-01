@@ -51,11 +51,12 @@ func run() -> void:
 		await ticks(5)
 		main.set_paused(true)
 		var farm := letters()
+		var book_of_rules := JSON.stringify(main.rules.data, "", true, true).sha256_text()      # (prices, times, sizes: what the rules were given)
 		var tick: int = main.rules.tick
 		var other := []
 		for id: StringName in ids.slice(1) + [ids[0]]:
 			main.wardrobe.wear(id)
-			if not (await until(idle, 8000) and worn() == id) or letters() != farm or main.rules.tick != tick:
+			if not (await until(idle, 8000) and worn() == id) or letters() != farm or main.rules.tick != tick or JSON.stringify(main.rules.data, "", true, true).sha256_text() != book_of_rules:
 				other.append(String(id))
 			await ticks(2)
 		ok(farm.length() > 400 and other.is_empty(), "the farm of %s (%d letters, tick %d) is the same to the letter under each of the nine, put on in the pause: %s" % [old, farm.length(), tick, other])

@@ -298,7 +298,10 @@ func show_now() -> void:
 	music_loud.set_value_no_signal(settings.music_loud if settings.music else 0.0)
 	_buzz.modulate = Color.WHITE if settings.buzz else Color(1, 1, 1, 0.35)
 	_sway.modulate = Color(1, 1, 1, 0.35) if settings.calm else Color.WHITE
-	_swap.modulate = Look.marked(&"gold.main") if settings.swapped else Look.inked()
+	if Look.marked(&"gold.main") == Look.c(&"gold.main"):
+		_swap.modulate = Look.c(&"gold.main") if settings.swapped else Look.inked()
+	else:                                    # a theme without colours: on is the whole picture, off a pale one (the other way round it read as off, #294's review)
+		_swap.modulate = Look.inked() if settings.swapped else Color(Look.inked(), 0.4)
 	_out.modulate = Look.inked()
 	for a in _keys:
 		(_keys[a] as Button).text = "…" if asks == a else settings.name_of(settings.keys[a])

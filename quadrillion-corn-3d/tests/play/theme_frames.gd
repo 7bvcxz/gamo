@@ -51,6 +51,8 @@ func snap(id: String, frames := 3) -> void:
 	rows[id] = {"coloured": snappedf(100.0 * many * 4 / (seen.get_width() * seen.get_height()), 0.01), "most": snappedf(most, 0.01), "at": str(where), "triangles": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), "calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))}
 	print("PLAY %s %s" % [id, JSON.stringify(rows[id])])
 	ok(bright - dark > 0.3 and int(rows[id]["triangles"]) in range(1, MOST + 1), "%s: there is something to be seen (from %.2f to %.2f), of %d triangles" % [id, dark, bright, rows[id]["triangles"]])
+	if id == "map":
+		ok(int(rows[id]["calls"]) <= 220, "the open map is drawn with %d commands, and not with one for each of its strokes (756 before #295)" % rows[id]["calls"])
 	if grey:
 		ok(many == 0, "%s: no colour is left that the theme was not asked for (%d points, the strongest %.2f at %s)" % [id, many * 4, most, where])
 	main.set_physics_process(true)

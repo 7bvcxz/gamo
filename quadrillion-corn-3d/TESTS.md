@@ -334,5 +334,7 @@
 - `tests/test_nine.gd`: 아홉이 함께 되는지(위의 "다 된 테마"에 적은 대로).
 - `PARTS=1 tests/play.sh profile`: 가장 비싼 자리에서 세계의 부분을 하나씩 숨기고 삼각형을 센다. 검사가 아니라 찾는 도구다.
 - 비교의 그림과 영상은 검사가 아니다: `theme_frames`와 `theme_clip`을 아홉 번 돌려 나란히 놓은 것이고, 사람이 본다. 만드는 법은 `design/THEME_COMPARISON.md`의 첫 표.
-- 한도에 가까운 `profile`의 수는 기계가 한가할 때 다시 잰다(`lessons/testing.md` 2027-01-01).
+- 그리는 값은 매 틱을 그려서 잰다: `SOME=1 EVERY=1 PLAY_ARGS="--fixed-fps 60" tests/play.sh profile`(레인의 `play:profile`, `cost:<id>`). 이 짧은 측정의 한도는 삼각형 191,000이다(20초를 보면 9,000 더 나온다: `LONG=20`). 옥수수의 거리를 옛것(7, 13, 16)으로 되돌리면 195,539로 실패한다.
+- `test_feel`: 첫 울타리가 쓰러질 때 널빤지가 모두 들리고 끝 소리가 나는지(#288의 검토: 25장 가운데 6장, 끝은 0번이었다).
+- `theme_frames`: 펼친 지도의 드로 콜이 220을 넘지 않는지(756이었다).
 

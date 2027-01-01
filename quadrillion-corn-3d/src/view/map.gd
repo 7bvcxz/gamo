@@ -34,6 +34,8 @@ var _font: Font = Look.font()
 var _close: Button = null
 var box := Rect2()                         # where the world lies on the glass, for a test
 var _live: Control = null                  # what moves on the map: the player's mark and the ring about the next gate. It alone is drawn anew every tick (#264)
+var _sheet: SubViewport = null             # all that does not move is drawn there once, and shown as one picture: some three hundred strokes were
+var _on: Control = null                    # three hundred commands to the card in every frame while the map was open (820 in all, of 220: #288, #295)
 var _shown := 0                            # a mark of all else that the map shows, as it was last drawn
 var drawn_ms := 0                          # what the first drawing of the dots took, for the profile
 
@@ -43,6 +45,14 @@ func build() -> void:
 	visible = false
 	for id: String in ["lock", "key", "home", "machine", "coin"]:
 		_icons[id] = Look.icon(id)
+	_sheet = SubViewport.new()
+	_sheet.transparent_bg = true
+	_sheet.disable_3d = true
+	_sheet.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_sheet)
+	_on = Control.new()
+	_on.draw.connect(_draw_sheet)
+	_sheet.add_child(_on)
 	_live = Control.new()
 	_live.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_live.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -83,7 +93,7 @@ func _fit() -> void:
 	var each := minf(room.size.x / _cells.x, room.size.y / _cells.y)
 	box = Rect2(room.get_center() - Vector2(_cells) * each * 0.5, Vector2(_cells) * each)
 	_close.position = Vector2(size.x - 92.0, 12.0)
-	queue_redraw()
+	again()
 
 ## From a place of the world, in metres, to a place of the glass. The one way onto the map.
 func to_map(at: Vector2) -> Vector2:
@@ -98,7 +108,7 @@ func open() -> void:
 		return
 	_dots()
 	visible = true
-	queue_redraw()
+	again()
 
 ## The game goes on behind the map. The player's mark breathes every tick; the map itself (some three hundred strokes: on a phone 60 ms of a
 ## frame when they were all drawn anew every tick, 12 frames a second, #264) only when something that it shows is another.
@@ -108,7 +118,7 @@ func show_tick() -> void:
 	_live.queue_redraw()
 	if _rules.tick % 20 == 0 and _state() != _shown:
 		_dots()
-		queue_redraw()
+		again()
 
 func _state() -> int:
 	return hash([fields(), _rules.field.lying, gates().map(func(g: Dictionary) -> Array: return [g["state"], g["next"]]), _rules.gauge(), _rules.keys_held()])
@@ -215,13 +225,27 @@ func player() -> Dictionary:
 	return {"at": to_map(_rules.place()), "way": _rules.ahead()}
 
 func _draw() -> void:
+	if _plan != null and _picture != null:
+		draw_texture_rect(_sheet.get_texture(), Rect2(Vector2.ZERO, size), false)
+
+## What does not move is drawn anew: as sharp as the screen is, whatever the glass is stretched to.
+func again() -> void:
+	var sharp := maxf(1.0, get_viewport().get_screen_transform().get_scale().x) if is_inside_tree() else 1.0
+	_sheet.size = Vector2i((size * sharp).ceil()).max(Vector2i(2, 2))
+	_on.size = size
+	_on.scale = Vector2.ONE * sharp
+	_on.queue_redraw()
+	_sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
+	queue_redraw()
+
+func _draw_sheet() -> void:
 	if _plan == null or _picture == null:
 		return
 	_shown = _state()
 	var each := box.size.x / _cells.x
-	draw_rect(Rect2(Vector2.ZERO, size), Look.c(&"glass.map", 0.72))
-	draw_style_box(Look.plate(&"map", PAPER, 18, 4, INK.lightened(0.25), 14), box.grow(18.0))
-	draw_texture_rect(_picture, box, false)
+	_on.draw_rect(Rect2(Vector2.ZERO, size), Look.c(&"glass.map", 0.72))
+	_on.draw_style_box(Look.plate(&"map", PAPER, 18, 4, INK.lightened(0.25), 14), box.grow(18.0))
+	_on.draw_texture_rect(_picture, box, false)
 	# heights: a hill is rings, the ridge a row of peaks with its pass left open, the boulders a peak
 	for t: Dictionary in _plan.data.get("terrain", []):
 		match String(t["kind"]):
@@ -247,35 +271,35 @@ func _draw() -> void:
 			for p: Vector2 in w["line"]:
 				line.append(to_map(p))
 			var wide := maxf(2.0, 2.0 * float(w["half"]) / _plan.cell * each * (1.25 if w["kind"] == "gravel" else 1.0))
-			draw_polyline(line, Look.c(&"map.road_edge") if under else Look.c(&"map.gravel") if w["kind"] == "gravel" else Look.c(&"map.road"), wide + (2.5 if under else 0.0), true)
+			_on.draw_polyline(line, Look.c(&"map.road_edge") if under else Look.c(&"map.gravel") if w["kind"] == "gravel" else Look.c(&"map.road"), wide + (2.5 if under else 0.0), true)
 	for a: Dictionary in _plan.data["reserved"]:                # a bridge: its deck over the water, and its planks
 		if a["kind"] == "bridge":
 			var deck := Rect2(to_map(Vector2(float(a["rect"][0]), float(a["rect"][1])) * _plan.cell), Vector2(float(a["rect"][2]) - float(a["rect"][0]), float(a["rect"][3]) - float(a["rect"][1])) * each).grow(1.5)
-			draw_rect(deck, Look.c(&"map.bridge"))
+			_on.draw_rect(deck, Look.c(&"map.bridge"))
 			for i in range(1, 6):
-				draw_line(Vector2(lerpf(deck.position.x, deck.end.x, i / 6.0), deck.position.y), Vector2(lerpf(deck.position.x, deck.end.x, i / 6.0), deck.end.y), Color(INK, 0.45), 1.0)
-			draw_rect(deck, INK, false, 1.5)
+				_on.draw_line(Vector2(lerpf(deck.position.x, deck.end.x, i / 6.0), deck.position.y), Vector2(lerpf(deck.position.x, deck.end.x, i / 6.0), deck.end.y), Color(INK, 0.45), 1.0)
+			_on.draw_rect(deck, INK, false, 1.5)
 	# trees and rocks, each where it stands
 	for l: Dictionary in _rules.landmarks:
 		var at := to_map(Vector2(l["x"], l["z"]))
 		match String(l["kind"]):
 			"boulder":
-				draw_circle(at, 2.4 * each, Look.c(&"map.stone_dark"))
-				draw_circle(at + Vector2(-0.5, -0.6) * each, 1.5 * each, Look.c(&"map.stone"))
+				_on.draw_circle(at, 2.4 * each, Look.c(&"map.stone_dark"))
+				_on.draw_circle(at + Vector2(-0.5, -0.6) * each, 1.5 * each, Look.c(&"map.stone"))
 			"pine":
-				draw_colored_polygon(PackedVector2Array([at + Vector2(0, -3.6) * each, at + Vector2(2.4, 2.0) * each, at + Vector2(-2.4, 2.0) * each]), Look.c(&"map.pine"))
+				_on.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -3.6) * each, at + Vector2(2.4, 2.0) * each, at + Vector2(-2.4, 2.0) * each]), Look.c(&"map.pine"))
 			"palm":
 				for a: float in [0.3, 1.5, 2.7, 3.9, 5.1]:
-					draw_line(at, at + Vector2.from_angle(a) * 3.0 * each, Look.c(&"map.palm"), maxf(1.5, 0.9 * each), true)
-				draw_circle(at, 0.9 * each, Look.c(&"map.trunk"))
+					_on.draw_line(at, at + Vector2.from_angle(a) * 3.0 * each, Look.c(&"map.palm"), maxf(1.5, 0.9 * each), true)
+				_on.draw_circle(at, 0.9 * each, Look.c(&"map.trunk"))
 			"windmill":
 				_mill(at, maxf(20.0, 9.0 * each))
 			"lighthouse":
 				_light(at, maxf(20.0, 9.0 * each))
 			_:
 				var big := 5.2 if l["kind"] == "great_oak" else 2.7
-				draw_circle(at, big * each, Look.c(&"map.oak_dark"))
-				draw_circle(at + Vector2(-0.3, -0.35) * big * each, big * 0.6 * each, Look.c(&"map.oak"))
+				_on.draw_circle(at, big * each, Look.c(&"map.oak_dark"))
+				_on.draw_circle(at + Vector2(-0.3, -0.35) * big * each, big * 0.6 * each, Look.c(&"map.oak"))
 	# a region that is locked is there to be seen, and pale: a wash and a hatch over it
 	for i in _plan.regions.size():
 		if _rules.unlocked(i):
@@ -283,13 +307,13 @@ func _draw() -> void:
 		var r: Array = _plan.regions[i]["rect"]
 		var a := to_map(Vector2(float(r[0]), float(r[1])) * _plan.cell)
 		var b := to_map(Vector2(float(r[2]), float(r[3])) * _plan.cell)
-		draw_rect(Rect2(a, b - a), Look.c(&"map.unknown", 0.50))
+		_on.draw_rect(Rect2(a, b - a), Look.c(&"map.unknown", 0.50))
 		var n := int((b.x - a.x + b.y - a.y) / 14.0)
 		for h in n:
 			var d := h * 14.0
 			var from := Vector2(a.x + minf(d, b.x - a.x), a.y + maxf(0.0, d - (b.x - a.x)))
 			var to := Vector2(a.x + maxf(0.0, d - (b.y - a.y)), a.y + minf(d, b.y - a.y))
-			draw_line(from, to, Color(INK, 0.13), 1.5, true)
+			_on.draw_line(from, to, Color(INK, 0.13), 1.5, true)
 	# the fences: tall ones dark and whole, the low ones of a gate that was passed pale and broken; the gates' openings are left open
 	for i in _rules.fences.size():
 		var f: Dictionary = _rules.fences[i]
@@ -300,9 +324,9 @@ func _draw() -> void:
 		if f["opening"]:
 			continue
 		if _rules.fence_high[i] > _plan.fence("low_m") + 0.01:
-			draw_line(a, b, INK, 3.0, true)
+			_on.draw_line(a, b, INK, 3.0, true)
 		else:
-			draw_dashed_line(a, b, Look.c(&"map.fence"), 2.5, 7.0, true)
+			_on.draw_dashed_line(a, b, Look.c(&"map.fence"), 2.5, 7.0, true)
 	# the yard: the house, the machine and the stall
 	var d: Dictionary = _rules.data
 	_stamp("home", to_map(Vector2(float(d["house"]["x0"]) + float(d["house"]["x1"]), float(d["house"]["z0"]) + float(d["house"]["z1"])) * 0.5), 30.0)
@@ -312,32 +336,32 @@ func _draw() -> void:
 	for g: Dictionary in gates():
 		var at: Vector2 = g["mark"]
 		_pin(self, at, g["at"], 12.0, Look.c(&"map.post"))
-		draw_circle(at, 13.0, Look.c(&"glass.shade", 0.3))
+		_on.draw_circle(at, 13.0, Look.c(&"glass.shade", 0.3))
 		match String(g["state"]):
 			"locked":
-				draw_circle(at, 12.0, Look.c(&"map.post"))
+				_on.draw_circle(at, 12.0, Look.c(&"map.post"))
 				_stamp("lock", at, 17.0)
 			"open":                                    # a doorway: two posts and a beam, and nothing in it
-				draw_circle(at, 12.0, Look.c(&"map.open"))
-				draw_polyline(PackedVector2Array([at + Vector2(-5.5, 7), at + Vector2(-5.5, -5), at + Vector2(5.5, -5), at + Vector2(5.5, 7)]), Look.c(&"map.gate"), 3.0, true)
+				_on.draw_circle(at, 12.0, Look.c(&"map.open"))
+				_on.draw_polyline(PackedVector2Array([at + Vector2(-5.5, 7), at + Vector2(-5.5, -5), at + Vector2(5.5, -5), at + Vector2(5.5, 7)]), Look.c(&"map.gate"), 3.0, true)
 			_:
-				draw_circle(at, 12.0, Look.c(&"map.gate_open"))
-				draw_polyline(PackedVector2Array([at + Vector2(-6, 0), at + Vector2(-2, 5), at + Vector2(7, -5)]), Look.c(&"map.open"), 3.0, true)
+				_on.draw_circle(at, 12.0, Look.c(&"map.gate_open"))
+				_on.draw_polyline(PackedVector2Array([at + Vector2(-6, 0), at + Vector2(-2, 5), at + Vector2(7, -5)]), Look.c(&"map.open"), 3.0, true)
 	# the keys: how far the next one is, and those in the pocket
 	var gauge: Dictionary = _rules.gauge()
 	var x := box.position.x - 6.0
 	if int(gauge["need"]) > 0 or _rules.keys_held() > 0:
-		draw_texture_rect(_icons["key"], Rect2(x, 22.0, 40.0, 40.0), false)
+		_on.draw_texture_rect(_icons["key"], Rect2(x, 22.0, 40.0, 40.0), false)
 	x += 46.0
 	if int(gauge["need"]) > 0:
 		for i in int(gauge["need"]):
-			draw_circle(Vector2(x + 9.0, 42.0), 9.0, Look.c(&"glass.shade", 0.45))
-			draw_circle(Vector2(x + 9.0, 42.0), 7.0, Look.c(&"gold.main") if i < int(gauge["have"]) else Look.c(&"line.white", 0.25))
+			_on.draw_circle(Vector2(x + 9.0, 42.0), 9.0, Look.c(&"glass.shade", 0.45))
+			_on.draw_circle(Vector2(x + 9.0, 42.0), 7.0, Look.c(&"gold.main") if i < int(gauge["have"]) else Look.c(&"line.white", 0.25))
 			x += 24.0
-		draw_string(_font, Vector2(x + 4.0, 52.0), "%d/%d" % [gauge["have"], gauge["need"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Look.c(&"text.pale"))
+		_on.draw_string(_font, Vector2(x + 4.0, 52.0), "%d/%d" % [gauge["have"], gauge["need"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Look.c(&"text.pale"))
 		x += 70.0
 	if _rules.keys_held() > 0:
-		draw_string(_font, Vector2(x + 8.0, 52.0), "x%d" % _rules.keys_held(), HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Look.c(&"gold.main"))
+		_on.draw_string(_font, Vector2(x + 8.0, 52.0), "x%d" % _rules.keys_held(), HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Look.c(&"gold.main"))
 
 ## [robot, where its face is drawn]: where it is, but moved off what stands in the yard and off the other one. At home they stood on the machine's mark
 ## and on each other (#285's review).
@@ -398,25 +422,25 @@ func _draw_live() -> void:
 
 ## A windmill and a lighthouse, as one draws them on a map: larger than they are.
 func _mill(at: Vector2, side: float) -> void:
-	draw_colored_polygon(PackedVector2Array([at + Vector2(-0.24, 0.5) * side, at + Vector2(-0.15, -0.2) * side, at + Vector2(0.15, -0.2) * side, at + Vector2(0.24, 0.5) * side]), Look.c(&"map.wall"))
-	draw_colored_polygon(PackedVector2Array([at + Vector2(-0.19, -0.18) * side, at + Vector2(0, -0.46) * side, at + Vector2(0.19, -0.18) * side]), Look.c(&"map.roof"))
+	_on.draw_colored_polygon(PackedVector2Array([at + Vector2(-0.24, 0.5) * side, at + Vector2(-0.15, -0.2) * side, at + Vector2(0.15, -0.2) * side, at + Vector2(0.24, 0.5) * side]), Look.c(&"map.wall"))
+	_on.draw_colored_polygon(PackedVector2Array([at + Vector2(-0.19, -0.18) * side, at + Vector2(0, -0.46) * side, at + Vector2(0.19, -0.18) * side]), Look.c(&"map.roof"))
 	for i in 4:
-		draw_line(at + Vector2(0, -0.2) * side, at + Vector2(0, -0.2) * side + Vector2.from_angle(PI * 0.5 * i + 0.6) * 0.5 * side, INK, maxf(2.0, side * 0.08), true)
-	draw_polyline(PackedVector2Array([at + Vector2(-0.15, -0.2) * side, at + Vector2(-0.24, 0.5) * side, at + Vector2(0.24, 0.5) * side, at + Vector2(0.15, -0.2) * side]), INK, 1.5, true)
+		_on.draw_line(at + Vector2(0, -0.2) * side, at + Vector2(0, -0.2) * side + Vector2.from_angle(PI * 0.5 * i + 0.6) * 0.5 * side, INK, maxf(2.0, side * 0.08), true)
+	_on.draw_polyline(PackedVector2Array([at + Vector2(-0.15, -0.2) * side, at + Vector2(-0.24, 0.5) * side, at + Vector2(0.24, 0.5) * side, at + Vector2(0.15, -0.2) * side]), INK, 1.5, true)
 
 func _light(at: Vector2, side: float) -> void:
 	for i in 3:
 		var low := 0.5 - i * 0.26
-		draw_colored_polygon(PackedVector2Array([at + Vector2(-0.22 + i * 0.03, low) * side, at + Vector2(-0.19 + i * 0.03, low - 0.26) * side, at + Vector2(0.19 - i * 0.03, low - 0.26) * side, at + Vector2(0.22 - i * 0.03, low) * side]), Look.c(&"map.roof") if i == 1 else Look.c(&"map.wall"))
-	draw_rect(Rect2(at + Vector2(-0.12, -0.42) * side, Vector2(0.24, 0.16) * side), Look.c(&"map.lamp"))
-	draw_colored_polygon(PackedVector2Array([at + Vector2(-0.17, -0.42) * side, at + Vector2(0, -0.62) * side, at + Vector2(0.17, -0.42) * side]), Look.c(&"map.roof"))
-	draw_polyline(PackedVector2Array([at + Vector2(-0.13, -0.28) * side, at + Vector2(-0.22, 0.5) * side, at + Vector2(0.22, 0.5) * side, at + Vector2(0.13, -0.28) * side]), INK, 1.5, true)
+		_on.draw_colored_polygon(PackedVector2Array([at + Vector2(-0.22 + i * 0.03, low) * side, at + Vector2(-0.19 + i * 0.03, low - 0.26) * side, at + Vector2(0.19 - i * 0.03, low - 0.26) * side, at + Vector2(0.22 - i * 0.03, low) * side]), Look.c(&"map.roof") if i == 1 else Look.c(&"map.wall"))
+	_on.draw_rect(Rect2(at + Vector2(-0.12, -0.42) * side, Vector2(0.24, 0.16) * side), Look.c(&"map.lamp"))
+	_on.draw_colored_polygon(PackedVector2Array([at + Vector2(-0.17, -0.42) * side, at + Vector2(0, -0.62) * side, at + Vector2(0.17, -0.42) * side]), Look.c(&"map.roof"))
+	_on.draw_polyline(PackedVector2Array([at + Vector2(-0.13, -0.28) * side, at + Vector2(-0.22, 0.5) * side, at + Vector2(0.22, 0.5) * side, at + Vector2(0.13, -0.28) * side]), INK, 1.5, true)
 
 ## Half a ring of a hill, `far` cells from its middle, from an angle on. It ends where its region ends and where the hill beside it is the higher one: rings
 ## that went through each other said nothing about the ground (#288).
 func _contour(hill: Dictionary, far: float, from: float, colour: Color) -> void:
 	for part: PackedVector2Array in contour(hill, far, from):
-		draw_polyline(part, colour, 1.8, true)
+		_on.draw_polyline(part, colour, 1.8, true)
 
 func contour(hill: Dictionary, far: float, from: float) -> Array[PackedVector2Array]:
 	var parts: Array[PackedVector2Array] = []
@@ -439,9 +463,9 @@ static func _rises(hill: Dictionary, at: Vector2) -> float:
 	return float(hill["height_m"]) * maxf(0.0, 1.0 - at.distance_squared_to(Vector2(float(hill["at"][0]), float(hill["at"][1]))) / pow(float(hill["radius"]), 2.0))
 
 func _peak(at: Vector2, wide: float, high: float) -> void:
-	draw_colored_polygon(PackedVector2Array([at + Vector2(-wide * 0.5, high * 0.4), at + Vector2(0, -high * 0.6), at + Vector2(wide * 0.5, high * 0.4)]), Look.c(&"map.peak"))
-	draw_colored_polygon(PackedVector2Array([at + Vector2(-wide * 0.17, -high * 0.27), at + Vector2(0, -high * 0.6), at + Vector2(wide * 0.17, -high * 0.27)]), Look.c(&"map.snow"))
-	draw_polyline(PackedVector2Array([at + Vector2(-wide * 0.5, high * 0.4), at + Vector2(0, -high * 0.6), at + Vector2(wide * 0.5, high * 0.4)]), Color(INK, 0.6), 1.5, true)
+	_on.draw_colored_polygon(PackedVector2Array([at + Vector2(-wide * 0.5, high * 0.4), at + Vector2(0, -high * 0.6), at + Vector2(wide * 0.5, high * 0.4)]), Look.c(&"map.peak"))
+	_on.draw_colored_polygon(PackedVector2Array([at + Vector2(-wide * 0.17, -high * 0.27), at + Vector2(0, -high * 0.6), at + Vector2(wide * 0.17, -high * 0.27)]), Look.c(&"map.snow"))
+	_on.draw_polyline(PackedVector2Array([at + Vector2(-wide * 0.5, high * 0.4), at + Vector2(0, -high * 0.6), at + Vector2(wide * 0.5, high * 0.4)]), Color(INK, 0.6), 1.5, true)
 
 func _stamp(icon: String, at: Vector2, side: float, seen := 1.0) -> void:
-	draw_texture_rect(_icons[icon], Rect2(at - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, Color(1, 1, 1, seen))
+	_on.draw_texture_rect(_icons[icon], Rect2(at - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, Color(1, 1, 1, seen))
