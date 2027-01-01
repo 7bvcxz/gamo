@@ -90,5 +90,6 @@ func run() -> void:
 	await h.ticks(4)
 	await above(Vector3(10, 70, 40), Vector3(8, 0, -14), "z1_the_yard_from_above")
 	await above(Vector3(-52, 46, -46), Vector3(-52, 0, -60), "z2_the_crossroads_from_above")
+	ok(h.shots > 0 and h.flat.is_empty(), "%d pictures were taken, and there is something to be seen in each: %s" % [h.shots, h.flat])
 	print("play %s" % ("OK" if failures == 0 else "FAILED"))
 	quit(0 if failures == 0 else 1)

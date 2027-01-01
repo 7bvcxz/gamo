@@ -21,7 +21,8 @@ const answered = Date.now() - asked_at;      // and given back at once: see abov
 ok(s && s.tick > 0 && s.harvested === 0, `clicks on the title's New Game and on the first save lead into a new game (tick ${s?.tick})`);
 ok(taken, `the pointer is taken by the click that chose the save (the browser gave it ${answered} ms after it was looked for)${taken ? '' : ' ' + JSON.stringify(await g.page.evaluate(() => ({ how: window.__how, refused_after_ms: window.__refused ?? null, has_it: !!document.pointerLockElement, focus: document.hasFocus() })))}`);
 const asks = await g.page.evaluate(() => window.__asks);
-ok(asks?.length === 1 && asks[0] === true, `and it is asked for once, before the farm is made: a browser forgets a click after five seconds, and a slow machine makes a farm for longer (${JSON.stringify(asks)})`);
+ok(asks?.length === 1 && (asks[0] === true || process.env.RELEASE === '1'),      // (the build players get does not say whether its title is up: there only that it is asked for once)
+   `and it is asked for once, before the farm is made: a browser forgets a click after five seconds, and a slow machine makes a farm for longer (${JSON.stringify(asks)})`);
 ok(Math.abs(num(s.pitch)) < 0.03 && Math.abs(num(s.yaw)) < 0.03, `taking the pointer does not turn the head (pitch ${num(s.pitch).toFixed(3)}, yaw ${num(s.yaw).toFixed(3)})`);
 // that a mouse's motion turns the head and that its button strikes is played where a pointer can be held: tests/play.sh first_sale and feel, on Linux
 await g.page.waitForTimeout(600);

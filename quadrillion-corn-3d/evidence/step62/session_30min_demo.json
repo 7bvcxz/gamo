@@ -1,0 +1,1958 @@
+{
+  "bag_full_s": 70,
+  "bag_holds": 500,
+  "bought": [
+    {
+      "at_s": 40.7,
+      "corn": 10,
+      "dollars": 5,
+      "id": "hand",
+      "level": 1
+    },
+    {
+      "at_s": 41.4,
+      "corn": 10,
+      "dollars": 4,
+      "id": "wide",
+      "level": 1
+    },
+    {
+      "at_s": 62.5,
+      "corn": 20,
+      "dollars": 5,
+      "id": "bag",
+      "level": 1
+    },
+    {
+      "at_s": 63.2,
+      "corn": 20,
+      "dollars": 5,
+      "id": "quick",
+      "level": 1
+    },
+    {
+      "at_s": 83.7,
+      "corn": 30,
+      "dollars": 8,
+      "id": "kettle",
+      "level": 1
+    },
+    {
+      "at_s": 104.3,
+      "corn": 40,
+      "dollars": 10,
+      "id": "purse",
+      "level": 1
+    },
+    {
+      "at_s": 124.0,
+      "corn": 50,
+      "dollars": 12,
+      "id": "wide",
+      "level": 2
+    },
+    {
+      "at_s": 147.7,
+      "corn": 71,
+      "dollars": 15,
+      "id": "feet",
+      "level": 1
+    },
+    {
+      "at_s": 165.3,
+      "corn": 82,
+      "dollars": 15,
+      "id": "yield",
+      "level": 1
+    },
+    {
+      "at_s": 246.1,
+      "corn": 100,
+      "dollars": 0,
+      "id": "rocket",
+      "level": 1
+    },
+    {
+      "at_s": 250.7,
+      "corn": 100,
+      "dollars": 0,
+      "id": "vacuum",
+      "level": 1
+    },
+    {
+      "at_s": 255.7,
+      "corn": 100,
+      "dollars": 0,
+      "id": "rake",
+      "level": 1
+    },
+    {
+      "at_s": 256.4,
+      "corn": 100,
+      "dollars": 20,
+      "id": "bag",
+      "level": 2
+    },
+    {
+      "at_s": 280.4,
+      "corn": 157,
+      "dollars": 20,
+      "id": "quick",
+      "level": 2
+    },
+    {
+      "at_s": 305.7,
+      "corn": 188,
+      "dollars": 25,
+      "id": "magnet",
+      "level": 1
+    },
+    {
+      "at_s": 330.1,
+      "corn": 217,
+      "dollars": 25,
+      "id": "sack",
+      "level": 1
+    },
+    {
+      "at_s": 357.9,
+      "corn": 247,
+      "dollars": 30,
+      "id": "kettle",
+      "level": 2
+    },
+    {
+      "at_s": 384.6,
+      "corn": 268,
+      "dollars": 30,
+      "id": "pots",
+      "level": 1
+    },
+    {
+      "at_s": 413.1,
+      "corn": 304,
+      "dollars": 40,
+      "id": "purse",
+      "level": 2
+    },
+    {
+      "at_s": 442.1,
+      "corn": 374,
+      "dollars": 50,
+      "id": "bag",
+      "level": 3
+    },
+    {
+      "at_s": 473.1,
+      "corn": 406,
+      "dollars": 50,
+      "id": "yield",
+      "level": 2
+    },
+    {
+      "at_s": 503.0,
+      "corn": 441,
+      "dollars": 60,
+      "id": "feet",
+      "level": 2
+    },
+    {
+      "at_s": 535.6,
+      "corn": 503,
+      "dollars": 80,
+      "id": "magnet",
+      "level": 2
+    },
+    {
+      "at_s": 568.3,
+      "corn": 587,
+      "dollars": 90,
+      "id": "quick",
+      "level": 3
+    },
+    {
+      "at_s": 671.3,
+      "corn": 717,
+      "dollars": 120,
+      "id": "kettle",
+      "level": 3
+    },
+    {
+      "at_s": 731.7,
+      "corn": 812,
+      "dollars": 150,
+      "id": "bag",
+      "level": 4
+    },
+    {
+      "at_s": 796.4,
+      "corn": 1020,
+      "dollars": 150,
+      "id": "pots",
+      "level": 2
+    },
+    {
+      "at_s": 825.5,
+      "corn": 1068,
+      "dollars": 160,
+      "id": "purse",
+      "level": 3
+    },
+    {
+      "at_s": 894.5,
+      "corn": 1287,
+      "dollars": 180,
+      "id": "sack",
+      "level": 2
+    },
+    {
+      "at_s": 933.6,
+      "corn": 1452,
+      "dollars": 200,
+      "id": "yield",
+      "level": 3
+    },
+    {
+      "at_s": 1047.5,
+      "corn": 1646,
+      "dollars": 250,
+      "id": "feet",
+      "level": 3
+    },
+    {
+      "at_s": 1092.2,
+      "corn": 1818,
+      "dollars": 300,
+      "id": "magnet",
+      "level": 3
+    },
+    {
+      "at_s": 1141.9,
+      "corn": 2029,
+      "dollars": 300,
+      "id": "reload",
+      "level": 1
+    },
+    {
+      "at_s": 1247.8,
+      "corn": 2415,
+      "dollars": 400,
+      "id": "bag",
+      "level": 5
+    },
+    {
+      "at_s": 1299.5,
+      "corn": 2634,
+      "dollars": 400,
+      "id": "quick",
+      "level": 4
+    },
+    {
+      "at_s": 1391.6,
+      "corn": 2969,
+      "dollars": 450,
+      "id": "sack",
+      "level": 3
+    },
+    {
+      "at_s": 1574.6,
+      "corn": 3393,
+      "dollars": 500,
+      "id": "kettle",
+      "level": 4
+    },
+    {
+      "at_s": 1676.2,
+      "corn": 3791,
+      "dollars": 500,
+      "id": "thrust",
+      "level": 1
+    }
+  ],
+  "button_down_share": 0.08,
+  "buys": "all",
+  "by_minute": [
+    {
+      "cents": 100,
+      "cleared": 0,
+      "corn": 20,
+      "earned_dollars": 10,
+      "held": "hand",
+      "minute": 1,
+      "tools": [],
+      "unsold_popcorn": 1,
+      "upgrades": 2,
+      "waiting_corn": 0
+    },
+    {
+      "cents": 300,
+      "cleared": 0,
+      "corn": 50,
+      "earned_dollars": 40,
+      "held": "hand",
+      "minute": 2,
+      "tools": [],
+      "unsold_popcorn": 1,
+      "upgrades": 6,
+      "waiting_corn": 0
+    },
+    {
+      "cents": 500,
+      "cleared": 1,
+      "corn": 100,
+      "earned_dollars": 84,
+      "held": "hand",
+      "minute": 3,
+      "tools": [],
+      "unsold_popcorn": 0,
+      "upgrades": 9,
+      "waiting_corn": 20
+    },
+    {
+      "cents": 2700,
+      "cleared": 1,
+      "corn": 100,
+      "earned_dollars": 106,
+      "held": "hand",
+      "minute": 4,
+      "tools": [],
+      "unsold_popcorn": 0,
+      "upgrades": 9,
+      "waiting_corn": 0
+    },
+    {
+      "cents": 900,
+      "cleared": 1,
+      "corn": 188,
+      "earned_dollars": 128,
+      "held": "rocket",
+      "minute": 5,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 1,
+      "upgrades": 11,
+      "waiting_corn": 17
+    },
+    {
+      "cents": 600,
+      "cleared": 1,
+      "corn": 247,
+      "earned_dollars": 205,
+      "held": "rocket",
+      "minute": 6,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 0,
+      "upgrades": 14,
+      "waiting_corn": 0
+    },
+    {
+      "cents": 200,
+      "cleared": 1,
+      "corn": 304,
+      "earned_dollars": 271,
+      "held": "rocket",
+      "minute": 7,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 0,
+      "upgrades": 16,
+      "waiting_corn": 7
+    },
+    {
+      "cents": 1000,
+      "cleared": 1,
+      "corn": 406,
+      "earned_dollars": 379,
+      "held": "rocket",
+      "minute": 8,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 0,
+      "upgrades": 18,
+      "waiting_corn": 2
+    },
+    {
+      "cents": 200,
+      "cleared": 1,
+      "corn": 503,
+      "earned_dollars": 511,
+      "held": "rocket",
+      "minute": 9,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 0,
+      "upgrades": 20,
+      "waiting_corn": 2
+    },
+    {
+      "cents": 800,
+      "cleared": 1,
+      "corn": 665,
+      "earned_dollars": 607,
+      "held": "rocket",
+      "minute": 10,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 0,
+      "upgrades": 21,
+      "waiting_corn": 89
+    },
+    {
+      "cents": 800,
+      "cleared": 1,
+      "corn": 717,
+      "earned_dollars": 607,
+      "held": "rocket",
+      "minute": 11,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 8,
+      "upgrades": 21,
+      "waiting_corn": 45
+    },
+    {
+      "cents": 12800,
+      "cleared": 1,
+      "corn": 812,
+      "earned_dollars": 847,
+      "held": "rocket",
+      "minute": 12,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 2,
+      "upgrades": 22,
+      "waiting_corn": 11
+    },
+    {
+      "cents": 12200,
+      "cleared": 1,
+      "corn": 998,
+      "earned_dollars": 991,
+      "held": "rocket",
+      "minute": 13,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 4,
+      "upgrades": 23,
+      "waiting_corn": 7
+    },
+    {
+      "cents": 400,
+      "cleared": 1,
+      "corn": 1169,
+      "earned_dollars": 1183,
+      "held": "rocket",
+      "minute": 14,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 0,
+      "upgrades": 25,
+      "waiting_corn": 83
+    },
+    {
+      "cents": 1900,
+      "cleared": 1,
+      "corn": 1287,
+      "earned_dollars": 1378,
+      "held": "rocket",
+      "minute": 15,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 0,
+      "upgrades": 26,
+      "waiting_corn": 1
+    },
+    {
+      "cents": 100,
+      "cleared": 1,
+      "corn": 1575,
+      "earned_dollars": 1560,
+      "held": "rocket",
+      "minute": 16,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 0,
+      "upgrades": 27,
+      "waiting_corn": 171
+    },
+    {
+      "cents": 100,
+      "cleared": 1,
+      "corn": 1575,
+      "earned_dollars": 1560,
+      "held": "rocket",
+      "minute": 17,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 4,
+      "upgrades": 27,
+      "waiting_corn": 132
+    },
+    {
+      "cents": 2400,
+      "cleared": 1,
+      "corn": 1818,
+      "earned_dollars": 1833,
+      "held": "rocket",
+      "minute": 18,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 4,
+      "upgrades": 28,
+      "waiting_corn": 184
+    },
+    {
+      "cents": 30900,
+      "cleared": 1,
+      "corn": 2029,
+      "earned_dollars": 2418,
+      "held": "rocket",
+      "minute": 19,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 0,
+      "upgrades": 29,
+      "waiting_corn": 6
+    },
+    {
+      "cents": 900,
+      "cleared": 1,
+      "corn": 2374,
+      "earned_dollars": 2418,
+      "held": "rocket",
+      "minute": 20,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 25,
+      "upgrades": 30,
+      "waiting_corn": 111
+    },
+    {
+      "cents": 11600,
+      "cleared": 1,
+      "corn": 2415,
+      "earned_dollars": 2925,
+      "held": "rocket",
+      "minute": 21,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 0,
+      "upgrades": 31,
+      "waiting_corn": 0
+    },
+    {
+      "cents": 1500,
+      "cleared": 1,
+      "corn": 2738,
+      "earned_dollars": 3224,
+      "held": "rocket",
+      "minute": 22,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 0,
+      "upgrades": 32,
+      "waiting_corn": 90
+    },
+    {
+      "cents": 34000,
+      "cleared": 1,
+      "corn": 2969,
+      "earned_dollars": 3549,
+      "held": "rocket",
+      "minute": 23,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 10,
+      "upgrades": 32,
+      "waiting_corn": 22
+    },
+    {
+      "cents": 4600,
+      "cleared": 2,
+      "corn": 3190,
+      "earned_dollars": 3705,
+      "held": "rocket",
+      "minute": 24,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 0,
+      "upgrades": 33,
+      "waiting_corn": 162
+    },
+    {
+      "cents": 4600,
+      "cleared": 2,
+      "corn": 3190,
+      "earned_dollars": 3705,
+      "held": "rocket",
+      "minute": 25,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 16,
+      "upgrades": 33,
+      "waiting_corn": 2
+    },
+    {
+      "cents": 4600,
+      "cleared": 2,
+      "corn": 3393,
+      "earned_dollars": 3705,
+      "held": "rocket",
+      "minute": 26,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 16,
+      "upgrades": 33,
+      "waiting_corn": 242
+    },
+    {
+      "cents": 1400,
+      "cleared": 2,
+      "corn": 3650,
+      "earned_dollars": 4173,
+      "held": "rocket",
+      "minute": 27,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 4,
+      "upgrades": 34,
+      "waiting_corn": 190
+    },
+    {
+      "cents": 800,
+      "cleared": 2,
+      "corn": 3791,
+      "earned_dollars": 4667,
+      "held": "rocket",
+      "minute": 28,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 0,
+      "upgrades": 35,
+      "waiting_corn": 5
+    },
+    {
+      "cents": 800,
+      "cleared": 2,
+      "corn": 4288,
+      "earned_dollars": 4667,
+      "held": "rocket",
+      "minute": 29,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 0,
+      "upgrades": 35,
+      "waiting_corn": 500
+    },
+    {
+      "cents": 800,
+      "cleared": 2,
+      "corn": 4288,
+      "earned_dollars": 4667,
+      "held": "rocket",
+      "minute": 30,
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "unsold_popcorn": 50,
+      "upgrades": 35,
+      "waiting_corn": 0
+    }
+  ],
+  "cleared": [
+    {
+      "at_s": 256,
+      "field": "f00",
+      "size": 100
+    },
+    {
+      "at_s": 1423,
+      "field": "f03",
+      "size": 3000
+    }
+  ],
+  "corn": 4288,
+  "earned_dollars": 4667,
+  "first": "",
+  "firsts_s": {
+    "corn": 2.1,
+    "hit": 0.1,
+    "pen_down": 183.6,
+    "pen_key": 178.9,
+    "pen_turned": 181.2,
+    "popcorn": 34.9,
+    "rake": 255.7,
+    "rocket": 246.1,
+    "sale": 39.9,
+    "upgrade": 40.7,
+    "vacuum": 250.7
+  },
+  "hands": "quick",
+  "hauls": 0,
+  "keys": [
+    {
+      "at_s": 178.9,
+      "corn_cut": 100,
+      "held": "hand",
+      "n": 1,
+      "what": "point"
+    },
+    {
+      "at_s": 178.9,
+      "corn_cut": 100,
+      "held": "hand",
+      "n": 1,
+      "what": "key"
+    },
+    {
+      "at_s": 203.3,
+      "corn_cut": 100,
+      "held": "hand",
+      "n": 1,
+      "what": "gate"
+    },
+    {
+      "at_s": 1422.3,
+      "corn_cut": 3100,
+      "held": "rocket",
+      "n": 2,
+      "what": "point"
+    }
+  ],
+  "kind": "scripted hands, a normal start, nothing given",
+  "ledger": {
+    "crossed": [
+      "g1"
+    ],
+    "done": [
+      "f00",
+      "f03"
+    ],
+    "opened": [
+      "g1"
+    ]
+  },
+  "left": {
+    "bag": 0,
+    "cents": 800,
+    "hopper": 0,
+    "in_the_pots": 0,
+    "popcorn": 4,
+    "tray": 46
+  },
+  "longest_wait_s": 12,
+  "longest_without_a_purchase_s": 183,
+  "machine_visits": 43,
+  "marks": [
+    {
+      "at_s": 90,
+      "bag_full_s": 6,
+      "bag_holds": 25,
+      "button_down_s": 51,
+      "corn_cut": 36,
+      "dollars_earned": 30.0,
+      "dollars_now": 3.0,
+      "fields_cleared": 0,
+      "finished_unsold_popcorn": 0,
+      "gates_open": 0,
+      "gauge": "0/1",
+      "guide": 6,
+      "hands_hold": 3,
+      "hauls": 0,
+      "held": "hand",
+      "keys_made": 0,
+      "lies": 0,
+      "longest_wait_s": 2,
+      "longest_without_a_purchase_s": 40,
+      "machine_visits": 3,
+      "picks_up_from_m": 1.2,
+      "points": 0,
+      "popcorn_made": 3,
+      "popcorn_sold": 3,
+      "presses": 9,
+      "queued_corn": 6,
+      "robot": {},
+      "sale_visits": 3,
+      "share": {
+        "cut": 0.51,
+        "haul": 0.0,
+        "page": 0.05,
+        "shop": 0.0,
+        "wait": 0.09,
+        "walk": 0.29
+      },
+      "tools": [],
+      "upgrade_levels": 5,
+      "waits_in_the_machine": 0,
+      "walked_m": 97.0
+    },
+    {
+      "at_s": 180,
+      "bag_full_s": 6,
+      "bag_holds": 25,
+      "button_down_s": 90,
+      "corn_cut": 100,
+      "dollars_earned": 84.0,
+      "dollars_now": 5.0,
+      "fields_cleared": 0,
+      "finished_unsold_popcorn": 0,
+      "gates_open": 0,
+      "gauge": "0/2",
+      "guide": 7,
+      "hands_hold": 3,
+      "hauls": 0,
+      "held": "hand",
+      "keys_made": 1,
+      "lies": 0,
+      "longest_wait_s": 3,
+      "longest_without_a_purchase_s": 40,
+      "machine_visits": 7,
+      "picks_up_from_m": 1.2,
+      "points": 1,
+      "popcorn_made": 8,
+      "popcorn_sold": 8,
+      "presses": 17,
+      "queued_corn": 20,
+      "robot": {},
+      "sale_visits": 7,
+      "share": {
+        "cut": 0.5,
+        "haul": 0.0,
+        "page": 0.04,
+        "shop": 0.0,
+        "wait": 0.1,
+        "walk": 0.34
+      },
+      "tools": [],
+      "upgrade_levels": 9,
+      "waits_in_the_machine": 0,
+      "walked_m": 227.0
+    },
+    {
+      "at_s": 300,
+      "bag_full_s": 6,
+      "bag_holds": 50,
+      "button_down_s": 91,
+      "corn_cut": 188,
+      "dollars_earned": 128.0,
+      "dollars_now": 9.0,
+      "fields_cleared": 1,
+      "finished_unsold_popcorn": 1,
+      "gates_open": 1,
+      "gauge": "0/2",
+      "guide": 8,
+      "hands_hold": 3,
+      "hauls": 0,
+      "held": "rocket",
+      "keys_made": 1,
+      "lies": 41,
+      "longest_wait_s": 4,
+      "longest_without_a_purchase_s": 80,
+      "machine_visits": 10,
+      "picks_up_from_m": 1.2,
+      "points": 1,
+      "popcorn_made": 13,
+      "popcorn_sold": 12,
+      "presses": 27,
+      "queued_corn": 17,
+      "robot": {},
+      "sale_visits": 9,
+      "share": {
+        "cut": 0.33,
+        "haul": 0.0,
+        "page": 0.03,
+        "shop": 0.06,
+        "wait": 0.08,
+        "walk": 0.49
+      },
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "upgrade_levels": 11,
+      "waits_in_the_machine": 0,
+      "walked_m": 661.0
+    },
+    {
+      "at_s": 900,
+      "bag_full_s": 14,
+      "bag_holds": 250,
+      "button_down_s": 97,
+      "corn_cut": 1287,
+      "dollars_earned": 1378.0,
+      "dollars_now": 19.0,
+      "fields_cleared": 1,
+      "finished_unsold_popcorn": 0,
+      "gates_open": 1,
+      "gauge": "0/2",
+      "guide": 8,
+      "hands_hold": 25,
+      "hauls": 0,
+      "held": "rocket",
+      "keys_made": 1,
+      "lies": 126,
+      "longest_wait_s": 12,
+      "longest_without_a_purchase_s": 103,
+      "machine_visits": 28,
+      "picks_up_from_m": 3.0,
+      "points": 1,
+      "popcorn_made": 116,
+      "popcorn_sold": 116,
+      "presses": 60,
+      "queued_corn": 1,
+      "robot": {},
+      "sale_visits": 27,
+      "share": {
+        "cut": 0.25,
+        "haul": 0.0,
+        "page": 0.02,
+        "shop": 0.02,
+        "wait": 0.13,
+        "walk": 0.56
+      },
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "upgrade_levels": 26,
+      "waits_in_the_machine": 0,
+      "walked_m": 2562.0
+    },
+    {
+      "at_s": 1800,
+      "bag_full_s": 70,
+      "bag_holds": 500,
+      "button_down_s": 145,
+      "corn_cut": 4288,
+      "dollars_earned": 4667.0,
+      "dollars_now": 8.0,
+      "fields_cleared": 2,
+      "finished_unsold_popcorn": 50,
+      "gates_open": 1,
+      "gauge": "1/2",
+      "guide": 8,
+      "hands_hold": 50,
+      "hauls": 0,
+      "held": "rocket",
+      "keys_made": 1,
+      "lies": 98,
+      "longest_wait_s": 12,
+      "longest_without_a_purchase_s": 183,
+      "machine_visits": 43,
+      "picks_up_from_m": 5.0,
+      "points": 2,
+      "popcorn_made": 419,
+      "popcorn_sold": 369,
+      "presses": 84,
+      "queued_corn": 0,
+      "robot": {},
+      "sale_visits": 38,
+      "share": {
+        "cut": 0.26,
+        "haul": 0.0,
+        "page": 0.02,
+        "shop": 0.01,
+        "wait": 0.1,
+        "walk": 0.59
+      },
+      "tools": [
+        "rocket",
+        "vacuum",
+        "rake"
+      ],
+      "upgrade_levels": 35,
+      "waits_in_the_machine": 46,
+      "walked_m": 6057.0
+    }
+  ],
+  "minutes": 30.0,
+  "most_corn_lying": 175,
+  "only": "",
+  "picks": "",
+  "popcorn_made": 419,
+  "popcorn_sold": 369,
+  "presses": 85,
+  "rows": [
+    {
+      "cents": 0,
+      "corn": 0,
+      "game_s": 0.13,
+      "wall_s": 2.29,
+      "what": "first hit"
+    },
+    {
+      "cents": 0,
+      "corn": 1,
+      "game_s": 2.13,
+      "wall_s": 2.94,
+      "what": "first corn"
+    },
+    {
+      "cents": 0,
+      "corn": 10,
+      "game_s": 34.87,
+      "wall_s": 13.31,
+      "what": "first popcorn"
+    },
+    {
+      "cents": 1000,
+      "corn": 10,
+      "game_s": 39.93,
+      "wall_s": 15.2,
+      "what": "first sale"
+    },
+    {
+      "at_s": 40.7,
+      "corn": 10,
+      "dollars": 5,
+      "game_s": 40.72,
+      "id": "hand",
+      "level": 1,
+      "wall_s": 15.59,
+      "what": "bought"
+    },
+    {
+      "cents": 500,
+      "corn": 10,
+      "game_s": 40.72,
+      "wall_s": 15.59,
+      "what": "first upgrade"
+    },
+    {
+      "at_s": 41.4,
+      "corn": 10,
+      "dollars": 4,
+      "game_s": 41.37,
+      "id": "wide",
+      "level": 1,
+      "wall_s": 15.96,
+      "what": "bought"
+    },
+    {
+      "at_s": 62.5,
+      "corn": 20,
+      "dollars": 5,
+      "game_s": 62.55,
+      "id": "bag",
+      "level": 1,
+      "wall_s": 24.26,
+      "what": "bought"
+    },
+    {
+      "at_s": 63.2,
+      "corn": 20,
+      "dollars": 5,
+      "game_s": 63.2,
+      "id": "quick",
+      "level": 1,
+      "wall_s": 24.65,
+      "what": "bought"
+    },
+    {
+      "at_s": 83.7,
+      "corn": 30,
+      "dollars": 8,
+      "game_s": 83.65,
+      "id": "kettle",
+      "level": 1,
+      "wall_s": 32.53,
+      "what": "bought"
+    },
+    {
+      "at_s": 104.3,
+      "corn": 40,
+      "dollars": 10,
+      "game_s": 104.33,
+      "id": "purse",
+      "level": 1,
+      "wall_s": 40.64,
+      "what": "bought"
+    },
+    {
+      "at_s": 124.0,
+      "corn": 50,
+      "dollars": 12,
+      "game_s": 124.02,
+      "id": "wide",
+      "level": 2,
+      "wall_s": 48.13,
+      "what": "bought"
+    },
+    {
+      "at_s": 147.7,
+      "corn": 71,
+      "dollars": 15,
+      "game_s": 147.73,
+      "id": "feet",
+      "level": 1,
+      "wall_s": 57.3,
+      "what": "bought"
+    },
+    {
+      "at_s": 165.3,
+      "corn": 82,
+      "dollars": 15,
+      "game_s": 165.25,
+      "id": "yield",
+      "level": 1,
+      "wall_s": 64.07,
+      "what": "bought"
+    },
+    {
+      "at_s": 178.9,
+      "corn_cut": 100,
+      "game_s": 178.95,
+      "held": "hand",
+      "n": 1,
+      "wall_s": 69.15,
+      "what": "point"
+    },
+    {
+      "at_s": 178.9,
+      "corn_cut": 100,
+      "game_s": 178.95,
+      "held": "hand",
+      "n": 1,
+      "wall_s": 69.15,
+      "what": "key"
+    },
+    {
+      "cents": 500,
+      "corn": 100,
+      "game_s": 178.95,
+      "wall_s": 69.15,
+      "what": "first pen_key"
+    },
+    {
+      "cents": 500,
+      "corn": 100,
+      "game_s": 181.17,
+      "wall_s": 70.09,
+      "what": "first pen_turned"
+    },
+    {
+      "cents": 500,
+      "corn": 100,
+      "game_s": 183.6,
+      "wall_s": 71.01,
+      "what": "first pen_down"
+    },
+    {
+      "far_m": 2.1,
+      "game_s": 202.88,
+      "gate": "g1",
+      "walk_s": 19,
+      "wall_s": 79.77,
+      "what": "at the gate"
+    },
+    {
+      "at_s": 203.3,
+      "corn_cut": 100,
+      "game_s": 203.28,
+      "held": "hand",
+      "n": 1,
+      "wall_s": 79.91,
+      "what": "gate"
+    },
+    {
+      "game_s": 204.8,
+      "gate": "g1",
+      "region": "hills",
+      "wall_s": 80.46,
+      "what": "through the gate"
+    },
+    {
+      "game_s": 210.57,
+      "gate": "g1",
+      "regions": [
+        "homestead",
+        "hills"
+      ],
+      "s": 5.8,
+      "wall_s": 82.52,
+      "what": "over the fence and back"
+    },
+    {
+      "after": "g1",
+      "game_s": 211.87,
+      "moved_m": 0.01,
+      "opened": true,
+      "shut": true,
+      "wall_s": 83.3,
+      "what": "the map"
+    },
+    {
+      "at_s": 246.1,
+      "corn": 100,
+      "dollars": 0,
+      "game_s": 246.13,
+      "id": "rocket",
+      "level": 1,
+      "wall_s": 97.21,
+      "what": "bought"
+    },
+    {
+      "cents": 2700,
+      "corn": 100,
+      "game_s": 246.13,
+      "wall_s": 97.21,
+      "what": "first rocket"
+    },
+    {
+      "at_s": 250.7,
+      "corn": 100,
+      "dollars": 0,
+      "game_s": 250.73,
+      "id": "vacuum",
+      "level": 1,
+      "wall_s": 98.55,
+      "what": "bought"
+    },
+    {
+      "cents": 2700,
+      "corn": 100,
+      "game_s": 250.73,
+      "wall_s": 98.55,
+      "what": "first vacuum"
+    },
+    {
+      "at_s": 255.7,
+      "corn": 100,
+      "dollars": 0,
+      "game_s": 255.65,
+      "id": "rake",
+      "level": 1,
+      "wall_s": 100.3,
+      "what": "bought"
+    },
+    {
+      "cents": 2700,
+      "corn": 100,
+      "game_s": 255.65,
+      "wall_s": 100.3,
+      "what": "first rake"
+    },
+    {
+      "at_s": 256.4,
+      "corn": 100,
+      "dollars": 20,
+      "game_s": 256.43,
+      "id": "bag",
+      "level": 2,
+      "wall_s": 100.86,
+      "what": "bought"
+    },
+    {
+      "at_s": 256,
+      "field": "f00",
+      "game_s": 256.55,
+      "size": 100,
+      "wall_s": 100.9,
+      "what": "cleared"
+    },
+    {
+      "at_s": 280.4,
+      "corn": 157,
+      "dollars": 20,
+      "game_s": 280.45,
+      "id": "quick",
+      "level": 2,
+      "wall_s": 110.33,
+      "what": "bought"
+    },
+    {
+      "at_s": 305.7,
+      "corn": 188,
+      "dollars": 25,
+      "game_s": 305.73,
+      "id": "magnet",
+      "level": 1,
+      "wall_s": 120.11,
+      "what": "bought"
+    },
+    {
+      "at_s": 330.1,
+      "corn": 217,
+      "dollars": 25,
+      "game_s": 330.15,
+      "id": "sack",
+      "level": 1,
+      "wall_s": 129.95,
+      "what": "bought"
+    },
+    {
+      "at_s": 357.9,
+      "corn": 247,
+      "dollars": 30,
+      "game_s": 357.9,
+      "id": "kettle",
+      "level": 2,
+      "wall_s": 141.57,
+      "what": "bought"
+    },
+    {
+      "at_s": 384.6,
+      "corn": 268,
+      "dollars": 30,
+      "game_s": 384.57,
+      "id": "pots",
+      "level": 1,
+      "wall_s": 152.48,
+      "what": "bought"
+    },
+    {
+      "at_s": 413.1,
+      "corn": 304,
+      "dollars": 40,
+      "game_s": 413.15,
+      "id": "purse",
+      "level": 2,
+      "wall_s": 164.1,
+      "what": "bought"
+    },
+    {
+      "at_s": 442.1,
+      "corn": 374,
+      "dollars": 50,
+      "game_s": 442.13,
+      "id": "bag",
+      "level": 3,
+      "wall_s": 176.26,
+      "what": "bought"
+    },
+    {
+      "at_s": 473.1,
+      "corn": 406,
+      "dollars": 50,
+      "game_s": 473.13,
+      "id": "yield",
+      "level": 2,
+      "wall_s": 189.68,
+      "what": "bought"
+    },
+    {
+      "at_s": 503.0,
+      "corn": 441,
+      "dollars": 60,
+      "game_s": 502.95,
+      "id": "feet",
+      "level": 2,
+      "wall_s": 202.92,
+      "what": "bought"
+    },
+    {
+      "at_s": 535.6,
+      "corn": 503,
+      "dollars": 80,
+      "game_s": 535.65,
+      "id": "magnet",
+      "level": 2,
+      "wall_s": 217.03,
+      "what": "bought"
+    },
+    {
+      "at_s": 568.3,
+      "corn": 587,
+      "dollars": 90,
+      "game_s": 568.3,
+      "id": "quick",
+      "level": 3,
+      "wall_s": 230.44,
+      "what": "bought"
+    },
+    {
+      "at_s": 671.3,
+      "corn": 717,
+      "dollars": 120,
+      "game_s": 671.32,
+      "id": "kettle",
+      "level": 3,
+      "wall_s": 271.1,
+      "what": "bought"
+    },
+    {
+      "at_s": 731.7,
+      "corn": 812,
+      "dollars": 150,
+      "game_s": 731.72,
+      "id": "bag",
+      "level": 4,
+      "wall_s": 295.96,
+      "what": "bought"
+    },
+    {
+      "at_s": 796.4,
+      "corn": 1020,
+      "dollars": 150,
+      "game_s": 796.43,
+      "id": "pots",
+      "level": 2,
+      "wall_s": 322.54,
+      "what": "bought"
+    },
+    {
+      "at_s": 825.5,
+      "corn": 1068,
+      "dollars": 160,
+      "game_s": 825.45,
+      "id": "purse",
+      "level": 3,
+      "wall_s": 335.07,
+      "what": "bought"
+    },
+    {
+      "at_s": 894.5,
+      "corn": 1287,
+      "dollars": 180,
+      "game_s": 894.53,
+      "id": "sack",
+      "level": 2,
+      "wall_s": 364.32,
+      "what": "bought"
+    },
+    {
+      "at_s": 933.6,
+      "corn": 1452,
+      "dollars": 200,
+      "game_s": 933.57,
+      "id": "yield",
+      "level": 3,
+      "wall_s": 381.2,
+      "what": "bought"
+    },
+    {
+      "at_s": 1047.5,
+      "corn": 1646,
+      "dollars": 250,
+      "game_s": 1047.52,
+      "id": "feet",
+      "level": 3,
+      "wall_s": 414.36,
+      "what": "bought"
+    },
+    {
+      "at_s": 1092.2,
+      "corn": 1818,
+      "dollars": 300,
+      "game_s": 1092.2,
+      "id": "magnet",
+      "level": 3,
+      "wall_s": 425.96,
+      "what": "bought"
+    },
+    {
+      "at_s": 1141.9,
+      "corn": 2029,
+      "dollars": 300,
+      "game_s": 1141.93,
+      "id": "reload",
+      "level": 1,
+      "wall_s": 438.76,
+      "what": "bought"
+    },
+    {
+      "at_s": 1247.8,
+      "corn": 2415,
+      "dollars": 400,
+      "game_s": 1247.82,
+      "id": "bag",
+      "level": 5,
+      "wall_s": 466.8,
+      "what": "bought"
+    },
+    {
+      "at_s": 1299.5,
+      "corn": 2634,
+      "dollars": 400,
+      "game_s": 1299.45,
+      "id": "quick",
+      "level": 4,
+      "wall_s": 480.49,
+      "what": "bought"
+    },
+    {
+      "at_s": 1391.6,
+      "corn": 2969,
+      "dollars": 450,
+      "game_s": 1391.57,
+      "id": "sack",
+      "level": 3,
+      "wall_s": 504.97,
+      "what": "bought"
+    },
+    {
+      "at_s": 1422.3,
+      "corn_cut": 3100,
+      "game_s": 1422.25,
+      "held": "rocket",
+      "n": 2,
+      "wall_s": 513.33,
+      "what": "point"
+    },
+    {
+      "at_s": 1423,
+      "field": "f03",
+      "game_s": 1423.07,
+      "size": 3000,
+      "wall_s": 513.6,
+      "what": "cleared"
+    },
+    {
+      "at": "(-54.90997, 1.991052)",
+      "blocked_ahead": false,
+      "buttons_down": 0,
+      "deaf_until": 83501,
+      "dragging": false,
+      "focus": true,
+      "game_s": 1510.68,
+      "going": "(0.015564, 5.703978)",
+      "held": "rocket",
+      "holds": false,
+      "keys_focus": "",
+      "look_speed": 1.0,
+      "mouse": 2,
+      "page": "",
+      "paused": false,
+      "pitch": -0.001,
+      "tick": 90641,
+      "to": "(-54.8, 42.0)",
+      "touch": false,
+      "turned_now": "(0.0, -0.000002)",
+      "under_the_pointer": "",
+      "wall_s": 537.33,
+      "wants_yaw": -3.14,
+      "what": "slow",
+      "yaw": -3.14,
+      "yaw_and_what_is_left_to_turn_in_the_last_frames": [
+        "-3.139 W -0.000",
+        "-3.139 W -0.000",
+        "-3.139 W -0.000",
+        "-3.139 W 0.000",
+        "-3.139 W 0.000",
+        "-3.139 W 0.000",
+        "-3.139 W 0.000",
+        "-3.139 W -0.000",
+        "-3.139 W -0.000",
+        "-3.139 W -0.000",
+        "-3.139 W -0.000",
+        "-3.139 W 0.000",
+        "-3.139 W 0.000",
+        "-3.139 W 0.000"
+      ]
+    },
+    {
+      "at": "(-48.40342, 3.609162)",
+      "blocked_ahead": false,
+      "buttons_down": 0,
+      "deaf_until": 83501,
+      "dragging": false,
+      "focus": true,
+      "game_s": 1535.5,
+      "going": "(0.000458, -5.703992)",
+      "held": "rocket",
+      "holds": false,
+      "keys_focus": "",
+      "look_speed": 1.0,
+      "mouse": 2,
+      "page": "",
+      "paused": false,
+      "pitch": -0.002,
+      "tick": 92130,
+      "to": "(-48.4, -53.2)",
+      "touch": false,
+      "turned_now": "(0.0, -0.000004)",
+      "under_the_pointer": "",
+      "wall_s": 545.27,
+      "wants_yaw": 0.0,
+      "what": "slow",
+      "yaw": 0.0,
+      "yaw_and_what_is_left_to_turn_in_the_last_frames": [
+        "-0.000 W -0.000",
+        "-0.000 W -0.000",
+        "-0.000 W -0.000",
+        "-0.000 W -0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W -0.000",
+        "-0.000 W -0.000",
+        "-0.000 W -0.000",
+        "-0.000 W -0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000"
+      ]
+    },
+    {
+      "at_s": 1574.6,
+      "corn": 3393,
+      "dollars": 500,
+      "game_s": 1574.63,
+      "id": "kettle",
+      "level": 4,
+      "wall_s": 553.85,
+      "what": "bought"
+    },
+    {
+      "at": "(-56.47618, 1.986936)",
+      "blocked_ahead": false,
+      "buttons_down": 0,
+      "deaf_until": 94485,
+      "dragging": false,
+      "focus": true,
+      "game_s": 1604.85,
+      "going": "(0.011215, 5.703985)",
+      "held": "rocket",
+      "holds": false,
+      "keys_focus": "",
+      "look_speed": 1.0,
+      "mouse": 2,
+      "page": "",
+      "paused": false,
+      "pitch": 0.001,
+      "tick": 96291,
+      "to": "(-56.4, 40.4)",
+      "touch": false,
+      "turned_now": "(0.0, 0.000003)",
+      "under_the_pointer": "",
+      "wall_s": 562.95,
+      "wants_yaw": -3.14,
+      "what": "slow",
+      "yaw": -3.14,
+      "yaw_and_what_is_left_to_turn_in_the_last_frames": [
+        "-3.140 W 0.000",
+        "-3.140 W 0.000",
+        "-3.140 W 0.000",
+        "-3.140 W 0.000",
+        "-3.140 W 0.000",
+        "-3.140 W 0.000",
+        "-3.140 W 0.000",
+        "-3.140 W 0.000",
+        "-3.140 W 0.000",
+        "-3.140 W 0.000",
+        "-3.140 W 0.000",
+        "-3.140 W 0.000",
+        "-3.140 W 0.000",
+        "-3.140 W 0.000"
+      ]
+    },
+    {
+      "at": "(-48.40259, -17.17841)",
+      "blocked_ahead": false,
+      "buttons_down": 0,
+      "deaf_until": 94485,
+      "dragging": false,
+      "focus": true,
+      "game_s": 1638.72,
+      "going": "(0.000458, -5.703964)",
+      "held": "rocket",
+      "holds": false,
+      "keys_focus": "",
+      "look_speed": 1.0,
+      "mouse": 2,
+      "page": "",
+      "paused": false,
+      "pitch": -0.003,
+      "tick": 98323,
+      "to": "(-48.4, -53.2)",
+      "touch": false,
+      "turned_now": "(0.0, -0.000009)",
+      "under_the_pointer": "",
+      "wall_s": 573.51,
+      "wants_yaw": 0.0,
+      "what": "slow",
+      "yaw": 0.0,
+      "yaw_and_what_is_left_to_turn_in_the_last_frames": [
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000"
+      ]
+    },
+    {
+      "at_s": 1676.2,
+      "corn": 3791,
+      "dollars": 500,
+      "game_s": 1676.15,
+      "id": "thrust",
+      "level": 1,
+      "wall_s": 581.9,
+      "what": "bought"
+    },
+    {
+      "at": "(-62.88695, 1.897508)",
+      "blocked_ahead": false,
+      "buttons_down": 0,
+      "deaf_until": 100576,
+      "dragging": false,
+      "focus": true,
+      "game_s": 1707.5,
+      "going": "(0.015335, 5.703978)",
+      "held": "rocket",
+      "holds": false,
+      "keys_focus": "",
+      "look_speed": 1.0,
+      "mouse": 2,
+      "page": "",
+      "paused": false,
+      "pitch": 0.008,
+      "tick": 102450,
+      "to": "(-62.8, 34.0)",
+      "touch": false,
+      "turned_now": "(-0.0, 0.000025)",
+      "under_the_pointer": "",
+      "wall_s": 591.2,
+      "wants_yaw": -3.14,
+      "what": "slow",
+      "yaw": -3.14,
+      "yaw_and_what_is_left_to_turn_in_the_last_frames": [
+        "-3.139 W 0.000",
+        "-3.139 W -0.000",
+        "-3.139 W -0.000",
+        "-3.139 W -0.000",
+        "-3.139 W -0.000",
+        "-3.139 W 0.000",
+        "-3.139 W 0.000",
+        "-3.139 W 0.000",
+        "-3.139 W 0.000",
+        "-3.139 W -0.000",
+        "-3.139 W -0.000",
+        "-3.139 W -0.000",
+        "-3.139 W -0.000",
+        "-3.139 W 0.000"
+      ]
+    },
+    {
+      "at": "(-48.40347, 4.421712)",
+      "blocked_ahead": false,
+      "buttons_down": 0,
+      "deaf_until": 100576,
+      "dragging": false,
+      "focus": true,
+      "game_s": 1743.75,
+      "going": "(0.000229, -5.703992)",
+      "held": "rocket",
+      "holds": false,
+      "keys_focus": "",
+      "look_speed": 1.0,
+      "mouse": 2,
+      "page": "",
+      "paused": false,
+      "pitch": -0.002,
+      "tick": 104625,
+      "to": "(-48.4, -53.2)",
+      "touch": false,
+      "turned_now": "(0.0, -0.000003)",
+      "under_the_pointer": "",
+      "wall_s": 602.9,
+      "wants_yaw": 0.0,
+      "what": "slow",
+      "yaw": 0.0,
+      "yaw_and_what_is_left_to_turn_in_the_last_frames": [
+        "-0.000 W -0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W -0.000",
+        "-0.000 W -0.000",
+        "-0.000 W -0.000",
+        "-0.000 W -0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W -0.000"
+      ]
+    },
+    {
+      "at": "(-48.40004, -52.61808)",
+      "blocked_ahead": false,
+      "buttons_down": 0,
+      "deaf_until": 100576,
+      "dragging": false,
+      "focus": true,
+      "game_s": 1753.75,
+      "going": "(0.000229, -5.703964)",
+      "held": "rocket",
+      "holds": false,
+      "keys_focus": "",
+      "look_speed": 1.0,
+      "mouse": 2,
+      "page": "",
+      "paused": false,
+      "pitch": -0.157,
+      "tick": 105225,
+      "to": "(-48.4, -53.2)",
+      "touch": false,
+      "turned_now": "(0.000004, -0.021461)",
+      "under_the_pointer": "",
+      "wall_s": 604.95,
+      "wants_yaw": 0.0,
+      "what": "slow",
+      "yaw": 0.0,
+      "yaw_and_what_is_left_to_turn_in_the_last_frames": [
+        "-0.000 W -0.000",
+        "-0.000 W -0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W -0.000",
+        "-0.000 W -0.000",
+        "-0.000 W -0.000",
+        "-0.000 W -0.000",
+        "-0.000 W -0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000",
+        "-0.000 W 0.000"
+      ]
+    },
+    {
+      "at": "(-64.50566, 1.896947)",
+      "blocked_ahead": false,
+      "buttons_down": 0,
+      "deaf_until": 100576,
+      "dragging": false,
+      "focus": true,
+      "game_s": 1801.42,
+      "going": "(0.015564, 5.703978)",
+      "held": "rocket",
+      "holds": false,
+      "keys_focus": "",
+      "look_speed": 1.0,
+      "mouse": 2,
+      "page": "",
+      "paused": false,
+      "pitch": 0.03,
+      "tick": 108085,
+      "to": "(-64.4, 41.2)",
+      "touch": false,
+      "turned_now": "(-0.0, 0.000073)",
+      "under_the_pointer": "",
+      "wall_s": 617.95,
+      "wants_yaw": -3.14,
+      "what": "slow",
+      "yaw": -3.14,
+      "yaw_and_what_is_left_to_turn_in_the_last_frames": [
+        "-3.139 W 0.000",
+        "-3.139 W 0.000",
+        "-3.139 W 0.000",
+        "-3.139 W -0.000",
+        "-3.139 W -0.000",
+        "-3.139 W -0.000",
+        "-3.139 W -0.000",
+        "-3.139 W 0.000",
+        "-3.139 W 0.000",
+        "-3.139 W 0.000",
+        "-3.139 W 0.000",
+        "-3.139 W -0.000",
+        "-3.139 W -0.000",
+        "-3.139 W -0.000"
+      ]
+    }
+  ],
+  "s_walking_over_lying_corn": 313,
+  "sale_visits": 38,
+  "share": {
+    "cut": 0.25,
+    "haul": 0.0,
+    "page": 0.02,
+    "shop": 0.01,
+    "wait": 0.1,
+    "walk": 0.61
+  },
+  "tools_cost": "nothing (the demo)",
+  "walked_m": 6104.0,
+  "world": "regions (published since 0.1.11; the hands press before a gate and walk through it)"
+}

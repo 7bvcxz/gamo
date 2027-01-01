@@ -39,12 +39,26 @@ func ticks(n: int) -> void:
 	while Engine.get_process_frames() < from + 2:
 		await tree.physics_frame
 
+var shots := 0                             # pictures taken, and those of them that are of one colour
+var flat: Array = []
+
 func shot(id: String) -> void:
 	if out == "" or DisplayServer.get_name() == "headless":
 		return
 	await tree.process_frame
 	await RenderingServer.frame_post_draw
-	tree.root.get_texture().get_image().save_jpg("%s/%s.jpg" % [out, id], 0.88)
+	var seen := tree.root.get_texture().get_image()
+	seen.save_jpg("%s/%s.jpg" % [out, id], 0.88)
+	var dark := 1.0                                  # a picture of one colour shows nothing: a play that only takes pictures says at its end whether each has something in it
+	var bright := 0.0
+	for y in range(8, seen.get_height(), 37):
+		for x in range(8, seen.get_width(), 41):
+			var l := seen.get_pixel(x, y).get_luminance()
+			dark = minf(dark, l)
+			bright = maxf(bright, l)
+	shots += 1
+	if bright - dark < 0.12:
+		flat.append(id)
 
 ## How much of the picture is this thing: the points (every second one of every second line) that are others while it is hidden, and the same before and after:
 ## the wind and the clouds go on, and what they move is not counted.
@@ -390,6 +404,9 @@ func write(file: String, more := {}) -> void:
 
 ## The end of a run. The audio thread lets go of what it played in its next mix: a run that ends sooner reports a resource still in use.
 func end(failures: int) -> void:
+	if shots > 0:
+		print("%s %d pictures were taken, and there is something to be seen in each%s" % ["ok" if flat.is_empty() else "FAIL", shots, "" if flat.is_empty() else ": not in %s" % [flat]])
+		failures += flat.size()
 	main.queue_free()
 	var from := Time.get_ticks_msec()                # by the wall: a run may be faster than that
 	while Time.get_ticks_msec() - from < 400:

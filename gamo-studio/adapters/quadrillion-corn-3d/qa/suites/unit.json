@@ -496,7 +496,7 @@
     {
       "id": "drops",
       "type": "godot-script",
-      "title": "Corn on the ground: what a rake and a rocket cut falls and lies, who comes near picks it up, the nearest first; fences, walls and locked regions; a farm put away in the middle of it; 62,100 on the ground at once (tests/test_drops.gd)",
+      "title": "Corn on the ground: what a rake and a rocket cut lies, who comes near picks it up; fences, walls, locked regions; a farm put away in the middle; 62,100 at once (tests/test_drops.gd)",
       "requirements": [
         "REQ-GROUND"
       ],
@@ -518,7 +518,7 @@
     {
       "id": "popcorn",
       "type": "godot-script",
-      "title": "Popcorn in the hands: three at first, apart from the corn, the rest waits in the machine; more than they hold from an older farm; its upgrade and that of the reach; two who take from one machine (tests/test_popcorn.gd)",
+      "title": "Popcorn in the hands: three at first, the rest waits in the machine; more than they hold from an older farm; its upgrade and the reach; two at one machine (tests/test_popcorn.gd)",
       "requirements": [
         "REQ-POPCORN"
       ],
@@ -717,7 +717,7 @@
     {
       "id": "porter",
       "type": "godot-script",
-      "title": "The delivery robot: when it comes and what it costs, whole rounds, every popcorn accounted for in every tick, who is first at the tray, in its way, corn in its way, the whole pipe without a player, saves whole and broken (tests/test_porter.gd)",
+      "title": "The delivery robot: when it comes and what it costs, whole rounds, every popcorn accounted for, who is first at the tray, in its way, saves whole and broken (tests/test_porter.gd)",
       "requirements": [
         "REQ-PORTER"
       ],
@@ -761,7 +761,7 @@
     {
       "id": "looks",
       "type": "godot-script",
-      "title": "Every part names what it is made of, a tree, a rock and a tower have one outline at each distance and stand where the rules say they are solid, and no shape costs more than its share (tests/test_looks.gd)",
+      "title": "Every part names what it is made of; tree, rock and tower keep one outline at each distance and stand where they are solid; no shape costs more than its share (tests/test_looks.gd)",
       "requirements": [
         "REQ-LOOKS"
       ],
@@ -783,7 +783,7 @@
     {
       "id": "drawn",
       "type": "godot-script",
-      "title": "The title and the player each have before them what they look at, a tower one looks up at is there, a group with nothing in it is not sent, and neither a cob nor a chip of a rock is made as nobody meant it (tests/test_drawn.gd)",
+      "title": "Title and player have before them what they look at, a tower one looks up at is there, an empty group is not sent, no cob or chip is made as nobody meant it (tests/test_drawn.gd)",
       "requirements": [
         "REQ-LOOKS"
       ],
@@ -805,7 +805,7 @@
     {
       "id": "feel",
       "type": "godot-script",
-      "title": "One table says what each thing is for the ear, the hand and the eye; the body's steps, jumps and blows are told once each and never move the aim; whoever wants a still picture has one; and nothing piles up (tests/test_feel.gd)",
+      "title": "One table says what each thing is for ear, hand and eye; steps, jumps and blows are told once and never move the aim; a still picture for who wants one; nothing piles up (tests/test_feel.gd)",
       "requirements": [
         "REQ-FEEL"
       ],

@@ -36,8 +36,8 @@ const held = (await flush(g.page)).tick; await g.page.waitForTimeout(900);
 ok((await flush(g.page)).tick === held, 'the pause button stops the game with a thumb still on the stick');
 await g.page.screenshot({ path: `${out}/03_pause.png` });
 await lift(4);
-// the middle of the pause screen is the go-on button, above the slider
-await put(6, W / 2, H / 2 - 41); await lift(6); await g.page.waitForTimeout(900);
+// the go-on button is in the middle of the pause screen's first row, beside the card of themes (#290: it was 75 units lower before, and this tap met nothing)
+await put(6, W / 2, H / 2 - 116); await lift(6); await g.page.waitForTimeout(900);
 s = await flush(g.page);
 ok(s.tick > held, 'its button goes on');
 ok(s.struck_at === cut, 'without a blow');
