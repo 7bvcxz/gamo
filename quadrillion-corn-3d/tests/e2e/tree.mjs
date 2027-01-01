@@ -13,11 +13,16 @@ const g = await open(folder, { size, phone: true, scale: 1 });
 const cdp = await g.context.newCDPSession(g.page);
 const { unit, W, H, turn } = glassOf(size);      // held upright, the game is on its side (#256): every place below is a place of the picture
 const spot = ([x, y]) => (turn ? { x: (turn - y) * unit, y: x * unit } : { x: x * unit, y: y * unit });
+// A finger that comes and goes. How long it really stayed is measured: beside other work this machine has handed the lifting on a third of a second
+// late, and the game rightly took that for a finger that stays and looks (#295). `tap.last` says it, and a short tap that was not short is made again.
 const tap = async ([x, y], ms = 60) => {
+  const from = Date.now();
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, ...spot([x, y]) }] });
   await g.page.waitForTimeout(ms);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  tap.last = Date.now() - from;
 };
+const short_tap = async (where) => { for (let n = 0; n < 3; n++) { await tap(where); if (tap.last < 300) return; console.log(`a tap of 60 ms stayed ${tap.last} ms on this machine: it is made again`); await g.page.waitForTimeout(1200); } };
 const { node, tab } = page(all, W, H);
 const ONE = ['hand'], TWO = ['bag', 'sack', 'quick', 'kettle', 'purse'], MORE = [...TWO, 'yield', 'pots'];      // what the pages have, one after another
 const KEY = 'user://quadrillion-corn-3d_slot1.json';
@@ -47,7 +52,7 @@ await g.page.screenshot({ path: `${out}/02_looked_at.png` });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await g.page.waitForTimeout(350); }
 s = await flush(g.page);
 ok(!s.owned.hand && num(s.cents) === 2000, `nor do one that slides away, one the browser takes back, and two that pinch (${num(s.cents)}, ${JSON.stringify(s.owned)})`);
-await tap(node('hand', ONE)); await g.page.waitForTimeout(2500);
+await short_tap(node('hand', ONE)); await g.page.waitForTimeout(2500);
 s = await flush(g.page);
 ok(s.owned.hand === 1 && num(s.cents) === 1500, `one short tap buys the hand for $5, once (${num(s.cents)}, ${JSON.stringify(s.owned)})`);
 await g.page.screenshot({ path: `${out}/02_four_branches.png` });

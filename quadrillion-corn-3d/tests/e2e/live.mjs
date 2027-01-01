@@ -6,6 +6,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { judge, slot, num } from './lib.mjs';
@@ -22,6 +23,8 @@ if (!/^https?:/.test(where)) {
     const p = decodeURIComponent(new URL(q.url, 'http://x').pathname);
     const f = path.join(where, path.normalize(p.replace(/^\/gamo\//, '/')).replace(/\/$/, '/index.html'));
     if (!p.startsWith('/gamo/') || !f.startsWith(where) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { a.writeHead(404); return a.end(); }
+    if (f.includes('/packs/')) { const z = zlib.gzipSync(fs.readFileSync(f), { level: 1 });      // as Pages sends a pack: pressed together
+      a.writeHead(200, { 'content-type': 'application/octet-stream', 'content-encoding': 'gzip', 'content-length': z.length }); return a.end(z); }
     a.writeHead(200, { 'content-type': TYPES[path.extname(f)] ?? 'application/octet-stream', 'content-length': fs.statSync(f).size });
     fs.createReadStream(f).pipe(a);
   });

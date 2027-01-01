@@ -2,6 +2,8 @@
 
 Web export, 배포 로더, GitHub Pages, 캐시, 브라우저의 소리와 메모리, 로컬 서버를 다룰 때. 새 교훈은 맨 위에 적는다. 적는 법은 [README](README.md)에 있다.
 
+- 2027-01-01: **시험 서버는 공개 서버처럼 보내야 한다. GitHub Pages는 `application/octet-stream`도 gzip으로 눌러 보낸다.** quadrillion-corn-3d 0.1.13(#295)의 테마 팩은 게임이 `HTTPRequest`로 받는다. Pages는 그것을 `content-encoding: gzip`으로 보내고 브라우저가 풀어서 넘기는데 응답 머리에는 gzip이라고 남아 있어, Godot이 한 번 더 풀려다 실패했다(`stream_peer_gzip.cpp`). 테마 아홉의 브라우저 검사, 관문 네 번, 실제 폰 측정이 모두 눌러 보내지 않는 로컬 서버에서 돌아 통과했고, 공개한 뒤 공개 주소를 열어 보고서야 알았다.
+  - 막는 법: 브라우저에서 `HTTPRequest`를 쓰면 `accept_gzip = false`(브라우저가 이미 푼다). 시험 서버는 게임이 런타임에 받는 파일을 공개 서버와 같은 머리로 보낸다(`tests/e2e/lib.mjs`). **배포한 뒤에는 공개 주소를 실제 브라우저로 열어 새 기능 하나를 써 본다**(`tests/e2e/live.mjs`): 열리는 것만 보면 이런 결함은 보이지 않는다.
 - 2027-01-01: **`@export var 이름: PackedStringArray = []`의 값은 내보낸 빌드에서 비어 있다.** 편집기와 헤드리스에서는 파일에 적힌 값이 나오고, 내보내기가 `.tres`를 이진으로 바꿀 때만 빈 목록이 된다(Godot 4.7에서 잰 것, 까닭은 확인하지 못했다). quadrillion-corn-3d의 테마는 Step 56부터 브라우저에서 제 빛의 방식(`style`)을 잃었고, Step 58의 다 된 테마(#291)는 아예 입을 수 없었다. 데스크톱 시험은 모두 통과했다.
   - 막는 법: `@export var 이름 := PackedStringArray()`로 적는다. 소스에서 앞의 모양을 찾는 검사를 둔다(`tests/test_theme.gd`). 리소스에 적은 값이 중요하면 내보낸 `.pck`를 `--main-pack`으로 열어 한 번 읽어 본다.
 - 2027-01-01: **내보내기는 변환한 리소스의 사본(`.godot/exported`)을 다시 쓰고, 그 리소스의 스크립트가 바뀐 것은 모른다.** 위의 결함을 고친 뒤에도 빌드가 그대로여서 고친 것이 틀린 줄 알았다. 공개 빌드도 같은 사본을 쓴다.

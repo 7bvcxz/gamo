@@ -2,6 +2,8 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
+const pressed = {};
 import { createRequire } from 'node:module';
 const here = path.dirname(new URL(import.meta.url).pathname);
 const require = createRequire(path.resolve(here, '../../../gamo-studio/package.json'));
@@ -17,7 +19,11 @@ export async function open(folder, { size = { width: 1280, height: 720 }, phone 
   const server = http.createServer((q, a) => {
     const f = path.join(folder, path.normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)).replace(/\/$/, '/index.html'));
     if (!f.startsWith(folder) || !fs.existsSync(f)) { a.writeHead(404); return a.end(); }
-    a.writeHead(200, { 'content-type': TYPES[path.extname(f)] ?? 'application/octet-stream', ...(f.includes('/packs/') ? { 'cache-control': 'max-age=600', 'content-length': fs.statSync(f).size } : {}) });      // (ten minutes, as GitHub Pages has it)
+    // a pack goes out as GitHub Pages sends it: kept for ten minutes, and pressed together (content-encoding: gzip), which the browser undoes before
+    // the game sees it. A server that sent them plain let 0.1.13 out with themes that could not be worn where it is played (#295)
+    if (f.includes('/packs/') && process.env.PLAIN_PACKS !== '1') { const z = (pressed[f] ??= zlib.gzipSync(fs.readFileSync(f), { level: 1 }));
+      a.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'max-age=600', 'content-encoding': 'gzip', 'content-length': z.length }); return a.end(z); }
+    a.writeHead(200, { 'content-type': TYPES[path.extname(f)] ?? 'application/octet-stream', ...(f.includes('/packs/') ? { 'cache-control': 'max-age=600', 'content-length': fs.statSync(f).size } : {}) });
     fs.createReadStream(f).pipe(a);
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));

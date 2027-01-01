@@ -355,6 +355,11 @@ Each block: what happened → how detected → root cause → fix → evidence.
   Repair: the carrier writes a value of 4 KB or more pressed together (zstd, marked by a length before a colon, which no base64 has), and reads both forms; the same checkpoint is under 100 KB.
   Evidence: #295; regression `gamo-studio/tests/fixtures/carry/carry_test.gd` (a row of 300,000 plants: 400,012 characters with the carrier of before), and the game's `tools/gate.sh save time`.
 
+- **H-089** · 2027-01-01 · quadrillion-corn-3d — A release whose new feature did not work where it is played. The game fetches a theme's pack with the engine's HTTPRequest. GitHub Pages sends such a file with content-encoding gzip; the browser unpacks it and the answer's header still says gzip, so the engine tried to unpack it once more, failed, and the usual theme stayed. Every browser check, four batch checkpoints and the phone measurement ran against local servers that send files plain.
+  Detected: by opening the public address with a real browser after the deploy (tests/e2e/live.mjs), within minutes of 0.1.13 going out.
+  Repair: accept_gzip off for that request; the test servers send packs as Pages does; a live check after every deploy that uses a feature and reads the console.
+  Evidence: #295; lessons/web.md 2027-01-01; regression `tests/web.sh themes` (fails on the fetch of before: "its one file is fetched and it is worn").
+
 ---
 
 ## C. Synthesis

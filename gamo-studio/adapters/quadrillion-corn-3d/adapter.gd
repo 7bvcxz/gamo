@@ -70,7 +70,8 @@ const STILL_RULES := ["fences", "landmarks", "pen", "solids", "heights", "named"
 ## Every plant (field.gd:hp, 331,776 bytes in the world of regions) is in the tick's digest by the engine's own hash of the bytes ("plants"): written
 ## out as the other variables are, it alone was 0.8 ms of a tick. At the probes it is compared to the bit with all else (the matrix's `whole`).
 ## The corn that lies on the ground (field.gd:lies) is a table of the same size, and in the digest the same way ("ground").
-const STILL_FIELD := ["cluster_of", "_cells", "_runs", "hp", "lies"]
+## What was planted (`clusters`) never changes in a run, and where the heaps are (`_heaps`) follows from `lies`: a tenth of a millisecond a tick (#295).
+const STILL_FIELD := ["cluster_of", "_cells", "_runs", "hp", "lies", "clusters", "_heaps"]
 
 func capabilities() -> Dictionary:
 	return {"modes": ["realtime", "engine-fixed-step", "step"], "exact_step": false, "engine_fixed_step": true, "snapshot": true, "hold_reasons": ["paused"],

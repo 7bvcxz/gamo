@@ -245,6 +245,7 @@ func _bytes(pack: Dictionary, still: Callable, says: Callable) -> PackedByteArra
 	var request := HTTPRequest.new()
 	add_child(request)
 	request.body_size_limit = Pack.MOST
+	request.accept_gzip = false                 # a browser has unpacked what a server sent pressed together, and the answer still says it is: GitHub Pages sends a pack so, and read a second time nothing came of it and no theme could be worn there (0.1.13, #295)
 	request.download_chunk_size = 1 << 20       # what it reads in one frame. As it comes it is 64 KB: fifty frames for a pack that has been in the browser's store all along
 	var came := []                              # [result, code, body] when it is over
 	request.request_completed.connect(func(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void: came.append_array([result, code, body]))
