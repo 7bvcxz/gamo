@@ -222,5 +222,5 @@ numbers = Dictionary[StringName, float]({
 })
 peaks = Dictionary[StringName, float]({
 &"title": 0.42,
-&"rows": 0.33
+&"rows": 0.345
 })

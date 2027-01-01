@@ -42,8 +42,8 @@ void fragment() {
 #endif
 	}
 }
-#ifdef BANDS
+#if defined(BANDS) || defined(HATCH)
 void light() {
-	DIFFUSE_LIGHT += light_falls(clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION) * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += light_falls(hatched(clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION, FRAGCOORD.xy)) * LIGHT_COLOR / PI;
 }
 #endif

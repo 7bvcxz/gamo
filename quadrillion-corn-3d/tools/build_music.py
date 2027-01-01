@@ -229,7 +229,8 @@ def write(name, x, quality):
         with wave.open(p, "wb") as w:
             w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(x.T, -1, 1) * 32767).astype("<i2").tobytes())
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", p, "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-c:a", "libvorbis", "-q:a", str(quality), os.path.join(OUT, name + ".ogg")], check=True)
-    print(f"{name}.ogg  {x.shape[1] / SR:.2f} s  peak {np.abs(x).max():.3f}  rms {20 * np.log10(np.sqrt((x ** 2).mean())):.1f} dB  {os.path.getsize(os.path.join(OUT, name + '.ogg')) / 1024:.0f} KB")
+    heard = subprocess.run(["ffmpeg", "-hide_banner", "-i", os.path.join(OUT, name + ".ogg"), "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True).stderr.split("max_volume: ")[-1].split(" dB")[0]
+    print(f"{name}.ogg  {x.shape[1] / SR:.2f} s  peak {np.abs(x).max():.3f} (decoded: {10 ** ((float(heard) + 0.05) / 20):.3f}: that one goes into the profile)  rms {20 * np.log10(np.sqrt((x ** 2).mean())):.1f} dB  {os.path.getsize(os.path.join(OUT, name + '.ogg')) / 1024:.0f} KB")
 
 if __name__ == "__main__":
     which = sys.argv[2:] or ["title", "rows"]

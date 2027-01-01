@@ -1,0 +1,143 @@
+[gd_resource type="Resource" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/theme/profile.gd" id="1"]
+[ext_resource type="Script" path="res://themes/corn_odyssey/models.gd" id="2"]
+[ext_resource type="Script" path="res://themes/corn_odyssey/plates.gd" id="3"]
+
+[resource]
+script = ExtResource("1")
+format = 1
+id = &"corn_odyssey"
+version = "1.0.0"
+state = "whole"
+colours = Dictionary[StringName, String]({
+&"gold.main": "ffd020",
+&"gold.money": "ffe060",
+&"gold.ink": "2a1c04",
+&"gold.glass": "6a4008",
+&"good.main": "7cf050",
+&"warn.bad": "ff4838",
+&"text.small": "ebeee6",
+&"text.old": "edefe8",
+&"text.idle": "edefe9",
+&"text.count": "f6f7f0",
+&"text.head": "dcdfd2",
+&"text.row": "f3f5f0",
+&"text.cold": "cdcebe",
+&"text.cannot": "ccc9bc",
+&"text.pale": "fbf6eb",
+&"text.dim": "dad8cd",
+&"text.rests": "cdcbbd",
+&"text.tab": "edece6",
+&"text.tab_shut": "a9a694",
+&"glass.plate": "1a150e",
+&"glass.slot": "1c170f",
+&"glass.slot_off": "1a140e",
+&"glass.panel": "201a12",
+&"glass.page": "16140d",
+&"glass.card": "1d1810",
+&"glass.well": "1b170f",
+&"glass.off": "2c2218",
+&"glass.node": "2c261a",
+&"glass.node_off": "241d14",
+&"glass.tab": "3b3423",
+&"glass.pause": "18130d",
+&"glass.map": "120e09",
+&"line.panel": "bfac66",
+&"line.off": "ae9b57",
+&"line.white": "ffffff",
+&"line.wood": "dcb670",
+&"title.glass": "3a2412",
+&"title.line": "ffd040",
+&"title.ink": "3a2000",
+&"title.pale": "ffe8b0",
+&"title.gold": "ffd020",
+&"title.warm": "ff5a3a",
+&"title.first": "ffc020",
+&"title.first_down": "e0a010",
+&"title.badge_ink": "2a1808",
+&"map.paper": "f0dca0",
+&"map.ink": "4a2c10",
+&"map.water": "4aa0e8",
+&"map.corn": "3e9a28",
+&"map.roof": "d8402e",
+&"air.sun": "fff2d0",
+&"air.around": "c8e0ff",
+&"air.far": "c0e0ff",
+&"sky.high": "2f8cf0",
+&"sky.middle": "7cc4ff",
+&"sky.low": "d8f0ff",
+&"sky.glow": "ffe6a0",
+&"sky.far_hill": "8cc0e8",
+&"sky.mid_hill": "6cb48c",
+&"sky.near_hill": "4ea858",
+&"sky.meadow": "8ed060",
+&"sky.sun": "fffbe0",
+&"sky.cloud": "ffffff",
+&"ground.around": "6cc040",
+&"ground.home": "74c644",
+&"ground.hills": "5cbc4c",
+&"ground.ridge": "9cc050",
+&"ground.coast": "a4cc54",
+&"ground.rock": "a09888",
+&"ground.sand": "f0d890",
+&"ground.bed": "9cb070",
+&"ground.grass": "6cc040",
+&"ground.earth": "8a5a30",
+&"ground.straw": "f0d060",
+&"ground.worn": "b0b060",
+&"ground.way": "d8a860",
+&"ground.gravel": "f4e4b8",
+&"ground.gravel_dark": "a08860",
+&"ground.furrow": "7a4e2c",
+&"ground.bank": "d0a870",
+&"water.shallow": "8ce8f0",
+&"water.deep": "3a90e8",
+&"water.foam": "ffffff",
+&"corn.dry": "e8a020",
+&"cloud.dust": "e0c890",
+&"lamp.house": "ffd890",
+&"style.ink": "2a1808"
+})
+tones = Dictionary[StringName, Dictionary]({
+&"*": {"tint": "fff4d8", "keep": 0.9, "light": 1.05, "contrast": 1.12},
+&"leaf": {"tint": "58c838", "keep": 0.5, "light": 1.08},
+&"wood": {"tint": "c07830", "keep": 0.5, "light": 1.05},
+&"cob": {"tint": "ffd028", "keep": 0.8, "light": 1.06},
+&"lit": {"tint": "ffffff", "keep": 1.0, "light": 1.0},
+&"icon": {"tint": "fff0d0", "keep": 0.9, "light": 1.04, "contrast": 1.1}
+})
+paints = Dictionary[StringName, String]({
+&"corn.dark": "2e9a28",
+&"corn.light": "7cd83c",
+&"corn.rib": "b8f060",
+&"corn.stem": "58b830",
+&"corn.kernel": "ffd020",
+&"corn.tassel": "ffe890",
+&"gear.glove": "c8783a",
+&"gear.cuff": "ffc830",
+&"gear.sleeve": "2a58c0",
+&"gate.golden": "ffd020"
+})
+numbers = Dictionary[StringName, float]({
+&"air.sun": 1.1,
+&"air.around": 1.05,
+&"air.thick": 0.0045,
+&"lamp.house": 1.3,
+&"plate.round": 0.6,
+&"style.bands": 3.0,
+&"shape.flat": 0.6
+})
+models = ExtResource("2")
+matters = Dictionary[StringName, Dictionary]({
+&"wood": {"much": 0.04},
+&"stone": {"much": 0.05},
+&"shingle": {"much": 0.04}
+})
+style = PackedStringArray("BANDS")
+plates = ExtResource("3")
+peaks = Dictionary[StringName, float]({
+&"title": 0.440,
+&"rows": 0.353
+})
+from_pack = PackedStringArray("music/rows", "music/title", "sounds/bird_1", "sounds/bird_2", "sounds/bird_3", "sounds/blow_1", "sounds/blow_2", "sounds/blow_3", "sounds/bonk", "sounds/boom", "sounds/brim", "sounds/brush_1", "sounds/brush_2", "sounds/buy", "sounds/coin", "sounds/collect", "sounds/crate_1", "sounds/crate_2", "sounds/crate_3", "sounds/cut_1", "sounds/cut_2", "sounds/done", "sounds/feast", "sounds/feed_1", "sounds/feed_2", "sounds/feed_3", "sounds/free", "sounds/key_up", "sounds/launch", "sounds/load", "sounds/motor", "sounds/no", "sounds/plank_1", "sounds/plank_2", "sounds/plank_3", "sounds/pop_1", "sounds/pop_2", "sounds/pop_3", "sounds/pop_4", "sounds/rake", "sounds/reel", "sounds/sale", "sounds/says_full", "sounds/says_home", "sounds/says_rests", "sounds/says_waits", "sounds/says_wakes", "sounds/snip_1", "sounds/snip_2", "sounds/snip_3", "sounds/step", "sounds/suck", "sounds/tap", "sounds/tip", "sounds/unlock", "sounds/wind")

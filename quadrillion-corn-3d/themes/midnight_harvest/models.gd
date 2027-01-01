@@ -203,6 +203,7 @@ static func _roof(s: RefCounted, r: Dictionary, near: bool) -> void:
 	for y: float in [5.4, 6.6, 7.8]:
 		s.bar(c + Vector3(0, y, 0), c + Vector3(0, y + 0.10, 0), 0.36, 0.36, 14 if near else 8, IRON)
 	s.pipe(c + Vector3(0, 8.6, 0), c + Vector3(0, 8.78, 0), 0.35, 0.35, 14 if near else 8, DARK)
+	s.bar(c + Vector3(0, 8.78, 0), c + Vector3(0, 8.90, 0), 0.03, 0.03, 5, DARK)
 	P.bulb(s, c + Vector3(0, 8.95, 0), 0.10, Color(1.0, 0.30, 0.16))
 	if near:
 		for k in 3:

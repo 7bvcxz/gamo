@@ -192,3 +192,44 @@ static func cob_of_light(s: RefCounted, at: Vector3, high: float, r: float, c: C
 			var next: Vector3 = on.call(side * wide * p.x, high * p.y)
 			tube(s, was, next, r, leaf, 5 if fine else 3)
 			was = next
+
+## The outline of a rectangle with round corners, once round: [[place, outward], …]. (`round` as large as the smaller half makes a pill or a circle.)
+static func plan(half: Vector2, round: float, steps := 4) -> Array:
+	var out := []
+	var r := minf(round, minf(half.x, half.y))
+	for corner in 4:
+		var centre := Vector2([1.0, -1.0, -1.0, 1.0][corner] * (half.x - r), [1.0, 1.0, -1.0, -1.0][corner] * (half.y - r))
+		for k in steps + 1:
+			var a := PI * 0.5 * (corner + k / float(steps))
+			var p := centre + Vector2(cos(a), sin(a)) * r
+			if out.is_empty() or (p.distance_to(out[-1][0]) > 0.0005 and p.distance_to(out[0][0]) > 0.0005):
+				out.append([p, Vector2(cos(a), sin(a))])
+	return out
+
+## A case with round corners that stands on the ground plan `half` (x and z) from `low` to `high`; `top` makes it narrower or wider above, `lid` closes it.
+static func pod(s: RefCounted, half: Vector2, low: float, high: float, round: float, c: Color, top := 1.0, steps := 4, lid := true) -> void:
+	var under := plan(half, round, steps)
+	var over := plan(half * top, round * top, steps)
+	var pale := c.lightened(0.10)
+	pale.a = c.a
+	for i in under.size():
+		var j := (i + 1) % under.size()
+		var a: Vector2 = under[i][0]
+		var b: Vector2 = under[j][0]
+		var a1: Vector2 = over[i][0]
+		var b1: Vector2 = over[j][0]
+		var n: Vector2 = (under[i][1] + under[j][1]).normalized()
+		s.quad(Vector3(a.x, low, a.y), Vector3(b.x, low, b.y), Vector3(b1.x, high, b1.y), Vector3(a1.x, high, a1.y), c, Vector3(n.x, 0, n.y))
+		if lid:
+			s.tri(Vector3(a1.x, high, a1.y), Vector3(b1.x, high, b1.y), Vector3(0, high, 0), pale, Vector3.UP)
+
+## A rail that goes once round the same plan, at one height.
+static func hoop(s: RefCounted, half: Vector2, at: float, round: float, thick: float, c: Color, steps := 4, lit := false) -> void:
+	var on := plan(half, round, steps)
+	var was: String = s.of("lit") if lit else ""
+	for i in on.size():
+		var a: Vector2 = on[i][0]
+		var b: Vector2 = on[(i + 1) % on.size()][0]
+		s.pipe(Vector3(a.x, at, a.y), Vector3(b.x, at, b.y), thick, thick, 4, c)
+	if lit:
+		s.of(was)

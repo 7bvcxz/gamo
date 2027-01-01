@@ -6491,6 +6491,471 @@
       "note": "What is wrong with the plan itself, before anything is planted"
     },
     {
+      "where": "themes/corn_laboratory/models.gd:_new",
+      "class": "presentation",
+      "note": "new"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:_foot",
+      "class": "presentation",
+      "note": "foot"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:_cob",
+      "class": "presentation",
+      "note": "A cob in relief, on a side that looks to -z or to +z"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:house",
+      "class": "presentation",
+      "note": "house"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:house_far",
+      "class": "presentation",
+      "note": "house far"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:_house",
+      "class": "presentation",
+      "note": "house"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:_windows",
+      "class": "presentation",
+      "note": "Long round-ended windows, and behind each a shelf of flasks in which something grows"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:_slab",
+      "class": "presentation",
+      "note": "Something flat with round ends that looks to -z"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:_roof",
+      "class": "presentation",
+      "note": "A greenhouse on top"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:_front",
+      "class": "presentation",
+      "note": "The front over the door"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:machine",
+      "class": "presentation",
+      "note": "machine"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:machine_glass",
+      "class": "presentation",
+      "note": "machine glass"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:stall",
+      "class": "presentation",
+      "note": "stall"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:_cup",
+      "class": "presentation",
+      "note": "Popcorn in a cup with a band round it"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:tool_rake",
+      "class": "presentation",
+      "note": "tool rake"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:tool_vacuum",
+      "class": "presentation",
+      "note": "tool vacuum"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:tool_gun",
+      "class": "presentation",
+      "note": "tool gun"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:tool_rocket",
+      "class": "presentation",
+      "note": "tool rocket"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:robot_hull",
+      "class": "presentation",
+      "note": "robot hull"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:robot_crate",
+      "class": "presentation",
+      "note": "robot crate"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:robot_head",
+      "class": "presentation",
+      "note": "A head like an instrument"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:robot_eyes",
+      "class": "presentation",
+      "note": "robot eyes"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:robot_lids",
+      "class": "presentation",
+      "note": "robot lids"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:robot_wheel",
+      "class": "presentation",
+      "note": "robot wheel"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:robot_reel",
+      "class": "presentation",
+      "note": "robot reel"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:robot_shed",
+      "class": "presentation",
+      "note": "robot shed"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:porter_body",
+      "class": "presentation",
+      "note": "porter body"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:porter_top",
+      "class": "presentation",
+      "note": "porter top"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:porter_wheels",
+      "class": "presentation",
+      "note": "porter wheels"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:oak",
+      "class": "presentation",
+      "note": "Trees that were cut as round as balls, each in a white ring with a number's worth of orange on it"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:great_oak",
+      "class": "presentation",
+      "note": "great oak"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:_tree",
+      "class": "presentation",
+      "note": "tree"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:pine",
+      "class": "presentation",
+      "note": "pine"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:palm",
+      "class": "presentation",
+      "note": "palm"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:boulder",
+      "class": "presentation",
+      "note": "A stone that is being asked how old it is"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:windmill",
+      "class": "presentation",
+      "note": "It measures the wind"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:sails",
+      "class": "presentation",
+      "note": "sails"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:lighthouse",
+      "class": "presentation",
+      "note": "The one that looks out"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:fence",
+      "class": "presentation",
+      "note": "fence"
+    },
+    {
+      "where": "themes/corn_laboratory/models.gd:horizon",
+      "class": "presentation",
+      "note": "Far off more of the same place"
+    },
+    {
+      "where": "themes/corn_laboratory/plates.gd:plate",
+      "class": "presentation",
+      "note": "plate"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:_new",
+      "class": "presentation",
+      "note": "new"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:_foot",
+      "class": "presentation",
+      "note": "foot"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:_gem",
+      "class": "presentation",
+      "note": "A cut stone that shines by itself"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:_flag",
+      "class": "presentation",
+      "note": "A pole with a pennant that flies to +x"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:_shield",
+      "class": "presentation",
+      "note": "A round shield with a cob on it, on a side that looks to -z"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:house",
+      "class": "presentation",
+      "note": "house"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:house_far",
+      "class": "presentation",
+      "note": "house far"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:_house",
+      "class": "presentation",
+      "note": "house"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:_roof",
+      "class": "presentation",
+      "note": "Red slabs in three steps, a gold ridge with a ball at each end, a chimney like a small tower, and two flags"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:machine",
+      "class": "presentation",
+      "note": "machine"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:stall",
+      "class": "presentation",
+      "note": "stall"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:tool_rake",
+      "class": "presentation",
+      "note": "tool rake"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:tool_vacuum",
+      "class": "presentation",
+      "note": "tool vacuum"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:tool_gun",
+      "class": "presentation",
+      "note": "tool gun"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:tool_rocket",
+      "class": "presentation",
+      "note": "tool rocket"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:robot_hull",
+      "class": "presentation",
+      "note": "A squire on wheels"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:robot_crate",
+      "class": "presentation",
+      "note": "robot crate"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:robot_head",
+      "class": "presentation",
+      "note": "robot head"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:robot_eyes",
+      "class": "presentation",
+      "note": "robot eyes"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:robot_wheel",
+      "class": "presentation",
+      "note": "robot wheel"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:porter_body",
+      "class": "presentation",
+      "note": "porter body"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:porter_top",
+      "class": "presentation",
+      "note": "porter top"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:oak",
+      "class": "presentation",
+      "note": "oak"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:great_oak",
+      "class": "presentation",
+      "note": "great oak"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:_tree",
+      "class": "presentation",
+      "note": "A thick trunk and a few large lumps with flat sides"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:pine",
+      "class": "presentation",
+      "note": "pine"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:boulder",
+      "class": "presentation",
+      "note": "The stone with the sword in it"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:windmill",
+      "class": "presentation",
+      "note": "A mill of stone with a red hat, as stands at the edge of every first village"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:sails",
+      "class": "presentation",
+      "note": "Four arms, each with cloth in another colour"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:lighthouse",
+      "class": "presentation",
+      "note": "The tower of somebody who reads at night"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:fence",
+      "class": "presentation",
+      "note": "fence"
+    },
+    {
+      "where": "themes/corn_odyssey/models.gd:horizon",
+      "class": "presentation",
+      "note": "Far off"
+    },
+    {
+      "where": "themes/corn_odyssey/plates.gd:plate",
+      "class": "presentation",
+      "note": "plate"
+    },
+    {
+      "where": "themes/corn_sketchbook/models.gd:_pencil",
+      "class": "presentation",
+      "note": "A pencil from its rubber at `from` to its point at `to`"
+    },
+    {
+      "where": "themes/corn_sketchbook/models.gd:_bunting",
+      "class": "presentation",
+      "note": "A row of small paper flags from `a` to `b`, which hangs a little"
+    },
+    {
+      "where": "themes/corn_sketchbook/models.gd:_pinwheel",
+      "class": "presentation",
+      "note": "A sheet folded into a wheel that the wind turns"
+    },
+    {
+      "where": "themes/corn_sketchbook/models.gd:house",
+      "class": "presentation",
+      "note": "house"
+    },
+    {
+      "where": "themes/corn_sketchbook/models.gd:machine",
+      "class": "presentation",
+      "note": "machine"
+    },
+    {
+      "where": "themes/corn_sketchbook/models.gd:stall",
+      "class": "presentation",
+      "note": "stall"
+    },
+    {
+      "where": "themes/corn_sketchbook/models.gd:tool_rake",
+      "class": "presentation",
+      "note": "tool rake"
+    },
+    {
+      "where": "themes/corn_sketchbook/models.gd:tool_vacuum",
+      "class": "presentation",
+      "note": "tool vacuum"
+    },
+    {
+      "where": "themes/corn_sketchbook/models.gd:tool_gun",
+      "class": "presentation",
+      "note": "tool gun"
+    },
+    {
+      "where": "themes/corn_sketchbook/models.gd:tool_rocket",
+      "class": "presentation",
+      "note": "tool rocket"
+    },
+    {
+      "where": "themes/corn_sketchbook/models.gd:robot_hull",
+      "class": "presentation",
+      "note": "The usual one, with a key in its back as a toy has, and a rubber for a bumper"
+    },
+    {
+      "where": "themes/corn_sketchbook/models.gd:porter_body",
+      "class": "presentation",
+      "note": "porter body"
+    },
+    {
+      "where": "themes/corn_sketchbook/models.gd:oak",
+      "class": "presentation",
+      "note": "A tree as one draws it first"
+    },
+    {
+      "where": "themes/corn_sketchbook/models.gd:great_oak",
+      "class": "presentation",
+      "note": "great oak"
+    },
+    {
+      "where": "themes/corn_sketchbook/models.gd:_tree",
+      "class": "presentation",
+      "note": "tree"
+    },
+    {
+      "where": "themes/corn_sketchbook/models.gd:sails",
+      "class": "presentation",
+      "note": "The wheel of the mill is the one every child has folded"
+    },
+    {
+      "where": "themes/corn_sketchbook/models.gd:lighthouse",
+      "class": "presentation",
+      "note": "The tallest pencil there is, standing on its rubber; the light is where its paint ends"
+    },
+    {
+      "where": "themes/corn_sketchbook/models.gd:fence",
+      "class": "presentation",
+      "note": "fence"
+    },
+    {
+      "where": "themes/corn_sketchbook/plates.gd:plate",
+      "class": "presentation",
+      "note": "plate"
+    },
+    {
       "where": "themes/midnight_harvest/models.gd:_new",
       "class": "presentation",
       "note": "new"
@@ -7034,6 +7499,21 @@
       "where": "themes/parts.gd:cob_of_light",
       "class": "presentation",
       "note": "A corncob drawn with tubes of light on a side that looks to -z"
+    },
+    {
+      "where": "themes/parts.gd:plan",
+      "class": "presentation",
+      "note": "The outline of a rectangle with round corners, once round"
+    },
+    {
+      "where": "themes/parts.gd:pod",
+      "class": "presentation",
+      "note": "A case with round corners that stands on the ground plan `half` (x and z) from `low` to `high`; `top` makes it narrower or wider above, `lid` closes it"
+    },
+    {
+      "where": "themes/parts.gd:hoop",
+      "class": "presentation",
+      "note": "A rail that goes once round the same plan, at one height"
     },
     {
       "where": "themes/plate.gd:_get_minimum_size",

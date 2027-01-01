@@ -11,9 +11,9 @@ const Looks := preload("res://tests/test_looks.gd")
 var Marks: GDScript = load("res://src/view/landmarks.gd")
 ## What is written, and on what.
 const WRITTEN := [["text.main", "glass.plate"], ["text.main", "glass.panel"], ["text.main", "glass.card"], ["text.main", "glass.page"], ["text.small", "glass.panel"], ["text.head", "glass.panel"], ["text.row", "glass.panel"],
-	["gold.money", "glass.plate"], ["gold.main", "glass.plate"], ["gold.main", "glass.page"], ["good.gain", "glass.plate"], ["good.text", "glass.panel"], ["gold.ink", "gold.main"], ["title.ink", "title.first"], ["title.pale", "title.glass"], ["title.badge_ink", "title.pale"]]
+	["gold.money", "glass.plate"], ["gold.main", "glass.plate"], ["gold.main", "glass.page"], ["good.gain", "glass.plate"], ["good.text", "glass.panel"], ["gold.ink", "gold.main"], ["title.ink", "title.first"], ["title.pale", "title.glass"], ["title.badge_ink", "title.pale"], ["text.cold", "glass.page"], ["text.cold", "glass.card"]]      # (the last two: a price one cannot pay, #291's review)
 ## What has to be told from one another at a glance. The first of each is compared with all the others of its row.
-const APART := [["lamp.good", "lamp.full", "lamp.idle", "lamp.off"], ["lamp.full", "lamp.waits", "lamp.off"], ["good.main", "warn.bad", "text.idle"], ["sign.can", "sign.cannot"], ["map.corn", "map.cut", "map.home"], ["map.me", "map.paper", "map.corn", "map.road"], ["map.gate", "map.gate_open", "map.paper"], ["gold.main", "glass.node", "glass.off"]]
+const APART := [["lamp.good", "lamp.full", "lamp.idle", "lamp.off"], ["lamp.full", "lamp.waits", "lamp.off"], ["good.main", "warn.bad", "text.idle"], ["sign.can", "sign.cannot"], ["map.corn", "map.cut", "map.home"], ["map.me", "map.paper", "map.corn", "map.road"], ["map.gate", "map.gate_open", "map.paper"], ["gold.main", "glass.node", "glass.off"], ["good.done", "text.cold", "gold.main"]]
 const READS := 4.5
 var solids: Array = []                     # of the rules' world: {kind, x, z, size, turn, solid}
 var only := OS.get_environment("THEME")
@@ -81,6 +81,9 @@ func worn_and_heard(t: Dictionary) -> void:
 	for piece: String in ["title", "rows"]:
 		var own: AudioStreamOggVorbis = main.music._players[piece].stream
 		ok(own == dress.music(piece) and own != usual.music(piece) and own.loop and own.get_length() > 60.0 and float(dress.peak(piece)) in [dress.profile.peaks.get(StringName(piece), -1.0)], "%s: %s is its own, goes round after %.0f s, and it is known how loud it can be (%.2f)" % [says, piece, own.get_length(), dress.peak(piece)])
+	ok(dress.music("title") != dress.music("rows"), "%s: the title and the field have each a piece of their own" % says)
+	var lies: StyleBox = Look.plate(&"panel", Color.WHITE, 12.0, 4)
+	ok(lies.get_script() == Plate and lies.get_margin(SIDE_LEFT) == 4.0 and lies.get_margin(SIDE_TOP) == 4.0, "%s: its plates are its own, and what stands on one stands where it does on the usual one" % says)
 	main.choose(1, true)
 	await until(func() -> bool: return not main.titled, 3000)
 	await ticks(4)
@@ -198,7 +201,7 @@ func sounds(says: String) -> void:
 			most = maxi(most, absi(own.data.decode_s16(i)))
 		if own == was or most < 1300 or most > 16500:
 			wrong.append("%s: %s" % [n, "the usual one" if own == was else "up to %.3f" % (most / 32768.0)])
-		if own.loop_mode != was.loop_mode or (own.loop_mode != AudioStreamWAV.LOOP_DISABLED and own.get_length() < 0.4):
+		if own.loop_mode != was.loop_mode or (own.loop_mode != AudioStreamWAV.LOOP_DISABLED and (own.get_length() < 0.4 or own.loop_begin != 0 or own.loop_end < int(own.get_length() * own.mix_rate * 0.98))):
 			wrong.append("%s goes round otherwise" % n)
 		if own.loop_mode == AudioStreamWAV.LOOP_DISABLED and own.get_length() > maxf(was.get_length() * 2.5, 0.5):
 			wrong.append("%s: %.1f s and not %.1f" % [n, own.get_length(), was.get_length()])

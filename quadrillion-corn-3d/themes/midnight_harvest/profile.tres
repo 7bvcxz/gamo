@@ -68,6 +68,8 @@ colours = Dictionary[StringName, String]({
 &"lamp.waits": "ff8a30",
 &"lamp.rests": "e0503a",
 &"gold.main": "ffb43c",
+&"good.done": "a8d070",
+&"text.cold": "b6bcc8",
 &"gold.bar": "f2a22c",
 &"gold.money": "ffc868",
 &"gold.edge": "e0982e",
@@ -202,7 +204,7 @@ models = ExtResource("2")
 style = PackedStringArray("GLOW")
 plates = ExtResource("3")
 peaks = Dictionary[StringName, float]({
-&"title": 0.380,
-&"rows": 0.300
+&"title": 0.383,
+&"rows": 0.349
 })
 from_pack = PackedStringArray("music/rows", "music/title", "sounds/bird_1", "sounds/bird_2", "sounds/bird_3", "sounds/blow_1", "sounds/blow_2", "sounds/blow_3", "sounds/bonk", "sounds/boom", "sounds/brim", "sounds/brush_1", "sounds/brush_2", "sounds/buy", "sounds/coin", "sounds/collect", "sounds/crate_1", "sounds/crate_2", "sounds/crate_3", "sounds/cut_1", "sounds/cut_2", "sounds/done", "sounds/feast", "sounds/feed_1", "sounds/feed_2", "sounds/feed_3", "sounds/free", "sounds/key_up", "sounds/launch", "sounds/load", "sounds/motor", "sounds/no", "sounds/plank_1", "sounds/plank_2", "sounds/plank_3", "sounds/pop_1", "sounds/pop_2", "sounds/pop_3", "sounds/pop_4", "sounds/rake", "sounds/reel", "sounds/sale", "sounds/says_full", "sounds/says_home", "sounds/says_rests", "sounds/says_waits", "sounds/says_wakes", "sounds/snip_1", "sounds/snip_2", "sounds/snip_3", "sounds/step", "sounds/suck", "sounds/tap", "sounds/tip", "sounds/unlock", "sounds/wind")

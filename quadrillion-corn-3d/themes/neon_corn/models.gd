@@ -189,6 +189,7 @@ static func _roof(s: RefCounted, r: Dictionary, near: bool) -> void:
 	s.bar(Vector3(3.3, 4.7, 8.7), Vector3(3.3, 6.9, 8.7), 0.09, 0.05, 8, SHELL)
 	s.pipe(Vector3(3.3, 6.75, 8.60), Vector3(3.3, 6.95, 8.25), 0.06, 0.52, 14 if near else 8, SHELL.lightened(0.1), true)
 	s.pipe(Vector3(3.3, 6.75, 8.60), Vector3(3.3, 6.95, 8.25), 0.07, 0.53, 14 if near else 8, PANEL)
+	P.tube(s, Vector3(3.3, 6.76, 8.58), Vector3(3.3, 6.98, 8.12), 0.012, SHELL, 3)      # (it floated before the dish: #291's review)
 	P.bulb(s, Vector3(3.3, 6.98, 8.12), 0.06, CYAN, 6)
 	for z: float in [3.4, 5.2]:
 		s.bar(Vector3(0, 6.4, z), Vector3(0, 6.80, z), 0.30, 0.26, 12 if near else 6, PANEL)
@@ -709,7 +710,7 @@ static func _tree(big: float, level: int) -> RefCounted:
 			var a := i * 2.39996
 			var up := lerpf(-0.35, 0.8, i / (22.0 if level == 0 else 5.0))
 			var way := Vector3(cos(a) * sqrt(1.0 - up * up), up, sin(a) * sqrt(1.0 - up * up))
-			P.bulb(s, (Vector3(0, 3.95, 0) + way * Vector3(1.98, 1.38, 1.93)) * big, 0.050 * big, PINK if i % 3 == 0 else AMBER.lightened(0.1), 5)
+			P.bulb(s, (Vector3(0, 3.95, 0) + way * Vector3(1.70, 1.18, 1.66)) * big, 0.050 * big, PINK if i % 3 == 0 else AMBER.lightened(0.1), 5)
 	return s
 
 static func pine(_usual: Callable, of: Array) -> RefCounted:
@@ -739,7 +740,7 @@ static func pine(_usual: Callable, of: Array) -> RefCounted:
 			s.tri(p, q, Vector3(0, low + 0.15, 0), P.dim(c, 0.45), Vector3.DOWN)
 			if level < 2:
 				P.tube(s, p, q, 0.022, CYAN if i % 2 == 0 else VIOLET, 3)
-	P.bulb(s, Vector3(0, 7.32, 0), 0.09, WHITE, 6 if level == 0 else 4)
+	P.bulb(s, Vector3(0, 6.84, 0), 0.09, WHITE, 6 if level == 0 else 4)
 	return s
 
 static func palm(usual: Callable, of: Array) -> RefCounted:

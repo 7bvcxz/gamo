@@ -94,6 +94,7 @@ static func plate(kind: StringName, fill: Color, round: float, wide := 0, line :
 	if worn().profile.plates != null:
 		var own: StyleBox = worn().profile.plates.call("plate", kind, fill, round, wide, line, shade, drop)
 		if own != null:
+			own.set_content_margin_all(wide)      # what stands on a plate stands where it does on the usual one, whose rim is `wide`
 			return own
 	var b := StyleBoxFlat.new()
 	b.bg_color = fill

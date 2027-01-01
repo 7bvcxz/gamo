@@ -84,6 +84,24 @@ def hear_entry(id_, peak=None):
     sha = hashlib.sha256(data).hexdigest()
     return {"file": "%s-%s.hear" % (id_, sha[:8]), "bytes": len(data), "sha256": sha, "peak": peak}
 
+def heard_peak(path):
+    """How loud a piece gets once it is decoded: an Ogg file comes out a little over what went in, and the game leaves room by what the profile says (#291's review)."""
+    out = subprocess.run(["ffmpeg", "-hide_banner", "-i", path, "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True).stderr
+    m = re.search(r"max_volume: ([-0-9.]+) dB", out)
+    return 10 ** (float(m.group(1)) / 20) if m else None
+
+def low_peaks(id_):
+    """The pieces of a theme that get louder than its profile says."""
+    text = profile(id_)[1]
+    said = dict(re.findall(r'^&"(\w+)": ([0-9.]+)', (re.search(r"^peaks = .*?\}\)", text, re.M | re.S) or re.search("", "")).group(0), re.M))
+    low = []
+    for piece in ("title", "rows"):
+        path = os.path.join(ROOT, "themes", id_, "pack", "music", piece + ".ogg")
+        if os.path.exists(path):
+            is_ = heard_peak(path)
+            if is_ is None or float(said.get(piece, 0)) < is_ * 0.985: low.append("%s is %.3f and not %s" % (piece, is_ or -1, said.get(piece)))
+    return low
+
 def icon_lines():
     lines = {os.path.splitext(os.path.basename(p))[0]: open(p, encoding="utf-8").read().strip() for p in sorted(glob.glob(os.path.join(ROOT, "assets", "icons", "*.svg")))}
     return json.dumps(lines, ensure_ascii=False, indent=1) + "\n"
@@ -122,6 +140,8 @@ def main():
                 same = same and hear == t.get("hear") and os.path.exists(beside) and open(beside, "rb").read() == open(hear_file(t["id"]), "rb").read()
             print("%s %-18s %7.2f MB, %d things%s" % ("ok  " if same else "FAIL", t["id"], len(data) / 1048576, len(slots), ", %d KB to hear first" % (hear["bytes"] // 1024) if hear else ""))
             bad += 0 if same else 1
+            low = low_peaks(t["id"])
+            if low: print("FAIL %s: its music gets louder than its profile says: %s" % (t["id"], "; ".join(low))); bad += 1
         if open(os.path.join(ROOT, "data", "icon_lines.json"), encoding="utf-8").read() != icon_lines(): print("FAIL data/icon_lines.json is not what assets/icons has: --icons"); bad += 1
         for path in glob.glob(os.path.join(ROOT, "packs", "*.*")):
             if os.path.basename(path) not in named: print("FAIL %s belongs to no theme" % os.path.basename(path)); bad += 1

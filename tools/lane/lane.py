@@ -192,7 +192,7 @@ def others(g):
 
 
 KEYS = {"": "format folder leave_out beside tests always always_docs impact helpers long near budget_s jobs screens warnings_fail checks batch", "impact": "paths has checks why", "checks": "run pass fail count s limit_s env screen alone writes build strict warnings_fail",
-        "tests": "glob run pass fail count s limit_s env strict warnings_fail", "batch": "every latest planned always_later runs", "runs": "id run pass fail count env limit_s each at_once covers strict of_docs"}
+        "tests": "glob run pass fail count s limit_s env strict warnings_fail", "batch": "every latest planned always_later runs", "runs": "id run pass fail count env limit_s each at_once alone covers strict of_docs"}
 
 
 def lint(m, names):
@@ -688,8 +688,11 @@ def cmd_batch(a, repo, root=HERE):
     for p in parts:
         group = [{**p, "id": f"{p['id']}:{x}", "run": [w.replace("{name}", x) for w in p["run"]], "covers": [f"{p['id']}:{x}"]} for x in p.get("each", [])] or [p]
         one(group[0])                               # the first alone: it makes the build that the others take
+        by_itself = [g for g in group[1:] if g["id"].split(":", 1)[-1] in p.get("alone", [])]      # (a browser that holds the pointer: as `alone` of a check, #291)
         with cf.ThreadPoolExecutor(p.get("at_once", 1)) as pool:
-            list(pool.map(one, group[1:]))
+            list(pool.map(one, [g for g in group[1:] if g not in by_itself]))
+        for g in by_itself:
+            one(g)
         p["passed"] = all(results[g["id"]][0] == "passed" for g in group)
     owed = standing(rows)["owed"]
     covers = [c for p in parts if p["passed"] for c in ([x for x in p["covers"] if not x.startswith(p["id"] + ":")] + [f"{p['id']}:{x}" for x in p["each"]] + [others(p["id"])] if p.get("each") else p["covers"])]      # of a run with a list: of its own kind, what is in the list and nothing else

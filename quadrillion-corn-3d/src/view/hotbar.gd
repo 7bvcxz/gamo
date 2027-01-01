@@ -80,7 +80,7 @@ func _draw() -> void:
 	for id: String in slots:
 		var up := 1.0 + 0.18 * maxf(0.0, 1.0 - _since("held", id) / 14.0) + 0.35 * maxf(0.0, 1.0 - _since("got", id) / 40.0)
 		var side := _side * 0.70 * up
-		draw_texture_rect(_icons[id], Rect2((at[id] as Rect2).get_center() - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, Color.WHITE if _rules.usable(id) else Look.c(&"glass.shade", 0.55))
+		draw_texture_rect(_icons[id], Rect2((at[id] as Rect2).get_center() - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, Color.WHITE if _rules.usable(id) else Look.c(&"text.cannot", 0.80))      # (a black shape was lost on a dark slot: #291's review)
 	for id: String in slots:
 		var small := _side * 0.36
 		if not _rules.usable(id):
