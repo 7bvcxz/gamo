@@ -7,97 +7,103 @@
  "role": "developer",
  "result": "passed",
  "budget_s": 900.0,
- "began": "2027-01-01T10:02:26Z",
- "ended": "2027-01-01T10:03:38Z",
+ "began": "2027-01-01T12:03:49Z",
+ "ended": "2027-01-01T12:05:17Z",
  "seconds": {
-  "wall": 72.0,
+  "wall": 88.6,
   "waited_for_another_lane": 0.0,
-  "import": 3.5,
-  "until_the_checks_began": 7.5,
-  "checks_wall": 64.5,
-  "checks_added_up": 189.5,
-  "of_them_drawn_or_in_a_browser": 56.4,
-  "longest_check": 64.4
+  "import": 3.3,
+  "until_the_checks_began": 7.4,
+  "checks_wall": 81.2,
+  "checks_added_up": 107.8,
+  "of_them_drawn_or_in_a_browser": 93.8,
+  "longest_check": 52.1
  },
  "import_kept_from_before": false,
  "import_tries": 1,
  "commit": null,
- "base": "9df1978f3d713c7cd37c1f04d87d752572d89b50",
+ "base": "a5987b67b2a6742abedf1db04b66c6f2d14a3ab1",
  "of": [],
- "tree": "d2824e395898804713a4b6a96fc5a4dbeaf459d9",
- "studio_tree": "d555dc83d807061abbd5c4060b7c8f6805bf6110",
+ "tree": "cb9f6a4ed7f05024fe7be27443334c98cb2596b4",
+ "studio_tree": "461654355b8cf6549c5edff481467bfecd42a96f",
  "engine": "4.7.stable.official.5b4e0cb0f",
  "host": {
-  "idle_cores": 13.9,
-  "load": 2.8,
+  "idle_cores": 14.6,
+  "load": 4.5,
   "at_once": 8
  },
  "exception": null,
  "changed": [
-  "export_presets.cfg",
-  "project.godot",
-  "tests/test_nine.gd"
+  "PROGRESS.md",
+  "evidence/step62/session_30min_demo.json",
+  "evidence/step62/session_30min_paid.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/suites/unit.json",
+  "tests/e2e/five_play.mjs",
+  "tests/e2e/phone.mjs",
+  "tests/e2e/smoke.mjs",
+  "tests/play/hands.gd",
+  "tests/play/ways_frames.gd"
  ],
  "checks": {
   "boot": {
    "status": "passed",
-   "seconds": 5.1,
+   "seconds": 4.7,
    "checked": null,
    "chosen_because": "always"
   },
   "compile": {
    "status": "passed",
-   "seconds": 3.4,
+   "seconds": 2.8,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "studio": {
+   "status": "passed",
+   "seconds": 1.7,
    "checked": null,
    "chosen_because": "always"
   },
   "test_economy": {
    "status": "passed",
-   "seconds": 1.9,
+   "seconds": 1.7,
    "checked": 66,
-   "chosen_because": "always"
-  },
-  "studio": {
-   "status": "passed",
-   "seconds": 1.9,
-   "checked": null,
-   "chosen_because": "always"
-  },
-  "test_tools": {
-   "status": "passed",
-   "seconds": 1.4,
-   "checked": 42,
    "chosen_because": "always"
   },
   "test_loop": {
    "status": "passed",
-   "seconds": 1.4,
+   "seconds": 1.1,
    "checked": 40,
+   "chosen_because": "always"
+  },
+  "test_tools": {
+   "status": "passed",
+   "seconds": 1.2,
+   "checked": 42,
    "chosen_because": "always"
   },
   "test_rules": {
    "status": "passed",
-   "seconds": 0.9,
+   "seconds": 0.8,
    "checked": 14,
    "chosen_because": "always"
   },
-  "test_theme": {
-   "status": "passed",
-   "seconds": 64.4,
-   "checked": 113,
-   "chosen_because": "it speaks of version"
-  },
-  "test_nine": {
-   "status": "passed",
-   "seconds": 52.7,
-   "checked": 14,
-   "chosen_because": "tests/test_nine.gd changed"
-  },
   "web:smoke": {
    "status": "passed",
-   "seconds": 56.4,
+   "seconds": 52.1,
    "checked": 9,
-   "chosen_because": "a real browser, a mouse and a keyboard as far as the first corn, and a reload"
+   "chosen_because": "tests/e2e/smoke.mjs changed"
+  },
+  "web:phone": {
+   "status": "passed",
+   "seconds": 28.7,
+   "checked": 12,
+   "chosen_because": "tests/e2e/phone.mjs changed"
+  },
+  "play:ways_frames": {
+   "status": "passed",
+   "seconds": 13.0,
+   "checked": 1,
+   "chosen_because": "tests/play/ways_frames.gd changed"
   }
  },
  "deferred": {
@@ -127,6 +133,7 @@
   "test_map": "nothing in it speaks of what changed",
   "test_migration": "nothing in it speaks of what changed",
   "test_music": "nothing in it speaks of what changed",
+  "test_nine": "nothing in it speaks of what changed",
   "test_pacing": "nothing in it speaks of what changed",
   "test_pen": "nothing in it speaks of what changed",
   "test_popcorn": "nothing in it speaks of what changed",
@@ -142,6 +149,7 @@
   "test_still": "nothing in it speaks of what changed",
   "test_tabs": "nothing in it speaks of what changed",
   "test_terrain": "nothing in it speaks of what changed",
+  "test_theme": "nothing in it speaks of what changed",
   "test_title": "too long for the fast lane",
   "test_upgrades": "nothing in it speaks of what changed",
   "test_walk": "nothing in it speaks of what changed",
@@ -153,10 +161,19 @@
   "web:thumbs": "a long check: it belongs to the batch checkpoint",
   "gate:all": "a long check: it belongs to the batch checkpoint",
   "play:robot_sounds": "a long check: it belongs to the batch checkpoint",
-  "web (the others)": "27 of 30 are not of what changed",
+  "web (the others)": "26 of 30 are not of what changed",
   "wear (the others)": "8 of 8 are not of what changed",
-  "play (the others)": "39 of 40 are not of what changed",
+  "play (the others)": "38 of 40 are not of what changed",
   "cost (the others)": "8 of 8 are not of what changed",
   "look (the others)": "8 of 8 are not of what changed"
- }
+ },
+ "earlier": [
+  {
+   "result": "passed",
+   "ended": "2027-01-01T10:03:38Z",
+   "wall": 72.0,
+   "tree": "d2824e395898804713a4b6a96fc5a4dbeaf459d9",
+   "not_passed": {}
+  }
+ ]
 }
