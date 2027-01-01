@@ -8,6 +8,24 @@ var took := {}                             # id -> ms from the asking to the wea
 func add_themes() -> void:
 	pass
 
+## All that is written and drawn in the lower-left row: the texts of its numbers, or what is wrong with it (as tests/test_hub.gd has it).
+func two() -> Array:
+	var texts: Array = []
+	var pictures := 0
+	var rest: Array = main.hud.bags.get_children()
+	while not rest.is_empty():
+		var c: Control = rest.pop_front()
+		if not c.is_visible_in_tree():
+			return ["%s is there and not seen" % c]
+		if c is Label:
+			texts.append((c as Label).text)
+		elif c is TextureRect:
+			pictures += 1
+		elif not c is BoxContainer or c.get_child_count() == 0:
+			return ["%s is a third thing" % c]
+		rest.append_array(c.get_children())
+	return texts if pictures == 2 else ["%d pictures" % pictures]
+
 func usual_next_time() -> void:
 	var s := Settings.new()
 	s.read()
@@ -54,12 +72,19 @@ func run() -> void:
 		var book_of_rules := JSON.stringify(main.rules.data, "", true, true).sha256_text()      # (prices, times, sizes: what the rules were given)
 		var tick: int = main.rules.tick
 		var other := []
+		var glass := []
 		for id: StringName in ids.slice(1) + [ids[0]]:
 			main.wardrobe.wear(id)
+			await until(idle, 8000)
+			main.hud.show_tick(main.rules, true, false)
+			var hud: Array = two()
+			if hud.map(func(t: String) -> String: return t.replace(",", "")) != ["%d" % main.rules.corn, "%d" % main.rules.popcorn] or main.hud.bonuses.get_child_count() != 0 or "row_box" in main.hud.bonuses or main.tree.sums.is_visible_in_tree():
+				glass.append("%s: %s, %d under the field's block" % [id, hud, main.hud.bonuses.get_child_count()])
 			if not (await until(idle, 8000) and worn() == id) or letters() != farm or main.rules.tick != tick or JSON.stringify(main.rules.data, "", true, true).sha256_text() != book_of_rules:
 				other.append(String(id))
 			await ticks(2)
 		ok(farm.length() > 400 and other.is_empty(), "the farm of %s (%d letters, tick %d) is the same to the letter under each of the nine, put on in the pause: %s" % [old, farm.length(), tick, other])
+		ok(glass.is_empty(), "and in each of them the lower-left has the two numbers that are carried and nothing else, and nothing is stacked at the top or kept room for (#295): %s" % [glass])
 		main.hud.show_tick(main.rules, true, false)
 		ok(worn() == &"golden_harvest" and main.hud.field_gives.get_theme_color("font_color") == Look.c(&"text.main"), "and back in the usual theme nothing written keeps the colour another theme gave it (#293's review: a line stayed dark)")
 		main.save()
@@ -91,5 +116,5 @@ func run() -> void:
 	main = null
 	await create_timer(0.3).timeout
 	print("NINE %s" % JSON.stringify(took))
-	print("%s nine (%d checks)" % ["PASS" if failures == 0 and checks >= 11 else "FAILED", checks])
-	quit(mini(failures, 100) if checks >= 11 else 99)
+	print("%s nine (%d checks)" % ["PASS" if failures == 0 and checks >= 13 else "FAILED", checks])
+	quit(mini(failures, 100) if checks >= 13 else 99)
