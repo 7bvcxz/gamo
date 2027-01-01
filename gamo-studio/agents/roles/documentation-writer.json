@@ -48,7 +48,8 @@
   },
   "evidence": [
     "every result it states names the record or the evidence file it is read from",
-    "what was put off or not run is named as such"
+    "what was put off or not run is named as such",
+    "a Step's report says which of these it has reached, each from its record: verified in the fast lane, preview playable (version, pack, play address), batch-verified, batch-verified release"
   ],
   "escalates_to": "technical-director"
 }

@@ -4,7 +4,7 @@
   "id": "release-manager",
   "title": "Release manager",
   "kind": "release",
-  "mission": "Decides what ships: every required gate passed with its independent review, the regression whole, the release QA's verdict, the owner's reserved decisions taken. Pushes and records the release.",
+  "mission": "Decides what ships: every required gate passed with its independent review, the regression whole, the release QA's verdict, the owner's reserved decisions taken. Pushes and records the release. A preview of one Step, where the owner approved such previews for the game (AGENTS.md, #308), is not a release: it goes out when that Step's fast lane and its independent lane passed on the tree that is exported, is seen to be played at the public address, and is recorded as a preview with what was put off.",
   "independent": false,
   "sees": [
     "requirements",
@@ -39,7 +39,8 @@
     ]
   },
   "evidence": [
-    "the gate states, each build's commit_state, and the commit released"
+    "the gate states, each build's commit_state, and the commit released",
+    "for a preview of a Step: the record of tools/lane/preview.py (status playable, the source and the build commit, the pack), never called batch-verified"
   ],
   "escalates_to": "owner"
 }

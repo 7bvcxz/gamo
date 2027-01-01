@@ -119,7 +119,7 @@ node bin/gstudio content.apply --project paper-boat --expected-revision <revisio
 python3 -I ../tools/lane/lane.py check paper-boat --step 1 --dry             # 지금의 변경에 무엇이 걸리나. --dry를 떼면 돌린다
 ```
 
-묶음 관문과 공개 전에는 전부 돌린다.
+묶음 관문과 정식 릴리스 전에는 전부 돌린다. 소유자가 **Step별 데모 프리뷰**를 승인한 게임은 Step마다 레인이 통과한 판을 바로 올린다(`python3 -I ../tools/lane/preview.py <게임> --step N --issue M`, 규칙은 루트 `AGENTS.md`의 "배포", 쓰는 법은 `tools/lane/README.md`). 새 게임은 그 승인이 없는 채로 시작한다: 승인이 있기 전에는 이 명령을 쓰지 않는다. 프리뷰를 올리려면 게임에 배포된 빌드를 여는 검사(`tests/e2e/live.mjs`)가 있어야 한다.
 
 ```bash
 node bin/gstudio qa.run --project paper-boat --allow capture,input,control   # 단위·기능·시간·저장·성능·내보내기
