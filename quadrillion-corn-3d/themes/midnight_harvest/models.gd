@@ -175,7 +175,7 @@ static func _roof(s: RefCounted, r: Dictionary, near: bool) -> void:
 		for row in 3:                                         # three courses of ribbed iron, none laid on the same day
 			var low := row / 3.0
 			var top := minf(1.0, (row + 1.06) / 3.0)
-			var n := 34 if near else 6
+			var n := 34 if near else 3
 			for i in n:
 				var a := lerpf(front, back, i / float(n))
 				var b := lerpf(front, back, (i + 1) / float(n))
@@ -199,10 +199,10 @@ static func _roof(s: RefCounted, r: Dictionary, near: bool) -> void:
 	s.bar(Vector3(0, float(r["ridge"]) + 0.05, front - 0.03), Vector3(0, float(r["ridge"]) + 0.05, back + 0.03), 0.13, 0.13, 6, IRON.darkened(0.3))
 	# a stack that is held by wires, a turning cowl's worth of vents along the ridge
 	var c := Vector3(3.3, 0, 8.7)
-	s.bar(c + Vector3(0, 4.5, 0), c + Vector3(0, 8.6, 0), 0.34, 0.28, 14 if near else 8, Color(0.36, 0.29, 0.24, 0.9), Color(0.20, 0.19, 0.18, 0.9))
+	s.bar(c + Vector3(0, 4.5, 0), c + Vector3(0, 8.6, 0), 0.34, 0.28, 14 if near else 5, Color(0.36, 0.29, 0.24, 0.9), Color(0.20, 0.19, 0.18, 0.9))
 	for y: float in [5.4, 6.6, 7.8]:
-		s.bar(c + Vector3(0, y, 0), c + Vector3(0, y + 0.10, 0), 0.36, 0.36, 14 if near else 8, IRON)
-	s.pipe(c + Vector3(0, 8.6, 0), c + Vector3(0, 8.78, 0), 0.35, 0.35, 14 if near else 8, DARK)
+		s.bar(c + Vector3(0, y, 0), c + Vector3(0, y + 0.10, 0), 0.36, 0.36, 14 if near else 5, IRON)
+	s.pipe(c + Vector3(0, 8.6, 0), c + Vector3(0, 8.78, 0), 0.35, 0.35, 14 if near else 5, DARK)
 	s.bar(c + Vector3(0, 8.78, 0), c + Vector3(0, 8.90, 0), 0.03, 0.03, 5, DARK)
 	P.bulb(s, c + Vector3(0, 8.95, 0), 0.10, Color(1.0, 0.30, 0.16))
 	if near:
@@ -241,7 +241,7 @@ static func _front(s: RefCounted, near: bool) -> void:
 		P.stroke(s, at + out * (0.62 if i % 5 == 0 else 0.68) - Vector3(0, 0, 0.13), at + out * 0.77 - Vector3(0, 0, 0.13), Vector3.FORWARD, 0.016, INK)
 	var turn := Basis(Vector3.BACK, -0.30)                      # the cob is cut out of black iron: the light stands round it
 	var on := at - Vector3(0, 0.03, 0.135)
-	s.lump(on, Vector3(0.20, 0.46, 0.03), 14 if near else 8, 8 if near else 5, INK, turn)
+	s.lump(on, Vector3(0.20, 0.46, 0.03), 14 if near else 5, 8 if near else 5, INK, turn)
 	for side: float in [-1.0, 1.0]:
 		for f in 2:
 			var p := [on + turn * Vector3(side * 0.05, -0.48, 0.0), on + turn * Vector3(side * 0.34, -0.12, 0.0), on + turn * Vector3(side * 0.36, 0.22, 0.0), on + turn * Vector3(side * 0.18, -0.10, 0.0)]

@@ -885,11 +885,11 @@ static func horizon(usual: Callable, _of: Array) -> RefCounted:
 				if row > 0:
 					for w in roundi(wide * 90.0):
 						for f in roundi(high * 60.0):
-							if P.some(k * 7 + w * 13 + f * 5) > 0.62:
+							if P.some(k * 7 + w * 13 + f * 5) > 0.80:      # (one window in five: the city is seen from everywhere, and each is two triangles)
 								var x := a + wide * (0.14 + 0.72 * (w + 0.5) / maxf(1.0, roundi(wide * 90.0)))
 								var y: float = high * (0.16 + 0.76 * (f + 0.5) / maxf(1.0, roundi(high * 60.0)))
 								var lit: Color = [CYAN, PINK, AMBER, VIOLET][int(P.some(k + w * 3 + f) * 3.99)]
 								Sky.board(s, x, x + 0.0034, y, y + 0.0030, c.lerp(lit, 0.75), near - 0.001, 0.0)
-			a += wide + 0.004 + 0.02 * P.some(k + 3)
+			a += wide + 0.008 + 0.03 * P.some(k + 3)
 			i += 1
 	return s

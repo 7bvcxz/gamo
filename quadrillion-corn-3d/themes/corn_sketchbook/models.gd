@@ -76,8 +76,8 @@ static func house(usual: Callable, of: Array) -> RefCounted:
 	var r := P.roof(of[0])
 	_pencil(s, Vector3(0, float(r["ridge"]) + 0.24, float(r["back"]) - 0.2), Vector3(0, float(r["ridge"]) + 0.24, float(r["front"]) - 0.5), 0.22)      # one lies along the ridge, its point over the door,
 	_pencil(s, Vector3(6.75, 0.0, 2.75), Vector3(6.55, 5.3, 2.62), 0.15, BLUE)        # one leans at the corner,
-	_bunting(s, Vector3(-6.0, 3.25, 2.16), Vector3(-2.2, 3.25, 2.16), 7)
-	_bunting(s, Vector3(2.2, 3.25, 2.16), Vector3(6.0, 3.25, 2.16), 7)
+	_bunting(s, Vector3(-6.0, 3.25, 2.16), Vector3(-2.2, 3.25, 2.16), 5)
+	_bunting(s, Vector3(2.2, 3.25, 2.16), Vector3(6.0, 3.25, 2.16), 5)
 	_pinwheel(s, Vector3(-3.3, 5.75, 2.05), 0.62, Vector3.FORWARD)
 	return s
 

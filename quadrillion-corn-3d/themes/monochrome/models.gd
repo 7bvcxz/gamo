@@ -32,7 +32,7 @@ static func _rings(s: RefCounted, from: Vector3, to: Vector3, r: float, count: i
 
 static func house(usual: Callable, _of: Array) -> RefCounted:
 	var s: RefCounted = usual.call()
-	_squares(s, Vector3(-6.1, 3.16, 2.17), Vector3(6.1, 3.16, 2.17), 0.44, Vector3.FORWARD, 14)
+	_squares(s, Vector3(-6.1, 3.16, 2.17), Vector3(6.1, 3.16, 2.17), 0.44, Vector3.FORWARD, 14, 1)
 	return s
 
 static func house_far(usual: Callable, _of: Array) -> RefCounted:

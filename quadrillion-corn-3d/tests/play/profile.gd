@@ -88,6 +88,41 @@ func behind_the_house(seconds: float) -> void:
 		h.button(false)
 		await h.ticks(20)
 
+## Behind the house, where most is in the picture: each part of the world hidden in turn, and how many triangles go with it.
+func parts() -> void:
+	var r: RefCounted = main.rules
+	r.own_robot()
+	r.own_porter()
+	r.tray = maxi(r.tray, 40)
+	await place(Vector2(12.0, -30.0), 1.92)
+	var most := 0.0
+	var yaw := 1.92
+	for i in 24:                                # where it is most, looking about as the measurement does
+		r.yaw = 1.92 + 0.5 * sin(i * TAU / 24.0)
+		r.pitch = -0.06
+		main.show_now()
+		await h.ticks(3)
+		var n := Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+		if n > most:
+			most = n
+			yaw = r.yaw
+	r.yaw = yaw
+	main.show_now()
+	await h.ticks(4)
+	print("PARTS all %d at yaw %.2f" % [int(most), yaw])
+	var told := []
+	for n: Node in main.view.get_children():
+		if not (n is Node3D) or not (n as Node3D).visible:
+			continue
+		(n as Node3D).visible = false
+		await h.ticks(3)
+		told.append([int(most - Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), "%s (%s)" % [n.name, (n.get_script() as Script).resource_path.get_file() if n.get_script() != null else n.get_class()]])
+		(n as Node3D).visible = true
+		await h.ticks(2)
+	told.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for t: Array in told.slice(0, 16):
+		print("PARTS %7d  %s" % t)
+
 func saves(what: String) -> void:
 	var r: RefCounted = main.rules
 	var ms: Array = []
@@ -157,6 +192,10 @@ func run() -> void:
 		ok(not r.shut_in(), "and is down")
 		main.set_qa(true)
 	await measure("a new game, standing", 4.0)
+	if OS.get_environment("PARTS") == "1":      # PARTS=1: what the costliest picture is made of, part by part (#294)
+		await parts()
+		h.end(failures)
+		return
 	if OS.get_environment("SOME") == "1":       # for the fast lane: the two places where most is in the picture
 		var first: Dictionary = f.clusters.filter(func(c: Dictionary) -> bool: return int(c["size"]) == 5000)[0]
 		await place(Vector2(first["x"], first["z"]), 0.0)

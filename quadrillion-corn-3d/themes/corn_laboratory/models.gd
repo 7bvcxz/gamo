@@ -127,8 +127,8 @@ static func _windows(s: RefCounted, near: bool) -> void:
 		s.box(at + Vector3(0, -0.28, -0.075), Vector3(1.66, 0.035, 0.05), GREY)
 		if not near:
 			continue
-		for i in 4:
-			var p := at + Vector3(-0.60 + i * 0.40, -0.262, -0.075)
+		for i in 3:
+			var p := at + Vector3(-0.40 + i * 0.40, -0.262, -0.075)
 			var c: Color = [ORANGE, Color(0.50, 0.78, 0.34), CORN, Color(0.42, 0.72, 0.84)][(i + int(x + 5.0)) % 4]
 			s.of("lit")
 			var high := 0.20 + 0.06 * (i % 2)
@@ -158,15 +158,15 @@ static func _roof(s: RefCounted, r: Dictionary, near: bool) -> void:
 		s.quad(P.on_roof(r, side, 0.0, front, 0.02), P.on_roof(r, side, 0.0, back, 0.02), P.on_roof(r, side, 0.30, back, 0.02), P.on_roof(r, side, 0.30, front, 0.02), WHITE, up)
 		s.of("metal")
 		for row in 2:
-			for k in 5 if near else 1:
-				var n := 5.0 if near else 1.0
+			for k in 3 if near else 1:
+				var n := 3.0 if near else 1.0
 				var z0 := lerpf(front, back, k / n) + 0.05
 				var z1 := lerpf(front, back, (k + 1) / n) - 0.05
 				var a := 0.31 + row * 0.33
 				s.quad(P.on_roof(r, side, a, z0, 0.04), P.on_roof(r, side, a, z1, 0.04), P.on_roof(r, side, a + 0.32, z1, 0.04), P.on_roof(r, side, a + 0.32, z0, 0.04), P.aged(PANE, row * 5 + k, 0.14), up)
 		s.of("enamel")
-		for k in 6:                                            # ribs across, two rails along
-			var z := lerpf(front + 0.06, back - 0.06, k / 5.0)
+		for k in 4:                                            # ribs across, two rails along
+			var z := lerpf(front + 0.06, back - 0.06, k / 3.0)
 			s.quad(P.on_roof(r, side, 0.0, z - 0.06, 0.12), P.on_roof(r, side, 0.0, z + 0.06, 0.12), P.on_roof(r, side, 1.0, z + 0.06, 0.12), P.on_roof(r, side, 1.0, z - 0.06, 0.12), WHITE, up)
 			if near:
 				for f: float in [-1.0, 1.0]:
@@ -908,11 +908,11 @@ static func fence(_usual: Callable, of: Array) -> RefCounted:
 	var long := float(of[0]) if not of.is_empty() else 3.2
 	var s := _new()
 	s.of("enamel")
-	s.bar(Vector3(0, -0.02, 0), Vector3(0, 1.26, 0), 0.065, 0.065, 8, WHITE)
+	s.bar(Vector3(0, -0.02, 0), Vector3(0, 1.26, 0), 0.065, 0.065, 5, WHITE)
 	s.of("metal")
-	s.bar(Vector3(0, 1.26, 0), Vector3(0, 1.36, 0), 0.075, 0.060, 8, ORANGE)
-	for y: float in [0.36, 0.72, 1.08]:
-		s.pipe(Vector3(0, y, 0), Vector3(long, y, 0), 0.022, 0.022, 4, PALE)
+	s.bar(Vector3(0, 1.26, 0), Vector3(0, 1.36, 0), 0.075, 0.060, 5, ORANGE)
+	for y: float in [0.45, 1.0]:                              # (a fence is there a thousand times: two rails of three sides)
+		s.pipe(Vector3(0, y, 0), Vector3(long, y, 0), 0.024, 0.024, 3, PALE)
 	return s
 
 ## Far off more of the same place: domes, long white halls, and masts with a round ear on them, all of it pale with distance.
@@ -929,7 +929,7 @@ static func horizon(usual: Callable, _of: Array) -> RefCounted:
 			var kind := P.some(k)
 			if kind < 0.34:                                          # a dome
 				var wide := 0.030 + 0.045 * P.some(k + 1)
-				var n := 9
+				var n := 6
 				for j in n:
 					var x0 := j / float(n) * 2.0 - 1.0
 					var x1 := (j + 1) / float(n) * 2.0 - 1.0
@@ -949,6 +949,6 @@ static func horizon(usual: Callable, _of: Array) -> RefCounted:
 					var x0 := j / 6.0 * 2.0 - 1.0
 					var x1 := (j + 1) / 6.0 * 2.0 - 1.0
 					Sky.board(s, a + 0.0017 + 0.013 * x0, a + 0.0017 + 0.013 * x1, high - 0.011 * sqrt(maxf(0.0, 1.0 - x0 * x0)), high + 0.004, c, near - 0.001, 0.0)
-			a += 0.05 + 0.09 * P.some(k + 6)
+			a += 0.10 + 0.14 * P.some(k + 6)      # (seen from everywhere: fewer of them)
 			i += 1
 	return s
