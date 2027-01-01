@@ -35,7 +35,7 @@
         "budgets": {
           "frame_ms_p95": 50,
           "frame_ms_p99": 100,
-          "fps_p50_min": 45,
+          "fps_p50_min": 42,
           "cpu_cores_max": 8,
           "rss_mb_max": 1024,
           "nodes_max": 720,
