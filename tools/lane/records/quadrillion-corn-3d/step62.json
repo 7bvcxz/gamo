@@ -7,72 +7,77 @@
  "role": "developer",
  "result": "passed",
  "budget_s": 900.0,
- "began": "2027-01-01T17:22:55Z",
- "ended": "2027-01-01T17:23:07Z",
+ "began": "2027-01-01T20:19:48Z",
+ "ended": "2027-01-01T20:24:57Z",
  "seconds": {
-  "wall": 12.1,
+  "wall": 308.3,
   "waited_for_another_lane": 0.0,
   "import": 3.3,
-  "until_the_checks_began": 7.3,
-  "checks_wall": 4.9,
-  "checks_added_up": 14.3,
-  "of_them_drawn_or_in_a_browser": 0,
-  "longest_check": 4.8
+  "until_the_checks_began": 7.7,
+  "checks_wall": 300.7,
+  "checks_added_up": 1627.6,
+  "of_them_drawn_or_in_a_browser": 735.9,
+  "longest_check": 230.9
  },
  "import_kept_from_before": false,
  "import_tries": 1,
  "commit": null,
- "base": "4f322e76f17a39f5125cafc30d9e932228e8450c",
+ "base": "29c74d86041e02672d51c7eba55ccc0517f04f1b",
  "of": [],
- "tree": "368efc5716c66c7eda2a170de453df8f822ed585",
- "studio_tree": "a0455892f8df033a896f2f93984d8f05ccb525f9",
+ "tree": "3a6615725de8c6d9be2f9188bd3af578311807f2",
+ "studio_tree": "03f32347745e2d8b59498e105c7fa84a5c0d2e7f",
  "engine": "4.7.stable.official.5b4e0cb0f",
  "host": {
-  "idle_cores": 15.4,
-  "load": 3.7,
+  "idle_cores": 12.7,
+  "load": 4.2,
   "at_once": 8
  },
  "exception": null,
  "changed": [
   "PROGRESS.md",
-  "TESTS.md",
-  "gamo-studio/adapters/quadrillion-corn-3d/qa/suites/performance.json"
+  "export_presets.cfg",
+  "gamo-studio/adapters/quadrillion-corn-3d/adapter.gd",
+  "project.godot",
+  "src/theme/wardrobe.gd",
+  "tests/e2e/lib.mjs",
+  "tests/e2e/live.mjs",
+  "tests/e2e/tree.mjs"
  ],
  "checks": {
   "boot": {
    "status": "passed",
-   "seconds": 4.8,
+   "seconds": 5.1,
    "checked": null,
    "chosen_because": "always"
   },
   "compile": {
    "status": "passed",
-   "seconds": 2.8,
+   "seconds": 3.6,
    "checked": null,
    "chosen_because": "always"
   },
   "studio": {
    "status": "passed",
-   "seconds": 1.7,
+   "seconds": 2.1,
    "checked": null,
    "chosen_because": "always"
   },
   "test_economy": {
    "status": "passed",
-   "seconds": 1.7,
+   "seconds": 2.1,
    "checked": 66,
-   "chosen_because": "always"
-  },
-  "test_loop": {
-   "status": "passed",
-   "seconds": 1.2,
-   "checked": 40,
    "chosen_because": "always"
   },
   "test_tools": {
    "status": "passed",
-   "seconds": 1.3,
+   "seconds": 1.4,
    "checked": 42,
+   "chosen_because": "always"
+  },
+  "test_loop": {
+   "status": "passed",
+   "seconds": 1.3,
+   "checked": 40,
    "chosen_because": "always"
   },
   "test_rules": {
@@ -80,42 +85,174 @@
    "seconds": 0.8,
    "checked": 14,
    "chosen_because": "always"
+  },
+  "web:themes": {
+   "status": "passed",
+   "seconds": 230.9,
+   "checked": 19,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "web:lab": {
+   "status": "passed",
+   "seconds": 225.0,
+   "checked": 18,
+   "chosen_because": "the page on which a theme is chosen, in each state one can be in, with a mouse, keys and fingers"
+  },
+  "test_dresses": {
+   "status": "passed",
+   "seconds": 190.1,
+   "checked": 168,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "test_feel": {
+   "status": "passed",
+   "seconds": 127.1,
+   "checked": 48,
+   "chosen_because": "it speaks of body"
+  },
+  "test_lab": {
+   "status": "passed",
+   "seconds": 129.7,
+   "checked": 78,
+   "chosen_because": "the page on which a theme is chosen, in each state one can be in, with a mouse, keys and fingers"
+  },
+  "web:tree": {
+   "status": "passed",
+   "seconds": 122.3,
+   "checked": 9,
+   "chosen_because": "tests/e2e/tree.mjs changed"
+  },
+  "play:theme_frames": {
+   "status": "passed",
+   "seconds": 88.5,
+   "checked": 44,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "test_theme": {
+   "status": "passed",
+   "seconds": 109.1,
+   "checked": 113,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "test_nine": {
+   "status": "passed",
+   "seconds": 87.6,
+   "checked": 14,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "web:smoke": {
+   "status": "passed",
+   "seconds": 52.3,
+   "checked": 9,
+   "chosen_because": "a real browser, a mouse and a keyboard as far as the first corn, and a reload"
+  },
+  "test_migration": {
+   "status": "passed",
+   "seconds": 23.2,
+   "checked": 49,
+   "chosen_because": "it speaks of body"
+  },
+  "play:lab_frames": {
+   "status": "passed",
+   "seconds": 16.9,
+   "checked": 5,
+   "chosen_because": "the page on which a theme is chosen, in each state one can be in, with a mouse, keys and fingers"
+  },
+  "test_porter": {
+   "status": "passed",
+   "seconds": 38.7,
+   "checked": 75,
+   "chosen_because": "it speaks of patience"
+  },
+  "test_gates": {
+   "status": "passed",
+   "seconds": 25.3,
+   "checked": 88,
+   "chosen_because": "it speaks of body"
+  },
+  "test_terrain": {
+   "status": "passed",
+   "seconds": 23.1,
+   "checked": 55,
+   "chosen_because": "it speaks of body"
+  },
+  "test_reach": {
+   "status": "passed",
+   "seconds": 24.7,
+   "checked": 10,
+   "chosen_because": "it speaks of body"
+  },
+  "test_pen": {
+   "status": "passed",
+   "seconds": 25.9,
+   "checked": 83,
+   "chosen_because": "it speaks of body"
+  },
+  "test_gifts": {
+   "status": "passed",
+   "seconds": 23.1,
+   "checked": 51,
+   "chosen_because": "it speaks of body"
+  },
+  "test_edges": {
+   "status": "passed",
+   "seconds": 13.2,
+   "checked": 18,
+   "chosen_because": "it speaks of MOST"
+  },
+  "test_landmarks": {
+   "status": "passed",
+   "seconds": 8.6,
+   "checked": 32,
+   "chosen_because": "it speaks of body"
+  },
+  "test_workers": {
+   "status": "passed",
+   "seconds": 7.8,
+   "checked": 38,
+   "chosen_because": "it speaks of \"file\""
+  },
+  "test_walk": {
+   "status": "passed",
+   "seconds": 10.1,
+   "checked": 26,
+   "chosen_because": "it speaks of body"
+  },
+  "packs": {
+   "status": "passed",
+   "seconds": 5.0,
+   "checked": null,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "test_looks": {
+   "status": "passed",
+   "seconds": 3.0,
+   "checked": 32,
+   "chosen_because": "it speaks of body"
   }
  },
  "deferred": {
+  "web:live": "tests/e2e/live.mjs changed, and no run of the checkpoint has it: add it to batch.runs, or to \"helpers\" if it is no check",
   "test_again": "nothing in it speaks of what changed",
   "test_art": "nothing in it speaks of what changed",
   "test_buffs": "nothing in it speaks of what changed",
   "test_carry": "nothing in it speaks of what changed",
   "test_controls": "nothing in it speaks of what changed",
   "test_drawn": "nothing in it speaks of what changed",
-  "test_dresses": "nothing in it speaks of what changed",
   "test_drops": "nothing in it speaks of what changed",
-  "test_edges": "nothing in it speaks of what changed",
   "test_far": "nothing in it speaks of what changed",
-  "test_feel": "nothing in it speaks of what changed",
   "test_field": "nothing in it speaks of what changed",
   "test_flow": "nothing in it speaks of what changed",
-  "test_gates": "nothing in it speaks of what changed",
-  "test_gifts": "nothing in it speaks of what changed",
   "test_glass": "nothing in it speaks of what changed",
   "test_guide": "nothing in it speaks of what changed",
   "test_hub": "nothing in it speaks of what changed",
   "test_hurt": "nothing in it speaks of what changed",
   "test_keys": "nothing in it speaks of what changed",
-  "test_lab": "nothing in it speaks of what changed",
-  "test_landmarks": "nothing in it speaks of what changed",
-  "test_looks": "nothing in it speaks of what changed",
   "test_map": "nothing in it speaks of what changed",
-  "test_migration": "nothing in it speaks of what changed",
   "test_music": "nothing in it speaks of what changed",
-  "test_nine": "nothing in it speaks of what changed",
   "test_pacing": "nothing in it speaks of what changed",
-  "test_pen": "nothing in it speaks of what changed",
   "test_popcorn": "nothing in it speaks of what changed",
-  "test_porter": "nothing in it speaks of what changed",
   "test_range": "nothing in it speaks of what changed",
-  "test_reach": "nothing in it speaks of what changed",
   "test_robot": "nothing in it speaks of what changed",
   "test_robot_seen": "nothing in it speaks of what changed",
   "test_rocket": "nothing in it speaks of what changed",
@@ -124,22 +261,18 @@
   "test_sideways": "nothing in it speaks of what changed",
   "test_still": "nothing in it speaks of what changed",
   "test_tabs": "nothing in it speaks of what changed",
-  "test_terrain": "nothing in it speaks of what changed",
-  "test_theme": "nothing in it speaks of what changed",
   "test_title": "too long for the fast lane",
   "test_upgrades": "nothing in it speaks of what changed",
-  "test_walk": "nothing in it speaks of what changed",
   "test_ways": "nothing in it speaks of what changed",
   "test_whole": "a long check: it belongs to the batch checkpoint",
-  "test_workers": "nothing in it speaks of what changed",
   "test_world": "nothing in it speaks of what changed",
   "web:sound": "a long check: it belongs to the batch checkpoint",
   "web:thumbs": "a long check: it belongs to the batch checkpoint",
   "gate:all": "a long check: it belongs to the batch checkpoint",
   "play:robot_sounds": "a long check: it belongs to the batch checkpoint",
-  "web (the others)": "28 of 30 are not of what changed",
+  "web (the others)": "24 of 30 are not of what changed",
   "wear (the others)": "8 of 8 are not of what changed",
-  "play (the others)": "39 of 40 are not of what changed",
+  "play (the others)": "37 of 40 are not of what changed",
   "cost (the others)": "8 of 8 are not of what changed",
   "look (the others)": "8 of 8 are not of what changed"
  },
@@ -163,6 +296,13 @@
    "ended": "2027-01-01T14:43:15Z",
    "wall": 12.2,
    "tree": "a8a9846b402acceea6161d8933b024283f51ca0a",
+   "not_passed": {}
+  },
+  {
+   "result": "passed",
+   "ended": "2027-01-01T17:23:07Z",
+   "wall": 12.1,
+   "tree": "368efc5716c66c7eda2a170de453df8f822ed585",
    "not_passed": {}
   }
  ]
