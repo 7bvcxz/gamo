@@ -1,0 +1,552 @@
+{
+ "format": "gamo-lane",
+ "kind": "checkpoint",
+ "game": "quadrillion-corn-3d",
+ "name": "step62b",
+ "result": "failed",
+ "commit": "dfa5a3108a992e81f7eb05db950fdb84a70602ca",
+ "began": "2027-01-01T12:05:37Z",
+ "ended": "2027-01-01T13:33:50Z",
+ "wall_s": 5293.5,
+ "partial": false,
+ "steps": [
+  45,
+  46,
+  47,
+  48,
+  49,
+  50,
+  51,
+  52,
+  53,
+  54,
+  55,
+  58,
+  59,
+  60,
+  61,
+  62
+ ],
+ "checks": {
+  "headless": {
+   "status": "passed",
+   "seconds": 247.7,
+   "checked": 60
+  },
+  "web:smoke": {
+   "status": "passed",
+   "seconds": 51.6,
+   "checked": 9
+  },
+  "web:drops": {
+   "status": "passed",
+   "seconds": 49.7,
+   "checked": 12
+  },
+  "web:carry": {
+   "status": "passed",
+   "seconds": 61.6,
+   "checked": 17
+  },
+  "web:fields": {
+   "status": "passed",
+   "seconds": 56.8,
+   "checked": 4
+  },
+  "web:flow": {
+   "status": "passed",
+   "seconds": 77.8,
+   "checked": 18
+  },
+  "web:gates": {
+   "status": "passed",
+   "seconds": 62.7,
+   "checked": 10
+  },
+  "web:guide": {
+   "status": "passed",
+   "seconds": 113.2,
+   "checked": 12
+  },
+  "web:gun": {
+   "status": "passed",
+   "seconds": 70.6,
+   "checked": 13
+  },
+  "web:hurt": {
+   "status": "passed",
+   "seconds": 70.6,
+   "checked": 4
+  },
+  "web:five": {
+   "status": "failed",
+   "seconds": 447.8,
+   "checked": 17,
+   "why": "exit 1; FAIL the hand is bought with the other $5: all six of the first run are done ({\"bag\":1})"
+  },
+  "web:map": {
+   "status": "passed",
+   "seconds": 67.3,
+   "checked": 6
+  },
+  "web:lab": {
+   "status": "passed",
+   "seconds": 137.0,
+   "checked": 18
+  },
+  "web:music": {
+   "status": "passed",
+   "seconds": 186.0,
+   "checked": 12
+  },
+  "web:phone": {
+   "status": "passed",
+   "seconds": 36.4,
+   "checked": 12
+  },
+  "web:porter": {
+   "status": "passed",
+   "seconds": 107.8,
+   "checked": 12
+  },
+  "web:qa": {
+   "status": "passed",
+   "seconds": 43.3,
+   "checked": 5
+  },
+  "web:ready": {
+   "status": "passed",
+   "seconds": 167.5,
+   "checked": 12
+  },
+  "web:pen": {
+   "status": "passed",
+   "seconds": 612.4,
+   "checked": 23
+  },
+  "web:robot": {
+   "status": "passed",
+   "seconds": 168.2,
+   "checked": 22
+  },
+  "web:rocket": {
+   "status": "passed",
+   "seconds": 108.9,
+   "checked": 14
+  },
+  "web:running": {
+   "status": "passed",
+   "seconds": 74.3,
+   "checked": 13
+  },
+  "web:save": {
+   "status": "passed",
+   "seconds": 86.2,
+   "checked": 7
+  },
+  "web:sideways": {
+   "status": "passed",
+   "seconds": 117.0,
+   "checked": 30
+  },
+  "web:sound": {
+   "status": "passed",
+   "seconds": 118.8,
+   "checked": 15
+  },
+  "web:slots": {
+   "status": "passed",
+   "seconds": 159.0,
+   "checked": 32
+  },
+  "web:thumbs": {
+   "status": "passed",
+   "seconds": 132.4,
+   "checked": 15
+  },
+  "web:themes": {
+   "status": "passed",
+   "seconds": 144.6,
+   "checked": 19
+  },
+  "web:tree": {
+   "status": "passed",
+   "seconds": 72.9,
+   "checked": 9
+  },
+  "web:workers": {
+   "status": "passed",
+   "seconds": 70.1,
+   "checked": 19
+  },
+  "web:mouse": {
+   "status": "passed",
+   "seconds": 59.0,
+   "checked": 11
+  },
+  "wear:midnight_harvest": {
+   "status": "passed",
+   "seconds": 101.6,
+   "checked": 19
+  },
+  "wear:neon_corn": {
+   "status": "passed",
+   "seconds": 100.9,
+   "checked": 19
+  },
+  "wear:corn_laboratory": {
+   "status": "passed",
+   "seconds": 99.4,
+   "checked": 19
+  },
+  "wear:corn_odyssey": {
+   "status": "passed",
+   "seconds": 98.7,
+   "checked": 19
+  },
+  "wear:corn_sketchbook": {
+   "status": "passed",
+   "seconds": 101.7,
+   "checked": 19
+  },
+  "wear:pure_corn": {
+   "status": "passed",
+   "seconds": 98.7,
+   "checked": 19
+  },
+  "wear:monochrome": {
+   "status": "passed",
+   "seconds": 101.2,
+   "checked": 19
+  },
+  "wear:tiny_clay_farm": {
+   "status": "passed",
+   "seconds": 99.3,
+   "checked": 19
+  },
+  "release": {
+   "status": "passed",
+   "seconds": 47.6,
+   "checked": 9
+  },
+  "play:bag_frames": {
+   "status": "passed",
+   "seconds": 26.9,
+   "checked": 7
+  },
+  "play:behind_wall": {
+   "status": "passed",
+   "seconds": 15.0,
+   "checked": 3
+  },
+  "play:card_frames": {
+   "status": "passed",
+   "seconds": 25.0,
+   "checked": 24
+  },
+  "play:drop_frames": {
+   "status": "passed",
+   "seconds": 19.5,
+   "checked": 7
+  },
+  "play:edge_frames": {
+   "status": "passed",
+   "seconds": 25.4,
+   "checked": 3
+  },
+  "play:far_corn": {
+   "status": "passed",
+   "seconds": 49.4,
+   "checked": 61
+  },
+  "play:feast": {
+   "status": "passed",
+   "seconds": 37.4,
+   "checked": 10
+  },
+  "play:feel": {
+   "status": "passed",
+   "seconds": 27.2,
+   "checked": 2
+  },
+  "play:fence_top": {
+   "status": "passed",
+   "seconds": 13.4,
+   "checked": 1
+  },
+  "play:feel_tour": {
+   "status": "passed",
+   "seconds": 39.1,
+   "checked": 2
+  },
+  "play:first_sale": {
+   "status": "passed",
+   "seconds": 53.1,
+   "checked": 14
+  },
+  "play:fields": {
+   "status": "passed",
+   "seconds": 63.3,
+   "checked": 5
+  },
+  "play:force_frames": {
+   "status": "passed",
+   "seconds": 21.7,
+   "checked": 5
+  },
+  "play:fuse_frames": {
+   "status": "passed",
+   "seconds": 19.3,
+   "checked": 4
+  },
+  "play:glass_frames": {
+   "status": "passed",
+   "seconds": 35.1,
+   "checked": 4
+  },
+  "play:goods_frames": {
+   "status": "passed",
+   "seconds": 19.6,
+   "checked": 4
+  },
+  "play:gates": {
+   "status": "passed",
+   "seconds": 93.8,
+   "checked": 18
+  },
+  "play:hurt_frames": {
+   "status": "passed",
+   "seconds": 33.4,
+   "checked": 13
+  },
+  "play:lab_frames": {
+   "status": "passed",
+   "seconds": 19.5,
+   "checked": 5
+  },
+  "play:hub": {
+   "status": "passed",
+   "seconds": 99.8,
+   "checked": 11
+  },
+  "play:looks": {
+   "status": "passed",
+   "seconds": 39.5,
+   "checked": 36
+  },
+  "play:mission_frames": {
+   "status": "passed",
+   "seconds": 53.4,
+   "checked": 1
+  },
+  "play:paints": {
+   "status": "passed",
+   "seconds": 9.6,
+   "checked": 1
+  },
+  "play:mow": {
+   "status": "passed",
+   "seconds": 155.9,
+   "checked": 24
+  },
+  "play:pen_frames": {
+   "status": "passed",
+   "seconds": 25.7,
+   "checked": 6
+  },
+  "play:popcorn_frames": {
+   "status": "passed",
+   "seconds": 15.6,
+   "checked": 4
+  },
+  "play:porter_frames": {
+   "status": "passed",
+   "seconds": 15.6,
+   "checked": 9
+  },
+  "play:range": {
+   "status": "passed",
+   "seconds": 31.7,
+   "checked": 15
+  },
+  "play:robot_frames": {
+   "status": "passed",
+   "seconds": 13.6,
+   "checked": 10
+  },
+  "play:pen": {
+   "status": "passed",
+   "seconds": 259.8,
+   "checked": 21
+  },
+  "play:robot_sounds": {
+   "status": "passed",
+   "seconds": 59.8,
+   "checked": 6
+  },
+  "play:rocket_frames": {
+   "status": "passed",
+   "seconds": 33.4,
+   "checked": 8
+  },
+  "play:shop": {
+   "status": "passed",
+   "seconds": 65.7,
+   "checked": 19
+  },
+  "play:terrain": {
+   "status": "passed",
+   "seconds": 57.7,
+   "checked": 12
+  },
+  "play:theme_frames": {
+   "status": "passed",
+   "seconds": 57.9,
+   "checked": 44
+  },
+  "play:theme_preview": {
+   "status": "passed",
+   "seconds": 13.6,
+   "checked": 1
+  },
+  "play:upgrades": {
+   "status": "passed",
+   "seconds": 75.7,
+   "checked": 11
+  },
+  "play:session": {
+   "status": "failed",
+   "seconds": 313.8,
+   "checked": 0,
+   "why": "it checked nothing"
+  },
+  "play:ways_frames": {
+   "status": "passed",
+   "seconds": 13.6,
+   "checked": 1
+  },
+  "play:views": {
+   "status": "passed",
+   "seconds": 47.9,
+   "checked": 1
+  },
+  "cost:midnight_harvest": {
+   "status": "passed",
+   "seconds": 99.0,
+   "checked": 13
+  },
+  "cost:neon_corn": {
+   "status": "passed",
+   "seconds": 97.0,
+   "checked": 13
+  },
+  "cost:corn_laboratory": {
+   "status": "passed",
+   "seconds": 97.0,
+   "checked": 13
+  },
+  "cost:corn_odyssey": {
+   "status": "blocked",
+   "seconds": 93.0,
+   "checked": 13,
+   "why": "the folder is not the commit any more: something was changed while this ran"
+  },
+  "cost:corn_sketchbook": {
+   "status": "blocked",
+   "seconds": 97.1,
+   "checked": 13,
+   "why": "the folder is not the commit any more: something was changed while this ran"
+  },
+  "cost:pure_corn": {
+   "status": "blocked",
+   "seconds": 93.0,
+   "checked": 13,
+   "why": "the folder is not the commit any more: something was changed while this ran"
+  },
+  "cost:monochrome": {
+   "status": "blocked",
+   "seconds": 99.0,
+   "checked": 13,
+   "why": "the folder is not the commit any more: something was changed while this ran"
+  },
+  "cost:tiny_clay_farm": {
+   "status": "blocked",
+   "seconds": 93.0,
+   "checked": 13,
+   "why": "the folder is not the commit any more: something was changed while this ran"
+  },
+  "look:midnight_harvest": {
+   "status": "blocked",
+   "seconds": 52.9,
+   "checked": 45,
+   "why": "the folder is not the commit any more: something was changed while this ran"
+  },
+  "look:neon_corn": {
+   "status": "blocked",
+   "seconds": 53.4,
+   "checked": 45,
+   "why": "the folder is not the commit any more: something was changed while this ran"
+  },
+  "look:corn_laboratory": {
+   "status": "blocked",
+   "seconds": 52.9,
+   "checked": 45,
+   "why": "the folder is not the commit any more: something was changed while this ran"
+  },
+  "look:corn_odyssey": {
+   "status": "blocked",
+   "seconds": 55.1,
+   "checked": 45,
+   "why": "the folder is not the commit any more: something was changed while this ran"
+  },
+  "look:corn_sketchbook": {
+   "status": "blocked",
+   "seconds": 55.1,
+   "checked": 45,
+   "why": "the folder is not the commit any more: something was changed while this ran"
+  },
+  "look:pure_corn": {
+   "status": "blocked",
+   "seconds": 53.1,
+   "checked": 45,
+   "why": "the folder is not the commit any more: something was changed while this ran"
+  },
+  "look:monochrome": {
+   "status": "blocked",
+   "seconds": 52.9,
+   "checked": 45,
+   "why": "the folder is not the commit any more: something was changed while this ran"
+  },
+  "look:tiny_clay_farm": {
+   "status": "blocked",
+   "seconds": 55.6,
+   "checked": 45,
+   "why": "the folder is not the commit any more: something was changed while this ran"
+  },
+  "packs": {
+   "status": "blocked",
+   "seconds": 2.4,
+   "checked": 8,
+   "why": "the folder is not the commit any more: something was changed while this ran"
+  },
+  "gate": {
+   "status": "blocked",
+   "seconds": 6.5,
+   "checked": 2,
+   "why": "the folder is not the commit any more: something was changed while this ran"
+  }
+ },
+ "still_owed": [
+  "cost (the others)",
+  "gate:all",
+  "look (the others)",
+  "play (the others)",
+  "play:pen",
+  "play:robot_sounds",
+  "play:session",
+  "web (the others)",
+  "web:guide",
+  "web:sound",
+  "web:thumbs"
+ ]
+}
