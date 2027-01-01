@@ -1,0 +1,562 @@
+{
+ "format": "gamo-lane",
+ "kind": "step",
+ "game": "quadrillion-corn-3d",
+ "step": 58,
+ "issue": 291,
+ "role": "qa",
+ "result": "passed",
+ "budget_s": 540.0,
+ "began": "2027-01-01T02:48:03Z",
+ "ended": "2027-01-01T02:55:21Z",
+ "seconds": {
+  "wall": 438.9,
+  "waited_for_another_lane": 0.0,
+  "import": 0,
+  "until_the_checks_began": 7.1,
+  "checks_wall": 431.8,
+  "checks_added_up": 2027.4,
+  "of_them_drawn_or_in_a_browser": 1180.2,
+  "longest_check": 203.6
+ },
+ "import_kept_from_before": true,
+ "import_tries": 0,
+ "commit": "454f1354e8c6c30025a0e9c4eb27a7550d2edcc9",
+ "base": "8fcae9b559ebfe1be0318ad578fcc1f413af03a9",
+ "of": [],
+ "tree": "40fd4543fc43865040acb5f88845313147c5275b",
+ "studio_tree": "7173795145888bbd5a4eb1980249e23ccb94cd53",
+ "engine": "4.7.stable.official.5b4e0cb0f",
+ "host": {
+  "idle_cores": 14.4,
+  "load": 5.9,
+  "at_once": 8
+ },
+ "exception": null,
+ "changed": [
+  "PROGRESS.md",
+  "TESTS.md",
+  "assets/themes/midnight_harvest.webp",
+  "assets/themes/midnight_harvest.webp.import",
+  "assets/themes/neon_corn.webp",
+  "assets/themes/neon_corn.webp.import",
+  "data/looks.json",
+  "data/theme_slots.json",
+  "data/themes.json",
+  "design/DESIGN.md",
+  "design/THEMES.md",
+  "evidence/step57/README.md",
+  "evidence/step58/README.md",
+  "evidence/step58/golden_harvest.mp4",
+  "evidence/step58/heard.json",
+  "evidence/step58/lab.jpg",
+  "evidence/step58/midnight_harvest.jpg",
+  "evidence/step58/midnight_harvest.mp4",
+  "evidence/step58/neon_corn.jpg",
+  "evidence/step58/neon_corn.mp4",
+  "evidence/step58/neon_in_a_browser.jpg",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/lane.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/requirements.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/suites/unit.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/studio.json",
+  "packs/midnight_harvest-1b173455.pack",
+  "packs/midnight_harvest-ee380221.pack",
+  "packs/midnight_harvest-f282f911.hear",
+  "packs/midnight_harvest-f56740a2.hear",
+  "packs/neon_corn-36e75195.pack",
+  "packs/neon_corn-c4249c9e.hear",
+  "src/main.gd",
+  "src/theme/pack.gd",
+  "src/theme/profile.gd",
+  "src/theme/wardrobe.gd",
+  "src/view/corn_view.gd",
+  "src/view/lab.gd",
+  "src/view/matter.gdshaderinc",
+  "src/view/music.gd",
+  "src/view/paint.gdshader",
+  "src/view/paint_out.gdshader",
+  "src/view/sky.gd",
+  "src/view/world_view.gd",
+  "tests/android.sh",
+  "tests/e2e/lab.mjs",
+  "tests/e2e/mouse.mjs",
+  "tests/e2e/smoke.mjs",
+  "tests/play/bag_frames.gd",
+  "tests/play/lab_frames.gd",
+  "tests/play/profile.gd",
+  "tests/play/theme_clip.gd",
+  "tests/play/theme_clip.gd.uid",
+  "tests/play/theme_frames.gd",
+  "tests/play/theme_heard.py",
+  "tests/test_dresses.gd",
+  "tests/test_dresses.gd.uid",
+  "tests/test_lab.gd",
+  "tests/test_looks.gd",
+  "tests/test_theme.gd",
+  "tests/web.sh",
+  "themes/midnight_harvest/models.gd",
+  "themes/midnight_harvest/models.gd.uid",
+  "themes/midnight_harvest/pack/hear.ogg",
+  "themes/midnight_harvest/pack/music/rows.ogg",
+  "themes/midnight_harvest/pack/music/title.ogg",
+  "themes/midnight_harvest/pack/sounds/bird_1.wav",
+  "themes/midnight_harvest/pack/sounds/bird_2.wav",
+  "themes/midnight_harvest/pack/sounds/bird_3.wav",
+  "themes/midnight_harvest/pack/sounds/blow_1.wav",
+  "themes/midnight_harvest/pack/sounds/blow_2.wav",
+  "themes/midnight_harvest/pack/sounds/blow_3.wav",
+  "themes/midnight_harvest/pack/sounds/bonk.wav",
+  "themes/midnight_harvest/pack/sounds/boom.wav",
+  "themes/midnight_harvest/pack/sounds/brim.wav",
+  "themes/midnight_harvest/pack/sounds/brush_1.wav",
+  "themes/midnight_harvest/pack/sounds/brush_2.wav",
+  "themes/midnight_harvest/pack/sounds/buy.wav",
+  "themes/midnight_harvest/pack/sounds/coin.wav",
+  "themes/midnight_harvest/pack/sounds/collect.wav",
+  "themes/midnight_harvest/pack/sounds/crate_1.wav",
+  "themes/midnight_harvest/pack/sounds/crate_2.wav",
+  "themes/midnight_harvest/pack/sounds/crate_3.wav",
+  "themes/midnight_harvest/pack/sounds/cut_1.wav",
+  "themes/midnight_harvest/pack/sounds/cut_2.wav",
+  "themes/midnight_harvest/pack/sounds/done.wav",
+  "themes/midnight_harvest/pack/sounds/feast.wav",
+  "themes/midnight_harvest/pack/sounds/feed_1.wav",
+  "themes/midnight_harvest/pack/sounds/feed_2.wav",
+  "themes/midnight_harvest/pack/sounds/feed_3.wav",
+  "themes/midnight_harvest/pack/sounds/free.wav",
+  "themes/midnight_harvest/pack/sounds/key_up.wav",
+  "themes/midnight_harvest/pack/sounds/launch.wav",
+  "themes/midnight_harvest/pack/sounds/load.wav",
+  "themes/midnight_harvest/pack/sounds/motor.wav",
+  "themes/midnight_harvest/pack/sounds/no.wav",
+  "themes/midnight_harvest/pack/sounds/plank_1.wav",
+  "themes/midnight_harvest/pack/sounds/plank_2.wav",
+  "themes/midnight_harvest/pack/sounds/plank_3.wav",
+  "themes/midnight_harvest/pack/sounds/pop_1.wav",
+  "themes/midnight_harvest/pack/sounds/pop_2.wav",
+  "themes/midnight_harvest/pack/sounds/pop_3.wav",
+  "themes/midnight_harvest/pack/sounds/pop_4.wav",
+  "themes/midnight_harvest/pack/sounds/rake.wav",
+  "themes/midnight_harvest/pack/sounds/reel.wav",
+  "themes/midnight_harvest/pack/sounds/sale.wav",
+  "themes/midnight_harvest/pack/sounds/says_full.wav",
+  "themes/midnight_harvest/pack/sounds/says_home.wav",
+  "themes/midnight_harvest/pack/sounds/says_rests.wav",
+  "themes/midnight_harvest/pack/sounds/says_waits.wav",
+  "themes/midnight_harvest/pack/sounds/says_wakes.wav",
+  "themes/midnight_harvest/pack/sounds/snip_1.wav",
+  "themes/midnight_harvest/pack/sounds/snip_2.wav",
+  "themes/midnight_harvest/pack/sounds/snip_3.wav",
+  "themes/midnight_harvest/pack/sounds/step.wav",
+  "themes/midnight_harvest/pack/sounds/suck.wav",
+  "themes/midnight_harvest/pack/sounds/tap.wav",
+  "themes/midnight_harvest/pack/sounds/tip.wav",
+  "themes/midnight_harvest/pack/sounds/unlock.wav",
+  "themes/midnight_harvest/pack/sounds/wind.wav",
+  "themes/midnight_harvest/plates.gd",
+  "themes/midnight_harvest/plates.gd.uid",
+  "themes/midnight_harvest/profile.tres",
+  "themes/neon_corn/models.gd",
+  "themes/neon_corn/models.gd.uid",
+  "themes/neon_corn/pack/.gdignore",
+  "themes/neon_corn/pack/hear.ogg",
+  "themes/neon_corn/pack/music/rows.ogg",
+  "themes/neon_corn/pack/music/title.ogg",
+  "themes/neon_corn/pack/sounds/bird_1.wav",
+  "themes/neon_corn/pack/sounds/bird_2.wav",
+  "themes/neon_corn/pack/sounds/bird_3.wav",
+  "themes/neon_corn/pack/sounds/blow_1.wav",
+  "themes/neon_corn/pack/sounds/blow_2.wav",
+  "themes/neon_corn/pack/sounds/blow_3.wav",
+  "themes/neon_corn/pack/sounds/bonk.wav",
+  "themes/neon_corn/pack/sounds/boom.wav",
+  "themes/neon_corn/pack/sounds/brim.wav",
+  "themes/neon_corn/pack/sounds/brush_1.wav",
+  "themes/neon_corn/pack/sounds/brush_2.wav",
+  "themes/neon_corn/pack/sounds/buy.wav",
+  "themes/neon_corn/pack/sounds/coin.wav",
+  "themes/neon_corn/pack/sounds/collect.wav",
+  "themes/neon_corn/pack/sounds/crate_1.wav",
+  "themes/neon_corn/pack/sounds/crate_2.wav",
+  "themes/neon_corn/pack/sounds/crate_3.wav",
+  "themes/neon_corn/pack/sounds/cut_1.wav",
+  "themes/neon_corn/pack/sounds/cut_2.wav",
+  "themes/neon_corn/pack/sounds/done.wav",
+  "themes/neon_corn/pack/sounds/feast.wav",
+  "themes/neon_corn/pack/sounds/feed_1.wav",
+  "themes/neon_corn/pack/sounds/feed_2.wav",
+  "themes/neon_corn/pack/sounds/feed_3.wav",
+  "themes/neon_corn/pack/sounds/free.wav",
+  "themes/neon_corn/pack/sounds/key_up.wav",
+  "themes/neon_corn/pack/sounds/launch.wav",
+  "themes/neon_corn/pack/sounds/load.wav",
+  "themes/neon_corn/pack/sounds/motor.wav",
+  "themes/neon_corn/pack/sounds/no.wav",
+  "themes/neon_corn/pack/sounds/plank_1.wav",
+  "themes/neon_corn/pack/sounds/plank_2.wav",
+  "themes/neon_corn/pack/sounds/plank_3.wav",
+  "themes/neon_corn/pack/sounds/pop_1.wav",
+  "themes/neon_corn/pack/sounds/pop_2.wav",
+  "themes/neon_corn/pack/sounds/pop_3.wav",
+  "themes/neon_corn/pack/sounds/pop_4.wav",
+  "themes/neon_corn/pack/sounds/rake.wav",
+  "themes/neon_corn/pack/sounds/reel.wav",
+  "themes/neon_corn/pack/sounds/sale.wav",
+  "themes/neon_corn/pack/sounds/says_full.wav",
+  "themes/neon_corn/pack/sounds/says_home.wav",
+  "themes/neon_corn/pack/sounds/says_rests.wav",
+  "themes/neon_corn/pack/sounds/says_waits.wav",
+  "themes/neon_corn/pack/sounds/says_wakes.wav",
+  "themes/neon_corn/pack/sounds/snip_1.wav",
+  "themes/neon_corn/pack/sounds/snip_2.wav",
+  "themes/neon_corn/pack/sounds/snip_3.wav",
+  "themes/neon_corn/pack/sounds/step.wav",
+  "themes/neon_corn/pack/sounds/suck.wav",
+  "themes/neon_corn/pack/sounds/tap.wav",
+  "themes/neon_corn/pack/sounds/tip.wav",
+  "themes/neon_corn/pack/sounds/unlock.wav",
+  "themes/neon_corn/pack/sounds/wind.wav",
+  "themes/neon_corn/plates.gd",
+  "themes/neon_corn/plates.gd.uid",
+  "themes/neon_corn/profile.tres",
+  "themes/parts.gd",
+  "themes/parts.gd.uid",
+  "themes/plate.gd",
+  "themes/plate.gd.uid",
+  "tools/build_theme_audio.py",
+  "tools/local_web.sh",
+  "tools/studio_inventory.py",
+  "tools/theme_audio/kit.py",
+  "tools/theme_audio/loud.py",
+  "tools/theme_audio/midnight_harvest.py",
+  "tools/theme_audio/neon_corn.py",
+  "tools/theme_audio/sfx.py"
+ ],
+ "checks": {
+  "boot": {
+   "status": "passed",
+   "seconds": 5.5,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "compile": {
+   "status": "passed",
+   "seconds": 3.7,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "studio": {
+   "status": "passed",
+   "seconds": 2.1,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "test_economy": {
+   "status": "passed",
+   "seconds": 2.1,
+   "checked": 66,
+   "chosen_because": "always"
+  },
+  "test_tools": {
+   "status": "passed",
+   "seconds": 1.4,
+   "checked": 42,
+   "chosen_because": "always"
+  },
+  "test_loop": {
+   "status": "passed",
+   "seconds": 1.2,
+   "checked": 40,
+   "chosen_because": "always"
+  },
+  "test_rules": {
+   "status": "passed",
+   "seconds": 0.8,
+   "checked": 14,
+   "chosen_because": "always"
+  },
+  "web:lab": {
+   "status": "passed",
+   "seconds": 203.6,
+   "checked": 19,
+   "chosen_because": "the page on which a theme is chosen, in each state one can be in, with a mouse, keys and fingers"
+  },
+  "web:themes": {
+   "status": "passed",
+   "seconds": 198.2,
+   "checked": 19,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "test_feel": {
+   "status": "passed",
+   "seconds": 118.8,
+   "checked": 47,
+   "chosen_because": "it speaks of _fuse, \"ways\", feel, silent"
+  },
+  "test_lab": {
+   "status": "passed",
+   "seconds": 123.3,
+   "checked": 84,
+   "chosen_because": "the page on which a theme is chosen, in each state one can be in, with a mouse, keys and fingers"
+  },
+  "test_theme": {
+   "status": "passed",
+   "seconds": 98.4,
+   "checked": 113,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "cost:midnight_harvest": {
+   "status": "passed",
+   "seconds": 102.2,
+   "checked": 12,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "play:profile": {
+   "status": "passed",
+   "seconds": 98.0,
+   "checked": 11,
+   "chosen_because": "how the corn is drawn, near and far"
+  },
+  "test_upgrades": {
+   "status": "passed",
+   "seconds": 71.5,
+   "checked": 140,
+   "chosen_because": "it speaks of _big, _place, font, \"tab\""
+  },
+  "look:midnight_harvest": {
+   "status": "passed",
+   "seconds": 77.4,
+   "checked": 44,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "look:neon_corn": {
+   "status": "passed",
+   "seconds": 77.2,
+   "checked": 44,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "cost:neon_corn": {
+   "status": "passed",
+   "seconds": 75.2,
+   "checked": 12,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "test_keys": {
+   "status": "passed",
+   "seconds": 79.4,
+   "checked": 61,
+   "chosen_because": "it speaks of keyed, gauge, \"key\", wants"
+  },
+  "play:theme_frames": {
+   "status": "passed",
+   "seconds": 65.2,
+   "checked": 43,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "web:mouse": {
+   "status": "passed",
+   "seconds": 63.6,
+   "checked": 11,
+   "chosen_because": "tests/e2e/mouse.mjs changed"
+  },
+  "web:smoke": {
+   "status": "passed",
+   "seconds": 55.3,
+   "checked": 9,
+   "chosen_because": "a real browser, a mouse and a keyboard as far as the first corn, and a reload"
+  },
+  "play:far_corn": {
+   "status": "passed",
+   "seconds": 57.6,
+   "checked": 60,
+   "chosen_because": "how the corn is drawn, near and far"
+  },
+  "test_robot": {
+   "status": "passed",
+   "seconds": 45.7,
+   "checked": 77,
+   "chosen_because": "it speaks of as_is, \"ways\", Robot, \"cut\""
+  },
+  "test_dresses": {
+   "status": "passed",
+   "seconds": 42.1,
+   "checked": 34,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "test_rocket": {
+   "status": "passed",
+   "seconds": 33.4,
+   "checked": 75,
+   "chosen_because": "it speaks of _from_afar, material, disc, fill"
+  },
+  "play:bag_frames": {
+   "status": "passed",
+   "seconds": 29.6,
+   "checked": 6,
+   "chosen_because": "tests/play/bag_frames.gd changed"
+  },
+  "test_music": {
+   "status": "passed",
+   "seconds": 29.3,
+   "checked": 36,
+   "chosen_because": "the music changed"
+  },
+  "play:lab_frames": {
+   "status": "passed",
+   "seconds": 27.5,
+   "checked": 6,
+   "chosen_because": "the page on which a theme is chosen, in each state one can be in, with a mouse, keys and fingers"
+  },
+  "play:feel": {
+   "status": "passed",
+   "seconds": 27.6,
+   "checked": 1,
+   "chosen_because": "the field and the farm are drawn; who reviews the step looks at the pictures"
+  },
+  "play:looks": {
+   "status": "passed",
+   "seconds": 22.0,
+   "checked": 15,
+   "chosen_because": "what every thing in the world is made of"
+  },
+  "test_gates": {
+   "status": "passed",
+   "seconds": 21.8,
+   "checked": 88,
+   "chosen_because": "it speaks of gauge, \"key\", \"leaves\", \"ridge\""
+  },
+  "test_robot_seen": {
+   "status": "passed",
+   "seconds": 22.9,
+   "checked": 54,
+   "chosen_because": "it speaks of _pictures, _lamp, lamp, walls"
+  },
+  "test_pen": {
+   "status": "passed",
+   "seconds": 20.5,
+   "checked": 83,
+   "chosen_because": "it speaks of lean, \"key\", \"half_x\", shut_in"
+  },
+  "test_gifts": {
+   "status": "passed",
+   "seconds": 17.7,
+   "checked": 51,
+   "chosen_because": "it speaks of _rules, Edges, colours, chip"
+  },
+  "test_terrain": {
+   "status": "passed",
+   "seconds": 17.0,
+   "checked": 55,
+   "chosen_because": "it speaks of ground_triangles, decks, ground_pieces, radius"
+  },
+  "test_drops": {
+   "status": "passed",
+   "seconds": 15.0,
+   "checked": 74,
+   "chosen_because": "it speaks of \"broken\", \"walls\", stroke, Robot"
+  },
+  "test_edges": {
+   "status": "passed",
+   "seconds": 11.2,
+   "checked": 18,
+   "chosen_because": "it speaks of MOST, \"edges\", \"roof\", Edges"
+  },
+  "test_hurt": {
+   "status": "passed",
+   "seconds": 11.6,
+   "checked": 41,
+   "chosen_because": "how the corn is drawn, near and far"
+  },
+  "test_field": {
+   "status": "passed",
+   "seconds": 8.5,
+   "checked": 67,
+   "chosen_because": "how the corn is drawn, near and far"
+  },
+  "test_range": {
+   "status": "passed",
+   "seconds": 8.1,
+   "checked": 57,
+   "chosen_because": "it speaks of Fuse, _fuse, glow, lamp"
+  },
+  "test_landmarks": {
+   "status": "passed",
+   "seconds": 7.1,
+   "checked": 32,
+   "chosen_because": "it speaks of decks, entry, sails, \"ridge\""
+  },
+  "test_workers": {
+   "status": "passed",
+   "seconds": 5.9,
+   "checked": 38,
+   "chosen_because": "it speaks of listens, hush, stroke, \"file\""
+  },
+  "test_ways": {
+   "status": "passed",
+   "seconds": 5.5,
+   "checked": 24,
+   "chosen_because": "it speaks of \"half\", sails, \"ways\", great_oak"
+  },
+  "test_art": {
+   "status": "passed",
+   "seconds": 5.7,
+   "checked": 31,
+   "chosen_because": "what every thing in the world is made of"
+  },
+  "test_far": {
+   "status": "passed",
+   "seconds": 3.3,
+   "checked": 23,
+   "chosen_because": "how the corn is drawn, near and far"
+  },
+  "test_drawn": {
+   "status": "passed",
+   "seconds": 3.6,
+   "checked": 22,
+   "chosen_because": "what every thing in the world is made of"
+  },
+  "test_looks": {
+   "status": "passed",
+   "seconds": 2.5,
+   "checked": 32,
+   "chosen_because": "what every thing in the world is made of"
+  },
+  "packs": {
+   "status": "passed",
+   "seconds": 0.6,
+   "checked": null,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  }
+ },
+ "deferred": {
+  "test_controls": "it speaks of knob, block, \"cut\", chosen, but others are nearer to the change",
+  "test_still": "it speaks of _front, _show_page, \"tab\", wanted, but others are nearer to the change",
+  "test_save": "it speaks of \"broken\", busy, \"cut\", finished, but others are nearer to the change",
+  "test_glass": "it speaks of \"glass\", block, plate, points, but others are nearer to the change",
+  "test_migration": "it speaks of \"half\", shut_in, \"wide\", files, but others are nearer to the change",
+  "test_map": "it speaks of radius, Look, \"way\", hears, but others are nearer to the change",
+  "test_title": "it speaks of cards, \"ground\", music, files; too long for the fast lane",
+  "test_hub": "it speaks of feel, WHITE, plate, shake, but others are nearer to the change",
+  "test_guide": "it speaks of gear, shut_in, \"wide\", \"house\", but others are nearer to the change",
+  "test_porter": "it speaks of patience, _place, \"ready\", \"price\", but others are nearer to the change",
+  "test_pacing": "it speaks of fill, \"tab\", \"wide\", \"whole\", but others are nearer to the change",
+  "test_whole": "a long check: it belongs to the batch checkpoint",
+  "test_tabs": "it speaks of disc, \"tab\", \"rows\", \"wide\", but others are nearer to the change",
+  "test_sideways": "it speaks of cards, head, titled, sheet, but others are nearer to the change",
+  "test_world": "it speaks of \"ridge\", \"hub\", big, \"map\", but others are nearer to the change",
+  "test_walk": "it speaks of pace, bare, along, body, but others are nearer to the change",
+  "test_shop": "it speaks of bar, head, \"price\", paused, but others are nearer to the change",
+  "test_carry": "it speaks of \"rows\", \"wide\", worn, numbers, but others are nearer to the change",
+  "test_flow": "it speaks of peak, gain, numbers, sound, but others are nearer to the change",
+  "test_buffs": "it speaks of pace, \"whole\", \"price\", turn, but others are nearer to the change",
+  "test_again": "it speaks of _kept, sheet, paused, grow, but others are nearer to the change",
+  "test_popcorn": "it speaks of \"price\", water, take, level, but others are nearer to the change",
+  "test_reach": "it speaks of body, wall, but others are nearer to the change",
+  "web:sound": "a long check: it belongs to the batch checkpoint",
+  "web:thumbs": "a long check: it belongs to the batch checkpoint",
+  "gate:all": "a long check: it belongs to the batch checkpoint",
+  "play:robot_sounds": "a long check: it belongs to the batch checkpoint",
+  "web (the others)": "24 of 30 are not of what changed",
+  "play (the others)": "33 of 40 are not of what changed"
+ }
+}
