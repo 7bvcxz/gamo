@@ -2921,9 +2921,14 @@
       "note": "button"
     },
     {
-      "where": "src/theme/look.gd:write",
+      "where": "src/theme/look.gd:faded",
       "class": "presentation",
       "note": "What is written changes its colour"
+    },
+    {
+      "where": "src/theme/look.gd:write",
+      "class": "presentation",
+      "note": "write"
     },
     {
       "where": "src/theme/pack.gd:of",
@@ -6881,6 +6886,11 @@
       "note": "house"
     },
     {
+      "where": "themes/corn_sketchbook/models.gd:house_far",
+      "class": "presentation",
+      "note": "(From afar the pencil on the ridge is still there.)"
+    },
+    {
       "where": "themes/corn_sketchbook/models.gd:machine",
       "class": "presentation",
       "note": "machine"
@@ -7157,6 +7167,91 @@
     },
     {
       "where": "themes/midnight_harvest/plates.gd:plate",
+      "class": "presentation",
+      "note": "plate"
+    },
+    {
+      "where": "themes/monochrome/models.gd:_squares",
+      "class": "presentation",
+      "note": "Squares of black and white in a row from `a` to `b`, `high` tall, that look to `out`"
+    },
+    {
+      "where": "themes/monochrome/models.gd:_stripes",
+      "class": "presentation",
+      "note": "Stripes that stand, the same way"
+    },
+    {
+      "where": "themes/monochrome/models.gd:_rings",
+      "class": "presentation",
+      "note": "White rings round a rod from `from` towards `to`"
+    },
+    {
+      "where": "themes/monochrome/models.gd:house",
+      "class": "presentation",
+      "note": "house"
+    },
+    {
+      "where": "themes/monochrome/models.gd:house_far",
+      "class": "presentation",
+      "note": "house far"
+    },
+    {
+      "where": "themes/monochrome/models.gd:machine",
+      "class": "presentation",
+      "note": "machine"
+    },
+    {
+      "where": "themes/monochrome/models.gd:stall",
+      "class": "presentation",
+      "note": "stall"
+    },
+    {
+      "where": "themes/monochrome/models.gd:tool_rake",
+      "class": "presentation",
+      "note": "tool rake"
+    },
+    {
+      "where": "themes/monochrome/models.gd:tool_vacuum",
+      "class": "presentation",
+      "note": "tool vacuum"
+    },
+    {
+      "where": "themes/monochrome/models.gd:tool_gun",
+      "class": "presentation",
+      "note": "tool gun"
+    },
+    {
+      "where": "themes/monochrome/models.gd:tool_rocket",
+      "class": "presentation",
+      "note": "tool rocket"
+    },
+    {
+      "where": "themes/monochrome/models.gd:robot_hull",
+      "class": "presentation",
+      "note": "robot hull"
+    },
+    {
+      "where": "themes/monochrome/models.gd:porter_body",
+      "class": "presentation",
+      "note": "porter body"
+    },
+    {
+      "where": "themes/monochrome/models.gd:oak",
+      "class": "presentation",
+      "note": "The oak is the usual one; its leaves are light above and dark below, as a woodcut has them"
+    },
+    {
+      "where": "themes/monochrome/models.gd:great_oak",
+      "class": "presentation",
+      "note": "great oak"
+    },
+    {
+      "where": "themes/monochrome/models.gd:lighthouse",
+      "class": "presentation",
+      "note": "The lighthouse wears the bands lighthouses wear"
+    },
+    {
+      "where": "themes/monochrome/plates.gd:plate",
       "class": "presentation",
       "note": "plate"
     },
@@ -7569,6 +7664,296 @@
       "where": "themes/plate.gd:_across",
       "class": "presentation",
       "note": "across"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:_new",
+      "class": "presentation",
+      "note": "new"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:_foot",
+      "class": "presentation",
+      "note": "foot"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:house",
+      "class": "presentation",
+      "note": "house"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:house_far",
+      "class": "presentation",
+      "note": "house far"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:_house",
+      "class": "presentation",
+      "note": "house"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:machine",
+      "class": "presentation",
+      "note": "machine"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:stall",
+      "class": "presentation",
+      "note": "stall"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:tool_rake",
+      "class": "presentation",
+      "note": "tool rake"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:tool_vacuum",
+      "class": "presentation",
+      "note": "tool vacuum"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:tool_gun",
+      "class": "presentation",
+      "note": "tool gun"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:tool_rocket",
+      "class": "presentation",
+      "note": "tool rocket"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:robot_hull",
+      "class": "presentation",
+      "note": "robot hull"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:robot_crate",
+      "class": "presentation",
+      "note": "robot crate"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:robot_head",
+      "class": "presentation",
+      "note": "robot head"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:robot_eyes",
+      "class": "presentation",
+      "note": "robot eyes"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:robot_wheel",
+      "class": "presentation",
+      "note": "robot wheel"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:porter_body",
+      "class": "presentation",
+      "note": "porter body"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:porter_top",
+      "class": "presentation",
+      "note": "porter top"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:oak",
+      "class": "presentation",
+      "note": "oak"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:great_oak",
+      "class": "presentation",
+      "note": "great oak"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:_tree",
+      "class": "presentation",
+      "note": "A stem and a ball"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:pine",
+      "class": "presentation",
+      "note": "A stem and a cone"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:boulder",
+      "class": "presentation",
+      "note": "boulder"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:windmill",
+      "class": "presentation",
+      "note": "windmill"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:sails",
+      "class": "presentation",
+      "note": "sails"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:lighthouse",
+      "class": "presentation",
+      "note": "lighthouse"
+    },
+    {
+      "where": "themes/pure_corn/models.gd:fence",
+      "class": "presentation",
+      "note": "fence"
+    },
+    {
+      "where": "themes/pure_corn/plates.gd:plate",
+      "class": "presentation",
+      "note": "plate"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:_new",
+      "class": "presentation",
+      "note": "new"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:_foot",
+      "class": "presentation",
+      "note": "foot"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:_ball",
+      "class": "presentation",
+      "note": "A ball of clay, a little out of round"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:_roll",
+      "class": "presentation",
+      "note": "A roll of clay from `a` to `b` with round ends"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:house",
+      "class": "presentation",
+      "note": "house"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:house_far",
+      "class": "presentation",
+      "note": "house far"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:_house",
+      "class": "presentation",
+      "note": "house"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:machine",
+      "class": "presentation",
+      "note": "machine"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:stall",
+      "class": "presentation",
+      "note": "stall"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:tool_rake",
+      "class": "presentation",
+      "note": "tool rake"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:tool_vacuum",
+      "class": "presentation",
+      "note": "tool vacuum"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:tool_gun",
+      "class": "presentation",
+      "note": "tool gun"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:tool_rocket",
+      "class": "presentation",
+      "note": "tool rocket"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:robot_hull",
+      "class": "presentation",
+      "note": "robot hull"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:robot_crate",
+      "class": "presentation",
+      "note": "robot crate"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:robot_head",
+      "class": "presentation",
+      "note": "robot head"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:robot_eyes",
+      "class": "presentation",
+      "note": "robot eyes"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:robot_wheel",
+      "class": "presentation",
+      "note": "robot wheel"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:porter_body",
+      "class": "presentation",
+      "note": "porter body"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:porter_top",
+      "class": "presentation",
+      "note": "porter top"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:oak",
+      "class": "presentation",
+      "note": "oak"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:great_oak",
+      "class": "presentation",
+      "note": "great oak"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:_tree",
+      "class": "presentation",
+      "note": "tree"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:pine",
+      "class": "presentation",
+      "note": "pine"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:boulder",
+      "class": "presentation",
+      "note": "boulder"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:windmill",
+      "class": "presentation",
+      "note": "windmill"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:sails",
+      "class": "presentation",
+      "note": "sails"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:lighthouse",
+      "class": "presentation",
+      "note": "lighthouse"
+    },
+    {
+      "where": "themes/tiny_clay_farm/models.gd:fence",
+      "class": "presentation",
+      "note": "fence"
+    },
+    {
+      "where": "themes/tiny_clay_farm/plates.gd:plate",
+      "class": "presentation",
+      "note": "plate"
     }
   ],
   "projection": {

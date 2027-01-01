@@ -86,10 +86,11 @@ colours = Dictionary[StringName, String]({
 &"title.first_down": "d8a838",
 &"title.badge_ink": "fffaf0",
 &"title.shadow": "8a8678",
+&"title.stopped": "a03024",
 &"title.outline": "fbf7ec",
 &"feast.ring": "f0d080",
 &"feast.disc": "e8a838",
-&"feast.text": "fff6dc",
+&"feast.text": "6a4a10",
 &"map.paper": "f8f2e2",
 &"map.ink": "3a3a48",
 &"map.unknown": "ece4d0",
@@ -153,7 +154,7 @@ colours = Dictionary[StringName, String]({
 &"style.ink": "34343e"
 })
 tones = Dictionary[StringName, Dictionary]({
-&"*": {"tint": "f0e8d8", "keep": 0.55, "light": 1.1, "contrast": 0.9},
+&"*": {"tint": "f0e8d8", "keep": 0.55, "light": 1.02, "contrast": 0.9},
 &"leaf": {"tint": "a8c484", "keep": 0.45, "light": 1.08},
 &"leaves": {"tint": "a4c090", "keep": 0.5, "light": 1.08},
 &"wood": {"tint": "d0b898", "keep": 0.4, "light": 1.1},
@@ -174,13 +175,13 @@ paints = Dictionary[StringName, String]({
 &"gate.golden": "e8b840"
 })
 numbers = Dictionary[StringName, float]({
-&"air.sun": 0.9,
-&"air.around": 1.02,
+&"air.sun": 0.8,
+&"air.around": 0.7,
 &"air.thick": 0.005,
 &"lamp.house": 1.0,
 &"plate.round": 0.8,
-&"shape.wobble": 0.02,
-&"style.line": 0.24
+&"shape.wobble": 0.008,
+&"style.line": 0.2
 })
 models = ExtResource("2")
 matters = Dictionary[StringName, Dictionary]({

@@ -100,7 +100,7 @@ colours = Dictionary[StringName, String]({
 &"style.ink": "2a1808"
 })
 tones = Dictionary[StringName, Dictionary]({
-&"*": {"tint": "fff4d8", "keep": 0.9, "light": 1.05, "contrast": 1.12},
+&"*": {"tint": "fff4d8", "keep": 0.9, "light": 0.98, "contrast": 1.12},
 &"leaf": {"tint": "58c838", "keep": 0.5, "light": 1.08},
 &"wood": {"tint": "c07830", "keep": 0.5, "light": 1.05},
 &"cob": {"tint": "ffd028", "keep": 0.8, "light": 1.06},
@@ -109,8 +109,8 @@ tones = Dictionary[StringName, Dictionary]({
 })
 paints = Dictionary[StringName, String]({
 &"corn.dark": "2e9a28",
-&"corn.light": "7cd83c",
-&"corn.rib": "b8f060",
+&"corn.light": "6cbc34",
+&"corn.rib": "9cd450",
 &"corn.stem": "58b830",
 &"corn.kernel": "ffd020",
 &"corn.tassel": "ffe890",
@@ -120,8 +120,8 @@ paints = Dictionary[StringName, String]({
 &"gate.golden": "ffd020"
 })
 numbers = Dictionary[StringName, float]({
-&"air.sun": 1.1,
-&"air.around": 1.05,
+&"air.sun": 0.86,
+&"air.around": 0.64,
 &"air.thick": 0.0045,
 &"lamp.house": 1.3,
 &"plate.round": 0.6,
@@ -137,7 +137,7 @@ matters = Dictionary[StringName, Dictionary]({
 style = PackedStringArray("BANDS")
 plates = ExtResource("3")
 peaks = Dictionary[StringName, float]({
-&"title": 0.440,
+&"title": 0.44,
 &"rows": 0.353
 })
 from_pack = PackedStringArray("music/rows", "music/title", "sounds/bird_1", "sounds/bird_2", "sounds/bird_3", "sounds/blow_1", "sounds/blow_2", "sounds/blow_3", "sounds/bonk", "sounds/boom", "sounds/brim", "sounds/brush_1", "sounds/brush_2", "sounds/buy", "sounds/coin", "sounds/collect", "sounds/crate_1", "sounds/crate_2", "sounds/crate_3", "sounds/cut_1", "sounds/cut_2", "sounds/done", "sounds/feast", "sounds/feed_1", "sounds/feed_2", "sounds/feed_3", "sounds/free", "sounds/key_up", "sounds/launch", "sounds/load", "sounds/motor", "sounds/no", "sounds/plank_1", "sounds/plank_2", "sounds/plank_3", "sounds/pop_1", "sounds/pop_2", "sounds/pop_3", "sounds/pop_4", "sounds/rake", "sounds/reel", "sounds/sale", "sounds/says_full", "sounds/says_home", "sounds/says_rests", "sounds/says_waits", "sounds/says_wakes", "sounds/snip_1", "sounds/snip_2", "sounds/snip_3", "sounds/step", "sounds/suck", "sounds/tap", "sounds/tip", "sounds/unlock", "sounds/wind")

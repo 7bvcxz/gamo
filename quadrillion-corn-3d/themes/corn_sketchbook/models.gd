@@ -67,17 +67,25 @@ static func _pinwheel(s: RefCounted, at: Vector3, r: float, way := Vector3.BACK)
 			s.tri(at + way * 0.01 * f, at + u * r + way * 0.01 * f, at + (u + v) * r * 0.5 + way * (0.18 * r + 0.01 * f), c, way * f)
 			s.tri(at + way * 0.01 * f, at + (u + v) * r * 0.5 + way * (0.18 * r + 0.01 * f), at + (u + v) * r * 0.48 + way * 0.01 * f, PAPER, way * f)
 	s.of("metal")
-	s.lump(at + way * r * 0.2, Vector3.ONE * r * 0.07, 6, 4, TIN)
+	s.lump(at + way * minf(r * 0.2, 0.16), Vector3.ONE * minf(r * 0.07, 0.16), 6, 4, TIN)
 
 # ---- the yard ----------------------------------------------------------------------------------------------------------------
 
-static func house(usual: Callable, _of: Array) -> RefCounted:
+static func house(usual: Callable, of: Array) -> RefCounted:
 	var s: RefCounted = usual.call()
-	_pencil(s, Vector3(-5.6, 6.62, 2.9), Vector3(5.9, 6.62, 2.9), 0.20)              # one lies along the ridge,
+	var r := P.roof(of[0])
+	_pencil(s, Vector3(0, float(r["ridge"]) + 0.24, float(r["back"]) - 0.2), Vector3(0, float(r["ridge"]) + 0.24, float(r["front"]) - 0.5), 0.22)      # one lies along the ridge, its point over the door,
 	_pencil(s, Vector3(6.75, 0.0, 2.75), Vector3(6.55, 5.3, 2.62), 0.15, BLUE)        # one leans at the corner,
 	_bunting(s, Vector3(-6.0, 3.25, 2.16), Vector3(-2.2, 3.25, 2.16), 7)
 	_bunting(s, Vector3(2.2, 3.25, 2.16), Vector3(6.0, 3.25, 2.16), 7)
 	_pinwheel(s, Vector3(-3.3, 5.75, 2.05), 0.62, Vector3.FORWARD)
+	return s
+
+## (From afar the pencil on the ridge is still there.)
+static func house_far(usual: Callable, of: Array) -> RefCounted:
+	var s: RefCounted = usual.call()
+	var r := P.roof(of[0])
+	_pencil(s, Vector3(0, float(r["ridge"]) + 0.24, float(r["back"]) - 0.2), Vector3(0, float(r["ridge"]) + 0.24, float(r["front"]) - 0.5), 0.22, YELLOW, false)
 	return s
 
 static func machine(usual: Callable, _of: Array) -> RefCounted:
@@ -239,8 +247,7 @@ static func _tree(big: float, level: int) -> RefCounted:
 	var s := Shapes.new()
 	s.of("bark")
 	var stem := Color(0.52, 0.40, 0.30, 0.95)
-	s.pipe(Vector3(0, -0.3, 0), Vector3(0.12, 1.6, 0) * big, 0.30 * big, 0.22 * big, [8, 6, 5][level], stem)
-	s.pipe(Vector3(0.12, 1.6, 0) * big, Vector3(-0.05, 3.0, 0) * big, 0.22 * big, 0.16 * big, [8, 6, 5][level], stem.lightened(0.08))
+	s.pipe(Vector3(0, -0.3, 0), Vector3(0.04, 3.0, 0) * big, 0.30 * big, 0.17 * big, [8, 6, 5][level], stem)      # (in one piece: two left a crack, #292's review)
 	var from: int = s.corners()
 	s.of("leaves")
 	var crown := [[Vector3(0.0, 4.0, 0.0), 1.72, 0], [Vector3(1.42, 3.2, 0.5), 1.02, 1], [Vector3(-1.38, 3.3, -0.55), 1.08, 2], [Vector3(-0.2, 5.4, 0.1), 1.0, 1], [Vector3(0.3, 3.1, -1.32), 0.88, 2]]

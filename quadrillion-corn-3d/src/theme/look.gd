@@ -140,6 +140,12 @@ static func _button(kind: StringName, fill: Color) -> StyleBox:
 	return b
 
 ## What is written changes its colour: said to the label only when it is another.
+## What a picture is multiplied by when it is to look put back. On the usual dark glass that is the colour of such words, a light one, and the picture grows
+## dim. Where a theme writes dark on light plates the same colour would turn the picture black (#292's review): there it is let through thinly instead.
+static func faded(name: StringName, thin := 0.5, a := 1.0) -> Color:
+	var is_now := c(name, a)
+	return is_now if is_now.get_luminance() > 0.35 else Color(1, 1, 1, thin)
+
 static func write(label: Control, colour: Color) -> void:
 	if label.get_theme_color("font_color") != colour:
 		label.add_theme_color_override("font_color", colour)

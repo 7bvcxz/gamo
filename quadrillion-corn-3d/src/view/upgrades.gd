@@ -337,7 +337,7 @@ func _place_tabs() -> void:
 		var gone: int = _rules.tick - int(_shaken.get(t, -1000))
 		b.size = Vector2(_side, _side)
 		b.position = Vector2(left + i * (_side + 8.0) + (sin(gone * 0.9) * 7.0 * (1.0 - gone / 22.0) if gone < 22 else 0.0), 106.0 if _low else 14.0)
-		b.modulate = Color.WHITE if t == _tab else (Look.c(&"text.tab") if _rules.tab_open(t) else Look.c(&"text.tab_shut"))
+		b.modulate = Color.WHITE if t == _tab else (Look.faded(&"text.tab", 0.7) if _rules.tab_open(t) else Look.faded(&"text.tab_shut", 0.3))
 		i += 1
 
 ## A tab: its picture, bright and joined to the page when it is the open one; a yellow dot when something on it can be bought now; a lock when the
@@ -505,7 +505,7 @@ func show_tick() -> void:
 		b.size = Vector2(side, side) * 0.74
 		b.position = _place(u) + _shake(u["id"]) - b.size * 0.5
 		b.disabled = out < 1.0                                    # a branch that is still growing is under no finger on purpose
-		b.modulate = Color.WHITE if _rules.can_buy(u["id"]) or _rules.level(u["id"]) > 0 else Look.c(&"text.dim")
+		b.modulate = Color.WHITE if _rules.can_buy(u["id"]) or _rules.level(u["id"]) > 0 else Look.faded(&"text.dim", 0.45)
 	_show_card()
 	var looks := _looks()
 	if looks != _looked:                       # every line and dot of it is a thing of its own for the graphics card: 60 times a second for nothing took half of a phone's time (#275)

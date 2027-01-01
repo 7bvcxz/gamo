@@ -71,7 +71,7 @@ static func _house(data: Dictionary, near: bool) -> RefCounted:
 			var x1 := long * (k + 1) / n - 0.03
 			P.sheet(s, from, along, out, x0, x1, 0.38, 2.66, 0.165, P.aged(WHITE, 30 + k, 0.03))
 			P.sheet(s, from, along, out, x0, x1, 2.78, 3.42, 0.165, P.aged(PALE, 50 + k, 0.05))
-			P.sheet(s, from, along, -out, x0, x1, 0.06, 3.5, 0.15, P.aged(WHITE.darkened(0.06), 70 + k, 0.04))
+			P.sheet(s, from, along, -out, long * k / n, long * (k + 1) / n, 0.06, 3.5, 0.15, P.aged(WHITE.darkened(0.06), 70 + k, 0.04))      # (no gap within: one saw the yard through it, #292's review)
 			if near:
 				var m := from + along * (x0 + x1) * 0.5 + out * 0.168
 				if (k + int(absf(from.x))) % 2 == 0:
@@ -493,6 +493,7 @@ static func tool_rocket(_usual: Callable, _of: Array) -> RefCounted:
 	s.of("enamel")                                            # a white tube in a cradle of two rails, with a lens to look through
 	s.pipe(Vector3(0, 0.08, 0.47), Vector3(0, 0.08, -0.40), 0.113, 0.113, 28, WHITE)
 	s.pipe(Vector3(0, 0.08, -0.40), Vector3(0, 0.08, 0.47), 0.104, 0.104, 28, DARK, true)
+	s.bar(Vector3(0, 0.08, 0.462), Vector3(0, 0.08, 0.476), 0.118, 0.118, 28, PALE)      # (closed behind)
 	for z: float in [0.475, 0.16, -0.345]:
 		s.pipe(Vector3(0, 0.08, z), Vector3(0, 0.08, z - 0.060), 0.124, 0.124, 28, ORANGE if z != 0.16 else GREY)
 		s.pipe(Vector3(0, 0.08, z), Vector3(0, 0.08, z + 0.001), 0.124, 0.104, 28, ORANGE if z != 0.16 else GREY)
@@ -692,13 +693,13 @@ static func porter_body(_usual: Callable, _of: Array) -> RefCounted:
 static func porter_top(_usual: Callable, _of: Array) -> RefCounted:
 	var s := _new()
 	s.of("enamel")
-	s.block(Vector3(0, 0.645, -0.02), Vector3(0.38, 0.235, 0.265), WHITE, 0.055)
+	s.block(Vector3(0, 0.675, -0.02), Vector3(0.38, 0.26, 0.265), WHITE, 0.055)
 	s.of("rubber")
-	s.block(Vector3(0, 0.638, -0.148), Vector3(0.335, 0.190, 0.040), ORANGE, 0.028)
+	s.block(Vector3(0, 0.700, -0.148), Vector3(0.335, 0.190, 0.040), ORANGE, 0.028)
 	s.of("metal")
-	s.block(Vector3(0, 0.638, -0.158), Vector3(0.300, 0.155, 0.034), SCREEN, 0.020)
+	s.block(Vector3(0, 0.700, -0.158), Vector3(0.300, 0.155, 0.034), SCREEN, 0.020)      # (its eyes are at 0.71: porter_view.gd, FACE)
 	for side: float in [-1.0, 1.0]:
-		s.bar(Vector3(side * 0.188, 0.645, -0.02), Vector3(side * 0.214, 0.645, -0.02), 0.050, 0.044, 14, GREY)
+		s.bar(Vector3(side * 0.188, 0.675, -0.02), Vector3(side * 0.214, 0.675, -0.02), 0.050, 0.044, 14, GREY)
 	s.of("enamel")                                            # a beaker, with its marks
 	s.pipe(Vector3(0, 0.765, 0), Vector3(0, Porter.RIM, 0), 0.150, 0.203, 26, WHITE.lightened(0.04))
 	s.pipe(Vector3(0, Porter.RIM, 0), Vector3(0, 0.775, 0), 0.194, 0.142, 26, PALE, true)

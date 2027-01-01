@@ -66,7 +66,7 @@ func run() -> void:
 	v.corn.refresh(true, r.tick)
 	v.edges.near(eye)
 	v.drops.show_tick(eye)
-	for i in 6:
+	for i in 45:                             # (the page that was open takes 0.45 s to fade: after six frames its ghost was in the picture, #292's review)
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var seen := root.get_texture().get_image()

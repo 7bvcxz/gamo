@@ -85,10 +85,11 @@ colours = Dictionary[StringName, String]({
 &"title.first_down": "c85e10",
 &"title.badge_ink": "ffffff",
 &"title.shadow": "3a4650",
+&"title.stopped": "a02818",
 &"title.outline": "ffffff",
 &"feast.ring": "ffc890",
 &"feast.disc": "f07a1a",
-&"feast.text": "fff2dc",
+&"feast.text": "8a3c00",
 &"map.paper": "f6f8f9",
 &"map.ink": "2a3844",
 &"map.road_edge": "8a9498",
@@ -101,9 +102,9 @@ colours = Dictionary[StringName, String]({
 &"air.sun": "fff8ee",
 &"air.around": "d8e8f4",
 &"air.far": "dcebf0",
-&"air.back": "b4b8ac",
-&"air.above": "b8c6d6",
-&"air.below": "aeaca2",
+&"air.back": "c4c8c0",
+&"air.above": "dce6f0",
+&"air.below": "d0d0c8",
 &"sky.high": "4f9fe0",
 &"sky.middle": "a4d4f0",
 &"sky.low": "f0f7f9",
@@ -159,7 +160,7 @@ colours = Dictionary[StringName, String]({
 &"style.ink": "26323c"
 })
 tones = Dictionary[StringName, Dictionary]({
-&"*": {"tint": "eef3f6", "keep": 0.78, "light": 1.04},
+&"*": {"tint": "eef3f6", "keep": 0.78, "light": 0.98},
 &"leaf": {"tint": "78c060", "keep": 0.62, "light": 1.04},
 &"wood": {"tint": "dcd8cc", "keep": 0.35, "light": 1.12},
 &"painted": {"tint": "f0f2f3", "keep": 0.3, "light": 1.1},
@@ -170,8 +171,8 @@ tones = Dictionary[StringName, Dictionary]({
 })
 paints = Dictionary[StringName, String]({
 &"corn.dark": "3f8a34",
-&"corn.light": "86c85a",
-&"corn.rib": "b4e08a",
+&"corn.light": "74b04e",
+&"corn.rib": "9cc878",
 &"corn.stem": "6aae48",
 &"corn.kernel": "ffd040",
 &"corn.tassel": "f0dc9a",
@@ -181,8 +182,8 @@ paints = Dictionary[StringName, String]({
 &"gate.golden": "f08a20"
 })
 numbers = Dictionary[StringName, float]({
-&"air.sun": 1.0,
-&"air.around": 1.45,
+&"air.sun": 0.84,
+&"air.around": 0.74,
 &"air.thick": 0.0038,
 &"lamp.house": 0.9,
 &"plate.round": 0.9

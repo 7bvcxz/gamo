@@ -1,0 +1,165 @@
+[gd_resource type="Resource" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/theme/profile.gd" id="1"]
+[ext_resource type="Script" path="res://themes/monochrome/models.gd" id="2"]
+[ext_resource type="Script" path="res://themes/monochrome/plates.gd" id="3"]
+
+[resource]
+script = ExtResource("1")
+format = 1
+id = &"monochrome"
+version = "1.0.0"
+state = "whole"
+colours = Dictionary[StringName, String]({
+&"gold.main": "ffffff",
+&"gold.bar": "ececec",
+&"gold.money": "fafafa",
+&"gold.edge": "f0f0f0",
+&"gold.rim": "ffffff",
+&"gold.ray": "e6e6e6",
+&"gold.ink": "101010",
+&"gold.glass": "484848",
+&"gold.aim": "fafafa",
+&"gold.touch": "f0f0f0",
+&"good.main": "f4f4f4",
+&"good.done": "dcdcdc",
+&"good.gain": "f0f0f0",
+&"good.gives": "e8e8e8",
+&"good.edge": "e6e6e6",
+&"good.text": "ececec",
+&"good.ink": "101010",
+&"good.glass": "3c3c3c",
+&"good.way": "c8c8c8",
+&"good.slot": "dcdcdc",
+&"good.sign": "5a5a5a",
+&"warn.full": "bebebe",
+&"warn.main": "b0b0b0",
+&"warn.ink": "101010",
+&"warn.bad": "6e6e6e",
+&"warn.no": "828282",
+&"warn.held": "8c8c8c",
+&"text.main": "ffffff",
+&"text.idle": "c0c0c0",
+&"text.cold": "bcbcbc",
+&"text.cannot": "969696",
+&"glass.plate": "1e1e1e",
+&"glass.slot": "222222",
+&"glass.slot_off": "1c1c1c",
+&"glass.panel": "262626",
+&"glass.page": "161616",
+&"glass.card": "222222",
+&"glass.well": "1e1e1e",
+&"glass.off": "303030",
+&"glass.node": "4a4a4a",
+&"glass.node_off": "2c2c2c",
+&"glass.tab": "606060",
+&"glass.pause": "181818",
+&"glass.map": "121212",
+&"title.glass": "1c1c1c",
+&"title.line": "f0f0f0",
+&"title.card": "f4f4f4",
+&"title.rim": "181818",
+&"title.ink": "141414",
+&"title.pale": "f4f4f4",
+&"title.gold": "fafafa",
+&"title.first": "f0f0f0",
+&"title.first_down": "d0d0d0",
+&"title.badge_ink": "141414",
+&"map.paper": "f2f2f2",
+&"map.ink": "222222",
+&"map.home": "a0a0a0",
+&"map.water": "787878",
+&"map.corn": "5a5a5a",
+&"map.cut": "c8c8c8",
+&"map.lying": "fafafa",
+&"map.road": "d8d8d8",
+&"map.gate": "2a2a2a",
+&"map.gate_open": "b0b0b0",
+&"map.roof": "3c3c3c",
+&"map.me": "101010",
+&"air.sun": "fafafa",
+&"air.around": "d6d6d6",
+&"air.far": "dcdcdc",
+&"air.back": "6e6e6e",
+&"air.above": "aaaaaa",
+&"air.below": "787878",
+&"sky.high": "969696",
+&"sky.middle": "c8c8c8",
+&"sky.low": "eeeeee",
+&"sky.glow": "ececec",
+&"sky.sun": "ffffff",
+&"sky.cloud": "ffffff",
+&"ground.around": "bebebe",
+&"ground.home": "c4c4c4",
+&"ground.hills": "b0b0b0",
+&"ground.sand": "e2e2e2",
+&"ground.grass": "bebebe",
+&"ground.earth": "686868",
+&"ground.way": "969696",
+&"ground.gravel": "e6e6e6",
+&"ground.furrow": "5a5a5a",
+&"water.shallow": "d6d6d6",
+&"water.deep": "787878",
+&"water.foam": "fcfcfc",
+&"corn.dry": "cdcdcd",
+&"cloud.dust": "cecece",
+&"cloud.steam": "fafafa",
+&"lamp.off": "484848",
+&"lamp.on": "fafafa",
+&"lamp.house": "ffffff",
+&"lamp.idle": "808080",
+&"lamp.good": "f4f4f4",
+&"lamp.full": "b8b8b8",
+&"lamp.waits": "8c8c8c",
+&"lamp.rests": "646464",
+&"lamp.dark": "383838",
+&"fuse.ember": "ffffff",
+&"fuse.hot": "ffffff",
+&"sign.can": "ffffff",
+&"sign.cannot": "8a8a8a",
+&"sign.robot_cannot": "969696",
+&"sign.edge": "101010",
+&"sign.free": "f0f0f0",
+&"sign.free_edge": "101010",
+&"style.ink": "161616"
+})
+tones = Dictionary[StringName, Dictionary]({
+&"*": {"tint": "ffffff", "keep": 0.0, "light": 1.0, "contrast": 1.08, "lift": 0.05},
+&"lit": {"tint": "ffffff", "keep": 0.0, "light": 1.0},
+&"leaf": {"tint": "ffffff", "keep": 0.0, "light": 0.95, "contrast": 1.1},
+&"wood": {"tint": "ffffff", "keep": 0.0, "light": 0.95, "contrast": 1.1, "lift": 0.04},
+&"icon": {"tint": "ffffff", "keep": 0.0, "light": 1.0, "contrast": 1.1}
+})
+paints = Dictionary[StringName, String]({
+&"corn.dark": "3c3c3c",
+&"corn.light": "8c8c8c",
+&"corn.rib": "b4b4b4",
+&"corn.stem": "5c5c5c",
+&"corn.kernel": "f6f6f6",
+&"corn.tassel": "dedede",
+&"gear.glove": "ececec",
+&"gear.cuff": "282828",
+&"gear.sleeve": "c8c8c8",
+&"gate.golden": "fafafa"
+})
+numbers = Dictionary[StringName, float]({
+&"air.sun": 1.0,
+&"air.around": 1.0,
+&"air.thick": 0.005,
+&"lamp.house": 1.2,
+&"plate.round": 0.4,
+&"style.bands": 4.0,
+&"style.line": 0.22,
+&"corn.differ": 0.0
+})
+models = ExtResource("2")
+matters = Dictionary[StringName, Dictionary]({
+
+})
+style = PackedStringArray("BANDS", "INK", "HATCH")
+plates = ExtResource("3")
+peaks = Dictionary[StringName, float]({
+&"title": 0.419,
+&"rows": 0.311
+})
+from_pack = PackedStringArray("music/rows", "music/title", "sounds/bird_1", "sounds/bird_2", "sounds/bird_3", "sounds/blow_1", "sounds/blow_2", "sounds/blow_3", "sounds/bonk", "sounds/boom", "sounds/brim", "sounds/brush_1", "sounds/brush_2", "sounds/buy", "sounds/coin", "sounds/collect", "sounds/crate_1", "sounds/crate_2", "sounds/crate_3", "sounds/cut_1", "sounds/cut_2", "sounds/done", "sounds/feast", "sounds/feed_1", "sounds/feed_2", "sounds/feed_3", "sounds/free", "sounds/key_up", "sounds/launch", "sounds/load", "sounds/motor", "sounds/no", "sounds/plank_1", "sounds/plank_2", "sounds/plank_3", "sounds/pop_1", "sounds/pop_2", "sounds/pop_3", "sounds/pop_4", "sounds/rake", "sounds/reel", "sounds/sale", "sounds/says_full", "sounds/says_home", "sounds/says_rests", "sounds/says_waits", "sounds/says_wakes", "sounds/snip_1", "sounds/snip_2", "sounds/snip_3", "sounds/step", "sounds/suck", "sounds/tap", "sounds/tip", "sounds/unlock", "sounds/wind")

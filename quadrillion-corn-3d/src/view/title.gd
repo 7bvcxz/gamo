@@ -308,7 +308,7 @@ func _draw_card(i: int) -> void:
 	if holds == i + 1:
 		c.draw_arc(badge, 34, _since * 5.0, _since * 5.0 + TAU * 0.3, 24, WARM, 7.0, true)
 	var n := str(i + 1)
-	c.draw_string(_font, badge + Vector2(-_font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x * 0.5, 13), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Look.c(&"title.badge_ink") if is_empty else PALE)
+	c.draw_string(_font, badge + Vector2(-_font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x * 0.5, 13), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Look.c(&"title.badge_ink") if is_empty or absf(PALE.get_luminance() - ink.get_luminance()) < 0.3 else PALE)      # (a theme of light plates has dark words: then the number is the other one, #292's review)
 	if s["is"] != "good":
 		var say := Words.say(String(s["is"]))
 		var px := 30

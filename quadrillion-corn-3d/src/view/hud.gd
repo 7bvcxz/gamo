@@ -285,7 +285,12 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	Look.write(field_text, Look.c(&"gold.main") if c >= 0 and rules.cleared(c) else Look.c(&"text.main"))
 	_say(field_gives, Bonuses.here(rules))
 	field_gives.visible = field_gives.text != ""
-	field_gives.modulate = Look.c(&"gold.money") if c >= 0 and rules.cleared(c) else Look.c(&"good.gives")      # green while it counts here, gold when it is cut and counts everywhere
+	var gives := Look.c(&"gold.money") if c >= 0 and rules.cleared(c) else Look.c(&"good.gives")
+	if Look.c(&"edge.text").get_luminance() > 0.5:       # dark words with a light rim: tinting the whole would smear the rim (#292's review)
+		field_gives.modulate = Color.WHITE
+		Look.write(field_gives, gives)
+	else:
+		field_gives.modulate = gives      # green while it counts here, gold when it is cut and counts everywhere
 	field_gives.pivot_offset = Vector2(0.0, field_gives.size.y * 0.5)
 	field_gives.scale = Vector2.ONE * bonuses.swell()
 	field_box.size = Vector2.ZERO                          # as large as what is written, and no larger than that when it is less
@@ -322,7 +327,7 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 		_asked_at = rules.tick
 		call_out = rules.data["upgrades"].any(func(u: Dictionary) -> bool: return rules.can_buy(u["id"]))
 	upgrade.scale = Vector2.ONE * ((1.05 + 0.07 * sin(rules.tick * 0.11) if call_out else 1.0) + 0.35 * bonuses.arrived())      # it breathes while there is something in it for this money, and hops when what a field gave for good comes to it
-	upgrade.modulate = Color.WHITE if call_out else Look.c(&"text.idle")
+	upgrade.modulate = Color.WHITE if call_out else Look.faded(&"text.idle", 0.6)
 	dot.position = size * 0.5 - dot.size * 0.5
 	dot.color = Look.c(&"gold.aim") if lit or (rules.held == "gun" and rules.ammo + rules.corn > 0) or (rules.held == "rocket" and rules.tick >= rules.ready_at) else Look.c(&"line.white", 0.75)
 	_show_deal(rules)
@@ -395,7 +400,7 @@ func _show_deal(rules: RefCounted) -> void:
 	deal_free.visible = free                       # the price is what it will cost; here and now it is the player's for a press
 	_say(deal_free, Words.say("demo_free"))
 	Look.write(deal_text, Look.c(&"gold.money") if can else Look.c(&"text.main"))
-	deal.modulate = Color.WHITE if can else Look.c(&"text.cannot", 0.9)
+	deal.modulate = Color.WHITE if can else Look.faded(&"text.cannot", 0.55, 0.9)
 	deal.size = Vector2.ZERO
 	deal.position = size * 0.5 + Vector2(-deal.size.x * 0.5 + (9.0 * sin(since * 1.1) * (1.0 - since / 24.0) if since < 24 else 0.0), (-150.0 if robot else 26.0) - (5.0 * absf(sin(rules.tick * 0.09)) if can else 0.0))      # over the robot's head, not on its face
 

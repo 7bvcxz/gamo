@@ -355,6 +355,12 @@ def config(repo, h):
     return r.stdout.strip() if r and r.returncode == 0 else str(h / "config")
 
 
+def apart(group, alone):
+    """Of a checkpoint's run: what may go side by side, and what goes by itself after it (a browser that holds the pointer: as `alone` of a check, #291)."""
+    by_itself = [g for g in group if g["id"].split(":", 1)[-1] in alone]
+    return [g for g in group if g not in by_itself], by_itself
+
+
 class Screens:
     """Who may draw now: `n` at once, or one that asked to be alone (a browser that holds the pointer answers half a minute late beside two others, and
     grows by gigabytes meanwhile: #291). Whoever waits to be alone is not overtaken."""
@@ -688,9 +694,9 @@ def cmd_batch(a, repo, root=HERE):
     for p in parts:
         group = [{**p, "id": f"{p['id']}:{x}", "run": [w.replace("{name}", x) for w in p["run"]], "covers": [f"{p['id']}:{x}"]} for x in p.get("each", [])] or [p]
         one(group[0])                               # the first alone: it makes the build that the others take
-        by_itself = [g for g in group[1:] if g["id"].split(":", 1)[-1] in p.get("alone", [])]      # (a browser that holds the pointer: as `alone` of a check, #291)
+        together, by_itself = apart(group[1:], p.get("alone", []))
         with cf.ThreadPoolExecutor(p.get("at_once", 1)) as pool:
-            list(pool.map(one, [g for g in group[1:] if g not in by_itself]))
+            list(pool.map(one, together))
         for g in by_itself:
             one(g)
         p["passed"] = all(results[g["id"]][0] == "passed" for g in group)
@@ -880,6 +886,7 @@ def own_test_in(t):
     fine("a review of an earlier build is told apart from one of the last", st["reviewed_before"] == [3])
     fine("a slow check that must run does not push out what is near to the change", beside_a_slow_one())
     fine("a check that asked to draw alone has nobody drawing beside it, and the others still draw together", drawn_alone())
+    fine("and at a checkpoint those that are named alone are kept out of the pool", apart([{"id": "web:a"}, {"id": "web:mouse"}, {"id": "web:b"}], ["mouse"]) == ([{"id": "web:a"}, {"id": "web:b"}], [{"id": "web:mouse"}]))
     toy_m = {"checks": {"web:*": {"screen": True, "s": 40}, "a": {"s": 10}}, "screens": 2}
     fine("how long a step's checks need is known beforehand: by all, by those that draw, by the slowest", [needs(toy_m, i, t, 4) for i, t in ((["a"] * 8, {}), (["web:x", "web:y", "web:z", "a"], {}), (["a", "web:x"], {"a": 90}))] == [20, 60, 90])
     fine("a check that began late and was cut off is not taken for a slow one", took_now({"a": ["passed", 3.0], "b": ["timeout", 2.0], "c": ["timeout", 40.0], "d": ["failed", 9.0]}, {"b": 14.0, "c": 30.0}) == {"a": 3.0, "c": 65.0})

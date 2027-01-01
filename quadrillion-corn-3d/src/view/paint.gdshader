@@ -32,7 +32,7 @@ void fragment() {
 	ROUGHNESS = 1.0 - 0.72 * shine;
 	SPECULAR = 0.55 * shine;
 #ifdef INK
-	float turned = dot(NORMAL, VIEW);
+	float turned = abs(dot(NORMAL, VIEW));             // (a leaf seen from behind is no edge: without this a palm was a black blob, #292's review)
 	float line = smoothstep(style_line * 0.55, style_line, turned);
 	ALBEDO *= line;
 	EMISSION = mix(style_ink, EMISSION, line);

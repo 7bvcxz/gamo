@@ -11,7 +11,7 @@ const Looks := preload("res://tests/test_looks.gd")
 var Marks: GDScript = load("res://src/view/landmarks.gd")
 ## What is written, and on what.
 const WRITTEN := [["text.main", "glass.plate"], ["text.main", "glass.panel"], ["text.main", "glass.card"], ["text.main", "glass.page"], ["text.small", "glass.panel"], ["text.head", "glass.panel"], ["text.row", "glass.panel"],
-	["gold.money", "glass.plate"], ["gold.main", "glass.plate"], ["gold.main", "glass.page"], ["good.gain", "glass.plate"], ["good.text", "glass.panel"], ["gold.ink", "gold.main"], ["title.ink", "title.first"], ["title.pale", "title.glass"], ["title.badge_ink", "title.pale"], ["text.cold", "glass.page"], ["text.cold", "glass.card"]]      # (the last two: a price one cannot pay, #291's review)
+	["gold.money", "glass.plate"], ["gold.main", "glass.plate"], ["gold.main", "glass.page"], ["good.gain", "glass.plate"], ["good.text", "glass.panel"], ["gold.ink", "gold.main"], ["title.ink", "title.first"], ["title.pale", "title.glass"], ["title.badge_ink", "title.pale"], ["text.cold", "glass.page"], ["text.cold", "glass.card"], ["title.stopped", "title.outline"], ["feast.text", "edge.text"]]      # (the last two: a price one cannot pay, #291's review)
 ## What has to be told from one another at a glance. The first of each is compared with all the others of its row.
 const APART := [["lamp.good", "lamp.full", "lamp.idle", "lamp.off"], ["lamp.full", "lamp.waits", "lamp.off"], ["good.main", "warn.bad", "text.idle"], ["sign.can", "sign.cannot"], ["map.corn", "map.cut", "map.home"], ["map.me", "map.paper", "map.corn", "map.road"], ["map.gate", "map.gate_open", "map.paper"], ["gold.main", "glass.node", "glass.off"], ["good.done", "text.cold", "gold.main"]]
 const READS := 4.5
@@ -81,6 +81,17 @@ func worn_and_heard(t: Dictionary) -> void:
 	for piece: String in ["title", "rows"]:
 		var own: AudioStreamOggVorbis = main.music._players[piece].stream
 		ok(own == dress.music(piece) and own != usual.music(piece) and own.loop and own.get_length() > 60.0 and float(dress.peak(piece)) in [dress.profile.peaks.get(StringName(piece), -1.0)], "%s: %s is its own, goes round after %.0f s, and it is known how loud it can be (%.2f)" % [says, piece, own.get_length(), dress.peak(piece)])
+	# what is multiplied onto a picture to put it back never turns it black (#292's review: the themes of light plates have dark words)
+	var black := []
+	for n: StringName in [&"text.idle", &"text.cannot", &"text.tab", &"text.tab_shut", &"text.dim"]:
+		var by: Color = Look.faded(n, 0.5)
+		if by.get_luminance() <= 0.35 and by.a > 0.9:
+			black.append(String(n))
+	var code := ""
+	for f: String in ["hud", "upgrades", "hotbar", "upgrade_card", "lab", "title", "bonuses", "keys", "guide"]:
+		code += FileAccess.get_file_as_string("res://src/view/%s.gd" % f)
+	var tints := RegEx.create_from_string("modulate = [^\\n]*Look\\.c\\(&\"text\\.").search_all(code).size() + int(not code.contains("Look.faded(&\"text.cannot\", 0.4, 0.80)"))
+	ok(black.is_empty() and tints == 0, "%s: a picture that is put back grows pale and never black: %s, and %d places still multiply by the colour of words" % [says, black, tints])
 	ok(dress.music("title") != dress.music("rows"), "%s: the title and the field have each a piece of their own" % says)
 	var lies: StyleBox = Look.plate(&"panel", Color.WHITE, 12.0, 4)
 	ok(lies.get_script() == Plate and lies.get_margin(SIDE_LEFT) == 4.0 and lies.get_margin(SIDE_TOP) == 4.0, "%s: its plates are its own, and what stands on one stands where it does on the usual one" % says)

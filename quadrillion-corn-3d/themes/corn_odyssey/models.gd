@@ -380,6 +380,7 @@ static func tool_rocket(_usual: Callable, _of: Array) -> RefCounted:
 	s.of("painted")                                           # a hand cannon: a red barrel in gold bands, with a dragon's teeth round its mouth
 	s.pipe(Vector3(0, 0.08, 0.47), Vector3(0, 0.08, -0.40), 0.118, 0.118, 8, RED)
 	s.pipe(Vector3(0, 0.08, -0.40), Vector3(0, 0.08, 0.47), 0.104, 0.104, 8, DARK.darkened(0.5), true)
+	s.bar(Vector3(0, 0.08, 0.462), Vector3(0, 0.08, 0.476), 0.122, 0.122, 8, RED.darkened(0.15))      # (closed behind)
 	s.of("metal")
 	for z: float in [0.48, 0.20, -0.08, -0.34]:
 		s.pipe(Vector3(0, 0.08, z), Vector3(0, 0.08, z - 0.065), 0.132, 0.132, 8, GOLD)
@@ -491,10 +492,10 @@ static func porter_body(_usual: Callable, _of: Array) -> RefCounted:
 static func porter_top(_usual: Callable, _of: Array) -> RefCounted:
 	var s := _new()
 	s.of("metal")
-	s.block(Vector3(0, 0.645, -0.02), Vector3(0.36, 0.23, 0.27), STEEL, 0.06)
-	s.block(Vector3(0, 0.638, -0.155), Vector3(0.30, 0.085, 0.03), Color(0.10, 0.10, 0.14, 0.4), 0.01)
-	s.block(Vector3(0, 0.70, -0.15), Vector3(0.38, 0.04, 0.05), GOLD, 0.012)
-	s.block(Vector3(0, 0.575, -0.15), Vector3(0.38, 0.04, 0.05), GOLD, 0.012)
+	s.block(Vector3(0, 0.665, -0.02), Vector3(0.36, 0.26, 0.27), STEEL, 0.06)
+	s.block(Vector3(0, 0.712, -0.155), Vector3(0.30, 0.085, 0.03), Color(0.10, 0.10, 0.14, 0.4), 0.01)      # (its eyes are at 0.71: porter_view.gd, FACE)
+	s.block(Vector3(0, 0.775, -0.15), Vector3(0.38, 0.04, 0.05), GOLD, 0.012)
+	s.block(Vector3(0, 0.650, -0.15), Vector3(0.38, 0.04, 0.05), GOLD, 0.012)
 	s.of("wood")                                              # and a tub on its head
 	s.pipe(Vector3(0, 0.765, 0), Vector3(0, Porter.RIM, 0), 0.150, 0.205, 8, WOOD)
 	s.pipe(Vector3(0, Porter.RIM, 0), Vector3(0, 0.775, 0), 0.192, 0.140, 8, DARK, true)
@@ -531,7 +532,7 @@ static func _tree(big: float, level: int) -> RefCounted:
 		s.of("enamel")
 		for i in 7:
 			var a := i * 2.4
-			s.lump(Vector3(cos(a) * 1.5, 3.2 + 0.5 * sin(i * 1.7), sin(a) * 1.5) * big, Vector3(0.13, 0.13, 0.13) * big, 6, 4, RED)
+			s.lump(Vector3(cos(a) * 1.22, 3.5 + 0.4 * sin(i * 1.7), sin(a) * 1.22) * big, Vector3(0.13, 0.13, 0.13) * big, 6, 4, RED)
 	return s
 
 static func pine(_usual: Callable, of: Array) -> RefCounted:
