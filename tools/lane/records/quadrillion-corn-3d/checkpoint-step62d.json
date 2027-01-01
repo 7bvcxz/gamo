@@ -1,0 +1,531 @@
+{
+ "format": "gamo-lane",
+ "kind": "checkpoint",
+ "game": "quadrillion-corn-3d",
+ "name": "step62d",
+ "result": "failed",
+ "commit": "c562ebcd745bc627ba75982c3588b1173fa9dcfb",
+ "began": "2027-01-01T17:23:53Z",
+ "ended": "2027-01-01T19:24:22Z",
+ "wall_s": 7229.7,
+ "partial": false,
+ "steps": [
+  45,
+  46,
+  47,
+  48,
+  49,
+  50,
+  51,
+  52,
+  53,
+  54,
+  55,
+  58,
+  59,
+  60,
+  61,
+  62
+ ],
+ "checks": {
+  "headless": {
+   "status": "passed",
+   "seconds": 248.4,
+   "checked": 60
+  },
+  "web:smoke": {
+   "status": "passed",
+   "seconds": 55.6,
+   "checked": 9
+  },
+  "web:drops": {
+   "status": "passed",
+   "seconds": 51.4,
+   "checked": 12
+  },
+  "web:carry": {
+   "status": "passed",
+   "seconds": 63.0,
+   "checked": 17
+  },
+  "web:fields": {
+   "status": "passed",
+   "seconds": 57.5,
+   "checked": 4
+  },
+  "web:flow": {
+   "status": "passed",
+   "seconds": 81.7,
+   "checked": 18
+  },
+  "web:gates": {
+   "status": "passed",
+   "seconds": 64.8,
+   "checked": 10
+  },
+  "web:guide": {
+   "status": "passed",
+   "seconds": 115.1,
+   "checked": 12
+  },
+  "web:gun": {
+   "status": "passed",
+   "seconds": 71.9,
+   "checked": 13
+  },
+  "web:five": {
+   "status": "passed",
+   "seconds": 423.2,
+   "checked": 18
+  },
+  "web:hurt": {
+   "status": "passed",
+   "seconds": 70.8,
+   "checked": 4
+  },
+  "web:map": {
+   "status": "passed",
+   "seconds": 66.6,
+   "checked": 6
+  },
+  "web:lab": {
+   "status": "passed",
+   "seconds": 137.4,
+   "checked": 18
+  },
+  "web:music": {
+   "status": "passed",
+   "seconds": 188.8,
+   "checked": 12
+  },
+  "web:phone": {
+   "status": "passed",
+   "seconds": 36.3,
+   "checked": 12
+  },
+  "web:porter": {
+   "status": "passed",
+   "seconds": 109.8,
+   "checked": 12
+  },
+  "web:qa": {
+   "status": "passed",
+   "seconds": 43.7,
+   "checked": 5
+  },
+  "web:ready": {
+   "status": "passed",
+   "seconds": 169.5,
+   "checked": 12
+  },
+  "web:pen": {
+   "status": "passed",
+   "seconds": 623.7,
+   "checked": 23
+  },
+  "web:robot": {
+   "status": "passed",
+   "seconds": 164.8,
+   "checked": 22
+  },
+  "web:rocket": {
+   "status": "passed",
+   "seconds": 111.2,
+   "checked": 14
+  },
+  "web:running": {
+   "status": "passed",
+   "seconds": 85.2,
+   "checked": 13
+  },
+  "web:save": {
+   "status": "passed",
+   "seconds": 95.3,
+   "checked": 7
+  },
+  "web:sideways": {
+   "status": "passed",
+   "seconds": 121.6,
+   "checked": 30
+  },
+  "web:slots": {
+   "status": "passed",
+   "seconds": 163.3,
+   "checked": 32
+  },
+  "web:sound": {
+   "status": "passed",
+   "seconds": 119.1,
+   "checked": 15
+  },
+  "web:thumbs": {
+   "status": "passed",
+   "seconds": 128.8,
+   "checked": 15
+  },
+  "web:themes": {
+   "status": "passed",
+   "seconds": 141.8,
+   "checked": 19
+  },
+  "web:tree": {
+   "status": "failed",
+   "seconds": 70.9,
+   "checked": 5,
+   "why": "exit 1; FAIL one short tap buys the hand for $5, once (2000, {})"
+  },
+  "web:workers": {
+   "status": "passed",
+   "seconds": 67.7,
+   "checked": 19
+  },
+  "web:mouse": {
+   "status": "passed",
+   "seconds": 59.4,
+   "checked": 11
+  },
+  "wear:midnight_harvest": {
+   "status": "passed",
+   "seconds": 104.1,
+   "checked": 19
+  },
+  "wear:neon_corn": {
+   "status": "passed",
+   "seconds": 108.1,
+   "checked": 19
+  },
+  "wear:corn_laboratory": {
+   "status": "passed",
+   "seconds": 103.1,
+   "checked": 19
+  },
+  "wear:corn_odyssey": {
+   "status": "passed",
+   "seconds": 101.4,
+   "checked": 19
+  },
+  "wear:corn_sketchbook": {
+   "status": "passed",
+   "seconds": 105.3,
+   "checked": 19
+  },
+  "wear:pure_corn": {
+   "status": "passed",
+   "seconds": 103.8,
+   "checked": 19
+  },
+  "wear:monochrome": {
+   "status": "passed",
+   "seconds": 105.6,
+   "checked": 19
+  },
+  "wear:tiny_clay_farm": {
+   "status": "passed",
+   "seconds": 106.7,
+   "checked": 19
+  },
+  "release": {
+   "status": "passed",
+   "seconds": 50.7,
+   "checked": 9
+  },
+  "play:bag_frames": {
+   "status": "passed",
+   "seconds": 27.2,
+   "checked": 7
+  },
+  "play:behind_wall": {
+   "status": "passed",
+   "seconds": 15.0,
+   "checked": 3
+  },
+  "play:card_frames": {
+   "status": "passed",
+   "seconds": 29.1,
+   "checked": 24
+  },
+  "play:drop_frames": {
+   "status": "passed",
+   "seconds": 19.7,
+   "checked": 7
+  },
+  "play:edge_frames": {
+   "status": "passed",
+   "seconds": 25.5,
+   "checked": 3
+  },
+  "play:far_corn": {
+   "status": "passed",
+   "seconds": 49.4,
+   "checked": 61
+  },
+  "play:feast": {
+   "status": "passed",
+   "seconds": 35.7,
+   "checked": 10
+  },
+  "play:feel": {
+   "status": "passed",
+   "seconds": 27.5,
+   "checked": 2
+  },
+  "play:fence_top": {
+   "status": "passed",
+   "seconds": 13.3,
+   "checked": 1
+  },
+  "play:feel_tour": {
+   "status": "passed",
+   "seconds": 39.4,
+   "checked": 2
+  },
+  "play:first_sale": {
+   "status": "passed",
+   "seconds": 51.4,
+   "checked": 14
+  },
+  "play:fields": {
+   "status": "passed",
+   "seconds": 63.5,
+   "checked": 5
+  },
+  "play:force_frames": {
+   "status": "passed",
+   "seconds": 21.6,
+   "checked": 5
+  },
+  "play:fuse_frames": {
+   "status": "passed",
+   "seconds": 19.3,
+   "checked": 4
+  },
+  "play:glass_frames": {
+   "status": "passed",
+   "seconds": 37.1,
+   "checked": 4
+  },
+  "play:goods_frames": {
+   "status": "passed",
+   "seconds": 19.5,
+   "checked": 4
+  },
+  "play:gates": {
+   "status": "passed",
+   "seconds": 93.6,
+   "checked": 18
+  },
+  "play:hurt_frames": {
+   "status": "passed",
+   "seconds": 35.7,
+   "checked": 13
+  },
+  "play:lab_frames": {
+   "status": "passed",
+   "seconds": 21.7,
+   "checked": 5
+  },
+  "play:hub": {
+   "status": "passed",
+   "seconds": 99.5,
+   "checked": 11
+  },
+  "play:looks": {
+   "status": "passed",
+   "seconds": 42.0,
+   "checked": 36
+  },
+  "play:mission_frames": {
+   "status": "passed",
+   "seconds": 53.9,
+   "checked": 1
+  },
+  "play:paints": {
+   "status": "passed",
+   "seconds": 9.6,
+   "checked": 1
+  },
+  "play:mow": {
+   "status": "passed",
+   "seconds": 160.2,
+   "checked": 24
+  },
+  "play:pen_frames": {
+   "status": "passed",
+   "seconds": 26.0,
+   "checked": 6
+  },
+  "play:popcorn_frames": {
+   "status": "passed",
+   "seconds": 15.9,
+   "checked": 4
+  },
+  "play:porter_frames": {
+   "status": "passed",
+   "seconds": 17.8,
+   "checked": 9
+  },
+  "play:range": {
+   "status": "passed",
+   "seconds": 34.0,
+   "checked": 15
+  },
+  "play:robot_frames": {
+   "status": "passed",
+   "seconds": 15.9,
+   "checked": 10
+  },
+  "play:pen": {
+   "status": "passed",
+   "seconds": 260.2,
+   "checked": 21
+  },
+  "play:rocket_frames": {
+   "status": "passed",
+   "seconds": 33.7,
+   "checked": 8
+  },
+  "play:robot_sounds": {
+   "status": "passed",
+   "seconds": 62.2,
+   "checked": 6
+  },
+  "play:shop": {
+   "status": "passed",
+   "seconds": 65.8,
+   "checked": 19
+  },
+  "play:terrain": {
+   "status": "passed",
+   "seconds": 58.2,
+   "checked": 12
+  },
+  "play:theme_frames": {
+   "status": "passed",
+   "seconds": 58.0,
+   "checked": 44
+  },
+  "play:theme_preview": {
+   "status": "passed",
+   "seconds": 13.4,
+   "checked": 1
+  },
+  "play:upgrades": {
+   "status": "passed",
+   "seconds": 74.0,
+   "checked": 11
+  },
+  "play:session": {
+   "status": "passed",
+   "seconds": 314.1,
+   "checked": 1
+  },
+  "play:views": {
+   "status": "passed",
+   "seconds": 50.0,
+   "checked": 1
+  },
+  "play:ways_frames": {
+   "status": "passed",
+   "seconds": 15.9,
+   "checked": 1
+  },
+  "cost:midnight_harvest": {
+   "status": "passed",
+   "seconds": 105.5,
+   "checked": 13
+  },
+  "cost:neon_corn": {
+   "status": "passed",
+   "seconds": 103.5,
+   "checked": 13
+  },
+  "cost:corn_laboratory": {
+   "status": "passed",
+   "seconds": 99.0,
+   "checked": 13
+  },
+  "cost:corn_odyssey": {
+   "status": "passed",
+   "seconds": 97.2,
+   "checked": 13
+  },
+  "cost:corn_sketchbook": {
+   "status": "passed",
+   "seconds": 101.2,
+   "checked": 13
+  },
+  "cost:pure_corn": {
+   "status": "passed",
+   "seconds": 97.4,
+   "checked": 13
+  },
+  "cost:monochrome": {
+   "status": "passed",
+   "seconds": 105.2,
+   "checked": 13
+  },
+  "cost:tiny_clay_farm": {
+   "status": "passed",
+   "seconds": 99.0,
+   "checked": 13
+  },
+  "look:midnight_harvest": {
+   "status": "passed",
+   "seconds": 55.1,
+   "checked": 45
+  },
+  "look:neon_corn": {
+   "status": "passed",
+   "seconds": 52.9,
+   "checked": 45
+  },
+  "look:corn_laboratory": {
+   "status": "passed",
+   "seconds": 54.9,
+   "checked": 45
+  },
+  "look:corn_odyssey": {
+   "status": "passed",
+   "seconds": 52.9,
+   "checked": 45
+  },
+  "look:corn_sketchbook": {
+   "status": "passed",
+   "seconds": 54.9,
+   "checked": 45
+  },
+  "look:pure_corn": {
+   "status": "passed",
+   "seconds": 53.1,
+   "checked": 45
+  },
+  "look:monochrome": {
+   "status": "passed",
+   "seconds": 50.8,
+   "checked": 45
+  },
+  "look:tiny_clay_farm": {
+   "status": "passed",
+   "seconds": 52.9,
+   "checked": 45
+  },
+  "packs": {
+   "status": "passed",
+   "seconds": 2.4,
+   "checked": 8
+  },
+  "gate": {
+   "status": "failed",
+   "seconds": 1830.6,
+   "checked": 53,
+   "why": "exit 1; "
+  }
+ },
+ "still_owed": [
+  "gate:all",
+  "web (the others)",
+  "web:guide",
+  "web:sound",
+  "web:thumbs"
+ ]
+}

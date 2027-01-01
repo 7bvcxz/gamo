@@ -1,0 +1,83 @@
+// The build that players get, opened as they open it: a short look with a real browser, after a deploy and before it is called playable (#295, #308).
+//   node tests/e2e/live.mjs <docs folder | https://…/gamo/quadrillion-corn-3d/> <out folder>
+// A folder is served as GitHub Pages serves it (docs/ at /gamo/). EXPECT=<name of the pack> fails when another build answers (a CDN that still has the
+// one before). OLD=<a save of an older build> is put into the first slot of this browser before the page is opened, and gone on with.
+// THEME=<id> is asked for as a player's own choice, and its pack has to come. Nothing here touches anybody's real save: the browser is a new one.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { judge, slot, num } from './lib.mjs';
+const require = createRequire(path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../gamo-studio/package.json'));
+const { chromium } = require('playwright');
+const [where, out] = process.argv.slice(2);
+const GAME = '/gamo/quadrillion-corn-3d/';
+const { ok, end } = judge();
+fs.mkdirSync(out, { recursive: true });
+let server = null, base = where;
+if (!/^https?:/.test(where)) {
+  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.webp': 'image/webp' };
+  server = http.createServer((q, a) => {
+    const p = decodeURIComponent(new URL(q.url, 'http://x').pathname);
+    const f = path.join(where, path.normalize(p.replace(/^\/gamo\//, '/')).replace(/\/$/, '/index.html'));
+    if (!p.startsWith('/gamo/') || !f.startsWith(where) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { a.writeHead(404); return a.end(); }
+    a.writeHead(200, { 'content-type': TYPES[path.extname(f)] ?? 'application/octet-stream', 'content-length': fs.statSync(f).size });
+    fs.createReadStream(f).pipe(a);
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  base = `http://127.0.0.1:${server.address().port}${GAME}`;
+}
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+context.setDefaultTimeout(240000);
+const page = await context.newPage();
+const old = process.env.OLD ? fs.readFileSync(process.env.OLD, 'utf8') : null;
+const theme = process.env.THEME ?? null;
+await page.addInitScript(([key, save, settings, worn]) => {
+  if (save && !sessionStorage.getItem('put')) { localStorage.setItem(key, save); sessionStorage.setItem('put', '1'); }
+  if (worn && !localStorage.getItem(settings)) localStorage.setItem(settings, JSON.stringify({ theme: worn }));
+}, [slot(1), old, 'user://quadrillion-corn-3d_settings.json', theme]);
+const log = [], errors = [], asked = [];
+page.on('console', (m) => { log.push(m.text()); if (m.type() === 'error' || /SCRIPT ERROR|^ERROR/.test(m.text())) errors.push(m.text()); });
+page.on('pageerror', (e) => errors.push(String(e)));
+page.on('response', (r) => asked.push([r.status(), r.url()]));
+const from = Date.now();
+await page.goto(base);
+while (!log.some((l) => /Godot Engine v/.test(l)) && Date.now() - from < 120000) await page.waitForTimeout(200);
+const started = Date.now() - from;
+ok(log.some((l) => /Godot Engine v/.test(l)), `the engine runs ${started} ms after the page was asked for (${base})`);
+await page.waitForTimeout(theme ? 12000 : 2500);
+await page.screenshot({ path: `${out}/live_title.png` });
+const packs = asked.filter(([, u]) => /game-[0-9a-f]+\.pck/.test(u)).map(([s, u]) => [s, u.match(/game-[0-9a-f]+\.pck/)[0]]);
+ok(packs.length > 0 && packs.every(([s]) => s === 200 || s === 206) && (!process.env.EXPECT || packs.some(([, n]) => n === process.env.EXPECT)),
+   `the pack that came is ${packs.map(([s, n]) => `${n} (${s})`).join(', ')}${process.env.EXPECT ? `, and ${process.env.EXPECT} was looked for` : ''}`);
+ok(!asked.some(([, u]) => /api\.github\.com/.test(u)), 'nothing was asked of api.github.com');
+ok(new URL(page.url()).pathname === GAME && new URL(page.url()).search === '', `the address a player sees is the game's own folder (${new URL(page.url()).pathname}${new URL(page.url()).search})`);
+ok(await page.evaluate(() => { const c = document.querySelector('canvas'); return !!c && c.width > 300 && c.height > 150; }), 'there is a canvas, and it has a size');
+const read = () => page.evaluate((key) => { const t = localStorage.getItem(key); return t ? JSON.parse(t) : null; }, slot(1));
+const before = old ? JSON.parse(old) : null;
+await page.keyboard.press('Enter'); await page.waitForTimeout(600); await page.keyboard.press('Enter'); await page.waitForTimeout(2500);
+await page.keyboard.down('KeyW'); await page.waitForTimeout(2500); await page.keyboard.up('KeyW');
+await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(400);
+const one = await read();
+await page.waitForTimeout(3000);
+await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(400);
+const two = await read();
+await page.screenshot({ path: `${out}/live_game.png` });
+ok(one && two && two.rules.tick > one.rules.tick + 60, `two Enters lead into the game and its clock goes on: the save in this browser's first slot is at tick ${one?.rules.tick}, then ${two?.rules.tick} (schema ${two?.schema})`);
+if (before) {
+  ok(two && two.schema > before.schema && two.rules.harvested >= before.rules.harvested && num(two.rules.cents) >= num(before.rules.cents),
+     `the save of an older build (schema ${before.schema}, ${before.rules.harvested} plants, ${num(before.rules.cents)} cents) is gone on with: schema ${two?.schema}, ${two?.rules.harvested} plants, ${two ? num(two.rules.cents) : '-'} cents`);
+  const kept = await page.evaluate(() => Object.keys(localStorage).filter((k) => /backup|before|old/i.test(k)));
+  console.log(`what is kept of the save as it was: ${JSON.stringify(kept)}`);
+}
+if (theme) {
+  const came = asked.filter(([, u]) => u.includes(`/packs/${theme}-`));
+  ok(came.length >= 1 && came.every(([s]) => s === 200 || s === 206), `the pack of ${theme} came from the same place: ${came.map(([s, u]) => `${u.split('/').pop()} (${s})`).join(', ')}`);
+}
+const other = asked.filter(([, u]) => !u.startsWith(new URL(base).origin)).map(([s, u]) => `${s} ${new URL(u).host}`);
+console.log(`asked of other places: ${JSON.stringify([...new Set(other)])}`);
+ok(errors.length === 0, `no error in the console ${JSON.stringify(errors.slice(0, 3))}`);
+await browser.close(); server?.close();
+end();
