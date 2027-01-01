@@ -1,7 +1,7 @@
 extends SceneTree
 ## Step 56 (#289): everything a theme dresses, in one row of pictures: the title, what lies on the glass, every page, and the world from the places where most
 ## of its kinds of things are seen. Always the same places and the same tick, so that two themes, or two versions, can be laid beside each other.
-## Rendered: tests/play.sh theme_frames      THEME=res://tests/themes/grey.tres wears that profile first      ONLY=title,map: these only
+## Rendered: tests/play.sh theme_frames      THEME=neon_corn: in that one, its pack and all; THEME=res://tests/themes/grey.tres: a profile by itself      ONLY=title,map: these only
 ## With THEME=res://tests/themes/grey.tres every colour of the game has to be gone: what still has one was not asked of the theme (src/theme/look.gd).
 ## FIXTURE throughout: nobody walks; the player is put there, and money, tools, keys and robots are given.
 const Hands := preload("res://tests/play/hands.gd")
@@ -91,9 +91,18 @@ func run() -> void:
 	h = Hands.new(self, main, OS.get_environment("PLAY_OUT"))
 	main.settings.calm = true
 	if theme != "":
-		var dress: RefCounted = load("res://src/theme/dress.gd").of(load(theme))
-		ok(dress.wrong.is_empty(), "the theme can be worn: %s" % "; ".join(dress.wrong))
-		await main.put_on(dress)
+		if theme.begins_with("res://"):
+			var dress: RefCounted = load("res://src/theme/dress.gd").of(load(theme))
+			ok(dress.wrong.is_empty(), "the theme can be worn: %s" % "; ".join(dress.wrong))
+			await main.put_on(dress)
+		else:                                  # one that is made: with its pack, as a player gets it
+			main.wardrobe.wear(StringName(theme))
+			for i in 3000:
+				if main.wardrobe.busy():
+					await process_frame
+			ok(main.wardrobe.worn() == StringName(theme), "it is worn: %s" % main.wardrobe.worn())
+	if grey:
+		main.sheet.themes.modulate.a = 0.0    # (the picture on that button is of a theme, and has its colours: #290)
 	r = main.rules
 	main.view._round = 6.0
 	main.view.set_process(false)

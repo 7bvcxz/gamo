@@ -21,6 +21,11 @@ void vertex() {
 }
 
 void fragment() {
+	if (grain.w < 0.0) {                 // a lamp, a pane with a light behind it: its own colour, whatever falls on it
+		ALBEDO = vec3(0.0);
+		EMISSION = tone;
+		SPECULAR = 0.0;
+	} else {
 	vec3 seen = tone * grain_seen(grain, texture(grains, vec3(grain.xy, floor(grain.z + 0.5))).r);
 	ALBEDO = seen;
 	EMISSION = seen * around;
@@ -35,6 +40,7 @@ void fragment() {
 #ifdef GLOW
 	EMISSION += style_glow * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), style_rim);
 #endif
+	}
 }
 #ifdef BANDS
 void light() {

@@ -7,10 +7,13 @@
 | 자리 | 무엇 |
 |---|---|
 | `data/themes.json` | 테마 목록과 보이는 순서. `ready`가 거짓이면 플레이어는 고를 수 없다 |
-| `data/theme_slots.json` | **테마가 바꿀 수 있는 이름 전부**: 색 192, 칠 37, 재질 17, 수 16(아래 위 한도와 함께), 모양 67, 소리 사건 50, 파일(음악 2, 소리 54, 그림 4, 아이콘 69, 글꼴 1), 그리고 다 된 테마가 스스로 가져야 하는 63 |
+| `data/theme_slots.json` | **테마가 바꿀 수 있는 이름 전부**: 색 192, 칠 37, 재질 18, 수 16(아래 위 한도와 함께), 모양 68, 소리 사건 50, 파일(음악 2, 소리 54, 그림 4, 아이콘 69, 글꼴 1), 그리고 다 된 테마가 스스로 가져야 하는 63 |
 | `themes/<id>/profile.tres` | 테마 하나: 색, 톤, 수, 재질, 모양의 코드, 판의 코드, 소리의 표 |
 | `themes/<id>/pack/` | 음악, 소리, 그림, 아이콘, 글꼴. 게임 빌드에는 들어가지 않는다(`.gdignore`) |
 | `packs/<id>-<해시>.pack` | 위의 것을 한 파일로 묶은 것. 고를 때 받아 온다 |
+| `themes/parts.gd` | 여러 테마가 함께 쓰는 부품: 등과 네온 줄(`bulb`, `tube`, `halo`, `pane`), 집의 벽과 지붕(`walls`, `roof`), 계기·톱니·못·통풍구, 등불이 둘레에 떨어뜨리는 빛(`lamplight`) |
+| `themes/plate.gd` | 선으로 그리는 판 하나: 모서리 다섯 가지, 두 줄, 번짐, 나사, 가는 줄, 손으로 그은 듯한 떨림. 무엇을 켜든 **한 번에 그린다** |
+| `tools/build_theme_audio.py`, `tools/theme_audio/` | 음악과 소리를 숫자에서 만든다. `kit.py`가 악기, `sfx.py`의 `Voice`가 소리 54가지의 틀, `<id>.py`가 그 테마의 악보와 목소리 |
 | `src/theme/` | `profile`(형식과 검사), `dress`(기본 위에 겹쳐 빈 곳이 없게), `look`(그리는 쪽이 묻는 곳), `pack`(묶음을 읽기), `wardrobe`(받고, 갈아입고, 실패를 다루기) |
 
 말하지 않은 것은 기본 테마(Golden Harvest)의 것이다. 그래서 색 몇 개만 적은 초안도 처음부터 돌아간다.
@@ -21,16 +24,20 @@
 2. 하늘과 빛: `air.*`, `sky.*`의 색과 `air.sun`, `air.around`, `air.thick`.
 3. 모양을 바꿀 것은 `models.gd`에 이름이 같은 함수로 적는다(`static func house(usual: Callable, of: Array) -> RefCounted`; `usual.call()`이 기본의 것이고, 거기에 더하거나 새로 만든다). **부딪히는 자리는 바뀌지 않는다**: 몸 높이에서 벽 밖으로 0.6 m 넘게 나오지 않는다. 총구, 문의 축, 로봇의 바퀴처럼 규칙이나 움직임이 아는 자리는 그대로 둔다.
 4. 화면의 판은 `plates.gd`의 `plate(kind, fill, round, wide, line, shade, drop)`; `null`을 돌려주면 그 판은 기본대로다. 글자의 자리와 크기는 바꾸지 않는다.
-5. 소리: `pack/sounds/<이름>.wav`를 두거나 `feel`에서 사건마다 어떤 소리를 얼마나 크게, 높게 낼지 적는다. **언제** 나는지는 바꿀 수 없다.
-6. 음악: `pack/music/title.ogg`, `rows.ogg`. 이음매 없이 닫히고, 가장 큰 소리를 `peaks`에 적는다.
+   모양의 부분이 스스로 빛나면(등, 켜진 창, 네온) 재질을 `lit`으로 한다: 해와 그늘이 어떻든 적은 색 그대로 보인다. 하늘 끝에 세울 것(굴뚝, 도시)은 `horizon`이다.
+   멀리 있는 모양(`of[0]`이 1, 2)은 수십 개가 한꺼번에 보인다. 나무 한 그루에 삼각형 300과 90쯤이 몫이다.
+5. 소리: `python3 tools/build_theme_audio.py <id> sounds`가 `tools/theme_audio/<id>.py`의 `sounds()`로 54개를 만든다(numpy). 기본의 같은 소리보다 1.5 dB 넘게 크지 않게 스스로 맞춘다. 손으로는 `pack/sounds/<이름>.wav`를 두거나 `feel`에서 사건마다 어떤 소리를 얼마나 크게, 높게 낼지 적는다. **언제** 나는지는 바꿀 수 없다.
+6. 음악: 같은 도구의 `title`과 `rows`가 `pack/music/title.ogg`, `rows.ogg`를 만든다. 이음매 없이 닫히고, 가장 큰 소리를 `peaks`에 적는다.
 7. `python3 -I tools/build_pack.py <id>`가 묶음을 만들고 목록에 크기와 해시를 적는다. 소리나 그림을 바꿀 때마다 다시 부른다. 모르는 이름, 게임이 못 읽는 형식, 한도를 넘는 크기는 거절한다.
-8. 눈으로 본다: `THEME=res://themes/<id>/profile.tres tests/play.sh theme_frames`가 마흔세 자리의 그림을 남긴다. 개발 빌드는 `-- --theme=<id>`나 `?theme=<id>`로 바로 입고 연다.
+8. 눈으로 본다: `THEME=<id> tests/play.sh theme_frames`가 묶음까지 입힌 채 마흔세 자리의 그림을 남긴다(묶음이 아직 없는 초안은 `THEME=res://themes/<id>/profile.tres`). 개발 빌드는 `-- --theme=<id>`나 `?theme=<id>`로 바로 입고 연다.
 9. 들어 볼 음악: `python3 -I tools/build_pack.py --hear <id> --from-second 40 [--piece title]`이 그 테마의 음악에서 10초를 잘라 `pack/hear.ogg`로 둔다. 7번을 다시 부르면 묶음 옆에 따로 놓인다.
 10. 다 되면 `state = "whole"`로 바꾼다. 스스로 가져야 하는 63가지 가운데 빠진 것을 `test_theme`이 이름으로 말한다. 그다음 목록의 `ready`를 참으로 하고, `tools/theme_preview.sh <id>`로 카드의 그림을 찍는다. `ready`인데 그림이 없거나 그림이 있는데 `ready`가 아니면 `test_lab`이 실패한다.
 
 ## 확인할 것
 
-- [ ] `test_theme`, `build_pack.py --check`, `play:theme_frames`가 통과한다.
+- [ ] `test_theme`, `test_dresses`, `build_pack.py --check`, `play:theme_frames`가 통과한다. `test_dresses`는 `ready`인 테마마다 글자의 밝기 비, 서로 닮은 상태, 벽과 모양의 자리, 먼 모양의 윤곽과 삼각형, 소리의 되풀이, 음악 둘, 같은 손에 같은 농장을 본다.
+- [ ] `THEME=<id> tests/play.sh profile`이 통과한다: 드로 콜과 삼각형. 레인과 관문에 넣는다(`qa/lane.json`의 `cost`, `look`).
+- [ ] `THEME=<id> SIZE=640x360 tests/play.sh theme_clip --movie`로 49초를 찍어 보고, `tests/play/theme_heard.py`로 기본 테마와 소리를 견준다.
 - [ ] 회색 시험(`tests/themes/grey.tres`)에서 색이 남는 그림이 없다. 새 그리기 코드를 더했는데 색이 남으면 그 코드가 테마에게 묻지 않은 것이다.
 - [ ] 서 있는 옥수수, 맞은 옥수수, 벤 자리, 떨어진 옥수수가 서로 구별된다. 로켓과 총의 자취가 하늘과 밭 양쪽에서 보인다.
 - [ ] 잠긴 문, 살 수 있는 업그레이드, 할 수 없는 것이 색 없이도(모양, 밝기) 구별된다.
@@ -43,7 +50,7 @@
 
 | 무엇 | 한도 | 까닭 |
 |---|---|---|
-| 드로 콜, 삼각형 | 기본 테마와 같다: 220, 200,000 | 폰에서 도는 것은 같은 게임이다. 모양을 바꾸면 `tests/play.sh profile`을 그 테마로 돌린다 |
+| 드로 콜, 삼각형 | 기본 테마와 같다: 220, 200,000 | 폰에서 도는 것은 같은 게임이다. 모양을 바꾸면 `THEME=<id> tests/play.sh profile`. 화면의 판도 드로 콜이다: 선, 나사, 번짐을 따로 그리면 판 열 개가 예순 번이 된다 |
 | 셰이더 | `BANDS`, `INK`, `GLOW` 셋 안에서. 화면 전체를 다시 그리는 효과는 없다 | 화면 전체 효과는 폰에서 그리는 점의 수를 두 배로 만든다 |
 | 묶음 하나 | 5 MB | 한 번 고를 때 받는 양이다 |
 | 한 프레임에 여는 시간 | 6 ms | 받은 것을 여는 동안 쉬는 화면이 멈추지 않는다 |

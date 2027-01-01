@@ -92,7 +92,15 @@ static func _made(f: Dictionary, bytes: PackedByteArray) -> Resource:
 			if bytes.size() < 48 or bytes.slice(0, 4).get_string_from_ascii() != "RIFF" or bytes.decode_u32(4) + 8 > bytes.size() + 1:
 				return null                    # no sound, or only the first part of one: the engine would play what there is
 			var sound := AudioStreamWAV.load_from_buffer(bytes)
-			return sound if sound != null and sound.get_length() > 0.0 else null
+			if sound == null or sound.get_length() <= 0.0:
+				return null
+			var usual := "res://assets/sounds/%s.wav" % String(f["slot"]).get_file()
+			var as_ever: AudioStreamWAV = load(usual) if ResourceLoader.exists(usual) else null
+			if as_ever != null and as_ever.loop_mode != AudioStreamWAV.LOOP_DISABLED:      # a file does not say that it goes round (the usual one's import does, #291): the wind blew once
+				sound.loop_mode = as_ever.loop_mode
+				sound.loop_begin = 0
+				sound.loop_end = roundi(sound.get_length() * sound.mix_rate)
+			return sound
 		"ttf":
 			if bytes.size() < 1000 or not bytes.slice(0, 4).hex_encode() in ["00010000", "74727565", "4f54544f"]:
 				return null                    # nothing that begins as a font does

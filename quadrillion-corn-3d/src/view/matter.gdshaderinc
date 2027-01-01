@@ -12,5 +12,5 @@ vec4 grain_of(vec2 metres, float which) {
 }
 
 float grain_seen(vec4 g, float here) {
-	return 1.0 + (here * 2.0 - 1.0) * g.w;
+	return 1.0 + (here * 2.0 - 1.0) * max(g.w, 0.0);      // less than nothing: it shines by itself, and has no grain
 }

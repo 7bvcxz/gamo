@@ -51,9 +51,10 @@ func run() -> void:
 	await snap("02_lab")
 	var parts := func() -> Array: return lab.cards.values() + [lab.back] + [lab.on, lab.off, lab.hear].filter(func(b: Button) -> bool: return b.visible)
 	fits("the nine themes", parts.call(), 76.0)
-	lab.choose(&"neon_corn")
-	await snap("03_not_yet")
-	fits("one that is not made yet", parts.call(), 76.0)
+	for id: StringName in lab.cards.keys().filter(func(n: StringName) -> bool: return not lab.finished(n)).slice(0, 1):
+		lab.choose(id)
+		await snap("03_not_yet")
+		fits("one that is not made yet", parts.call(), 76.0)
 	lab.choose(&"midnight_harvest")
 	await snap("04_can_be_put_on")
 	main.wardrobe.states[&"midnight_harvest"] = {"is": "fetching", "part": 0.45, "why": ""}

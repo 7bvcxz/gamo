@@ -11,11 +11,13 @@ const Look := preload("res://src/theme/look.gd")
 const PALE_RIM := 0.28
 const WIDE := 16.0 / 9.0
 const BIG := 100.0                          # how high the buttons are: a finger's, on the smallest glass there is (720 units high)
+const SHUT := 96.0                          # and of the way back: 48 of a phone's own
 const GAP := 14.0
 
 var wardrobe: Node = null
 var chosen: StringName = &""
 var hears: StringName = &""                 # whose music is tried out,
+var unheard: StringName = &""               # whose music did not come
 var hears_now := false                      # and whether it has come
 var hears_left := func() -> float: return 1.0     # how much of it is still to come: main.gd says
 var silent := false                         # the player has the music off: nothing is tried out
@@ -75,6 +77,7 @@ func open() -> void:
 		_pictures[id] = _picture(id)
 	chosen = wardrobe.wanted if cards.has(wardrobe.wanted) else wardrobe.worn()
 	hears = &""
+	unheard = &""
 	_since = 0.0
 	visible = true
 	_place()
@@ -106,6 +109,7 @@ func choose(id: StringName) -> void:
 	if chosen == id or not cards.has(id):
 		return
 	chosen = id
+	unheard = &""
 	if hears != &"" and hears != id:
 		stop_listening()
 	_place()
@@ -120,7 +124,7 @@ func _put_on() -> void:
 	stop_listening()
 	wardrobe.wear(chosen)
 	if _by_keys and off.visible:
-		off.grab_focus()
+		cards[chosen].grab_focus()              # not the button that calls it off: who pressed Enter once more than they had to lost what they had just asked for
 
 func _hear() -> void:
 	if hears == chosen:
@@ -128,6 +132,7 @@ func _hear() -> void:
 		return
 	hears = chosen
 	hears_now = false
+	unheard = &""
 	listens.emit(chosen)
 	_place()
 
@@ -137,6 +142,11 @@ func stop_listening() -> void:
 	hears = &""
 	hears_now = false
 	listens.emit(&"")
+	_place()
+
+## Its music did not come: the button says so until it is pressed again or another theme is looked at.
+func not_heard(id: StringName) -> void:
+	unheard = id
 	_place()
 
 func dress() -> void:
@@ -182,8 +192,8 @@ func _place() -> void:
 	if up:
 		var high := (r.size.x - 2.0 * GAP) / 3.0 / WIDE + 34.0
 		wall = Rect2(r.position.x, r.end.y - 3.0 * high - 2.0 * GAP, r.size.x, 3.0 * high + 2.0 * GAP)
-		var tall := minf(r.size.x / WIDE, wall.position.y - r.position.y - 76.0 - BIG - 3.0 * GAP)
-		side = Rect2(r.position.x, r.position.y, r.size.x, 76.0 + tall + BIG + 2.0 * GAP)
+		var tall := minf(r.size.x / WIDE, wall.position.y - r.position.y - SHUT - BIG - 3.0 * GAP)
+		side = Rect2(r.position.x, r.position.y, r.size.x, SHUT + tall + BIG + 2.0 * GAP)
 	else:
 		var high := (r.size.y - 2.0 * GAP) / 3.0
 		var wide := minf((high - 34.0) * WIDE, (r.size.x * 0.60 - 2.0 * GAP) / 3.0)
@@ -199,14 +209,14 @@ func _place() -> void:
 		c.size = one
 		c.queue_redraw()
 		i += 1
-	back.size = Vector2(76, 76)
-	back.position = Vector2(side.end.x - 76.0, side.position.y)
-	_name = Rect2(side.position, Vector2(side.size.x - 76.0 - GAP, 76.0))
-	var wide := minf(side.size.x, (side.size.y - 76.0 - BIG - 2.0 * GAP) * WIDE)
-	_big = Rect2(side.position + Vector2((side.size.x - wide) * 0.5, 76.0 + GAP), Vector2(wide, wide / WIDE))
+	back.size = Vector2(SHUT, SHUT)
+	back.position = Vector2(side.end.x - SHUT, side.position.y)
+	_name = Rect2(side.position, Vector2(side.size.x - SHUT - GAP, SHUT))
+	var wide := minf(side.size.x, (side.size.y - SHUT - BIG - 2.0 * GAP) * WIDE)
+	_big = Rect2(side.position + Vector2((side.size.x - wide) * 0.5, SHUT + GAP), Vector2(wide, wide / WIDE))
 	if not up:                                  # its name, the picture and what can be done with it: one thing, in the middle of the side
 		_big.position.y = maxf(_big.position.y, side.get_center().y - (_big.size.y + BIG + GAP - 64.0) * 0.5)
-		_name = Rect2(_big.position - Vector2(0, 70.0), Vector2(_big.size.x - (76.0 + GAP if _big.position.y < back.position.y + 146.0 else 0.0), 64.0))
+		_name = Rect2(_big.position - Vector2(0, 70.0), Vector2(_big.size.x - (SHUT + GAP if _big.position.y < back.position.y + SHUT + 70.0 else 0.0), 64.0))
 	var y := _big.end.y + GAP
 	hear.size = Vector2(BIG, BIG)
 	hear.position = Vector2(_big.position.x, y)
@@ -219,7 +229,7 @@ func _place() -> void:
 		on.size.x -= BIG + GAP
 	on.disabled = settled(chosen) or busy(chosen) or not wardrobe.ready_to(chosen)
 	on.focus_mode = Control.FOCUS_NONE if on.disabled else Control.FOCUS_ALL
-	hear.visible = finished(chosen) or wardrobe.entry(chosen).has("hear")
+	hear.visible = wardrobe.ready_to(chosen) and (finished(chosen) or wardrobe.entry(chosen).has("hear"))      # (what a draft has to hear is not beside a player's page)
 	hear.disabled = silent
 	for b: Button in [on, off, hear, back]:
 		b.queue_redraw()
@@ -380,14 +390,16 @@ func _draw_off(b: Button) -> void:
 func _draw_hear(b: Button) -> void:
 	var plays := hears == chosen
 	_plate(b, Look.c(&"title.glass", 0.72), Look.c(&"gold.main") if plays else Look.c(&"title.line", 0.55))
-	_pic(b, "no_music" if silent else "listen", b.size * 0.5, 62.0, Color(1, 1, 1, 0.45 if silent else 1.0))
+	_pic(b, "no_music" if silent else "broken" if unheard == chosen else "listen", b.size * 0.5, 62.0, Color(1, 1, 1, 0.45 if silent else 1.0))
 	if plays:
 		var mid := b.size * 0.5
 		var turn := _since * 3.0 if not hears_now else 0.0
 		b.draw_arc(mid, 42.0, -PI * 0.5 + turn, -PI * 0.5 + turn + (TAU * 0.25 if not hears_now else TAU * float(hears_left.call())), 40, Look.c(&"gold.main"), 5.0, true)
 
 func _draw_back(b: Button) -> void:
-	_pic(b, "close", b.size * 0.5, 72.0 if not b.has_focus() else 78.0)
+	_plate(b, Look.c(&"title.glass", 0.72), Look.c(&"title.line", 0.55))      # an arrow and no cross: it goes one page back, and a cross beside it calls a theme off
+	var mid := b.size * 0.5
+	b.draw_polyline(PackedVector2Array([mid + Vector2(11, -22), mid + Vector2(-13, 0), mid + Vector2(11, 22)]), Look.c(&"text.main"), 8.0, true)
 
 ## Where everything is, in parts of the glass, for a test's finger.
 func where() -> Dictionary:

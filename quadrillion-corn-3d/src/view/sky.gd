@@ -43,8 +43,17 @@ static func _rise(a: float, how: Vector3, when: Vector3) -> float:      # whole 
 static func _trees(a: float) -> float:
 	return (0.0055 * absf(sin(a * 61.0 + 2.0 * sin(a * 13.0))) + 0.0035 * absf(sin(a * 149.0))) * smoothstep(-0.2, 0.6, sin(a * 5.0 + 1.0) + 0.5 * sin(a * 11.0))
 
+## Something flat that stands at the horizon, for a theme: from the way `a` to the way `b` (turns round the eye), from the height `low` to `high` (sines), before
+## the hills if `near` is under 0.98. It pales towards its foot by `air`.
+static func board(s: RefCounted, a: float, b: float, low: float, high: float, c: Color, near := 0.975, air := 0.25, high_b := -9.0) -> void:
+	var foot := Color(c.lerp(LOW, air), 0.0)
+	var top := Color(c, 0.0)
+	var p := [_way(a, low) * near, _way(b, low) * near, _way(b, high if high_b < -1.0 else high_b) * near, _way(a, high) * near]
+	s._leaf_part([p[0], p[1], p[2]], [foot, foot, top], Vector3.UP)
+	s._leaf_part([p[0], p[2], p[3]], [foot, top, top], Vector3.UP)
+
 static func mesh(sun: Vector3, of: Material) -> ArrayMesh:
-	var s := Shapes.new()
+	var s: RefCounted = Shapes.new()
 	s.as_is = true                             # (its colours were asked for by their names, and the alpha says how much of a cloud is seen)
 	var four := func(p: Vector3, q: Vector3, r: Vector3, t: Vector3, c: Array) -> void:
 		s._leaf_part([p, q, r], [c[0], c[1], c[2]], Vector3.UP)
@@ -72,6 +81,7 @@ static func mesh(sun: Vector3, of: Material) -> ArrayMesh:
 				ha += _trees(a)
 				hb += _trees(b)
 			four.call(_way(a, -0.02) * row[4], _way(b, -0.02) * row[4], _way(b, hb) * row[4], _way(a, ha) * row[4], [foot, foot, top, top])
+	s = Look.shape(&"horizon", s)              # (#291) a theme may put something of its own there: roofs, chimneys, towers
 	# the sun, and the light round it
 	var x := sun.cross(Vector3.UP).normalized()
 	var y := x.cross(sun)

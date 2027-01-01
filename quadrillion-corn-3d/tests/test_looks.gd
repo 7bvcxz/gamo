@@ -22,7 +22,7 @@ func matters() -> void:
 	var grains: Array = looks["grains"]
 	var all: Dictionary = looks["matters"]
 	ok(all.size() <= 24 and all.keys()[0] == "plain" and float(all["plain"]["much"]) == 0.0, "%d matters, of 24 the shader has room for; the first is what a part is that says nothing, and shows nothing" % all.size())
-	ok(all.values().all(func(m: Dictionary) -> bool: return m["grain"] in grains and float(m["across_m"]) > 0.0 and float(m["along_m"]) > 0.0 and float(m["much"]) >= 0.0 and float(m["much"]) <= 0.6), "each has a grain there is a picture of, a size, and no more than six tenths of it is seen")
+	ok(all.values().all(func(m: Dictionary) -> bool: return m["grain"] in grains and float(m["across_m"]) > 0.0 and float(m["along_m"]) > 0.0 and (float(m["much"]) == -1.0 or float(m["much"]) >= 0.0) and float(m["much"]) <= 0.6), "each has a grain there is a picture of, a size, and no more than six tenths of it is seen, or it shines by itself (-1)")
 	ok(grains.all(func(g: String) -> bool: return all.values().any(func(m: Dictionary) -> bool: return m["grain"] == g)), "no picture is there for nothing")
 	var made: TextureLayered = load("res://assets/ground/matter.png")
 	ok(made.get_layers() == grains.size() and made.get_width() == made.get_height() and made.has_mipmaps(), "the picture has one square for each of the %d grains, and smaller ones of them for far away" % grains.size())
@@ -40,7 +40,7 @@ func matters() -> void:
 	part("matters")
 
 ## Which dots of a square are covered, seen from the front: DOTS by DOTS over `box`.
-func outline(shape: RefCounted, box: AABB) -> PackedByteArray:
+static func outline(shape: RefCounted, box: AABB) -> PackedByteArray:
 	var out := PackedByteArray()
 	out.resize(DOTS * DOTS)
 	var at: PackedVector3Array = shape._at

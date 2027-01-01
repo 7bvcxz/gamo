@@ -117,6 +117,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/play/bag_frames.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/play/behind_wall.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -207,6 +212,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/play/theme_clip.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/play/theme_frames.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -228,6 +238,11 @@
     },
     {
       "where": "tests/test_art.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/test_dresses.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
@@ -1370,6 +1385,11 @@
       "where": "src/main.gd:_show_page",
       "class": "presentation",
       "note": "what lies over the world: the pause screen, the tree of upgrades, or nothing"
+    },
+    {
+      "where": "src/main.gd:_mind_pointer",
+      "class": "environment",
+      "note": "whether the browser has given the pointer, and its return when nobody plays"
     },
     {
       "where": "src/main.gd:_physics_process",
@@ -3196,6 +3216,16 @@
       "note": "Four plants of a block from far away"
     },
     {
+      "where": "src/view/corn_view.gd:_from_afar",
+      "class": "presentation",
+      "note": "The colours of a plant that is far away, in a theme's"
+    },
+    {
+      "where": "src/view/corn_view.gd:_worn",
+      "class": "presentation",
+      "note": "worn"
+    },
+    {
       "where": "src/view/corn_view.gd:_shade",
       "class": "presentation",
       "note": "What is dark between the stems"
@@ -4146,6 +4176,11 @@
       "note": "stop listening"
     },
     {
+      "where": "src/view/lab.gd:not_heard",
+      "class": "presentation",
+      "note": "Its music did not come"
+    },
+    {
       "where": "src/view/lab.gd:dress",
       "class": "presentation",
       "note": "dress"
@@ -5044,6 +5079,11 @@
       "where": "src/view/sky.gd:_trees",
       "class": "presentation",
       "note": "trees"
+    },
+    {
+      "where": "src/view/sky.gd:board",
+      "class": "presentation",
+      "note": "Something flat that stands at the horizon, for a theme"
     },
     {
       "where": "src/view/sky.gd:mesh",
@@ -6449,6 +6489,606 @@
       "where": "src/world_plan.gd:problems",
       "class": "presentation",
       "note": "What is wrong with the plan itself, before anything is planted"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:_new",
+      "class": "presentation",
+      "note": "new"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:_weather",
+      "class": "presentation",
+      "note": "Older below and under edges, and rust in patches"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:_ribs",
+      "class": "presentation",
+      "note": "A sheet of iron in ribs, on a side that looks along `out`"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:_lamp",
+      "class": "presentation",
+      "note": "A lamp under a tin shade on an arm, before a wall that looks to -z"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:house",
+      "class": "presentation",
+      "note": "house"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:house_far",
+      "class": "presentation",
+      "note": "house far"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:_house",
+      "class": "presentation",
+      "note": "house"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:_windows",
+      "class": "presentation",
+      "note": "Panes with a lamp on somewhere behind them, in squares of iron; a lamp of its own over each"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:_roof",
+      "class": "presentation",
+      "note": "roof"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:_front",
+      "class": "presentation",
+      "note": "Boards over the front, and on them a dial as large as a wheel, lit from within"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:machine",
+      "class": "presentation",
+      "note": "machine"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:machine_glass",
+      "class": "presentation",
+      "note": "machine glass"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:stall",
+      "class": "presentation",
+      "note": "stall"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:_bag",
+      "class": "presentation",
+      "note": "Popcorn in brown paper with a stamp on it"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:tool_rake",
+      "class": "presentation",
+      "note": "tool rake"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:tool_vacuum",
+      "class": "presentation",
+      "note": "tool vacuum"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:tool_gun",
+      "class": "presentation",
+      "note": "tool gun"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:_fuse",
+      "class": "presentation",
+      "note": "The cord on the right side, to where it burns (fuse.gd)"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:tool_rocket",
+      "class": "presentation",
+      "note": "tool rocket"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:_shell",
+      "class": "presentation",
+      "note": "What it fires"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:robot_hull",
+      "class": "presentation",
+      "note": "robot hull"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:robot_crate",
+      "class": "presentation",
+      "note": "robot crate"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:robot_head",
+      "class": "presentation",
+      "note": "A head like a small television"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:robot_eyes",
+      "class": "presentation",
+      "note": "robot eyes"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:robot_lids",
+      "class": "presentation",
+      "note": "robot lids"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:robot_wheel",
+      "class": "presentation",
+      "note": "robot wheel"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:robot_shed",
+      "class": "presentation",
+      "note": "robot shed"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:porter_body",
+      "class": "presentation",
+      "note": "porter body"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:porter_top",
+      "class": "presentation",
+      "note": "porter top"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:porter_wheels",
+      "class": "presentation",
+      "note": "porter wheels"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:oak",
+      "class": "presentation",
+      "note": "A tree that has seen too much smoke"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:great_oak",
+      "class": "presentation",
+      "note": "great oak"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:_old_tree",
+      "class": "presentation",
+      "note": "old tree"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:windmill",
+      "class": "presentation",
+      "note": "A pump that the wind turns"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:sails",
+      "class": "presentation",
+      "note": "Its wheel"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:lighthouse",
+      "class": "presentation",
+      "note": "A signal tower"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:boulder",
+      "class": "presentation",
+      "note": "boulder"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:fence",
+      "class": "presentation",
+      "note": "A post of iron with a cap, three wires, and a reflector that catches what light there is"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:scarecrow",
+      "class": "presentation",
+      "note": "A dummy of sacking whose eyes are two small lamps"
+    },
+    {
+      "where": "themes/midnight_harvest/models.gd:horizon",
+      "class": "presentation",
+      "note": "The works behind the fields"
+    },
+    {
+      "where": "themes/midnight_harvest/plates.gd:plate",
+      "class": "presentation",
+      "note": "plate"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:_new",
+      "class": "presentation",
+      "note": "new"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:_foot",
+      "class": "presentation",
+      "note": "foot"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:_pod",
+      "class": "presentation",
+      "note": "A shell with soft corners that stands upright"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:_plan",
+      "class": "presentation",
+      "note": "plan"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:_hoop",
+      "class": "presentation",
+      "note": "A line of light round such a plan"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:house",
+      "class": "presentation",
+      "note": "house"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:house_far",
+      "class": "presentation",
+      "note": "house far"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:_house",
+      "class": "presentation",
+      "note": "house"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:_windows",
+      "class": "presentation",
+      "note": "Behind each window a rack of seedlings in three trays, under lamps of the colour they like"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:_hoop_flat",
+      "class": "presentation",
+      "note": "A line of light round a square with soft corners that looks to -z"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:_roof",
+      "class": "presentation",
+      "note": "Panes that drink the light by day"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:_front",
+      "class": "presentation",
+      "note": "Dark glass over the front, and on it a corncob drawn in light"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:machine",
+      "class": "presentation",
+      "note": "machine"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:machine_glass",
+      "class": "presentation",
+      "note": "machine glass"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:stall",
+      "class": "presentation",
+      "note": "stall"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:_cup",
+      "class": "presentation",
+      "note": "Popcorn in a white cup with a line of light round it"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:tool_rake",
+      "class": "presentation",
+      "note": "tool rake"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:tool_vacuum",
+      "class": "presentation",
+      "note": "tool vacuum"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:tool_gun",
+      "class": "presentation",
+      "note": "tool gun"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:tool_rocket",
+      "class": "presentation",
+      "note": "tool rocket"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:robot_hull",
+      "class": "presentation",
+      "note": "robot hull"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:robot_crate",
+      "class": "presentation",
+      "note": "robot crate"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:robot_head",
+      "class": "presentation",
+      "note": "A head like a drop"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:robot_eyes",
+      "class": "presentation",
+      "note": "robot eyes"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:robot_lids",
+      "class": "presentation",
+      "note": "robot lids"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:robot_wheel",
+      "class": "presentation",
+      "note": "robot wheel"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:robot_reel",
+      "class": "presentation",
+      "note": "robot reel"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:robot_shed",
+      "class": "presentation",
+      "note": "robot shed"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:porter_body",
+      "class": "presentation",
+      "note": "porter body"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:porter_top",
+      "class": "presentation",
+      "note": "porter top"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:porter_wheels",
+      "class": "presentation",
+      "note": "porter wheels"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:oak",
+      "class": "presentation",
+      "note": "A tree that was drawn before it grew"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:great_oak",
+      "class": "presentation",
+      "note": "great oak"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:_tree",
+      "class": "presentation",
+      "note": "tree"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:pine",
+      "class": "presentation",
+      "note": "pine"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:palm",
+      "class": "presentation",
+      "note": "palm"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:boulder",
+      "class": "presentation",
+      "note": "Dark glass that was poured and broke; light stands in its cracks"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:windmill",
+      "class": "presentation",
+      "note": "A slender mast with three long blades"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:sails",
+      "class": "presentation",
+      "note": "sails"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:lighthouse",
+      "class": "presentation",
+      "note": "A tower that sends"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:fence",
+      "class": "presentation",
+      "note": "Posts of white, and between them two lines of light"
+    },
+    {
+      "where": "themes/neon_corn/models.gd:horizon",
+      "class": "presentation",
+      "note": "A city behind the fields"
+    },
+    {
+      "where": "themes/neon_corn/plates.gd:plate",
+      "class": "presentation",
+      "note": "plate"
+    },
+    {
+      "where": "themes/parts.gd:some",
+      "class": "presentation",
+      "note": "some"
+    },
+    {
+      "where": "themes/parts.gd:dim",
+      "class": "presentation",
+      "note": "dim"
+    },
+    {
+      "where": "themes/parts.gd:aged",
+      "class": "presentation",
+      "note": "None quite like the next"
+    },
+    {
+      "where": "themes/parts.gd:dull",
+      "class": "presentation",
+      "note": "dull"
+    },
+    {
+      "where": "themes/parts.gd:tube",
+      "class": "presentation",
+      "note": "tube"
+    },
+    {
+      "where": "themes/parts.gd:pane",
+      "class": "presentation",
+      "note": "pane"
+    },
+    {
+      "where": "themes/parts.gd:bulb",
+      "class": "presentation",
+      "note": "bulb"
+    },
+    {
+      "where": "themes/parts.gd:halo",
+      "class": "presentation",
+      "note": "A ring of light round `at` that looks along `way`"
+    },
+    {
+      "where": "themes/parts.gd:lamplight",
+      "class": "presentation",
+      "note": "What falls of a lamp on what stands about it"
+    },
+    {
+      "where": "themes/parts.gd:walls",
+      "class": "presentation",
+      "note": "The walls as the rules have them"
+    },
+    {
+      "where": "themes/parts.gd:sheet",
+      "class": "presentation",
+      "note": "A flat piece of a wall, `d` metres before its middle, from `x0` to `x1` along it and from `y0` to `y1`"
+    },
+    {
+      "where": "themes/parts.gd:roof",
+      "class": "presentation",
+      "note": "roof"
+    },
+    {
+      "where": "themes/parts.gd:on_roof",
+      "class": "presentation",
+      "note": "A place on the roof"
+    },
+    {
+      "where": "themes/parts.gd:roof_up",
+      "class": "presentation",
+      "note": "roof up"
+    },
+    {
+      "where": "themes/parts.gd:roof_under",
+      "class": "presentation",
+      "note": "What the roof is from below, and the boards at its ends"
+    },
+    {
+      "where": "themes/parts.gd:gables",
+      "class": "presentation",
+      "note": "The two triangles over the front and the back wall, as they are seen from without and from within"
+    },
+    {
+      "where": "themes/parts.gd:room",
+      "class": "presentation",
+      "note": "The room"
+    },
+    {
+      "where": "themes/parts.gd:disc",
+      "class": "presentation",
+      "note": "Something flat and round"
+    },
+    {
+      "where": "themes/parts.gd:gauge",
+      "class": "presentation",
+      "note": "A gauge"
+    },
+    {
+      "where": "themes/parts.gd:_stroke",
+      "class": "presentation",
+      "note": "stroke"
+    },
+    {
+      "where": "themes/parts.gd:stroke",
+      "class": "presentation",
+      "note": "A line that lies on a side which looks along `way`"
+    },
+    {
+      "where": "themes/parts.gd:gear",
+      "class": "presentation",
+      "note": "gear"
+    },
+    {
+      "where": "themes/parts.gd:vent",
+      "class": "presentation",
+      "note": "Slots one over the other, on a side that looks along `way`"
+    },
+    {
+      "where": "themes/parts.gd:rivets",
+      "class": "presentation",
+      "note": "rivets"
+    },
+    {
+      "where": "themes/parts.gd:cob_of_light",
+      "class": "presentation",
+      "note": "A corncob drawn with tubes of light on a side that looks to -z"
+    },
+    {
+      "where": "themes/plate.gd:_get_minimum_size",
+      "class": "presentation",
+      "note": "get minimum size"
+    },
+    {
+      "where": "themes/plate.gd:some",
+      "class": "presentation",
+      "note": "some"
+    },
+    {
+      "where": "themes/plate.gd:outline",
+      "class": "presentation",
+      "note": "The outline of `r`, taken in by `by`"
+    },
+    {
+      "where": "themes/plate.gd:_draw",
+      "class": "presentation",
+      "note": "draw"
+    },
+    {
+      "where": "themes/plate.gd:_work_out",
+      "class": "presentation",
+      "note": "work out"
+    },
+    {
+      "where": "themes/plate.gd:_corner",
+      "class": "presentation",
+      "note": "corner"
+    },
+    {
+      "where": "themes/plate.gd:_three",
+      "class": "presentation",
+      "note": "three"
+    },
+    {
+      "where": "themes/plate.gd:_field",
+      "class": "presentation",
+      "note": "What is within an outline"
+    },
+    {
+      "where": "themes/plate.gd:_round",
+      "class": "presentation",
+      "note": "A line all the way round"
+    },
+    {
+      "where": "themes/plate.gd:_line",
+      "class": "presentation",
+      "note": "line"
+    },
+    {
+      "where": "themes/plate.gd:_across",
+      "class": "presentation",
+      "note": "across"
     }
   ],
   "projection": {

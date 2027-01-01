@@ -1,5 +1,5 @@
 {
-  "note": "Step 54 (#287), a DRAFT. What things are made of. Every shape of src/view/ says of each of its parts which of these it is (Shapes.of), and nothing else about how it looks close by: another table here is another look of the same shapes. `grain`: which picture of assets/ground/matter.png shows (tools/build_matter.gd). `across_m`, `along_m`: how many metres of the thing one picture covers, across and along the way it grew or was sawn. `much`: how far the picture makes it lighter and darker, 0 not at all.",
+  "note": "Step 54 (#287), a DRAFT. What things are made of. Every shape of src/view/ says of each of its parts which of these it is (Shapes.of), and nothing else about how it looks close by: another table here is another look of the same shapes. `grain`: which picture of assets/ground/matter.png shows (tools/build_matter.gd). `across_m`, `along_m`: how many metres of the thing one picture covers, across and along the way it grew or was sawn. `much`: how far the picture makes it lighter and darker, 0 not at all. Less than nothing: it shines by itself, in its own colour, whatever light falls on it (a lamp, a pane with a light behind it; #291).",
   "grains": ["wood", "stone", "bark", "leaves", "cloth", "metal", "veins", "kernels"],
   "matters": {
     "plain":   { "grain": "stone",  "across_m": 1.0,  "along_m": 1.0,  "much": 0.0 },
@@ -18,6 +18,7 @@
     "shingle": { "grain": "wood",   "across_m": 0.50, "along_m": 1.3,  "much": 0.30 },
     "rubber":  { "grain": "stone",  "across_m": 0.30, "along_m": 0.30, "much": 0.16 },
     "leaf":    { "grain": "veins",  "across_m": 0.16, "along_m": 0.32, "much": 0.20 },
-    "cob":     { "grain": "kernels", "across_m": 0.118, "along_m": 0.092, "much": 0.34 }
+    "cob":     { "grain": "kernels", "across_m": 0.118, "along_m": 0.092, "much": 0.34 },
+    "lit":     { "grain": "stone",  "across_m": 1.0,  "along_m": 1.0,  "much": -1.0 }
   }
 }

@@ -13,7 +13,6 @@ const Profile := preload("res://src/theme/profile.gd")
 const CATALOGUE := "res://data/themes.json"
 const USUAL := &"golden_harvest"
 const KEPT := 1                             # themes beside the usual and the worn one whose things are kept, for whoever goes to and fro
-const PATIENCE := 20.0                      # seconds without a byte after which nothing more is waited for
 const AT_A_TIME := 6                        # milliseconds of opening things in one frame
 
 var all: Array = []                         # the catalogue: {id, name, ready, profile, pack: {file, bytes, sha256}}
@@ -22,6 +21,7 @@ var states: Dictionary = {}                 # id -> {"is": "" | "fetching" | "op
 var stands := func() -> bool: return true    # whether the world stands: main.gd says
 var puts_on := Callable()                   # (dress, still_wanted: Callable) -> bool: main.gd's, it takes some frames
 var fetched := 0                            # how many packs were fetched: for tests
+var patience := 20.0                        # seconds without a byte after which nothing more is waited for
 var took_ms := 0                            # from asking to wearing, the last time
 var folder := ""                            # where the packs are: "" for where this build has them. A test says another
 var _whole: Dress = null                    # the one that is on its way, once all of it is here
@@ -265,7 +265,7 @@ func _bytes(pack: Dictionary, still: Callable, says: Callable) -> PackedByteArra
 			says.call(clampf(float(here) / maxf(1.0, float(pack["bytes"])), 0.0, 1.0))
 			continue
 		quiet += minf(get_process_delta_time(), 1.0)
-		if quiet > PATIENCE:
+		if quiet > patience:
 			request.cancel_request()
 			came = [HTTPRequest.RESULT_TIMEOUT, 0, PackedByteArray()]
 	request.queue_free()

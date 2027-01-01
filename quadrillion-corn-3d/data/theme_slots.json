@@ -251,7 +251,8 @@
   "shingle",
   "rubber",
   "leaf",
-  "cob"
+  "cob",
+  "lit"
  ],
  "tone": {
   "tint": "a colour",
@@ -572,6 +573,7 @@
   "gate_frame": "",
   "gate_leaf": "",
   "great_oak": "",
+  "horizon": "",
   "house": "",
   "house_far": "",
   "key": "",

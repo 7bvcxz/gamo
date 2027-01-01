@@ -398,6 +398,7 @@ func _try_music(id: StringName) -> void:
 		return
 	if got.is_empty():
 		lab.stop_listening()
+		lab.not_heard(id)
 		return
 	music.try_out(got[0], got[1], got[2])
 	lab.hears_now = true
@@ -624,10 +625,23 @@ func _show_page() -> void:
 			_opens(map)
 	else:
 		map.visible = false
-	hud.visible = not tree.visible and not map.visible and not titled
+	hud.visible = not tree.visible and not map.visible and not titled and not lab.visible      # (its money lay under the themes' way back)
 	title.modulate.a = 0.0 if paused else 1.0            # its words shone through the settings that lie over it. (Not `visible`, either: it is still what one comes back to)
 	touch.modulate.a = 0.0 if tree.visible else 1.0      # not `visible`: that says whether there are fingers at all
 	_tell_lab.call_deferred()
+
+## A browser gives the pointer some time after it was asked for it: the frame that asks still reads that there is none. Whoever has it is known from the frame in
+## which it comes, or its loss says nothing (#290: the first Escape freed the pointer, and the farm went on). One that comes when nobody plays any more is let go.
+func _mind_pointer() -> void:
+	if not smooth or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	if titled:
+		if not _asked:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif paused or page != "":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else:
+		_caught = true
 
 func _physics_process(_delta: float) -> void:
 	if titled:
@@ -654,6 +668,7 @@ func _physics_process(_delta: float) -> void:
 		_look()
 
 func _process(delta: float) -> void:
+	_mind_pointer()
 	music.hush(false)
 	music.wants = ("" if title.state == "stopped" else "title") if titled else "rows"      # after Exit the page may be closed: nothing plays on in it
 	music.soft = paused and not titled

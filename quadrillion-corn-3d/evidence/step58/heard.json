@@ -1,0 +1,227 @@
+{
+ "what": "measured from the films of theme_clip, not listened to",
+ "heard": {
+  "midnight_harvest": {
+   "title": {
+    "rms": 0.0334,
+    "most": 0.139,
+    "half_below_hz": 110,
+    "quietest_half_second": 0.0093
+   },
+   "the yard": {
+    "rms": 0.0342,
+    "most": 0.221,
+    "half_below_hz": 174,
+    "quietest_half_second": 0.0262
+   },
+   "the machine": {
+    "rms": 0.0367,
+    "most": 0.231,
+    "half_below_hz": 422,
+    "quietest_half_second": 0.0252
+   },
+   "the sale": {
+    "rms": 0.037,
+    "most": 0.293,
+    "half_below_hz": 247,
+    "quietest_half_second": 0.0263
+   },
+   "hand": {
+    "rms": 0.0396,
+    "most": 0.36,
+    "half_below_hz": 258,
+    "quietest_half_second": 0.0304
+   },
+   "rake": {
+    "rms": 0.0442,
+    "most": 0.417,
+    "half_below_hz": 287,
+    "quietest_half_second": 0.0396
+   },
+   "vacuum": {
+    "rms": 0.0698,
+    "most": 0.352,
+    "half_below_hz": 149,
+    "quietest_half_second": 0.0517
+   },
+   "gun": {
+    "rms": 0.0511,
+    "most": 0.448,
+    "half_below_hz": 468,
+    "quietest_half_second": 0.0329
+   },
+   "rocket": {
+    "rms": 0.0474,
+    "most": 0.341,
+    "half_below_hz": 88,
+    "quietest_half_second": 0.0258
+   },
+   "the upgrades": {
+    "rms": 0.0344,
+    "most": 0.16,
+    "half_below_hz": 174,
+    "quietest_half_second": 0.0257
+   },
+   "the map": {
+    "rms": 0.0327,
+    "most": 0.175,
+    "half_below_hz": 179,
+    "quietest_half_second": 0.0292
+   },
+   "a walk by the windmill": {
+    "rms": 0.0317,
+    "most": 0.149,
+    "half_below_hz": 174,
+    "quietest_half_second": 0.0252
+   }
+  },
+  "neon_corn": {
+   "title": {
+    "rms": 0.023,
+    "most": 0.111,
+    "half_below_hz": 491,
+    "quietest_half_second": 0.0065
+   },
+   "the yard": {
+    "rms": 0.0264,
+    "most": 0.231,
+    "half_below_hz": 370,
+    "quietest_half_second": 0.0217
+   },
+   "the machine": {
+    "rms": 0.0325,
+    "most": 0.232,
+    "half_below_hz": 840,
+    "quietest_half_second": 0.0269
+   },
+   "the sale": {
+    "rms": 0.0351,
+    "most": 0.322,
+    "half_below_hz": 662,
+    "quietest_half_second": 0.0211
+   },
+   "hand": {
+    "rms": 0.0342,
+    "most": 0.296,
+    "half_below_hz": 390,
+    "quietest_half_second": 0.0255
+   },
+   "rake": {
+    "rms": 0.0401,
+    "most": 0.32,
+    "half_below_hz": 330,
+    "quietest_half_second": 0.0372
+   },
+   "vacuum": {
+    "rms": 0.0735,
+    "most": 0.371,
+    "half_below_hz": 307,
+    "quietest_half_second": 0.0476
+   },
+   "gun": {
+    "rms": 0.0471,
+    "most": 0.393,
+    "half_below_hz": 659,
+    "quietest_half_second": 0.0388
+   },
+   "rocket": {
+    "rms": 0.0445,
+    "most": 0.426,
+    "half_below_hz": 248,
+    "quietest_half_second": 0.0249
+   },
+   "the upgrades": {
+    "rms": 0.0294,
+    "most": 0.14,
+    "half_below_hz": 142,
+    "quietest_half_second": 0.0267
+   },
+   "the map": {
+    "rms": 0.0347,
+    "most": 0.15,
+    "half_below_hz": 247,
+    "quietest_half_second": 0.0319
+   },
+   "a walk by the windmill": {
+    "rms": 0.0361,
+    "most": 0.152,
+    "half_below_hz": 327,
+    "quietest_half_second": 0.0303
+   }
+  }
+ },
+ "usual": {
+  "title": {
+   "rms": 0.0271,
+   "most": 0.136,
+   "half_below_hz": 582,
+   "quietest_half_second": 0.0055
+  },
+  "the yard": {
+   "rms": 0.0279,
+   "most": 0.198,
+   "half_below_hz": 659,
+   "quietest_half_second": 0.023
+  },
+  "the machine": {
+   "rms": 0.0339,
+   "most": 0.225,
+   "half_below_hz": 782,
+   "quietest_half_second": 0.0258
+  },
+  "the sale": {
+   "rms": 0.0347,
+   "most": 0.315,
+   "half_below_hz": 1028,
+   "quietest_half_second": 0.0231
+  },
+  "hand": {
+   "rms": 0.0347,
+   "most": 0.307,
+   "half_below_hz": 419,
+   "quietest_half_second": 0.024
+  },
+  "rake": {
+   "rms": 0.0463,
+   "most": 0.417,
+   "half_below_hz": 529,
+   "quietest_half_second": 0.04
+  },
+  "vacuum": {
+   "rms": 0.0592,
+   "most": 0.402,
+   "half_below_hz": 181,
+   "quietest_half_second": 0.048
+  },
+  "gun": {
+   "rms": 0.0544,
+   "most": 0.412,
+   "half_below_hz": 583,
+   "quietest_half_second": 0.0398
+  },
+  "rocket": {
+   "rms": 0.045,
+   "most": 0.425,
+   "half_below_hz": 107,
+   "quietest_half_second": 0.0202
+  },
+  "the upgrades": {
+   "rms": 0.0314,
+   "most": 0.131,
+   "half_below_hz": 493,
+   "quietest_half_second": 0.0291
+  },
+  "the map": {
+   "rms": 0.0284,
+   "most": 0.167,
+   "half_below_hz": 246,
+   "quietest_half_second": 0.0268
+  },
+  "a walk by the windmill": {
+   "rms": 0.0356,
+   "most": 0.156,
+   "half_below_hz": 439,
+   "quietest_half_second": 0.0219
+  }
+ }
+}

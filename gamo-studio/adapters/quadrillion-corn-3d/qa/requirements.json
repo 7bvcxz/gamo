@@ -406,6 +406,12 @@
    "risk": "medium",
    "text": "Nine themes are shown on one page, from the settings of the title and of a paused game, with a mouse, keys or fingers. Each says what it is: worn, can be put on, on its way and how far, did not come, not made yet. Looking at one puts nothing on, fetches nothing and plays nothing; one that is not made yet has no button that would do anything. One is put on by a button of its own, can be called off while it comes, and the usual one can be taken back at any time. Some seconds of music sound only when they are asked for, in the place of the music and never over it, and never where the player has silenced it. No press on the page reaches the farm or the title behind it, and nothing but the player's setting is written.",
    "source": "#290; tests/test_lab.gd; tests/play/lab_frames.gd; tests/e2e/lab.mjs"
+  },
+  {
+   "id": "REQ-THEME-MADE",
+   "risk": "medium",
+   "text": "A theme that a player can put on is whole: its own shapes, light, plates, sounds and two pieces of music, made for this game, and not the usual ones in other colours. What is written in it can be read, and no state looks like another. Its shapes stand where the rules' walls stand, keep their outline far off, and it draws within the limits of the usual theme. Its loops go round without a seam, and the player's volume and silence hold for it.",
+   "source": "#291; tests/test_dresses.gd; tests/play/theme_frames.gd; tests/play/profile.gd; tests/play/theme_heard.py"
   }
  ]
 }

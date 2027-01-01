@@ -447,8 +447,9 @@ func _ground(was: Node3D) -> void:
 	var m := Look.material("ground")
 	for name: String in ["worn", "way", "gravel", "gravel_dark", "furrow", "bank"]:
 		m.set_shader_parameter("of_" + name, Look.light(StringName("ground." + name)))
-	m.set_shader_parameter("yard_tint", Look.worn().tone(&"ground")[0])
-	m.set_shader_parameter("yard_tone", Look.worn().tone(&"ground")[1])
+	var own: bool = Look.worn().files.has("pictures/yard")      # a theme's own picture of the yard has its colours already
+	m.set_shader_parameter("yard_tint", Vector3.ONE if own else Look.worn().tone(&"ground")[0])
+	m.set_shader_parameter("yard_tone", Vector4(1, 1, 1, 0) if own else Look.worn().tone(&"ground")[1])
 	m.set_shader_parameter("cells", _ground_of)
 	m.set_shader_parameter("grain", Look.picture("grain"))
 	m.set_shader_parameter("yard", Look.picture("yard"))

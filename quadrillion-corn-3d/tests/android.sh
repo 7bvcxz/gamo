@@ -11,6 +11,7 @@ if [ ! -f "$A" ] || [ "${REBUILD:-1}" = 1 ]; then
   for d in export_templates keystores; do ln -sfn "$HOME/.local/share/godot/$d" "$H/$d"; done
   C="$(tests/godot_cfg.sh)"      # an import or an export that stops the adb server would cut this very test from its phone
   XDG_CONFIG_HOME="$C" XDG_DATA_HOME="$SCRATCH/android-home" timeout 180 godot --headless --path . --import >/dev/null 2>&1
+  rm -rf .godot/exported      # (see tests/web.sh)
   XDG_CONFIG_HOME="$C" XDG_DATA_HOME="$SCRATCH/android-home" timeout 400 godot --headless --path . --export-debug "Android (debug)" "$A" >"$O/export.log" 2>&1
   if [ ! -f "$A" ] || grep -qE 'SCRIPT ERROR|^ERROR' "$O/export.log"; then grep -A2 ERROR "$O/export.log" | head; echo "android FAILED (no build)"; exit 1; fi
   echo "export: $(stat -c %s "$A") bytes"

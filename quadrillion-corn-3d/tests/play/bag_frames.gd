@@ -25,6 +25,35 @@ func press() -> void:
 	await h.ticks(2)
 	h.button(false)
 
+## How many points of each slot are another when there is no picture of a lock: with the locks drawn, many in those that are locked and none in the others.
+func locks() -> Dictionary:
+	var bar: Control = main.hud.bar
+	main.set_paused(true)                     # (nothing in the world moves between the two pictures)
+	main.sheet.visible = false
+	main.view.visible = false                 # (the wind goes on)
+	bar.visible = true                        # (it is put away in a pause)
+	var got := []
+	var lock: Texture2D = bar._lock
+	for t: Texture2D in [lock, ImageTexture.create_from_image(Image.create_empty(4, 4, false, Image.FORMAT_RGBA8))]:
+		bar._lock = t
+		bar.queue_redraw()
+		for i in 3:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		got.append(root.get_texture().get_image())
+	bar._lock = lock
+	main.view.visible = true
+	main.set_paused(false)
+	var out := {}
+	for id: String in bar.slots:
+		var at: Rect2i = Rect2i(root.get_final_transform() * (bar.slots[id] as Control).get_global_rect())
+		var n := 0
+		for y in range(at.position.y, at.end.y):
+			for x in range(at.position.x, at.end.x):
+				n += 1 if (got[0].get_pixel(x, y) - got[1].get_pixel(x, y)).get_luminance() != 0.0 else 0
+		out[id] = n
+	return out
+
 func run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	main.world_open = true
@@ -36,6 +65,8 @@ func run() -> void:
 	r.corn = 9
 	await h.ticks(20)
 	await h.shot("01_nine")
+	var locked := await locks()
+	ok(locked.size() == 5 and locked.keys().all(func(id: String) -> bool: return (int(locked[id]) > 60) == not r.usable(id)), "a lock lies on each tool that cannot be held yet, and on no other: %s" % [locked])
 	ok(await h.cut_until(10), "the tenth by hand")
 	for t: int in [4, 18]:
 		while since("full") < t:

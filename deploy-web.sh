@@ -38,6 +38,7 @@ for proj in "$ROOT"/*/; do
   # index.*, so the renamed engine-* files from an older run are never touched
   # again and quietly keep 38MB each in docs/.
   rm -f "$OUT/$name"/engine-*.js "$OUT/$name"/engine-*.wasm 2>/dev/null || true
+  rm -rf "$proj/.godot/exported"      # 내보내며 변환해 둔 사본: 쓰는 스크립트가 바뀐 것을 엔진이 모른다(#291). 공개하는 것은 늘 새로 변환한다
   "$GODOT" --headless --path "$proj" --export-release "Web" "$OUT/$name/index.html"
 
   # GitHub Pages applies browser caching headers this repository cannot override.

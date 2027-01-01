@@ -155,6 +155,7 @@ static func thin_mesh(paint: Material) -> ArrayMesh:
 ## the shade, the stem, four leaves in the order a plant has them, the tassel and a spot of yellow. `bare`, for what is farther: the shade, the two broadest leaves, the stem with the tassel at its tip.
 static func clump_mesh(paint: Material, cell: float, bare := false) -> ArrayMesh:
 	var s := Shapes.new()
+	s.as_is = true
 	s.own_alpha = true
 	var up := Vector3(0.3, 0.85, 0.3).normalized()
 	for i in 4:
@@ -164,38 +165,50 @@ static func clump_mesh(paint: Material, cell: float, bare := false) -> ArrayMesh
 		var side := Vector3(cos(turn), 0.0, sin(turn))
 		_shade(s, at, side, 0.30 if bare else 0.22, 1.25 * tall)
 		if bare:
-			s.tri(at + Vector3(0, 2.42 * tall, 0), at - side * 0.075, at + side * 0.075, Color("9fae55"), up)
+			s.tri(at + Vector3(0, 2.42 * tall, 0), at - side * 0.075, at + side * 0.075, _from_afar(Color("9fae55"), true), up)
 			for k in 2:
 				var out := side.rotated(Vector3.UP, 0.5 + k * PI)
-				s.tri(at + Vector3(0, (0.85 + 0.35 * k) * tall, 0), at + out * 0.30 + Vector3(0, (1.62 + 0.30 * k) * tall, 0), at + out * 0.66 + Vector3(0, (1.05 + 0.35 * k) * tall, 0), LEAVES[k + 1], (Vector3.UP + out * 0.3).normalized())
+				s.tri(at + Vector3(0, (0.85 + 0.35 * k) * tall, 0), at + out * 0.30 + Vector3(0, (1.62 + 0.30 * k) * tall, 0), at + out * 0.66 + Vector3(0, (1.05 + 0.35 * k) * tall, 0), _from_afar(LEAVES[k + 1]), (Vector3.UP + out * 0.3).normalized())
 			continue
-		s.tri(at + Vector3(0, 2.10 * tall, 0), at - side * 0.045, at + side * 0.045, STEM, up)
+		s.tri(at + Vector3(0, 2.10 * tall, 0), at - side * 0.045, at + side * 0.045, _worn(STEM), up)
 		for k in 4:
 			var out := side.rotated(Vector3.UP, k * 2.4)
 			var root := at + Vector3(0, (0.45 + 0.42 * k) * tall, 0)
-			s.tri(root, root + out * 0.32 + Vector3(0, 0.40, 0), root + out * 0.66 + Vector3(0, 0.12, 0), LEAVES[k], (Vector3.UP + out * 0.3).normalized())
-		s.tri(at + Vector3(0, 1.92 * tall, 0), at + Vector3(0, 2.46 * tall, 0) + side * 0.075, at + Vector3(0, 2.32 * tall, 0) - side * 0.085, TASSEL, Vector3.UP)
+			s.tri(root, root + out * 0.32 + Vector3(0, 0.40, 0), root + out * 0.66 + Vector3(0, 0.12, 0), _from_afar(LEAVES[k]), (Vector3.UP + out * 0.3).normalized())
+		s.tri(at + Vector3(0, 1.92 * tall, 0), at + Vector3(0, 2.46 * tall, 0) + side * 0.075, at + Vector3(0, 2.32 * tall, 0) - side * 0.085, _worn(TASSEL, &"plain"), Vector3.UP)
 		var out := side.cross(Vector3.UP) * 0.07
-		s.tri(at + out + Vector3(0, 1.42, 0), at + out + Vector3(0, 1.06, 0) + side * 0.06, at + out + Vector3(0, 1.10, 0) - side * 0.06, KERNEL.darkened(0.05), up)
+		s.tri(at + out + Vector3(0, 1.42, 0), at + out + Vector3(0, 1.06, 0) + side * 0.06, at + out + Vector3(0, 1.10, 0) - side * 0.06, _worn(KERNEL.darkened(0.05), &"cob"), up)
 	return Look.shape(&"corn_clump", s, [bare]).mesh(paint)
+
+## The colours of a plant that is far away, in a theme's: as near to its dark and its light green as they are to the usual ones, and toned as its leaves are (#291:
+## the far half of a field stayed the farm's by day when the near half was of another world). `straw`: with the tassels in it.
+static func _from_afar(c: Color, straw := false) -> Color:
+	var own: Dictionary = Look.worn().paints
+	if own.has(&"corn.dark") or own.has(&"corn.light") or (straw and own.has(&"corn.tassel")):
+		c = LIGHT.lerp(TASSEL, 0.35) if straw else DARK.lerp(LIGHT, clampf(inverse_lerp(Color("2f6b2a").get_luminance(), Color("7fb046").get_luminance(), c.get_luminance()), 0.0, 1.0))
+	return _worn(c)
+
+static func _worn(c: Color, matter := &"leaf") -> Color:
+	return Look.worn().toned(matter, c)
 
 const LEAVES: Array[Color] = [Color("3c7a2d"), Color("478332"), Color("538d37"), Color("659a3e")]      # from the lowest to the highest
 
 ## What is dark between the stems: without it the ground shines through a field that is seen from its side.
 static func _shade(s: Shapes, at: Vector3, side: Vector3, wide: float, tall: float) -> void:
-	s.tri(at + Vector3(0, tall, 0), at - side * wide, at + side * wide, Color("39702c"), Vector3(0.3, 0.85, 0.3).normalized())
+	s.tri(at + Vector3(0, tall, 0), at - side * wide, at + side * wide, _from_afar(Color("39702c")), Vector3(0.3, 0.85, 0.3).normalized())
 
 ## And from where a plant is no higher than a letter: the block as two walls across each other, flat on top as a field is, with four tassels over them.
 static func hedge_mesh(paint: Material, cell: float) -> ArrayMesh:
 	var s := Shapes.new()
+	s.as_is = true
 	s.own_alpha = true
 	var up := Vector3(0.3, 0.85, 0.3).normalized()
 	for i in 2:
 		var side := Vector3(cos(i * 1.57 + 0.4), 0.0, sin(i * 1.57 + 0.4)) * cell
-		s.quad(-side * 0.95, side * 0.95, side * 0.86 + Vector3(0, 1.78, 0), -side * 0.80 + Vector3(0, 1.90, 0), Color("5f9140"), up)
+		s.quad(-side * 0.95, side * 0.95, side * 0.86 + Vector3(0, 1.78, 0), -side * 0.80 + Vector3(0, 1.90, 0), _from_afar(Color("5f9140")), up)
 		for k in 2:
 			var at := side * (k - 0.5) * 1.05 + Vector3(0, 1.5, 0)
-			s.tri(at + Vector3(0, 0.92 - 0.12 * k, 0), at - side * 0.26, at + side * 0.26, Color("93a152"), up)
+			s.tri(at + Vector3(0, 0.92 - 0.12 * k, 0), at - side * 0.26, at + side * 0.26, _from_afar(Color("93a152"), true), up)
 	return Look.shape(&"corn_hedge", s).mesh(paint)
 
 ## What a field looks like: its size gives the hue, its place among the others how bright, so that a border is seen.

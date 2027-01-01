@@ -1000,6 +1000,29 @@
       "with": {
         "script": "res://tests/test_lab.gd"
       }
+    },
+    {
+      "id": "dresses",
+      "type": "godot-script",
+      "title": "Every theme that is finished: worn with its pack, readable, its shapes where the walls are, its loops and its two pieces, and the same farm (tests/test_dresses.gd)",
+      "requirements": [
+        "REQ-THEME-MADE"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "themes/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_dresses.gd"
+      }
     }
   ]
 }

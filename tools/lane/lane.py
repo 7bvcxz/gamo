@@ -191,7 +191,7 @@ def others(g):
     return f"{g} (the others)"
 
 
-KEYS = {"": "format folder leave_out beside tests always always_docs impact helpers long near budget_s jobs screens warnings_fail checks batch", "impact": "paths has checks why", "checks": "run pass fail count s limit_s env screen writes build strict warnings_fail",
+KEYS = {"": "format folder leave_out beside tests always always_docs impact helpers long near budget_s jobs screens warnings_fail checks batch", "impact": "paths has checks why", "checks": "run pass fail count s limit_s env screen alone writes build strict warnings_fail",
         "tests": "glob run pass fail count s limit_s env strict warnings_fail", "batch": "every latest planned always_later runs", "runs": "id run pass fail count env limit_s each at_once covers strict of_docs"}
 
 
@@ -355,9 +355,47 @@ def config(repo, h):
     return r.stdout.strip() if r and r.returncode == 0 else str(h / "config")
 
 
+class Screens:
+    """Who may draw now: `n` at once, or one that asked to be alone (a browser that holds the pointer answers half a minute late beside two others, and
+    grows by gigabytes meanwhile: #291). Whoever waits to be alone is not overtaken."""
+
+    def __init__(self, n):
+        self.n, self.free, self.door = n, threading.Semaphore(n), threading.Lock()
+
+    @contextlib.contextmanager
+    def turn(self, alone=False):
+        k = self.n if alone else 1
+        with self.door:
+            for _ in range(k):
+                self.free.acquire()
+        try:
+            yield
+        finally:
+            for _ in range(k):
+                self.free.release()
+
+
+def drawn_alone():
+    """(selftest) Six that draw, one of them alone: what was drawing when each began and ended."""
+    screens, now, seen, lock = Screens(3), set(), {}, threading.Lock()
+
+    def one(i):
+        with screens.turn(i == 2):
+            with lock:
+                now.add(i)
+            time.sleep(0.05)
+            with lock:
+                seen[i] = set(now)
+                now.discard(i)
+
+    with cf.ThreadPoolExecutor(6) as pool:
+        list(pool.map(one, range(6)))
+    return seen[2] == {2} and all(2 not in seen[i] for i in seen if i != 2) and any(len(seen[i]) > 1 for i in seen)
+
+
 def run_checks(ids, specs, kept, m, work, runs, jobs, repo, key):
     """All of them side by side; of those that draw or need a browser no more than `screens` at once. {id: [status, seconds, how much was checked, why]}"""
-    out, screen, builds = {}, threading.Semaphore(m.get("screens", 2)), home() / "builds" / key
+    out, screen, builds = {}, Screens(m.get("screens", 2)), home() / "builds" / key
 
     def one(i):
         s = specs[i]
@@ -365,7 +403,7 @@ def run_checks(ids, specs, kept, m, work, runs, jobs, repo, key):
         for x in ("tmp", "out"):
             (d / x).mkdir(parents=True)
         game = kept / m["folder"]
-        with screen if s.get("screen") else contextlib.nullcontext():
+        with screen.turn(s.get("alone", False)) if s.get("screen") else contextlib.nullcontext():
             if time.monotonic() > runs.end:
                 return i, ["timeout", 0, None, "no time was left to begin it"]
             if s.get("screen") or s.get("writes"):      # it imports, or puts something beside the game: a copy of its own
@@ -838,6 +876,7 @@ def own_test_in(t):
     st = standing([r(3, "qa", "T1", "a"), r(3, "developer", "T2", "b"), r(4, "developer", "T1", "a"), r(4, "qa", "T2", "a")])
     fine("a review of an earlier build is told apart from one of the last", st["reviewed_before"] == [3])
     fine("a slow check that must run does not push out what is near to the change", beside_a_slow_one())
+    fine("a check that asked to draw alone has nobody drawing beside it, and the others still draw together", drawn_alone())
     toy_m = {"checks": {"web:*": {"screen": True, "s": 40}, "a": {"s": 10}}, "screens": 2}
     fine("how long a step's checks need is known beforehand: by all, by those that draw, by the slowest", [needs(toy_m, i, t, 4) for i, t in ((["a"] * 8, {}), (["web:x", "web:y", "web:z", "a"], {}), (["a", "web:x"], {"a": 90}))] == [20, 60, 90])
     fine("a check that began late and was cut off is not taken for a slow one", took_now({"a": ["passed", 3.0], "b": ["timeout", 2.0], "c": ["timeout", 40.0], "d": ["failed", 9.0]}, {"b": 14.0, "c": 30.0}) == {"a": 3.0, "c": 65.0})

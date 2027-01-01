@@ -69,6 +69,7 @@ func _free_first() -> void:
 
 ## Some seconds of other music in the place of what sounds, by itself, whatever the volume is: nothing where the player has silenced it.
 func try_out(stream: AudioStream, at: float, peak_of: float) -> void:
+	var was := _try_in                      # one after another: what sounds otherwise stays as far out as it is, and does not come back for a moment
 	end_try(true)
 	if gain <= 0.0:
 		return
@@ -78,6 +79,7 @@ func try_out(stream: AudioStream, at: float, peak_of: float) -> void:
 	_try.volume_db = -80.0
 	add_child(_try)
 	_try_peak = peak_of
+	_try_in = was
 	try_left = TRY
 	if not mute_machine:
 		_try.play(at)

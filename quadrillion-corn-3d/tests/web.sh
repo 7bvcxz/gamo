@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 spec="$1"; shift
 SCRATCH="${SCRATCH:-$(mktemp -d)}"; W="$SCRATCH/web-debug"; how=--export-debug; [ "${RELEASE:-0}" = 1 ] && { W="$SCRATCH/web"; how=--export-release; }; mkdir -p "$SCRATCH"
 if [ "${REBUILD:-0}" = 1 ] || [ ! -f "$W/index.pck" ]; then
-  rm -rf "$W"; mkdir -p "$W" "$SCRATCH/web-home/godot"
+  rm -rf "$W" .godot/exported; mkdir -p "$W" "$SCRATCH/web-home/godot"      # (the engine keeps what it made of each scene and resource, and does not see that a script they use is another: #291)
   ln -sfn "${GODOT_TEMPLATES:-$HOME/.local/share/godot/export_templates}" "$SCRATCH/web-home/godot/export_templates"
   XDG_CONFIG_HOME="$(tests/godot_cfg.sh)" XDG_DATA_HOME="$SCRATCH/web-home" timeout 300 godot --headless --path . "$how" Web "$W/index.html" >"$W/export.log" 2>&1      # godot_cfg.sh: an export must not stop the machine's adb server
   if [ ! -f "$W/index.pck" ] || grep -qE 'SCRIPT ERROR|^ERROR' "$W/export.log"; then grep -E 'ERROR' -A2 "$W/export.log" | head; echo "EXPORT FAILED"; exit 1; fi

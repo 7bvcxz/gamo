@@ -44,6 +44,9 @@ func names() -> void:
 	var usual: Resource = load(Profile.DEFAULT)
 	ok(usual.wrong().is_empty() and usual.state == "whole", "the usual theme is whole, and nothing is wrong with it: %s" % "; ".join(usual.wrong()))
 	ok(usual.colours.keys().map(func(n: StringName) -> String: return String(n)) == known["colours"].keys() and usual.numbers.size() == known["numbers"].size(), "it has a colour for each of the %d names and all %d numbers" % [known["colours"].size(), known["numbers"].size()])
+	# what an export writes empty, whatever is in the file: until #291 no theme had its own light in a browser, and a whole one could not be worn there at all
+	var emptied := RegEx.create_from_string("@export[^\n]*: Packed\\w+Array = \\[")
+	ok(scripts().all(func(path: String) -> bool: return emptied.search(FileAccess.get_file_as_string(path)) == null), "no list of a profile is one that the engine's export empties")
 	var asked := {}
 	var painted := {}
 	var shapes := {}

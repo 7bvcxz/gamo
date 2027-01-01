@@ -6,6 +6,7 @@ extends Resource
 const FORMAT := 1
 const DEFAULT := "res://themes/golden_harvest/profile.tres"
 const SLOTS := "res://data/theme_slots.json"
+# A list below is `:= PackedStringArray()` and never `: PackedStringArray = []`: with the second the engine's export writes it empty, whatever is in the file (#291).
 
 @export var format := FORMAT
 @export var id: StringName
@@ -20,14 +21,14 @@ const SLOTS := "res://data/theme_slots.json"
 @export_group("Shapes")
 @export var models: GDScript = null                              # shapes of its own: a function for each it makes, named as the model ("house"); see src/theme/look.gd, model()
 @export var matters: Dictionary[StringName, Dictionary] = {}     # what a matter's grain is, over data/looks.json
-@export var style: PackedStringArray = []                        # what the shaders do differently (src/view/style.gdshaderinc)
+@export var style := PackedStringArray()                        # what the shaders do differently (src/view/style.gdshaderinc)
 @export_group("Glass")
 @export var plates: GDScript = null                              # what lies behind words and numbers, drawn by itself: plate(kind, fill, round, wide, line)
 @export_group("Sound")
 @export var feel: Dictionary[StringName, Dictionary] = {}        # what an event sounds like, over data/feel.json: its sounds, how loud and how high, never when
 @export var peaks: Dictionary[StringName, float] = {}            # how loud each piece of music becomes at most
 @export_group("Its pack")
-@export var from_pack: PackedStringArray = []                    # every slot that is in it: "music/title", "sounds/pop_1", "pictures/matter", "icons/corn" (tools/build_pack.py writes this line; the file itself is named in data/themes.json)
+@export var from_pack := PackedStringArray()                    # every slot that is in it: "music/title", "sounds/pop_1", "pictures/matter", "icons/corn" (tools/build_pack.py writes this line; the file itself is named in data/themes.json)
 
 static func slots() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(SLOTS))

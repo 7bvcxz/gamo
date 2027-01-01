@@ -2,6 +2,10 @@
 
 GDScript, 그리기, 셰이더, 입력 이벤트, 물리, 글꼴, UI 배치를 고칠 때. 새 교훈은 맨 위에 적는다. 적는 법은 [README](README.md)에 있다.
 
+- 2027-01-01: **실행 중에 `AudioStreamWAV.load_from_buffer`로 연 소리는 되풀이하지 않는다.** 되풀이는 WAV가 아니라 `.import`에 적혀 있어서다. quadrillion-corn-3d의 테마 묶음(#291)에서 온 바람과 로봇 모터가 한 번 울리고 끝났다. 오류는 없었고 Step 56의 시제품부터 그랬다.
+  - 막는 법: 같은 이름의 기본 소리에서 `loop_mode`를 옮기고 `loop_end`를 표본 수로 정한다. 묶음의 소리마다 기본의 것과 되풀이가 같은지 묻는다(`tests/test_dresses.gd`).
+- 2027-01-01: **직접 그리는 `StyleBox`에서 `canvas_item_add_*`를 부를 때마다 드로 콜이 하나씩 는다.** quadrillion-corn-3d의 테마 판(#291)은 선, 안쪽 선, 나사, 번짐을 따로 그려 판 열 개에 65번이었다. 기본 `StyleBoxFlat`은 판마다 한 번이다.
+  - 막는 법: 색이 든 꼭짓점을 모두 모아 `canvas_item_add_triangle_array` 한 번으로 그리고, 크기가 같으면 계산해 둔 것을 다시 쓴다(`quadrillion-corn-3d/themes/plate.gd`). 선의 가장자리는 투명해지는 꼭짓점 한 줄로 부드럽게 한다.
 - 2026-12-31: **손에 든 긴 물건은 반동으로 물러날 때 카메라의 가까운 면(near)에 잘린다.** quadrillion-corn-3d의 로켓 발사기는 쏠 때마다 뒤 끝이 네 틱 동안 뜯겨 보였고, 가만히 든 그림에는 나오지 않았다.
   - 막는 법: 도구마다 달리고 뛰고 쓰는 동안 꼭짓점의 카메라 거리를 틱마다 재서 `near`보다 큰지 본다(`tests/test_feel.gd`의 `whole_in_the_hand`). 화면 밖의 꼭짓점은 뺀다.
 - 2026-12-31: **보여 줄 것이 0개인 `MultiMesh`도 숨긴다.** `visible_instance_count = 0`이어도 그 모양의 삼각형이 `RENDER_TOTAL_PRIMITIVES_IN_FRAME`에 더해진다(Godot 4.7 호환 렌더러). quadrillion-corn-3d에서 아무것도 날지 않는데 스물여섯 묶음, 19,241개가 세어지고 있었다. 한도를 재는 수가 그만큼 틀렸고, 처음에는 그림자를 의심했다.

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Step 10: what the large world costs, by QA access and FIXTURE places: standing, walking and mowing through several fields, a rocket every two seconds,
 ## turning in the middle of 10,000, all 62,000 cut; and what a save costs in the running game. Rendered, by software GL: compare runs with each other.
-##   tests/play.sh profile
+##   tests/play.sh profile        THEME=neon_corn: in that theme
 const Hands := preload("res://tests/play/hands.gd")
 const Save := preload("res://src/save.gd")
 var failures := 0
@@ -131,6 +131,15 @@ func run() -> void:
 	main.title_first = false                    # FIXTURE: straight into the game. The title has tests/test_title.gd, and first_sale and session press Play
 	root.add_child(main)
 	await process_frame
+	var theme := StringName(OS.get_environment("THEME"))
+	if theme != &"":                            # (#291) what another theme costs, in the same places
+		main.set_paused(true)                   # (in the middle of play it would wait for the next page)
+		main.wardrobe.wear(theme)
+		for i in 3000:
+			if main.wardrobe.busy():
+				await process_frame
+		main.set_paused(false)
+		ok(main.wardrobe.worn() == theme, "all of this in %s" % theme)
 	h = Hands.new(self, main, OS.get_environment("PLAY_OUT"))
 	h.big_bag()
 	main.set_qa(true)

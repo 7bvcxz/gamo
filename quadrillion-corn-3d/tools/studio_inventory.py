@@ -18,6 +18,7 @@ MAIN = {
     '_notification': ('io', 'saves when the window is asked to close, loses the focus or is put away'),
     '_unhandled_input': ('environment', 'the mouse and the keys: turning, the button, a jump and the pause'),
     'catch_mouse': ('environment', 'the pointer is taken for looking around'),
+    '_mind_pointer': ('environment', 'whether the browser has given the pointer, and its return when nobody plays'),
     'new_game': ('rule', 'reads the data, begins the rules with luck_seed or a seed of their own, and goes on from the save when there is one'),
     'save': ('io', "the run into the player's file"),
     '_begin_again': ('rule', 'a new farm, asked for by a press of three seconds: the old one is put away beside the save'),
@@ -67,7 +68,7 @@ MAIN = {
     '_asks_for_theme': ('environment', 'whether the command or the address of a build under test asks for a theme'),
 }
 out, unknown = [], []
-for f in sorted((here / 'src').rglob('*.gd')):
+for f in sorted((here / 'src').rglob('*.gd')) + sorted((here / 'themes').rglob('*.gd')):      # (what a theme makes itself is a thing of the picture: #291)
     rel = str(f.relative_to(here)); lines = f.read_text(encoding='utf-8').split('\n')
     for i, line in enumerate(lines):
         m = re.match(r'(?:static )?func (\w+)\(', line)
