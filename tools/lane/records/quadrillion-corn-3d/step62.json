@@ -7,46 +7,41 @@
  "role": "developer",
  "result": "passed",
  "budget_s": 900.0,
- "began": "2027-01-01T14:43:03Z",
- "ended": "2027-01-01T14:43:15Z",
+ "began": "2027-01-01T17:22:55Z",
+ "ended": "2027-01-01T17:23:07Z",
  "seconds": {
-  "wall": 12.2,
+  "wall": 12.1,
   "waited_for_another_lane": 0.0,
-  "import": 3.5,
-  "until_the_checks_began": 7.5,
-  "checks_wall": 4.8,
-  "checks_added_up": 14.1,
+  "import": 3.3,
+  "until_the_checks_began": 7.3,
+  "checks_wall": 4.9,
+  "checks_added_up": 14.3,
   "of_them_drawn_or_in_a_browser": 0,
-  "longest_check": 4.7
+  "longest_check": 4.8
  },
  "import_kept_from_before": false,
  "import_tries": 1,
  "commit": null,
- "base": "dfa5a3108a992e81f7eb05db950fdb84a70602ca",
+ "base": "4f322e76f17a39f5125cafc30d9e932228e8450c",
  "of": [],
- "tree": "a8a9846b402acceea6161d8933b024283f51ca0a",
- "studio_tree": "59c15ff6e1aa1358acb4e76780401e2916758aab",
+ "tree": "368efc5716c66c7eda2a170de453df8f822ed585",
+ "studio_tree": "a0455892f8df033a896f2f93984d8f05ccb525f9",
  "engine": "4.7.stable.official.5b4e0cb0f",
  "host": {
-  "idle_cores": 14.1,
-  "load": 2.7,
+  "idle_cores": 15.4,
+  "load": 3.7,
   "at_once": 8
  },
  "exception": null,
  "changed": [
   "PROGRESS.md",
-  "evidence/step62/phone/four_themes_on_the_phone.jpg",
-  "evidence/step62/phone/nine_themes_five_minutes.json",
-  "evidence/step62/phone/rows.md",
-  "gamo-studio/adapters/quadrillion-corn-3d/adapter.gd",
-  "tests/e2e/five_play.mjs",
-  "tests/e2e/handset.mjs",
-  "tests/play/session.gd"
+  "TESTS.md",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/suites/performance.json"
  ],
  "checks": {
   "boot": {
    "status": "passed",
-   "seconds": 4.7,
+   "seconds": 4.8,
    "checked": null,
    "chosen_because": "always"
   },
@@ -68,16 +63,16 @@
    "checked": 66,
    "chosen_because": "always"
   },
-  "test_tools": {
-   "status": "passed",
-   "seconds": 1.2,
-   "checked": 42,
-   "chosen_because": "always"
-  },
   "test_loop": {
    "status": "passed",
    "seconds": 1.2,
    "checked": 40,
+   "chosen_because": "always"
+  },
+  "test_tools": {
+   "status": "passed",
+   "seconds": 1.3,
+   "checked": 42,
    "chosen_because": "always"
   },
   "test_rules": {
@@ -88,7 +83,6 @@
   }
  },
  "deferred": {
-  "play:session": "tests/play/session.gd changed; too long for the fast lane",
   "test_again": "nothing in it speaks of what changed",
   "test_art": "nothing in it speaks of what changed",
   "test_buffs": "nothing in it speaks of what changed",
@@ -145,7 +139,7 @@
   "play:robot_sounds": "a long check: it belongs to the batch checkpoint",
   "web (the others)": "28 of 30 are not of what changed",
   "wear (the others)": "8 of 8 are not of what changed",
-  "play (the others)": "38 of 40 are not of what changed",
+  "play (the others)": "39 of 40 are not of what changed",
   "cost (the others)": "8 of 8 are not of what changed",
   "look (the others)": "8 of 8 are not of what changed"
  },
@@ -162,6 +156,13 @@
    "ended": "2027-01-01T12:05:17Z",
    "wall": 88.6,
    "tree": "cb9f6a4ed7f05024fe7be27443334c98cb2596b4",
+   "not_passed": {}
+  },
+  {
+   "result": "passed",
+   "ended": "2027-01-01T14:43:15Z",
+   "wall": 12.2,
+   "tree": "a8a9846b402acceea6161d8933b024283f51ca0a",
    "not_passed": {}
   }
  ]
