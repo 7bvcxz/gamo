@@ -11,6 +11,7 @@ const Pause := preload("res://src/view/pause.gd")
 const Lab := preload("res://src/view/lab.gd")
 const Upgrades := preload("res://src/view/upgrades.gd")
 const WorldMap := preload("res://src/view/map.gd")
+const Picker := preload("res://src/view/picker.gd")
 const Sound := preload("res://src/view/sound.gd")
 const Music := preload("res://src/view/music.gd")
 const Settings := preload("res://src/settings.gd")
@@ -53,6 +54,8 @@ var sheet: Control = null                 # view/pause.gd
 var lab: Control = null                   # view/lab.gd: the nine themes, open from the pause page
 var tree: Control = null                  # view/upgrades.gd
 var map: Control = null                   # view/map.gd: the map of the whole world (the world of regions, #263)
+var picker: Control = null                # view/picker.gd: every tool there is, to take one into the hand (#296)
+var data_change := Callable()             # FIXTURE, for a test only: what it does to the data before a farm begins (tests/test_arsenal.gd makes nineteen tools of five). Never set by the game
 var sound: Node = null                    # view/sound.gd
 var music: Node = null                    # view/music.gd: one piece on the title, another in the game (#276)
 var wardrobe: Node = null                 # src/theme/wardrobe.gd: which theme is worn, and how another comes (#289)
@@ -123,6 +126,8 @@ func _ready() -> void:
 	touch.buttons = {"upgrades": hud.upgrade, "map": hud.map_button, "robot": hud.robot_button}
 	for id: String in hud.bar.slots:
 		touch.buttons["tool:" + id] = hud.bar.slots[id]
+	touch.buttons["tool:spare"] = hud.bar.spare
+	touch.buttons["tools"] = hud.bar.more
 	touch.button_wanted.connect(_press)
 	hud.upgrade.pressed.connect(_press.bind("upgrades"))
 	hud.map_button.pressed.connect(_press.bind("map"))
@@ -143,6 +148,14 @@ func _ready() -> void:
 	glass.add_child(map)
 	map.build()
 	map.closed.connect(_go_on)
+	picker = Picker.new()                     # every tool there is, on one page (#296)
+	glass.add_child(picker)
+	picker.build()
+	picker.closed.connect(_go_on)
+	picker.picked.connect(func(id: String) -> void:
+		_picks = id
+		_go_on())
+	picker.refused.connect(func(_id: String) -> void: sound.says("refused"))
 	tree.turned.connect(sound.says)
 	tree.wanted.connect(func(id: String) -> void: _buys = id)
 	tree.robot_told.connect(func(which: String) -> void: _rests.append(which))
@@ -572,6 +585,8 @@ func new_game(fresh: bool) -> void:
 		data["robot_ways"] = JSON.parse_string(FileAccess.get_file_as_string("res://data/robot_ways.json"))
 		if world_level:
 			data["world_plan"]["terrain"] = []      # for a measurement: the same world on level ground
+	if data_change.is_valid():
+		data_change.call(data)
 	rules.begin(data, luck_seed if luck_seed != 0 else randi())
 	var saved := {}
 	if slot == 0:                         # behind the title: the farm that was played last, as it is on the disk, and nothing on the disk is touched
@@ -604,6 +619,7 @@ func show_now() -> void:
 	hud.show_tick(rules, paused, touch.visible)
 	tree.begin(rules)
 	map.begin(rules)
+	picker.begin(rules)
 	_show_page()
 
 ## What lies over the world: the pause screen, the tree, or nothing.
@@ -625,9 +641,19 @@ func _show_page() -> void:
 			_opens(map)
 	else:
 		map.visible = false
-	hud.visible = not tree.visible and not map.visible and not titled and not lab.visible      # (its money lay under the themes' way back)
+	if page == "tools" and not paused:
+		if not picker.visible:
+			picker.keys = {}
+			for id: String in rules.quick():
+				picker.keys[id] = settings.name_of(settings.keys["tool_%d" % int(rules.tool(id)["key"])])
+			picker.for_fingers(touch.visible)
+			picker.open()
+			_opens(picker)
+	else:
+		picker.visible = false
+	hud.visible = not tree.visible and not map.visible and not picker.visible and not titled and not lab.visible      # (its money lay under the themes' way back)
 	title.modulate.a = 0.0 if paused else 1.0            # its words shone through the settings that lie over it. (Not `visible`, either: it is still what one comes back to)
-	touch.modulate.a = 0.0 if tree.visible else 1.0      # not `visible`: that says whether there are fingers at all
+	touch.modulate.a = 0.0 if tree.visible or picker.visible else 1.0      # not `visible`: that says whether there are fingers at all
 	_tell_lab.call_deferred()
 
 ## A browser gives the pointer some time after it was asked for it: the frame that asks still reads that there is none. Whoever has it is known from the frame in
@@ -785,8 +811,14 @@ func _input(event: InputEvent) -> void:
 		if sheet.take(event) or sheet.walk(event):
 			get_viewport().set_input_as_handled()
 	elif page != "":
-		if event.is_action_pressed("upgrade") or (page == "map" and event.is_action_pressed("map")):      # Tab would walk through the buttons before it got to _unhandled_input; the map's own key shuts the map
+		if event.is_action_pressed("upgrade") or (page == "map" and event.is_action_pressed("map")) or (page == "tools" and event.is_action_pressed("tools")):      # Tab would walk through the buttons before it got to _unhandled_input; the map's own key shuts the map, and the tools' theirs
 			_go_on()
+			get_viewport().set_input_as_handled()
+		elif page == "tools" and event is InputEventKey and _tool_of(event) != "":      # the five keys take their tools from the page as from the farm
+			_picks = _tool_of(event)
+			_go_on()
+			get_viewport().set_input_as_handled()
+		elif page == "tools" and picker.walk(event):
 			get_viewport().set_input_as_handled()
 		return                            # its buttons hear the finger as the mouse the engine makes of it
 	elif touch.take(event) or (event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION):
@@ -829,14 +861,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		_press("upgrades")
 	elif event.is_action_pressed("map") and not paused:
 		_press("map")
+	elif event.is_action_pressed("tools") and not paused:
+		_press("tools")
 	elif event.is_action_pressed("robot") and not paused:
 		_press("robot")
 
 ## The tool whose key this is, or "".
 func _tool_of(event: InputEvent) -> String:
-	for i in rules.data["tools"].size():
-		if event.is_action_pressed("tool_%d" % (i + 1)):
-			return rules.data["tools"][i]["id"]
+	for t: Dictionary in rules.data["tools"]:
+		if t.has("key") and event.is_action_pressed("tool_%d" % int(t["key"])):
+			return t["id"]
+	if event.is_action_pressed("tool_spare"):      # the one without a key of its own that was last in the hand (#296)
+		return rules.spare
 	return ""
 
 ## A page comes from a little nearer in the time of a blink, and can be used from its first frame. It goes at once: whoever closes it wants the farm.
@@ -860,7 +896,7 @@ func _opens(page_of: Control) -> void:
 ## A button that lies over the world: a tool, or a page. The world goes on behind a page, the hands are on it.
 func _press(what: String) -> void:
 	if what.begins_with("tool:"):
-		_picks = what.trim_prefix("tool:")
+		_picks = rules.spare if what == "tool:spare" else what.trim_prefix("tool:")
 		return
 	if what == "robot":                        # to the field the player is in; where that cannot be, nothing
 		_calls = page == ""

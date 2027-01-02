@@ -216,6 +216,8 @@ func name_keys(settings: RefCounted) -> void:
 	map_key.text = settings.name_of(settings.keys["map"])
 	robot_key.text = settings.name_of(settings.keys["robot"])
 	bar.keys = range(bar.slots.size()).map(func(i: int) -> String: return settings.name_of(settings.keys["tool_%d" % (i + 1)]))
+	bar.spare_key = settings.name_of(settings.keys["tool_spare"])
+	bar.more_key = settings.name_of(settings.keys["tools"])
 
 func _row(corner: int, at: Vector2) -> HBoxContainer:
 	var row := HBoxContainer.new()

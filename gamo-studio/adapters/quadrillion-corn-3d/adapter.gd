@@ -62,6 +62,8 @@ const LEFT := {
 	"main.gd:over": "the layer that all of the glass lies in: made with the scene",
 	"main.gd:glass": "the picture as the player sees it, turned when a phone is held upright: made with the scene, laid out from the window",
 	"main.gd:map": "the map's page: shown from main.page, drawn from the rules (show_now)",
+	"main.gd:picker": "the page of all tools: shown from main.page, drawn from the rules (show_now); what it takes is a `tool` of the next tick's inputs (#296)",
+	"main.gd:data_change": "a test's own way to give a farm other data before it begins: never set in a session of Studio",
 }
 
 ## What no tick changes and so is not in the digest that is taken every tick: the map of the world as the data and the seed lay it (LEFT says the
@@ -164,7 +166,7 @@ func project(select: String) -> Dictionary:
 	var all := {"tick": clock(), "paused": game.paused, "corn": r.corn, "popcorn": r.popcorn, "cents": str(r.cents), "harvested": r.harvested, "sold": r.sold,
 		"machine": {"left": maxi(0, r.popping_until - r.tick), "tray": r.tray, "waiting": r.hopper, "made": r.made},
 		"player": {"x": r.pos.x, "y": r.pos.y, "z": r.pos.z, "yaw": r.yaw, "pitch": r.pitch, "aimed": r.aimed(), "cluster": r.here(), "where": r.where()},
-		"tools": {"held": r.held, "owned": r.tools.keys(), "offered": r.offered(), "qa": r.qa, "ammo": r.ammo, "clip": r.clip, "in_the_air": r.shots.size() + r.flying.size(), "rockets": r.flying.map(func(f: Dictionary) -> Array: return _xyz(r.rocket_at(f, r.tick - int(f["fired"])))), "last_burst": _last_burst()},
+		"tools": {"held": r.held, "spare": r.spare, "there": r.data["tools"].size(), "owned": r.tools.keys(), "offered": r.offered(), "qa": r.qa, "ammo": r.ammo, "clip": r.clip, "in_the_air": r.shots.size() + r.flying.size(), "rockets": r.flying.map(func(f: Dictionary) -> Array: return _xyz(r.rocket_at(f, r.tick - int(f["fired"])))), "last_burst": _last_burst()},
 		"upgrades": {"page": game.page, "owned": r.owned.duplicate(), "shown": _shown()},
 		"keys": {"points": r.points(), "made": r.keys_made(), "spent": r.keys_spent(), "held": r.keys_held(), "have": int(r.gauge()["have"]), "need": int(r.gauge()["need"]), "done": (r.ledger["done"] as Array).duplicate(), "opened": (r.ledger["opened"] as Array).duplicate(), "crossed": (r.ledger["crossed"] as Array).duplicate(), "region": r.region(), "gate_faced": r.gate_faced(), "fences": r.fences.size()},
 		"enclosure": _enclosure(), "bag": {"holds": r.carry(), "room": r.room()}, "hands": {"hold": r.popcorn_carry(), "room": r.popcorn_room()}, "robot": _robot(), "porter": _porter(),

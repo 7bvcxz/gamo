@@ -716,10 +716,10 @@ func _input(event: InputEvent) -> void:
 func _turn_by_key(event: InputEventKey) -> void:
 	if not event.pressed or event.is_echo() or event.is_action("upgrade") or event.is_action("pause"):
 		return
-	for i in _rules.data["tools"].size():
-		if event.is_action_pressed("tool_%d" % (i + 1)):
+	for t: Dictionary in _rules.data["tools"]:
+		if t.has("key") and event.is_action_pressed("tool_%d" % int(t["key"])):
 			set_meta("keys", true)
-			turn_to(String(_rules.data["tools"][i]["id"]))
+			turn_to(String(t["id"]))
 			_first_focus()
 			get_viewport().set_input_as_handled()
 			return

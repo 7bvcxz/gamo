@@ -11,6 +11,7 @@ const LOOKS := ["look_up", "look_left", "look_down", "look_right"]
 const KEYS := {
 	"move_forward": KEY_W, "move_left": KEY_A, "move_back": KEY_S, "move_right": KEY_D, "jump": KEY_SPACE, "sprint": KEY_SHIFT, "harvest": KEY_F, "upgrade": KEY_TAB, "map": KEY_M, "robot": KEY_R,
 	"tool_1": KEY_1, "tool_2": KEY_2, "tool_3": KEY_3, "tool_4": KEY_4, "tool_5": KEY_5,
+	"tool_spare": KEY_6, "tools": KEY_Q,      # (#296) the last tool held that has no key of its own, and the page of all tools
 	"look_up": KEY_I, "look_left": KEY_J, "look_down": KEY_K, "look_right": KEY_L,
 }
 const ARROWS := [KEY_UP, KEY_LEFT, KEY_DOWN, KEY_RIGHT]

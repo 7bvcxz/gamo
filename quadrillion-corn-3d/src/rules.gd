@@ -62,6 +62,8 @@ var made := 0                        # popcorn made in this run
 
 var tools: Dictionary = {}           # tool -> true, for each that was paid. The hand is not in it: everyone has one
 var held := "hand"                   # the tool in the hand
+var spare := ""                      # the last tool held that has no key of its own (#296): the one place beside the five on the glass. "" until there is one
+var later: Dictionary = {}           # tool -> whether it was a gift, for what a save owns and this build does not have: kept, written back, never held. Not a variable of the run
 var guide := 0                       # how many of the first run's things are done (asks)
 var asks: Array[String] = []         # what the first run asks for, in this order: GUIDE, and where the farm begins in an enclosure GUIDE_PEN after it. Not saved: it follows from the plan
 var guide_last := ""                 # what was done last, for the screen; "" after a save was read. Not saved
@@ -373,7 +375,11 @@ func tabs() -> Array:
 	return data["tabs"].filter(_is_there)
 
 func _is_there(t: Dictionary) -> bool:
-	return not t.is_empty() and (not t.has("when") or (get(String(t["when"])) is bool and get(String(t["when"]))))
+	if t.is_empty() or (t.has("when") and not (get(String(t["when"])) is bool and get(String(t["when"])))):
+		return false
+	# the page of a tool beyond the five first is there once the tool is the player's, and not before (#296): nineteen tabs with locks on fourteen are no way
+	# to find one's own. The five keep their tabs, locked or not, as they had them
+	return not t.has("tool") or tool(String(t["tool"])).has("key") or usable(String(t["tool"]))
 
 ## Whether the player has come so far that it is there at all. What is not shown cannot be bought. What was bought is always there.
 func shown(id: String) -> bool:
@@ -556,9 +562,30 @@ func hold(id: String) -> bool:
 	if id == held or not usable(id):
 		return false
 	held = id
+	if not tool(id).has("key"):
+		spare = id
 	ready_at = maxi(ready_at, tick + int(data["house"]["draw_ticks"]))      # nothing is gained by changing in the middle of a blow
 	_tell("held", {"id": id})
 	return true
+
+## How a tool finds what it strikes and when (`act` in the data). Whatever the way, what happens to a plant that is struck is one thing for all of them
+## (_blow): nothing of a region that is not open loses anything; a plant that dies counts for its field, its gift and its key there and then; its corn
+## goes into the bag while there is room if the tool gathers, and else falls where it stood and lies there until somebody comes by (#279). A full bag
+## stops no tool. A new way is added here, in targets() or strike(), and to tests/test_arsenal.gd, which holds every tool of the data to this.
+const ACTS: Array[String] = ["blow", "rows", "shoot", "blast"]
+
+## The tool that has this key of the five (1-5), or "".
+func keyed_tool(key: int) -> String:
+	for t in data["tools"]:
+		if int(t.get("key", 0)) == key:
+			return t["id"]
+	return ""
+
+## The tools that have a key and a place on the glass of their own, in the order of their keys.
+func quick() -> Array:
+	var all: Array = data["tools"].filter(func(t: Dictionary) -> bool: return t.has("key"))
+	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["key"]) < int(b["key"]))
+	return all.map(func(t: Dictionary) -> String: return t["id"])
 
 ## The next usable tool in the order of the slots, or the one before it: for a wheel.
 func next_tool(way: int) -> String:
@@ -574,12 +601,14 @@ func offered() -> String:
 	var best := ""
 	if not in_house():
 		return best
-	var most := 0.8
+	var most := -INF
 	for t in data["tools"]:
 		if t.has("stand"):
 			var to := stand(t) - place()
-			if to.length() <= float(data["house"]["reach_m"]) and to.normalized().dot(ahead()) > most:
-				most = to.normalized().dot(ahead())
+			var straight := to.normalized().dot(ahead())
+			var much := straight - 0.05 * to.length()       # of two in one line the one in front is meant, and not the one that stands behind it (#296: with eighteen stands they stand in rows)
+			if to.length() <= float(data["house"]["reach_m"]) and straight > 0.8 and much > most:
+				most = much
 				best = t["id"]
 	return best
 
@@ -1986,7 +2015,7 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## The variables of a run, by name. A new variable of the rules is added here and is saved: tests/test_rules.gd names the one that is not.
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "landed_at", "holding", "corn", "popcorn", "cents",
-	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "looked", "ammo", "clip", "shots", "flying", "falling",
+	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "spare", "looked", "ammo", "clip", "shots", "flying", "falling",
 	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at", "ledger", "found", "gives", "pen_at", "robot", "porter"]
 
 func to_save() -> Dictionary:
@@ -2011,6 +2040,13 @@ func to_save() -> Dictionary:
 			out["lying"] = lie
 	for k in SAVED:
 		out[k] = get(k)
+	if not later.is_empty():                       # what a later build's save owned is in this build's save too: nothing of the player's is dropped on the way through an older build
+		out["tools"] = (tools as Dictionary).duplicate()
+		out["gifts"] = (gifts as Dictionary).duplicate()
+		for id: String in later:
+			out["tools"][id] = true
+			if later[id]:
+				out["gifts"][id] = true
 	if bot != null:
 		out["bot"] = bot.to_save(self)
 	if porter_bot != null:
@@ -2034,6 +2070,10 @@ func from_save(s: Dictionary) -> void:
 		if t["id"] != "hand" and paid.get(t["id"]) is bool and paid[t["id"]]:
 			tools[t["id"]] = true
 	var given: Dictionary = gifts
+	later = {}                                     # a tool this build does not have (a save of a build after it, #296): it stays the player's, and is written back as it came
+	for id: Variant in paid:
+		if id is String and id != "hand" and tool(id).is_empty() and paid[id] is bool and paid[id]:
+			later[id] = given.get(id) is bool and given[id]
 	gifts = {}
 	for id: String in tools:
 		if given.get(id) is bool and given[id]:
@@ -2044,6 +2084,8 @@ func from_save(s: Dictionary) -> void:
 		_split_grip()
 	if not usable(held):
 		held = "hand"
+	if spare != "" and (not usable(spare) or tool(spare).has("key")):
+		spare = ""
 	ammo = clampi(ammo, 0, value("gun.shots"))
 	clip = clampi(clip if s.has("clip") else ammo, 0, value("gun.shots"))      # an older farm: what was loaded is ready to fly, each of it once (#282)
 	shots = shots.filter(func(p: Variant) -> bool: return p is Array and p.size() == 7 and p.all(func(n: Variant) -> bool: return n is float or n is int))

@@ -122,6 +122,12 @@
 - 울타리를 그리는 값: `tests/play.sh fence_frames`(같은 화면을 울타리가 있을 때와 없을 때 번갈아 다섯 번).
 - 계획의 그림을 다시 그리기: `godot --headless --path quadrillion-corn-3d --script res://tools/world_map.gd` → `design/world_plan.svg`.
 
+## 도구의 등록부와 고르는 화면 (#296)
+
+- `tests/run.sh test_arsenal`(58): 자료의 약속(다섯의 이름·값·키, 열넷의 이름·값·자리, 틀에 없는 말이 없는가), 집의 받침대 열여덟, 열아홉으로 하는 모든 것, 맞은 옥수수의 약속, 세이브, 실제 장면의 화면과 키. 열넷은 이 검사 안에서만 도구다(갈퀴의 모양과 행동을 빌린다).
+- `tests/play.sh picker_frames`: 화면과 줄, 받침대 열여덟이 선 집을 그린다. `SIZE=960x432 FINGERS=1`, `SIZE=720x1280`, `THEME=<id>`.
+- 새 도구를 만드는 Step은 자기 줄을 `arsenal.planned`에서 `tools`로 옮긴 뒤 이 검사의 수(다섯, 열넷, 열여덟, 열아홉)를 고친다: 검사가 그것을 말해 준다.
+
 ## 첫 울타리 (#265)
 
 새 농장은 높은 울타리 안에서 시작한다. 집·도구·다른 밭에 관한 시험은 울타리가 이미 없는 농장에서 해야 한다.

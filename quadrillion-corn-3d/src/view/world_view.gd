@@ -795,7 +795,7 @@ func _shop(paint: Material) -> void:
 		var board := _piece(Look.shape(&"price_board", tag).mesh(paint))
 		board.position = price.position
 		board.layers |= INDOORS
-		var shape: Mesh = Gear.mesh(t["id"], paint)
+		var shape: Mesh = Gear.mesh(_as(t["id"]), paint)
 		_stands[t["id"]] = {"tool": _piece(shape), "shape": shape, "price": price, "free": free, "board": board, "at": at}
 		for small: GeometryInstance3D in [_stands[t["id"]]["tool"], board]:      # inside the house, a finger wide from the first field: from there it is not drawn
 			small.visibility_range_end = SMALL_TO
@@ -828,7 +828,11 @@ func _show_shop(eye: Vector2) -> void:
 		(p["free"] as Label3D).text = Words.say("demo_free")
 		(p["price"] as Label3D).modulate = Look.c(&"sign.can") if can else Look.c(&"sign.cannot")
 		var big := 1.0 + (0.18 if before == id else 0.0) + (0.04 * sin(_rules.tick * 0.09) if can else 0.0)
-		it.basis = Basis(Vector3.UP, PI) if mine else (Basis(Vector3.UP, _rules.tick / 60.0 * (1.1 if can else 0.35) + 0.9) * Basis(Vector3.RIGHT, float(Gear.ON_STAND[id][1]))).scaled(Vector3.ONE * big * float(Gear.ON_STAND[id][0]))
+		it.basis = Basis(Vector3.UP, PI) if mine else (Basis(Vector3.UP, _rules.tick / 60.0 * (1.1 if can else 0.35) + 0.9) * Basis(Vector3.RIGHT, float(Gear.ON_STAND[_as(id)][1]))).scaled(Vector3.ONE * big * float(Gear.ON_STAND[_as(id)][0]))
+
+## The tool whose shape this one has, in the hand and on its stand: its own, but for one that says `shape` in the data (a test's tool, which borrows one).
+func _as(id: String) -> String:
+	return String(_rules.tool(id).get("shape", id))
 
 # ---- what moves --------------------------------------------------------------------------------------------------------------
 
@@ -1597,7 +1601,7 @@ func _show_hand() -> void:
 		_held_now = _rules.held
 		_swapped_at = _rules.tick
 	var swap: int = _rules.tick - _down_at
-	var in_hand := _held_was if swap < PUTS_AWAY else _held_now
+	var in_hand := _as(_held_was if swap < PUTS_AWAY else _held_now)
 	_glove.mesh = _hands[Gear.HOLDS[in_hand]]
 	_gear.visible = _gears.has(in_hand)
 	if _gear.visible:

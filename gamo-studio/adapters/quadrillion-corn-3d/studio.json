@@ -237,6 +237,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/test_arsenal.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/test_art.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -1944,6 +1949,16 @@
       "where": "src/rules.gd:hold",
       "class": "rule",
       "note": "hold"
+    },
+    {
+      "where": "src/rules.gd:keyed_tool",
+      "class": "rule",
+      "note": "The tool that has this key of the five (1-5), or \"\""
+    },
+    {
+      "where": "src/rules.gd:quick",
+      "class": "rule",
+      "note": "The tools that have a key and a place on the glass of their own, in the order of their keys"
     },
     {
       "where": "src/rules.gd:next_tool",
@@ -3971,6 +3986,16 @@
       "note": "build"
     },
     {
+      "where": "src/view/hotbar.gd:_place_for",
+      "class": "presentation",
+      "note": "place for"
+    },
+    {
+      "where": "src/view/hotbar.gd:_icon",
+      "class": "presentation",
+      "note": "icon"
+    },
+    {
       "where": "src/view/hotbar.gd:place",
       "class": "presentation",
       "note": "Between the thumbs on a wide glass, over them on an upright one"
@@ -4779,6 +4804,81 @@
       "where": "src/view/pen.gd:_show_key",
       "class": "presentation",
       "note": "The key"
+    },
+    {
+      "where": "src/view/picker.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/picker.gd:begin",
+      "class": "presentation",
+      "note": "The tools of this farm's data"
+    },
+    {
+      "where": "src/view/picker.gd:for_fingers",
+      "class": "presentation",
+      "note": "for fingers"
+    },
+    {
+      "where": "src/view/picker.gd:open",
+      "class": "presentation",
+      "note": "open"
+    },
+    {
+      "where": "src/view/picker.gd:_sort",
+      "class": "presentation",
+      "note": "What the player has first, each kind in the order of the data (which is the order of the keys and of the house)"
+    },
+    {
+      "where": "src/view/picker.gd:across",
+      "class": "presentation",
+      "note": "across"
+    },
+    {
+      "where": "src/view/picker.gd:_lay",
+      "class": "presentation",
+      "note": "lay"
+    },
+    {
+      "where": "src/view/picker.gd:show_now",
+      "class": "presentation",
+      "note": "Drawn anew only when something of it is another"
+    },
+    {
+      "where": "src/view/picker.gd:_draw",
+      "class": "presentation",
+      "note": "draw"
+    },
+    {
+      "where": "src/view/picker.gd:_thousands",
+      "class": "presentation",
+      "note": "thousands"
+    },
+    {
+      "where": "src/view/picker.gd:_gui_input",
+      "class": "presentation",
+      "note": "A press on the page"
+    },
+    {
+      "where": "src/view/picker.gd:under",
+      "class": "presentation",
+      "note": "under"
+    },
+    {
+      "where": "src/view/picker.gd:take",
+      "class": "presentation",
+      "note": "What a press on this tool does; \"\" is a press beside them all"
+    },
+    {
+      "where": "src/view/picker.gd:walk",
+      "class": "presentation",
+      "note": "A key on the page"
+    },
+    {
+      "where": "src/view/picker.gd:_step",
+      "class": "presentation",
+      "note": "The keys go to the next one"
     },
     {
       "where": "src/view/porter_view.gd:body",
@@ -6024,6 +6124,11 @@
       "where": "src/view/world_view.gd:_show_shop",
       "class": "presentation",
       "note": "What can be paid is bright, what is looked at turns to the player and grows, what is owned is gone from its stand"
+    },
+    {
+      "where": "src/view/world_view.gd:_as",
+      "class": "presentation",
+      "note": "The tool whose shape this one has, in the hand and on its stand"
     },
     {
       "where": "src/view/world_view.gd:_make_hand",

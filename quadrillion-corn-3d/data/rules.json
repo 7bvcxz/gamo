@@ -56,12 +56,55 @@
     { "id": "scoop", "tab": "robot", "icon": "scoop", "at": [6.3, 0.8], "needs": { "bucket": 1 }, "cents": [15000, 70000, 250000], "adds": { "porter.ticks": [-4, -4, -3] } }
   ],
   "tools": [
-    { "id": "hand", "icon": "palm", "cents": 0, "act": "blow" },
-    { "id": "rake", "icon": "rake", "cents": 10000, "act": "rows", "corn": "ground", "stand": [-4.2, 11.0] },
-    { "id": "vacuum", "icon": "vacuum", "cents": 50000, "act": "rows", "stand": [-1.4, 11.0] },
-    { "id": "gun", "icon": "gun", "cents": 150000, "act": "shoot", "stand": [1.4, 11.0] },
-    { "id": "rocket", "icon": "rocket", "cents": 500000, "act": "blast", "corn": "ground", "stand": [4.2, 11.0] }
+    { "id": "hand", "icon": "palm", "cents": 0, "act": "blow", "key": 1, "role": "hand", "tier": 0 },
+    { "id": "rake", "icon": "rake", "cents": 10000, "act": "rows", "corn": "ground", "stand": [-4.2, 11.0], "key": 2, "role": "sweep", "tier": 1 },
+    { "id": "vacuum", "icon": "vacuum", "cents": 50000, "act": "rows", "stand": [-1.4, 11.0], "key": 3, "role": "gather", "tier": 1 },
+    { "id": "gun", "icon": "gun", "cents": 150000, "act": "shoot", "stand": [1.4, 11.0], "key": 4, "role": "shot", "tier": 2 },
+    { "id": "rocket", "icon": "rocket", "cents": 500000, "act": "blast", "corn": "ground", "stand": [4.2, 11.0], "key": 5, "role": "blast", "tier": 3 }
   ],
+  "arsenal": {
+    "_why": "The registry of every tool (#296). `tools` above are those that can be had: the game reads that list and no other. `planned` are the fourteen that are designed and not made: nothing shows them, nothing can hold them, no save knows them. A Step that makes one moves its row into `tools` (and gives it what `template` asks of a finished one). The five first tools keep their ids, their keys 1-5, their prices and their places for good.",
+    "template": {
+      "id": "a name of its own that never changes: saves, upgrades, themes, sounds and the replay know the tool by it",
+      "icon": "a picture of data/icon_lines.json, or of a theme's own",
+      "cents": "the price on its stand. In the demo (policy.tools) it is taken for nothing and the price stays written; in a paid game it costs this",
+      "act": "how it finds what it strikes and when (rules.gd ACTS). One the rules do not know strikes nothing: a tool without its act is not in `tools`",
+      "corn": "\"ground\": what it cuts falls where it stood and is picked up on foot. Absent: it goes into the bag as far as there is room, and the rest falls. A new harvesting tool says \"ground\"; a tool that cuts nothing (role utility) never makes corn",
+      "stand": "[x, z] in the house, free of every other stand and reachable from the door (tests/test_arsenal.gd). Absent: it is not sold (the hand)",
+      "key": "1-5 for the five first and for none else: what the settings call tool_1 … tool_5",
+      "role": "one of `roles`: what the picker sorts by",
+      "tier": "one of `tiers`: how far into the game it is meant for. It orders the shop and the picker and gates nothing: what gates is the price",
+      "tab": "the page of its upgrades (`tabs`), when it has one of its own: three upgrades at the least, each with its own name",
+      "numbers": "a block of its own under its id beside `hand`, `rake` …: damage, cooldown_ticks and reach in ticks, metres and whole numbers. No clock but the tick",
+      "shape": "only for a tool of a test: the tool whose shape it borrows in the hand and on its stand. A tool of the game has its own (src/view/gear.gd, by its id)",
+      "theme": "what a theme may dress: the shape in the hand and on the stand (themes/<id>/models.gd, by the tool's id), its icon, its sounds (data/voices.json, by the tool's id)"
+    },
+    "roles": ["hand", "sweep", "gather", "shot", "blast", "line", "area", "walk", "thrown", "placed", "utility"],
+    "tiers": [
+      { "id": 0, "what": "what everybody has" },
+      { "id": 1, "what": "the first farm: $100 to $1,000" },
+      { "id": 2, "what": "the second key: $1,000 to $5,000" },
+      { "id": 3, "what": "the far fields: $5,000 to $25,000" },
+      { "id": 4, "what": "the last of it: $25,000 and more" }
+    ],
+    "_draft": "[초안] Every price, tier and place of the fourteen below, until the Step that makes each has measured it (#297-#301), and all of them again at the balance (#302).",
+    "planned": [
+      { "id": "crescent_scythe", "role": "sweep", "tier": 1, "cents": 25000, "stand": [-4.2, 6.4], "corn": "ground", "step": 65 },
+      { "id": "corn_magnet", "role": "utility", "tier": 1, "cents": 40000, "stand": [-1.4, 6.4], "step": 68 },
+      { "id": "harvest_roller", "role": "walk", "tier": 1, "cents": 90000, "stand": [-2.8, 6.4], "corn": "ground", "step": 66 },
+      { "id": "chain_spark", "role": "shot", "tier": 2, "cents": 120000, "stand": [2.8, 6.4], "corn": "ground", "step": 65 },
+      { "id": "petal_burst", "role": "area", "tier": 2, "cents": 200000, "stand": [4.2, 6.4], "corn": "ground", "step": 66 },
+      { "id": "returning_disc", "role": "thrown", "tier": 2, "cents": 280000, "stand": [-4.2, 8.6], "corn": "ground", "step": 65 },
+      { "id": "quake_ring", "role": "area", "tier": 2, "cents": 400000, "stand": [-2.8, 8.6], "corn": "ground", "step": 66 },
+      { "id": "orbit_reapers", "role": "walk", "tier": 3, "cents": 650000, "stand": [-1.4, 8.6], "corn": "ground", "step": 64 },
+      { "id": "water_carver", "role": "line", "tier": 3, "cents": 900000, "stand": [1.4, 8.6], "corn": "ground", "step": 67 },
+      { "id": "frost_bloom", "role": "area", "tier": 3, "cents": 1200000, "stand": [2.8, 8.6], "corn": "ground", "step": 67 },
+      { "id": "row_relay", "role": "line", "tier": 3, "cents": 1600000, "stand": [4.2, 8.6], "corn": "ground", "step": 68 },
+      { "id": "whirlwind", "role": "thrown", "tier": 3, "cents": 2000000, "stand": [-2.8, 11.0], "corn": "ground", "step": 67 },
+      { "id": "pinwheel_beacon", "role": "placed", "tier": 4, "cents": 3000000, "stand": [2.8, 11.0], "corn": "ground", "step": 68 },
+      { "id": "solar_lance", "role": "line", "tier": 4, "cents": 6000000, "stand": [0.0, 11.0], "corn": "ground", "step": 64 }
+    ]
+  },
   "house": { "x0": -5.7, "z0": 5.1, "x1": 5.7, "z1": 13.1, "x": 0.0, "z": 4.0, "stand_half": 0.45, "reach_m": 2.3, "draw_ticks": 12, "roof": { "half_x": 7.05, "z0": 3.75, "z1": 14.25, "eave_m": 3.3, "ridge_m": 6.4 } },
   "buffs": [
     { "field": "f00", "stat": "harvest", "bp": 30 },
