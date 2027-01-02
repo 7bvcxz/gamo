@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 39 (#272), the owner 2026-12-31: what each tool does looks the way it works. Rendered: tests/play.sh force_frames     (SIZE=1600x720 for a phone's shape)
 ## FIXTURE: the farm is a QA run, the place is set and every plant falls at one blow. The blow is the mouse's button. `_side` is NOT what a player sees.
 const Hands := preload("res://tests/play/hands.gd")

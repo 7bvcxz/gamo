@@ -1,6 +1,6 @@
 {
   "note": "Made by tools/build_robot_ways.gd (#275); not written by hand. A tree of ways from the machine's intake. `pieces`: each goes on where the piece `after` ends (-1: at the intake) through the places `at`, in half cells from the hub's own corner. `to`: the piece at whose end a field is entered, and the shed.",
-  "mark": "2975393486-2473264974",
+  "mark": "2975393486-4276563485",
   "to": {"shed":5,"f01":4,"f02":7,"f03":6,"f04":13,"f05":14,"f06":16,"f07":21,"f08":22,"f09":18,"f10":19,"f11":25,"f12":23,"f13":24,"f00":2},
   "pieces": [
     {"after":-1,"at":[[-23,-13],[-23,-19]]},

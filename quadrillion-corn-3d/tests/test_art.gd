@@ -67,7 +67,7 @@ func run() -> void:
 		var s := Shapes.new()
 		Farm.board(s, r.data, t["id"], Vector3.ZERO)
 		drawn[t["id"]] = Array(s._colour).count(Color("ffd23f")) / 6
-	ok(drawn == {"rake": 9, "vacuum": 25, "gun": 0, "rocket": 69, "orbit_reapers": 28, "solar_lance": 21, "crescent_scythe": 19, "chain_spark": 8, "returning_disc": 21}, "the boards in the house show the cells that each tool takes (the reapers the 28 cells their ring reaches round the holder, the lance a lane three cells wide): %s" % drawn)
+	ok(drawn == {"rake": 9, "vacuum": 25, "gun": 0, "rocket": 69, "orbit_reapers": 28, "solar_lance": 21, "crescent_scythe": 19, "chain_spark": 8, "returning_disc": 21, "harvest_roller": 7, "petal_burst": 21, "quake_ring": 28}, "the boards in the house show the cells that each tool takes (the reapers the 28 cells their ring reaches round the holder, the lance a lane three cells wide): %s" % drawn)
 	var back_row: float = r.data["tools"].filter(func(t: Dictionary) -> bool: return t.has("stand")).map(func(t: Dictionary) -> float: return float(t["stand"][1])).max()
 	ok(r.data["tools"].filter(func(t: Dictionary) -> bool: return t.has("stand")).all(func(t: Dictionary) -> bool: return float(t["stand"][1]) == back_row or Farm.stand_faces(r.data, r.stand(t)) != 0.0), "and every stand of the game is in the back row or along a side wall (#298), under its own board on the wall")
 	var air := FileAccess.get_file_as_string("res://src/view/air.gdshaderinc")

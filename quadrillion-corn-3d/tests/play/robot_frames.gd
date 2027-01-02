@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 42 (#275), seen: the shed and its price, the robot asleep in it, on the road, at its work, with its crate full, at the machine, on the glass, on
 ## its page and on the map. Rendered: tests/play.sh robot_frames (SIZE=1600x720 for a phone's shape). FIXTURE: a QA run, money and places are given.
 ## What begins with `z` is NOT what a player sees.

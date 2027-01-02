@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 53 (#286): one field seen from always the same places, near and far, with what the picture costs there. Rendered: tests/play.sh far_corn
 ## It is made to run on an older version of the game as well (only main, rules and the eye are used), so that two versions are seen from the same spot.
 ## FIXTURE: nobody walks: the player is put there. FIELDS=f01,f02 (default: one of 3,000, 5,000, 7,000 and 10,000), AWAY=3,8,14,... metres from its edge. DUG=1 cuts a hole and a lane into it.

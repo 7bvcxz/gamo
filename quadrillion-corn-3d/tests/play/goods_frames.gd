@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 48 (#281): the way of corn, popcorn and money through the hub, small and large. Rendered; with --movie as a film:
 ##   tests/play.sh goods_frames            SIZE=844x390 for a phone's shape            PLAY_TIMEOUT=900 tests/play.sh goods_frames --movie
 ## FIXTURE: what is in the bag, the hands and the machine is set here. The same script runs on the build before it, for the film of both.

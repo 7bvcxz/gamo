@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 47 (#280): the hands' three popcorn, on the glass: some, full, what waits in the machine, the sale; the two new nodes; and an arm of eight metres.
 ##   tests/play.sh popcorn_frames        SIZE=844x390 for a phone's shape
 ## FIXTURE: what is in the machine, the money and the upgrades are set here. How it goes from nothing is tests/play/session.gd.

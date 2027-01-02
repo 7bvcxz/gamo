@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 02: a way cut into the corn with keys and the mouse, seen before and after; then, as a labelled fixture, a whole field of 10,000 cleared
 ## while every frame is timed. Rendered and in real time:   tests/play.sh fields
 const Hands := preload("res://tests/play/hands.gd")

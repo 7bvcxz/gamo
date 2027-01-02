@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Hands on the real scene: fingers, keys and a mouse sent through the engine's own input, as a browser or a phone sends them. No screen is needed:
 ## what is asked is what the rules are told, never how it looks.
 var main: Node = null

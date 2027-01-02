@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 37 (#270): coming down on the low fence between Homestead and the Hills, hands off, as the player sees it. Rendered:  tests/play.sh fence_top
 ## FIXTURE: all gates crossed, no corn, and the player put in the air over the fence. Prints where the feet are in each tick.
 const Hands := preload("res://tests/play/hands.gd")

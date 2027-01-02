@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## The two paints on flat cards: what stands outside is lit at its corners (paint_out.gdshader) and must look as it would by the renderer's own light
 ## (paint.gdshader). No play: cards before the eye, the pixels read.      tests/play.sh paints
 const Shapes := preload("res://src/view/shapes.gd")

@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 56 (#289): everything a theme dresses, in one row of pictures: the title, what lies on the glass, every page, and the world from the places where most
 ## of its kinds of things are seen. Always the same places and the same tick, so that two themes, or two versions, can be laid beside each other.
 ## Rendered: tests/play.sh theme_frames      THEME=neon_corn: in that one, its pack and all; THEME=res://tests/themes/grey.tres: a profile by itself      ONLY=title,map: these only

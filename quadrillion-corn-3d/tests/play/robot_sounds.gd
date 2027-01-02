@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 50 (#283), heard: the robot at its work to the left and to the right, near and far, on the road, at the machine, told to rest, beside a player who
 ## cuts, and the game standing. Rendered with its sound: tests/play.sh robot_sounds --movie; tests/play/robot_heard.py then measures each piece of the
 ## film's own sound. FIXTURE: the farm, the robot and, in the measured pieces, the player's place, which is moved along with the robot.

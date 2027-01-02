@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 39 (#272): a rocket that is thrown, seen. Rendered: tests/play.sh rocket_frames     (SIZE=1600x720 for a phone's shape)
 ## FIXTURE: the farm is a QA run, the places are set. The throws are the mouse's button. NOT what a player sees: the pictures from the side and from above.
 ## `arc`: one throw at eight moments in one picture. That is made by putting the same rocket in the air eight times, each fired a little earlier.

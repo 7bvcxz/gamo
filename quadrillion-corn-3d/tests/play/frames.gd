@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## How long a frame takes, in the same few views, rendered as fast as it goes (no vsync): the middle and the worst of them, what the card is
 ## asked to draw, and what the game's own tick costs. Software GL under Xvfb unless a card is there: compare runs with each other, not with a phone.
 ##   tests/play.sh frames

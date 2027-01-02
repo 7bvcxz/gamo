@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Every script of the game is compiled, those no other test opens too. Exit 1 names the ones that are not.
 func _initialize() -> void:
 	var bad := 0

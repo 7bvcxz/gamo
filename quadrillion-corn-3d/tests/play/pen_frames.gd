@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 32 (#265): the enclosure a new farm begins in, from every side and all through its fall. Rendered: tests/play.sh pen_frames
 ## FIXTURE: the player is put where the picture is taken from and the first field is cut by the rule itself; tests/play/pen.gd plays it.
 const Hands := preload("res://tests/play/hands.gd")

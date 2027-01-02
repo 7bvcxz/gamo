@@ -121,11 +121,11 @@ func demo_seen() -> void:
 	before(r, "rake", 2.6)
 	r.yaw = 0.0
 	await ticks(3)
-	var shown: Array = main.view._tags.filter(func(g: Dictionary) -> bool: return (g["price"] as Label3D).visible and (g["free"] as Label3D).visible and (g["free"] as Label3D).text == "DEMO  FREE" and (g["board"] as MeshInstance3D).visible).map(func(g: Dictionary) -> String: return (g["price"] as Label3D).text)
+	var shown: Array = main.view._tags.filter(func(g: Dictionary) -> bool: return (g["price"] as Label3D).visible and (g["free"] as Label3D).visible and (g["free"] as Label3D).text == "DEMO  FREE").map(func(g: Dictionary) -> String: return (g["price"] as Label3D).text)
 	var cheapest: Array = r.data["tools"].filter(func(t: Dictionary) -> bool: return t.has("stand")).map(func(t: Dictionary) -> int: return int(t["cents"]))
 	cheapest.sort()
 	var at_rake: bool = main.view._tags.any(func(g: Dictionary) -> bool: return (g["price"] as Label3D).text == "$100" and (g["price"] as Label3D).global_position.distance_to(Vector3(r.stand(r.tool("rake")).x, 0.98, r.stand(r.tool("rake")).y - 0.5)) < 0.01)
-	ok(tags.size() >= 9 and shown.size() == main.view.TAGS and shown == cheapest.slice(0, main.view.TAGS).map(func(c: int) -> String: return main.hud.money(c)) and at_rake and ["rake", "vacuum", "gun"].all(func(id: String) -> bool: return shown.has(main.hud.money(PRICES[id]))), "every stand has its price and DEMO FREE under it")
+	ok(tags.size() >= 9 and shown.size() == main.view.TAGS and main.view._boards.visible and main.view._boards.multimesh.visible_instance_count == main.view.TAGS and shown == cheapest.slice(0, main.view.TAGS).map(func(c: int) -> String: return main.hud.money(c)) and at_rake and ["rake", "vacuum", "gun"].all(func(id: String) -> bool: return shown.has(main.hud.money(PRICES[id]))), "every stand has its price and DEMO FREE under it")
 	r.tools["rake"] = true                           # (the QA of #298: nothing said whether the tags and the marks follow a purchase)
 	await ticks(3)
 	var after: Array = main.view._tags.filter(func(g: Dictionary) -> bool: return (g["price"] as Label3D).visible).map(func(g: Dictionary) -> String: return (g["price"] as Label3D).text)
@@ -216,6 +216,14 @@ func buying() -> void:
 		for i in 40:
 			press(r)
 		ok(r.cents == cost * 3 and said(r, "got") == 1, "%s is paid once, for good" % id)
+	r = fresh(0)                                     # (the QA of #298) a press that a stand refuses is the stand's: the tool in the hand does nothing with it
+	r.tools["returning_disc"] = true
+	r.hold("returning_disc")
+	step(r, {}, 30)
+	before(r, "rake")
+	press(r)
+	step(r, {}, 3)
+	ok(said(r, "refused") == 1 and r.flung.is_empty() and not r.owns("rake"), "without the money the stand refuses, and the disc in the hand is not thrown through the shop")
 	r = fresh(1000000)
 	r.pos = Vector3(-4.2, 0.0, 5.0)
 	r.yaw = PI

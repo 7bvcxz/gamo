@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 49 (#282): the popcorn gun and the spark at its fuse, from the eye that holds it. All of it FIXTURE (QA hands). In the sun, against the sun, before
 ## the corn, in the house under its lamp; ready, made ready, shooting, empty; walking; the same tick twice (it stands when the game stands).
 ## Rendered:   tests/play.sh fuse_frames        SIZE=844x390 or 390x844 for the shapes of a phone

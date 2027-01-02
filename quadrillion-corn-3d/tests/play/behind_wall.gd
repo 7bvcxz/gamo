@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 37 (#270): in the enclosure a farm begins in, the fields and fences behind its wall are not drawn. The same picture has to come out as when
 ## they are: from many places and ways of looking, each drawn twice in one standstill. Rendered:  tests/play.sh behind_wall
 ## FIXTURE: the player is put there, and the first field is cut, so that nothing nearer hides a mistake.

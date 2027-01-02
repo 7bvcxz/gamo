@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 10: what the large world costs, by QA access and FIXTURE places: standing, walking and mowing through several fields, a rocket every two seconds,
 ## turning in the middle of 10,000, all 62,000 cut; and what a save costs in the running game. Rendered, by software GL: compare runs with each other.
 ##   tests/play.sh profile        THEME=neon_corn: in that theme
@@ -322,7 +323,7 @@ func arsenal(long: float) -> void:
 	await measure("a pulse of the lance, and looking along its lane", long, func() -> void:
 		if r.tick - began == 6:
 			main._taps = true)
-	for id: String in ["crescent_scythe", "chain_spark", "returning_disc"]:      # (#298) each of the three used again and again where it stands, and its page of upgrades opened once
+	for id: String in ["crescent_scythe", "chain_spark", "returning_disc", "petal_burst", "quake_ring", "harvest_roller"]:      # (#298) each of the three used again and again where it stands, and its page of upgrades opened once
 		r.tools[id] = true
 		r.hold(id)
 		await h.ticks(20)

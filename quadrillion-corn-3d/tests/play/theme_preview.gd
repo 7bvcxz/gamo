@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## The picture of a theme on its card (#290): the game itself, always the same farm from the same place at the same moment, without hands and without what lies
 ## on the glass.      THEME=neon_corn tests/play.sh theme_preview      (THEME=res://… wears that profile)      -> $PLAY_OUT/<name>.png, 1280 by 720
 ## tools/theme_preview.sh makes assets/themes/<id>.webp of it.      LOOK="x,y,z,x,y,z,fov" tries another place to stand

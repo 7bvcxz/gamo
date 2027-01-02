@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 28 (#261): the ground's height by real key and mouse events, in the rendered game, in the world of regions (DEVELOPMENT). FIXTURES, all
 ## of them said where they are used: every gate is open (keys and gates have tests/play/gates.gd), the hands are set down at the place of each
 ## scene, and for one scene they are given the rocket. What happens at each place is done by keys and the mouse.

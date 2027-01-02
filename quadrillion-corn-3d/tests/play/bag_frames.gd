@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 33 (#266): the bag on the glass, moment by moment, and a rocket that lands with three places left. Rendered: tests/play.sh bag_frames
 ## FIXTURE: what is in the bag and the tool in the hand are set here; tests/play/pen.gd plays a bag filled by hand.
 const Hands := preload("res://tests/play/hands.gd")

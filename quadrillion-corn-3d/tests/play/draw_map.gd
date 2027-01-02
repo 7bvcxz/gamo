@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## The map as a picture, a pixel a cell:  godot --headless --path . --script res://tests/play/draw_map.gd -- <file.png> [seed ...]
 const Rules := preload("res://src/rules.gd")
 ## The data of the world that is published: the world of regions, since 0.1.11 (#264).

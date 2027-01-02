@@ -29,7 +29,9 @@ var _flash_of := ""
 var _branches := 0
 var _wheel: MeshInstance3D = null          # the returning disc while the rules have it out
 var calm := false
-const FLASH_TICKS := {"swept": 16, "spark": 14}
+const FLASH_TICKS := {"swept": 16, "spark": 14, "petals": 18, "quake": 40}
+var _drum: MeshInstance3D = null           # (#299) the roller's drum on the ground before the feet, while it turns
+var _rolled := 0.0
 
 func build(rules: RefCounted, paint: Material) -> void:
 	_rules = rules
@@ -118,6 +120,11 @@ func show_tick() -> void:
 		var r: float = _rules.value("orbit_reapers.radius_cm") / 100.0
 		_ring.transform = Transform3D(Basis(Vector3.UP, -_rules.tick * TURN).scaled(Vector3.ONE * r * maxf(_out, 0.05)), _rules.pos + Vector3(0.0, float(_rules.data["orbit_reapers"]["height_m"]), 0.0))
 
+## Whether the theme that is worn has no colours: then what is drawn here has none either.
+func _colourless() -> bool:
+	var g := Look.c(&"gold.main")
+	return absf(g.r - g.g) < 0.02 and absf(g.g - g.b) < 0.02
+
 func _lit() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -142,7 +149,39 @@ func _make_flash(kind: String, n: Dictionary) -> void:
 			st.set_color(v[1])
 			st.add_vertex(v[0])
 	_branches = 0
-	if kind == "swept":
+	if kind == "petals":                               # (#299) a petal along each lane, in its own colour, pointed at both ends: they are where the rules' lanes are
+		var mid: Vector2 = _rules.place()
+		var far := float(n["reach"]) / 100.0
+		var lanes := int(n["lanes"])
+		var half := deg_to_rad(float(n["spread"])) * 0.5
+		for k in lanes:
+			var a := float(n["yaw"]) + (lerpf(-half, half, k / float(lanes - 1)) if lanes > 1 else 0.0)
+			var dir := Vector2(-sin(a), -cos(a))
+			var side := Vector2(-dir.y, dir.x) * 0.30
+			var c: Color = Gear.PETALS[k % Gear.PETALS.size()] if not _colourless() else pale
+			var was := Vector3.ZERO
+			var was_w := 0.0
+			for i in 7:
+				var t := i / 6.0
+				var p := mid + dir * lerpf(0.6, far, t)
+				var now := Vector3(p.x, _rules.ground(p) + 0.9 + 0.25 * sin(PI * t), p.y)
+				var w := sin(PI * t)
+				if i > 0:
+					var s0 := Vector3(side.x, 0, side.y) * was_w
+					var s1 := Vector3(side.x, 0, side.y) * w
+					quad.call(was - s0, was + s0, now + s1, now - s1, Color(c, 0.85), Color(c, 0.85))
+				was = now
+				was_w = w
+			_branches += 1
+	elif kind == "quake":                              # a flat ring a metre wide, lying on the ground: show_tick makes it as wide as the rules' wave is
+		for i in 40:
+			var a0 := TAU * i / 40.0
+			var a1 := TAU * (i + 1) / 40.0
+			var o0 := Vector3(cos(a0), 0, sin(a0))
+			var o1 := Vector3(cos(a1), 0, sin(a1))
+			quad.call(o0, o1, o1 * 0.78, o0 * 0.78, Color(pale, 0.9), Color(gold, 0.0))
+			quad.call(o0, o1, o1 * 1.06, o0 * 1.06, Color(pale, 0.9), Color(gold, 0.0))
+	elif kind == "swept":
 		var near: float = _rules.value("crescent_scythe.inner_cm") / 100.0
 		var far: float = _rules.value("crescent_scythe.reach_cm") / 100.0
 		var half: float = deg_to_rad(_rules.value("crescent_scythe.arc_deg")) * 0.5
@@ -182,6 +221,8 @@ func _make_flash(kind: String, n: Dictionary) -> void:
 			was = now
 			_branches += 1
 	_flash_glow = _lit()
+	if kind == "petals" and not _colourless():
+		_flash_glow.blend_mode = BaseMaterial3D.BLEND_MODE_MIX      # petals have colours of their own: added to the sky they were all white
 	_flash_glow.no_depth_test = true                   # seen through the corn it goes through, as the lance's light is
 	_flash = MeshInstance3D.new()
 	_flash.mesh = st.commit()
@@ -200,8 +241,8 @@ func _show_more() -> void:
 			kind = k
 	var age: int = _rules.tick - int(newest["tick"]) if not newest.is_empty() else 999
 	var much: float = 0.0 if kind == "" or age < 0 or age >= int(FLASH_TICKS[kind]) else pow(1.0 - float(age) / int(FLASH_TICKS[kind]), 1.4)
-	if kind == "swept" and int(newest["of"]) < 0:
-		much = 0.0
+	if kind == "quake" and _rules.wave.is_empty() and age > 6:
+		much = minf(much, 0.25)                        # the wave is out: its ring fades where it ended
 	if _flash != null and (much <= 0.0 or int(newest["seq"]) != _flash_seq):
 		_flash.queue_free()
 		_flash = null
@@ -210,6 +251,25 @@ func _show_more() -> void:
 			_make_flash(kind, newest)
 			_flash_seq = int(newest["seq"])
 		_flash_glow.albedo_color = Color(1, 1, 1, much)
+		if kind == "quake":                            # the ring is where the wave is, on the ground the wave began on
+			var wide: float = maxf(0.05, _rules.wave_at(age))
+			_flash.transform = Transform3D(Basis.IDENTITY.scaled(Vector3(wide, 1.0, wide)), Vector3(float(newest["x"]), _rules.ground(Vector2(float(newest["x"]), float(newest["z"]))) + 0.12, float(newest["z"])))
+			_flash_glow.albedo_color = Color(1, 1, 1, clampf(1.6 - age / 26.0, 0.0, 1.0))
+	var rolls: bool = _rules.spinning and _rules.held == "harvest_roller"
+	if rolls and _drum == null:
+		_drum = MeshInstance3D.new()
+		_drum.mesh = Gear.drum(_paint)
+		_drum.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_drum)
+	elif not rolls and _drum != null:
+		_drum.queue_free()
+		_drum = null
+	if _drum != null:
+		var dir := Vector2(-sin(_rules.yaw), -cos(_rules.yaw))
+		var at: Vector2 = _rules.place() + dir * (_rules.value("harvest_roller.far_cm") / 100.0 - 0.5)      # at the far end of what it cuts (the lane is from the feet to the drum: corn that stands before the feet stops a walker): far enough ahead to be seen without looking down
+		_rolled += 0.12 + 0.05 * Vector2(_rules.going.x, _rules.going.y).length() if _rules.get("going") is Vector2 else 0.12
+		var wide: float = _rules.value("harvest_roller.width_cm") / 100.0
+		_drum.transform = Transform3D(Basis(Vector3.UP, _rules.yaw) * Basis(Vector3.RIGHT, -_rolled) * Basis.IDENTITY.scaled(Vector3(wide, 1.6, 1.6)), Vector3(at.x, _rules.ground(at) + 0.40, at.y))
 	var out: bool = not _rules.flung.is_empty()
 	if out and _wheel == null:
 		_wheel = MeshInstance3D.new()
@@ -226,6 +286,7 @@ func _show_more() -> void:
 		_wheel = null
 	if _wheel != null:
 		var p: Vector2 = _rules.disc_at()
+		_wheel.visible = p.distance_to(_rules.place()) > 1.3      # right before the eye it was a bright plate over the lower half of the picture (the QA of #298): it is seen once it has left the hand
 		_wheel.transform = Transform3D(Basis(Vector3.UP, -_rules.tick * 0.55) * Basis(Vector3.RIGHT, 0.10), Vector3(p.x, _rules._disc_high(p), p.y))
 
 ## What is drawn of it now, for a picture's check: the pulse's length and how bright it is, the blades' width; 0 for what is not there.
@@ -233,4 +294,5 @@ func drawn() -> Dictionary:
 	return {"beam_m": _long if _light != null else 0.0, "beam_alpha": _glow.albedo_color.a if _light != null else 0.0,
 		"ring_m": (_rules.value("orbit_reapers.radius_cm") / 100.0) * _out if _ring != null else 0.0, "blades": 3 if _ring != null else 0,
 		"flash": _flash_of if _flash != null else "", "flash_alpha": _flash_glow.albedo_color.a if _flash != null else 0.0, "branches": _branches if _flash != null and _flash_of == "spark" else 0,
+		"drum": _drum != null, "drum_at": _drum.position if _drum != null else Vector3.ZERO, "ring_wide": _flash.transform.basis.x.length() if _flash != null and _flash_of == "quake" else 0.0,
 		"disc": _wheel != null, "disc_at": _wheel.position if _wheel != null else Vector3.ZERO}

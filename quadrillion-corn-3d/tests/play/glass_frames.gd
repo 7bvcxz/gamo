@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 52 (#285): what lies on the glass, moment by moment, the map, and what is given for good on the page of upgrades. Rendered: tests/play.sh glass_frames
 ## FIXTURE: the player is set down beside the fields, corn is cut by the rules without a tool, and keys and money are given. The page, the map and the way
 ## back are opened by the keys a player presses.

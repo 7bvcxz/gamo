@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 36 (#269): every face of the mission block, on one glass. Rendered:  [SIZE=1600x720] [HANDS=touch] tests/play.sh mission_frames
 ## FIXTURE: each step is set here. The whole first run from nothing is tests/play/pen.gd and tests/play/session.gd.
 const Hands := preload("res://tests/play/hands.gd")

@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 40 (#273), seen: where fields end, and the gates' locks. Rendered: tests/play.sh edge_frames     (SIZE=1600x720 for a phone's shape)
 ## FIXTURE: a QA run, the places and the keys are set. `above` and `beside` are NOT what a player sees.
 const Hands := preload("res://tests/play/hands.gd")

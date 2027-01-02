@@ -812,7 +812,10 @@
          "orbit",
          "arc",
          "disc",
-         "chain"
+         "chain",
+         "quake",
+         "roll",
+         "fan"
         ]
        },
        "corn": {
@@ -2093,6 +2096,169 @@
        "maximum": 2000,
        "x-role": "balance",
        "x-unit": "centimetres"
+      }
+     }
+    },
+    "harvest_roller": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "damage",
+      "cooldown_ticks",
+      "every_ticks",
+      "near_cm",
+      "far_cm",
+      "width_cm"
+     ],
+     "description": "the harvest roller (#299): a drum before the feet that cuts a lane as the player walks",
+     "properties": {
+      "damage": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000,
+       "x-role": "balance",
+       "x-unit": "hit points"
+      },
+      "cooldown_ticks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 3600,
+       "x-role": "balance",
+       "x-unit": "ticks"
+      },
+      "every_ticks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 600,
+       "x-role": "balance",
+       "x-unit": "ticks"
+      },
+      "near_cm": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000,
+       "x-role": "balance",
+       "x-unit": "centimetres"
+      },
+      "far_cm": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 2000,
+       "x-role": "balance",
+       "x-unit": "centimetres"
+      },
+      "width_cm": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 2000,
+       "x-role": "balance",
+       "x-unit": "centimetres"
+      }
+     }
+    },
+    "petal_burst": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "damage",
+      "cooldown_ticks",
+      "lanes",
+      "spread_deg",
+      "reach_cm",
+      "petal_cm"
+     ],
+     "description": "the petal burst (#299): one fan of petals, each along a lane",
+     "properties": {
+      "damage": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000,
+       "x-role": "balance",
+       "x-unit": "hit points"
+      },
+      "cooldown_ticks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 3600,
+       "x-role": "balance",
+       "x-unit": "ticks"
+      },
+      "lanes": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 32,
+       "x-role": "balance",
+       "x-unit": "lanes"
+      },
+      "spread_deg": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 360,
+       "x-role": "balance",
+       "x-unit": "degrees"
+      },
+      "reach_cm": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 6400,
+       "x-role": "balance",
+       "x-unit": "centimetres"
+      },
+      "petal_cm": {
+       "type": "integer",
+       "minimum": 5,
+       "maximum": 500,
+       "x-role": "balance",
+       "x-unit": "centimetres"
+      }
+     }
+    },
+    "quake_ring": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "damage",
+      "cooldown_ticks",
+      "radius_cm",
+      "speed_cmps",
+      "step_m"
+     ],
+     "description": "the quake ring (#299): one wave along the ground from where the player stood",
+     "properties": {
+      "damage": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000,
+       "x-role": "balance",
+       "x-unit": "hit points"
+      },
+      "cooldown_ticks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 3600,
+       "x-role": "balance",
+       "x-unit": "ticks"
+      },
+      "radius_cm": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 6400,
+       "x-role": "balance",
+       "x-unit": "centimetres"
+      },
+      "speed_cmps": {
+       "type": "integer",
+       "minimum": 50,
+       "maximum": 6000,
+       "x-role": "balance",
+       "x-unit": "centimetres a second"
+      },
+      "step_m": {
+       "type": "number",
+       "minimum": 0.1,
+       "maximum": 10.0,
+       "x-role": "balance",
+       "x-unit": "metres"
       }
      }
     }

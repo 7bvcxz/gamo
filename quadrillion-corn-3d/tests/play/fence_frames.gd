@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 26 (#259): what the fences cost to draw, in the world of regions (DEVELOPMENT). The same views with the fences drawn and not drawn, in turns
 ## (A, B, A, B …) so that both meet the same load of the machine; no vsync. Software GL under Xvfb unless a card is there: it compares the two
 ## with each other and says nothing about a phone.      tests/play.sh fence_frames

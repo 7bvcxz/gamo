@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 64 (#297): the solar lance and the orbit reapers as they look: in the hand, on their stands under their boards, the pulse of light and the lane
 ## it leaves, the blades round the player. FIXTURE: the tools are given, and the player is set down; the pulse and the blades are the rules' own.
 ## Rendered: tests/play.sh arsenal_frames      THEME=<id>      SIZE=960x432 FINGERS=1

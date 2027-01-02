@@ -26,11 +26,13 @@ static var SLEEVE: Color:
 ## How each lies in the hand: smaller and further out than on its stand, so that its end is before the eye and never behind it.
 const IN_HAND := {"rake": [1.0, Vector3.ZERO], "vacuum": [0.62, Vector3(-0.012, 0.055, -0.098)], "gun": [0.66, Vector3(-0.01, 0.06, -0.12)], "rocket": [0.60, Vector3(-0.01, 0.085, -0.17)],
 	"solar_lance": [0.62, Vector3(-0.01, 0.06, -0.14)], "orbit_reapers": [0.66, Vector3(-0.01, 0.05, -0.10)],
-	"crescent_scythe": [1.0, Vector3.ZERO], "returning_disc": [0.70, Vector3(-0.01, 0.05, -0.10)], "chain_spark": [0.66, Vector3(-0.01, 0.06, -0.12)]}
+	"crescent_scythe": [1.0, Vector3.ZERO], "returning_disc": [0.70, Vector3(-0.01, 0.05, -0.10)], "chain_spark": [0.66, Vector3(-0.01, 0.06, -0.12)],
+	"quake_ring": [0.80, Vector3(0.0, 0.02, -0.06)], "harvest_roller": [1.0, Vector3.ZERO], "petal_burst": [0.66, Vector3(-0.01, 0.06, -0.12)]}
 
 ## And on its stand: how large, and how far its nose is up.
 const ON_STAND := {"rake": [1.05, 1.25], "vacuum": [1.5, 0.35], "gun": [1.6, 0.25], "rocket": [1.45, 0.45], "solar_lance": [1.25, 0.55], "orbit_reapers": [1.5, 0.30],
-	"crescent_scythe": [1.05, 1.25], "returning_disc": [1.5, 0.45], "chain_spark": [2.3, 0.30]}
+	"crescent_scythe": [1.05, 1.25], "returning_disc": [1.5, 0.45], "chain_spark": [2.3, 0.30],
+	"quake_ring": [1.5, 0.9], "harvest_roller": [1.0, 1.1], "petal_burst": [1.9, 0.30]}
 
 static func mesh(id: String, paint: Material) -> Mesh:
 	var s := Shapes.new()
@@ -53,6 +55,12 @@ static func mesh(id: String, paint: Material) -> Mesh:
 			_returning_disc(s)
 		"chain_spark":
 			_chain_spark(s)
+		"quake_ring":
+			_quake_ring(s)
+		"harvest_roller":
+			_harvest_roller(s)
+		"petal_burst":
+			_petal_burst(s)
 		_:
 			return null
 	return Look.shape(StringName("tool_" + id), s).mesh(paint)
@@ -85,7 +93,8 @@ static func hand(pose: String, paint: Material) -> Mesh:
 	return m
 
 ## Which pose holds a tool.
-const HOLDS := {"hand": "open", "rake": "pole", "vacuum": "grip", "gun": "grip", "rocket": "grip", "solar_lance": "grip", "orbit_reapers": "grip", "crescent_scythe": "pole", "returning_disc": "grip", "chain_spark": "grip"}
+const PETALS: Array[Color] = [Color(0.94, 0.54, 0.69, 0.5), Color(1.0, 0.82, 0.25, 0.5), Color(0.56, 0.84, 0.42, 0.5), Color(0.49, 0.78, 0.94, 0.5), Color(0.80, 0.60, 0.92, 0.5)]      # the petals of the petal burst (#299), in the order in which they fly
+const HOLDS := {"hand": "open", "rake": "pole", "vacuum": "grip", "gun": "grip", "rocket": "grip", "solar_lance": "grip", "orbit_reapers": "grip", "crescent_scythe": "pole", "returning_disc": "grip", "chain_spark": "grip", "quake_ring": "pole", "harvest_roller": "pole", "petal_burst": "grip"}
 
 # ---- the tools -----------------------------------------------------------------------------------------------------------------
 
@@ -214,6 +223,62 @@ static func _orbit_reapers(s: RefCounted) -> void:
 	for i in 3:
 		var turn := Basis(Vector3.UP, TAU * i / 3.0 + 0.4)
 		_blade(s, Vector3(0, 0.06, -0.16), turn, 0.11, 0.30)
+
+## The quake ring (#299): a short heavy tamper — a thick wooden shaft with a crossbar to hold, and at its lower end a broad iron foot ringed in
+## yellow: what is struck on the ground.
+static func _quake_ring(s: RefCounted) -> void:
+	s.of("wood")
+	s.bar(Vector3(0, 0, 0.22), Vector3(0, 0, -0.62), 0.026, 0.026, 8, WOOD)
+	s.bar(Vector3(-0.16, 0, 0.16), Vector3(0.16, 0, 0.16), 0.018, 0.018, 8, WOOD)
+	s.of("metal")
+	s.pipe(Vector3(0, 0, -0.60), Vector3(0, 0, -0.74), 0.13, 0.15, 14, DARK)
+	s.pipe(Vector3(0, 0, -0.74), Vector3(0, 0, -0.745), 0.15, 0.0, 14, METAL)
+	s.pipe(Vector3(0, 0, -0.60), Vector3(0, 0, -0.595), 0.13, 0.03, 14, DARK)
+	s.of("enamel")
+	s.pipe(Vector3(0, 0, -0.665), Vector3(0, 0, -0.705), 0.156, 0.160, 14, YELLOW)
+
+## The harvest roller (#299): a long handle with a fork at its end. The drum it pushes is the farm's to draw (arsenal_view.gd): it rolls on the ground
+## before the feet, and not in the hand.
+static func _harvest_roller(s: RefCounted) -> void:
+	s.of("wood")
+	s.bar(Vector3(0, 0, 0.26), Vector3(0, 0, -0.80), 0.020, 0.018, 8, WOOD)
+	s.of("metal")
+	s.pipe(Vector3(0, 0, -0.76), Vector3(0, 0, -0.84), 0.028, 0.026, 8, DARK)
+	for side: float in [-1.0, 1.0]:
+		s.bar(Vector3(0, 0, -0.82), Vector3(side * 0.20, 0, -0.98), 0.014, 0.012, 6, METAL)
+		s.bar(Vector3(side * 0.20, 0, -0.98), Vector3(side * 0.20, 0, -1.12), 0.012, 0.012, 6, METAL)
+	s.of("enamel")
+	s.lump(Vector3(0, 0.012, -0.82), Vector3(0.040, 0.022, 0.040), 8, 4, RED)
+
+## The drum of the roller, a metre wide and lying along x, with four ribs that show that it turns: scaled to the lane's width where it is drawn.
+static func drum(paint: Material) -> Mesh:
+	var s := Shapes.new()
+	s.of("enamel")
+	s.pipe(Vector3(-0.5, 0, 0), Vector3(0.5, 0, 0), 0.24, 0.24, 14, RED)
+	s.pipe(Vector3(-0.5, 0, 0), Vector3(-0.505, 0, 0), 0.24, 0.0, 14, DARK)
+	s.pipe(Vector3(0.5, 0, 0), Vector3(0.505, 0, 0), 0.24, 0.0, 14, DARK)
+	for i in 4:
+		var out := Basis(Vector3.RIGHT, TAU * i / 4.0) * Vector3(0, 0.25, 0)
+		s.box(out, Vector3(0.96, 0.05, 0.07), YELLOW, Basis(Vector3.RIGHT, TAU * i / 4.0))
+	return Look.shape(&"roller_drum", s).mesh(paint)
+
+## The petal burst (#299): a short green stem in the hand that opens into a cup of five petals in five colours, a yellow heart in it.
+static func _petal_burst(s: RefCounted) -> void:
+	s.of("rubber")
+	s.block(Vector3(0, -0.10, 0.08), Vector3(0.054, 0.20, 0.070), DARK, 0.014, Basis(Vector3.RIGHT, 0.2))
+	s.of("enamel")
+	s.bar(Vector3(0, 0.0, 0.08), Vector3(0, 0.03, -0.26), 0.026, 0.034, 10, Color(0.36, 0.62, 0.30, 0.5))
+	s.lump(Vector3(0, 0.03, -0.30), Vector3(0.05, 0.05, 0.05), 10, 5, YELLOW)
+	for i in 5:
+		var turn := Basis(Vector3.FORWARD, TAU * i / 5.0)
+		var tip: Vector3 = Vector3(0, 0.03, -0.30) + turn * Vector3(0, 0.15, -0.16)
+		var left: Vector3 = Vector3(0, 0.03, -0.30) + turn * Vector3(-0.07, 0.07, -0.06)
+		var right: Vector3 = Vector3(0, 0.03, -0.30) + turn * Vector3(0.07, 0.07, -0.06)
+		var root := Vector3(0, 0.03, -0.27)
+		var c: Color = PETALS[i]
+		for pair: Array in [[root, left, tip], [root, tip, right]]:
+			s.tri(pair[0], pair[1], pair[2], c)
+			s.tri(pair[2], pair[1], pair[0], c.darkened(0.25))
 
 ## The crescent scythe (#298): a long handle like the rake's, and at its end one broad blade bent like a young moon, lying flat. Told from the rake by
 ## the blade: one curve where the rake has a row of teeth.

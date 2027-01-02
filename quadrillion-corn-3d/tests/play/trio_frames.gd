@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 65 (#298): the crescent scythe, the chain spark and the returning disc as they look: on their stands along the side wall under their boards,
 ## in the hand, and what each shows when it is used. FIXTURE: the tools are given and the player is set down; the sweep, the spark's way and the
 ## disc's flight are the rules' own.
@@ -46,7 +47,7 @@ func run() -> void:
 	await h.ticks(30)
 	await h.shot("01_side_wall")
 	var tags: Array = view._tags.filter(func(g: Dictionary) -> bool: return (g["price"] as Label3D).visible).map(func(g: Dictionary) -> String: return (g["price"] as Label3D).text)
-	ok(tags.size() == view.TAGS and tags.has("$250") and tags.has("$1,200") and tags.has("$2,800"), "the tags of the six cheapest are out, the three new ones among them: %s" % [tags])
+	ok(tags.size() == view.TAGS and tags.has("$250") and tags.has("$1,200") and tags.has("$900"), "the tags of the six cheapest are out: %s" % [tags])
 	r.pos = Vector3(0.0, 0.0, 5.6)
 	r.yaw = PI
 	view.resync()

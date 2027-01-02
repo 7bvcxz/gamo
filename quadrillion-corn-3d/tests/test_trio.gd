@@ -229,6 +229,31 @@ func disc_barriers() -> void:
 	opened.from_save(Save.exact(text))
 	steps(opened, 5, {"harvest": true})
 	ok(opened.flung.is_empty() or opened._is_disc(opened.flung), "a save whose disc is damaged is opened with the disc in the hand, and it can be thrown")
+	var good := with(id)
+	steps(good, 1, {"harvest": true})
+	steps(good, 10)
+	var taken := 0
+	var shapes: Array = [["x", NAN], ["z", INF], ["dx", "a"], ["dz", 5.0], ["gone_m", -1.0], ["pass", 2], ["pass", -1], ["fired", good.tick + 1000000], ["fired", -100000], ["struck", 3], ["x", 100000.0]]
+	for shape: Array in shapes:
+		var f: Dictionary = good.flung.duplicate(true)
+		f[shape[0]] = shape[1]
+		taken += int(good._is_disc(f))
+	var less := 0
+	for k: String in good.flung:
+		var f: Dictionary = good.flung.duplicate(true)
+		f.erase(k)
+		less += int(good._is_disc(f))
+	ok(good._is_disc(good.flung) and taken == 0 and less == 0, "a disc in the air is one; with any of %d values spoilt (not a number, none at all, out of the world, a tick to come) or any of its %d parts missing it is none" % [shapes.size(), good.flung.size()])
+	# over water it flies over the water
+	var wet := with(id, regions_world)
+	var sea := Vector2.INF
+	var half: float = wet.field.grid * wet.field.cell * 0.5
+	for i in 10000:                                  # FIXTURE: the first place found where the ground is under water
+		var spot := Vector2((i % 100 - 50) / 50.0 * half, (i / 100 - 50) / 50.0 * half)
+		if wet.plan.ground_is("water_m") - wet.ground(spot) > 0.8:
+			sea = spot
+			break
+	ok(sea != Vector2.INF and wet._disc_high(sea) >= wet.plan.ground_is("water_m") + float(wet.data[id]["height_m"]) - 0.001 and wet._disc_high(sea) > wet.ground(sea) + float(wet.data[id]["height_m"]) + 0.5, "FIXTURE: over ground that is under water it flies its height over the water, and not over the bed (%.1f m deep there)" % (wet.plan.ground_is("water_m") - wet.ground(sea) if sea != Vector2.INF else 0.0))
 	part("disc_barriers")
 
 func disc_saved() -> void:
@@ -315,6 +340,16 @@ func spark() -> void:
 	var one: int = said(r, "spark").size()
 	steps(r, 3, {"harvest": true})
 	ok(one == 1 and said(r, "spark").size() == 2, "and the next spark comes after those %d ticks" % (rest - 12))
+	r = with(id)                                     # and the longer jump is used: FIXTURE, every second row and column of the corn taken away, so that the nearest is 1.6 m off and the next 2.26
+	var near_one: int = r.sighted(float(r.data[id]["reach_m"]))
+	for p in r.field.hp.size():
+		if (p % r.field.grid - near_one % r.field.grid) % 3 != 0 or (p / r.field.grid - near_one / r.field.grid) % 3 != 0:
+			r.field.hp[p] = 0
+	var short: int = r.chain().size()
+	r.owned["coil"] = 1
+	r.owned["leap"] = 2
+	r._add_up()
+	ok(near_one >= 0 and short == 1 and r.chain().size() > 3, "FIXTURE: in corn that stands 2.4 m apart the spark takes one plant, and with Long Jumps twice (2.6 m) it goes on: %d" % r.chain().size())
 	r = with(id)
 	var aimed: int = r.chain()[0]
 	var c0: Vector2 = r.field.centre(aimed)

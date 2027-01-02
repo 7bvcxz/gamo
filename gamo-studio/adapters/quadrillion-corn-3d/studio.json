@@ -167,11 +167,6 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
-      "where": "tests/play/ground_frames.gd:*",
-      "domain": "wall-operational",
-      "consumer": "a test of the game: never shipped, the export leaves it out"
-    },
-    {
       "where": "tests/play/hands.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -2156,6 +2151,56 @@
       "note": "beam"
     },
     {
+      "where": "src/rules.gd:under_roller",
+      "class": "rule",
+      "note": "The plants under the drum now, the nearest first"
+    },
+    {
+      "where": "src/rules.gd:_roll",
+      "class": "rule",
+      "note": "roll"
+    },
+    {
+      "where": "src/rules.gd:_quake",
+      "class": "rule",
+      "note": "quake"
+    },
+    {
+      "where": "src/rules.gd:wave_at",
+      "class": "rule",
+      "note": "How far out the ring is, so many ticks after it began"
+    },
+    {
+      "where": "src/rules.gd:_is_wave",
+      "class": "rule",
+      "note": "is wave"
+    },
+    {
+      "where": "src/rules.gd:ring_between",
+      "class": "rule",
+      "note": "The plants the ring passes between two of its widths, the nearest first, then by their number"
+    },
+    {
+      "where": "src/rules.gd:_wave_goes",
+      "class": "rule",
+      "note": "wave goes"
+    },
+    {
+      "where": "src/rules.gd:petal_lanes",
+      "class": "rule",
+      "note": "The directions of the lanes, from the right to the left"
+    },
+    {
+      "where": "src/rules.gd:petals",
+      "class": "rule",
+      "note": "The plants one burst strikes"
+    },
+    {
+      "where": "src/rules.gd:_burst_petals",
+      "class": "rule",
+      "note": "burst petals"
+    },
+    {
       "where": "src/rules.gd:swath",
       "class": "rule",
       "note": "The plants one sweep strikes, the nearest first, then from the right to the left as the blade goes"
@@ -3246,6 +3291,11 @@
       "note": "show tick"
     },
     {
+      "where": "src/view/arsenal_view.gd:_colourless",
+      "class": "presentation",
+      "note": "Whether the theme that is worn has no colours"
+    },
+    {
       "where": "src/view/arsenal_view.gd:_lit",
       "class": "presentation",
       "note": "lit"
@@ -4014,6 +4064,26 @@
       "where": "src/view/gear.gd:_orbit_reapers",
       "class": "presentation",
       "note": "The orbit reapers (#297) as they are carried"
+    },
+    {
+      "where": "src/view/gear.gd:_quake_ring",
+      "class": "presentation",
+      "note": "The quake ring (#299)"
+    },
+    {
+      "where": "src/view/gear.gd:_harvest_roller",
+      "class": "presentation",
+      "note": "The harvest roller (#299)"
+    },
+    {
+      "where": "src/view/gear.gd:drum",
+      "class": "presentation",
+      "note": "The drum of the roller, a metre wide and lying along x, with four ribs that show that it turns"
+    },
+    {
+      "where": "src/view/gear.gd:_petal_burst",
+      "class": "presentation",
+      "note": "The petal burst (#299)"
     },
     {
       "where": "src/view/gear.gd:_crescent_scythe",

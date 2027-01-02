@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 09, all of it marked: the tools are held by QA access and FIXTURE takes the corn of a field away but for its last plants. What is seen is what a
 ## player sees when the last plants of a field fall by a tool. Rendered:   tests/play.sh feast
 const Hands := preload("res://tests/play/hands.gd")

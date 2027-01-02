@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 07: what the rake and the vacuum do. First with earned money: ten corn by hand, $100, the rake, a path into the field. Then marked as QA, with
 ## tools that nobody paid: hand, rake and vacuum one after another, each 15 seconds straight into whole corn, with the same hands. Rendered:
 ##   tests/play.sh mow          FAST=1 leaves out the earning

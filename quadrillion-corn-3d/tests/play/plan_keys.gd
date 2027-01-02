@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## A route for Studio, by keys alone: the rules are played here without a screen by hands that can only hold a key down or let it go, and what
 ## they did is written as the inputs of a scenario, tick by tick. The scenario then plays it through the engine's own input. Run again when the
 ## rules or the map change:  godot --headless --path . --script res://tests/play/plan_keys.gd

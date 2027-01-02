@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 41 (#274), seen: the roads and trails, the hills and what stands on them, at the height of who walks there. Rendered: tests/play.sh ways_frames
 ## (SIZE=1600x720 for a phone's shape). FIXTURE: a QA run, the places are set. What begins with `z` is NOT what a player sees.
 const Hands := preload("res://tests/play/hands.gd")

@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 55 (#288): what answers each thing a player does, and after how many ticks. The same script runs on the build before it, for both to be compared:
 ##   tests/play.sh feel_tour          pictures           SIZE=640x360 tests/play.sh feel_tour --movie          its film and sound, for tests/play/tour_heard.py
 ## It writes timeline.json: for each act the keys and when they went down, what the rules told, what was heard, how far the eye went from where the rules

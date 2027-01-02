@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 11: the same views every time, to be laid beside each other before and after a change of the picture, and what each costs to draw. QA access and FIXTURE
 ## places throughout: nothing here is earned. Rendered by software GL: draw calls and triangles are the game's, the milliseconds are this machine's.
 ##   tests/play.sh views        SIZE=1266x585 or SIZE=585x1266: a phone's shapes, with the thumbs' buttons

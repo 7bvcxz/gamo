@@ -64,6 +64,7 @@ var tools: Dictionary = {}           # tool -> true, for each that was paid. The
 var held := "hand"                   # the tool in the hand
 var spare := ""                      # the last tool held that has no key of its own (#296): the one place beside the five on the glass. "" until there is one
 var lance_at := 0                    # the tick from which the solar lance has its light again (#297). Its own, and not ready_at: ten seconds are the lance's to wait, and not the hand's that is taken up meanwhile
+var wave: Dictionary = {}            # the quake ring's wave while it goes out (#299): {x, z, y, fired}. Saved, as the disc is
 var flung: Dictionary = {}           # the returning disc while it is out (#298): {x, z, dx, dz, gone_m, pass, fired, struck}. Empty: in the hand. Saved: a farm put away while it flies finds it flying
 var queued := false                  # a press that came while the hand was busy, and waits for it. Saved: a farm put away in that fifth of a second goes on as if it had not been (tests/test_save.gd found it)
 var spinning := false                # the orbit reapers turn (#297): a press sets them going and another stops them. Never saved: a farm that is opened finds them still
@@ -171,6 +172,7 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	tools = {}
 	gifts = {}
 	spinning = false
+	wave = {}
 	flung = {}
 	queued = false
 	reaped = {}
@@ -246,6 +248,7 @@ func step(want: Dictionary = NOTHING) -> void:
 		strike(pressed)
 	_pen_falls()
 	_fly()
+	_wave_goes()
 	_disc_flies()
 	_reap()
 	_gather()
@@ -578,11 +581,12 @@ func usable(id: String) -> bool:
 func hold(id: String) -> bool:
 	if id == held or not usable(id):
 		return false
+	var was := held
 	held = id
 	queued = false                                 # a press that waited was for the tool that is put away: the one taken up has not been pressed
 	if spinning:                                   # what is put away stands still
 		spinning = false
-		_tell("orbit", {"on": false})
+		_tell("roll" if was == "harvest_roller" else "orbit", {"on": false, "of": was})
 	if not tool(id).has("key"):
 		spare = id
 	ready_at = maxi(ready_at, tick + int(data["house"]["draw_ticks"]))      # nothing is gained by changing in the middle of a blow
@@ -593,7 +597,7 @@ func hold(id: String) -> bool:
 ## (_blow): nothing of a region that is not open loses anything; a plant that dies counts for its field, its gift and its key there and then; its corn
 ## goes into the bag while there is room if the tool gathers, and else falls where it stood and lies there until somebody comes by (#279). A full bag
 ## stops no tool. A new way is added here, in targets() or strike(), and to tests/test_arsenal.gd, which holds every tool of the data to this.
-const ACTS: Array[String] = ["blow", "rows", "shoot", "blast", "beam", "orbit", "arc", "disc", "chain"]
+const ACTS: Array[String] = ["blow", "rows", "shoot", "blast", "beam", "orbit", "arc", "disc", "chain", "quake", "roll", "fan"]
 
 ## The tool that has this key of the five (1-5), or "".
 func keyed_tool(key: int) -> String:
@@ -1082,8 +1086,12 @@ func strike(pressed := true) -> bool:
 			return _throw_disc(pressed)
 		"chain":
 			return _spark()
-		"orbit":
+		"orbit", "roll":
 			return _orbit(pressed)
+		"quake":
+			return _quake(pressed)
+		"fan":
+			return _burst_petals()
 	var all := targets()
 	if all.is_empty():
 		return false
@@ -1201,6 +1209,168 @@ func _beam(pressed: bool) -> bool:
 		_blow(id, {"plant": id, "first": all[0], "of": all.size(), "by": "solar_lance", "yaw": yaw})
 	return true
 
+# ---- the harvest roller (#299): a drum that turns before the player, and cuts a lane as the player walks --------------------------------------------
+# Set going with a press and stopped with another, as the reapers are: nobody holds a button to walk. While it turns, every few ticks it strikes
+# what stands in the narrow place before the feet, each plant with a rest of its own. It pushes nobody and steers nobody: where the lane goes
+# is where the player walks. Nothing through a wall, nothing of land that is not open; put away, it stands still.
+
+## The plants under the drum now, the nearest first.
+func under_roller() -> Array:
+	var near := float(data["harvest_roller"]["near_cm"]) / 100.0
+	var far := value("harvest_roller.far_cm") / 100.0
+	var half := value("harvest_roller.width_cm") / 200.0
+	var from := place()
+	var dir := ahead()
+	var side := Vector2(-dir.y, dir.x)
+	var level := pos.y + 0.5
+	var tall := float(data["plant"]["height_m"])
+	var walls := _solids_about(Rect2(from, Vector2.ZERO).grow(far + half + field.cell))
+	var found: Array = []
+	var reach := far + half
+	for cz in range(field.column(from.y - reach), field.column(from.y + reach) + 1):
+		for cx in range(field.column(from.x - reach), field.column(from.x + reach) + 1):
+			if cx < 0 or cz < 0 or cx >= field.grid or cz >= field.grid:
+				continue
+			var id := cz * field.grid + cx
+			if not strikeable(id):
+				continue
+			var to := field.centre(id) - from
+			var along := to.dot(dir)
+			var over := level - base_of(id)
+			if along < near or along > far or absf(to.dot(side)) > half or over < 0.0 or over > tall:
+				continue
+			if not walls.is_empty() and _between(walls, from, field.centre(id), level):
+				continue
+			found.append([roundi(along * 64.0), id])
+	found.sort()
+	return found.map(func(f: Array) -> int: return f[1])
+
+func _roll() -> void:
+	if tick % maxi(1, value("harvest_roller.every_ticks")) != 0:
+		return
+	var rest := value("harvest_roller.cooldown_ticks")
+	for id: Variant in reaped.keys():
+		if tick - int(reaped[id]) >= rest:
+			reaped.erase(id)
+	var all: Array = under_roller().filter(func(id: int) -> bool: return not reaped.has(id))
+	for id: int in all:
+		reaped[id] = tick
+		_blow(id, {"plant": id, "first": all[0], "of": all.size(), "by": "harvest_roller", "yaw": yaw})
+
+# ---- the quake ring (#299): one wave that goes out from where the player stood, along the ground ---------------------------------------------------
+# A press and the ground shakes once: a ring that grows from the player's feet at an even speed, as far as the tool reaches. A plant is struck in
+# the tick in which the ring passes its middle, once. The wave stays on the ground it began on: what stands much higher or lower is not reached;
+# and it does not pass anything solid, nor into land that is not open. One wave at a time; it lifts nothing and moves nobody.
+
+func _quake(_pressed: bool) -> bool:
+	if not wave.is_empty():                           # one at a time. A button that is held shakes again when the tool has rested, as a hand that is held strikes again
+		return false
+	wave = {"x": place().x, "z": place().y, "y": pos.y, "fired": tick}
+	_wait(value("quake_ring.cooldown_ticks"))
+	struck_at = tick
+	_tell("quake", {"x": place().x, "z": place().y, "reach": value("quake_ring.radius_cm")})
+	return true
+
+## How far out the ring is, so many ticks after it began.
+func wave_at(ticks: int) -> float:
+	return minf(value("quake_ring.radius_cm") / 100.0, maxf(0.0, ticks) * value("quake_ring.speed_cmps") / 100.0 * DT)
+
+func _is_wave(w: Dictionary) -> bool:
+	for k: String in ["x", "z", "y", "fired"]:
+		if not (w.get(k) is float or w.get(k) is int) or not is_finite(float(w[k])):
+			return false
+	var edge: float = field.grid * field.cell * 0.5 + 20.0
+	return absf(float(w["x"])) <= edge and absf(float(w["z"])) <= edge and int(w["fired"]) <= tick and tick - int(w["fired"]) <= 3600
+
+## The plants the ring passes between two of its widths, the nearest first, then by their number.
+func ring_between(inner: float, outer: float) -> Array:
+	var from := Vector2(float(wave["x"]), float(wave["z"]))
+	var level := float(wave["y"]) + 0.5
+	var step := float(data["quake_ring"]["step_m"])
+	var walls := _solids_about(Rect2(from, Vector2.ZERO).grow(outer + field.cell))
+	var found: Array = []
+	for cz in range(field.column(from.y - outer), field.column(from.y + outer) + 1):
+		for cx in range(field.column(from.x - outer), field.column(from.x + outer) + 1):
+			if cx < 0 or cz < 0 or cx >= field.grid or cz >= field.grid:
+				continue
+			var id := cz * field.grid + cx
+			if not strikeable(id):
+				continue
+			var away := field.centre(id).distance_to(from)
+			if away <= inner or away > outer or absf(base_of(id) - float(wave["y"])) > step:
+				continue
+			if not walls.is_empty() and _between(walls, from, field.centre(id), level):
+				continue
+			found.append([roundi(away * 64.0), id])
+	found.sort()
+	return found.map(func(f: Array) -> int: return f[1])
+
+func _wave_goes() -> void:
+	if wave.is_empty():
+		return
+	var age := tick - int(wave["fired"])
+	var outer := wave_at(age)
+	var all := ring_between(wave_at(age - 1) if age > 0 else -1.0, outer)
+	for id: int in all:
+		_blow(id, {"plant": id, "first": all[0], "of": all.size(), "by": "quake_ring", "yaw": yaw})
+	if outer >= value("quake_ring.radius_cm") / 100.0:
+		wave = {}
+
+# ---- the petal burst (#299): one fan of petals before the player -----------------------------------------------------------------------------------
+# A press and a handful of petals fly out at once, each along a lane of its own, spread evenly over the fan: nearer than a petal's width to one
+# of the lanes, and no farther than they reach, a plant is struck, once, however many lanes it is near. No lane goes on, none follows anything.
+
+## The directions of the lanes, from the right to the left.
+func petal_lanes() -> Array:
+	var n: int = maxi(1, value("petal_burst.lanes"))
+	var half := deg_to_rad(value("petal_burst.spread_deg")) * 0.5
+	var out: Array = []
+	for i in n:
+		out.append(ahead().rotated(lerpf(-half, half, i / float(n - 1)) if n > 1 else 0.0))
+	return out
+
+## The plants one burst strikes: the nearest first, then by their number.
+func petals() -> Array:
+	var far := value("petal_burst.reach_cm") / 100.0
+	var wide := float(data["petal_burst"]["petal_cm"]) / 100.0
+	var from := place()
+	var lanes := petal_lanes()
+	var level := pos.y + 0.9
+	var tall := float(data["plant"]["height_m"])
+	var walls := _solids_about(Rect2(from, Vector2.ZERO).grow(far + field.cell))
+	var found: Array = []
+	for cz in range(field.column(from.y - far), field.column(from.y + far) + 1):
+		for cx in range(field.column(from.x - far), field.column(from.x + far) + 1):
+			if cx < 0 or cz < 0 or cx >= field.grid or cz >= field.grid:
+				continue
+			var id := cz * field.grid + cx
+			if not strikeable(id):
+				continue
+			var to := field.centre(id) - from
+			var over := level - base_of(id)
+			if to.length() > far or over < 0.0 or over > tall:
+				continue
+			var on_one := false
+			for dir: Vector2 in lanes:
+				var along := to.dot(dir)
+				if along > 0.2 and absf(to.cross(dir)) <= wide:
+					on_one = true
+					break
+			if not on_one or (not walls.is_empty() and _between(walls, from, field.centre(id), level)):
+				continue
+			found.append([roundi(to.length() * 64.0), id])
+	found.sort()
+	return found.map(func(f: Array) -> int: return f[1])
+
+func _burst_petals() -> bool:
+	_wait(value("petal_burst.cooldown_ticks"))
+	struck_at = tick
+	var all := petals()
+	_tell("petals", {"of": all.size(), "yaw": yaw, "lanes": value("petal_burst.lanes"), "spread": value("petal_burst.spread_deg"), "reach": value("petal_burst.reach_cm")})
+	for id: int in all:
+		_blow(id, {"plant": id, "first": all[0], "of": all.size(), "by": "petal_burst", "yaw": yaw})
+	return true
+
 # ---- the crescent scythe (#298): one broad sweep before the player ------------------------------------------------------------------------
 # A band of a ring: from a little before the feet to as far as the blade reaches, as wide as its arc. Not the rake's square and not the vacuum's
 # fan of rows: round, shallow and wide. Every plant whose middle is in it is struck once, nothing behind something solid.
@@ -1265,10 +1435,12 @@ func _disc_high(at: Vector2) -> float:
 
 ## Whether a saved disc is one: a save that was damaged has none, and the tool is in the hand.
 func _is_disc(f: Dictionary) -> bool:
-	for k: String in ["x", "z", "dx", "dz", "gone_m"]:
-		if not (f.get(k) is float or f.get(k) is int):
+	for k: String in ["x", "z", "dx", "dz", "gone_m", "pass", "fired"]:
+		if not (f.get(k) is float or f.get(k) is int) or not is_finite(float(f[k])):
 			return false
-	return (f.get("pass") is int or f.get("pass") is float) and int(f["pass"]) in [0, 1] and (f.get("fired") is int or f.get("fired") is float) and f.get("struck") is Array
+	var edge: float = field.grid * field.cell * 0.5 + 20.0
+	return int(f["pass"]) in [0, 1] and f.get("struck") is Array and absf(float(f["x"])) <= edge and absf(float(f["z"])) <= edge and absf(Vector2(float(f["dx"]), float(f["dz"])).length() - 1.0) < 0.01 \
+		and float(f["gone_m"]) >= 0.0 and int(f["fired"]) <= tick and tick - int(f["fired"]) <= int(data["returning_disc"]["most_ticks"]) + 1
 
 func disc_at() -> Vector2:
 	return Vector2(float(flung["x"]), float(flung["z"]))
@@ -1388,11 +1560,14 @@ func _orbit(pressed: bool) -> bool:
 		return false
 	spinning = not spinning
 	_wait(int(data["house"]["draw_ticks"]))
-	_tell("orbit", {"on": spinning})
+	_tell("roll" if held == "harvest_roller" else "orbit", {"on": spinning, "of": held})
 	return true
 
 func _reap() -> void:
 	if not spinning:
+		return
+	if held == "harvest_roller":
+		_roll()
 		return
 	if held != "orbit_reapers":                       # (held by another way than hold(): a save that was read)
 		spinning = false
@@ -2389,7 +2564,7 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## The variables of a run, by name. A new variable of the rules is added here and is saved: tests/test_rules.gd names the one that is not.
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "landed_at", "holding", "corn", "popcorn", "cents",
-	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "spare", "lance_at", "queued", "flung", "looked", "ammo", "clip", "shots", "flying", "falling",
+	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "spare", "lance_at", "queued", "flung", "wave", "looked", "ammo", "clip", "shots", "flying", "falling",
 	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at", "ledger", "found", "gives", "pen_at", "robot", "porter"]
 
 func to_save() -> Dictionary:
@@ -2473,6 +2648,8 @@ func from_save(s: Dictionary) -> void:
 	shots = shots.filter(func(p: Variant) -> bool: return p is Array and p.size() == 7 and p.all(func(n: Variant) -> bool: return n is float or n is int))
 	if not flung.is_empty() and not _is_disc(flung):
 		flung = {}
+	if not wave.is_empty() and not _is_wave(wave):
+		wave = {}
 	flying = flying.filter(_flies).slice(0, int(data["rocket"]["most"]))      # one that an older build left in the air (#272: it flew to a plant) is not there: `_like` has put it away
 	if popping_until != 0 and popping == 0:
 		popping = 1                                # a save from before there were pots

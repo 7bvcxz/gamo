@@ -167,6 +167,12 @@ def main():
     r = random.Random(1350); p = n_of(0.22)  # the chain spark: a dry crack, and a few smaller ones after it as it goes from plant to plant
     save("zap", mix(0.40, (0, mul(band(noise(r, n_of(0.05)), 2200, 7000), fall(n_of(0.05), 0.001, 0.012), 1.0)), (0, mul(tone(1900, 700, n_of(0.09), 0.4), fall(n_of(0.09), 0.001, 0.022), 0.32)),
                     *[(0.045 + 0.04 * k, mul(band(noise(r, n_of(0.03)), 2600, 7000), fall(n_of(0.03), 0.001, 0.008), 0.55 - 0.1 * k)) for k in range(4)]))
+    r = random.Random(1360); p = n_of(0.60)  # the quake ring (#299): a low thud under the feet and the ground that goes on shaking a moment
+    save("rumble", mix(0.70, (0, mul(tone(70, 38, n_of(0.40), 0.4), fall(n_of(0.40), 0.004, 0.12), 1.1)), (0, mul(band(noise(r, p), 40, 420), [min(1.0, i / p * 20.0) * (1.0 - i / p) ** 1.4 * (0.6 + 0.4 * abs(math.sin(i / SR * math.pi * 22.0))) for i in range(p)], 1.2))))
+    r = random.Random(1370); p = n_of(0.34)  # the harvest roller is set going, or stops: a drum that takes up its turning
+    save("trundle", mix(0.40, (0, mul(band(noise(r, p), 200, 1500), [(0.5 + 0.5 * abs(math.sin(i / SR * math.pi * 14.0))) * min(1.0, i / p * 8.0) * (1.0 - i / p) for i in range(p)], 0.8)), (0, mul(tone(110, 170, p, 0.6), [min(1.0, i / p * 8.0) * (1.0 - i / p) for i in range(p)], 0.35))))
+    r = random.Random(1380); p = n_of(0.30)  # the petal burst: a handful of light things leaving at once, each a little later and higher
+    save("flutter", mix(0.36, *[(0.018 * k, mul(tone(620 + 130 * k, 980 + 150 * k, n_of(0.12), 0.5), fall(n_of(0.12), 0.002, 0.03), 0.22)) for k in range(5)], (0, mul(band(noise(r, p), 1600, 5200), [min(1.0, i / p * 14.0) * (1.0 - i / p) ** 2.2 for i in range(p)], 0.45))))
     r = random.Random(950); p = n_of(0.90)   # and lands: low and soft at first, then a rain of popcorn
     pops = [(r.uniform(0.05, 0.75), mul(tone(r.uniform(420, 800), 1500, n_of(0.05), 0.5), fall(n_of(0.05), 0.001, 0.010), r.uniform(0.12, 0.35))) for _ in range(34)]
     save("boom", mix(0.95, (0, mul(tone(105, 38, n_of(0.45), 0.4), fall(n_of(0.45), 0.003, 0.13), 1.2)), (0, mul(band(noise(r, p), 60, 900), fall(p, 0.002, 0.10), 1.6)), *pops))

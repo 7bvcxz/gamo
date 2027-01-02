@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 57 (#290): the page of the nine themes as it looks: from the title and from a paused game, each state a card can be in, and the settings page it is
 ## opened from.      SIZE=1280x720 | 960x432 (a phone that lies) | 1024x768 (a tablet) | 720x1280 (a window on its end)      FINGERS=1: as on a phone
 const Hands := preload("res://tests/play/hands.gd")

@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 32 (#265): a new farm from the title to the fall of its first enclosure, played with keys and the mouse: ten corn, the first popcorn, the first
 ## sale, the hand for $5, the whole first field, the key, the gate; then out into the farm, to the title and back. Nothing is given and nothing is
 ## set by this script. Rendered: tests/play.sh pen        PLAY_ARGS="--fixed-fps 60" and DRAW=0: the same as fast as the machine goes, HANDS=slow: a slower player

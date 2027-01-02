@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 51 (#284), seen: the delivery robot asleep beside the machine with its price, bought, taking popcorn, on its way with its bucket full, at the
 ## counter, round a player who stands in its way, and on the robots' page. Rendered: tests/play.sh porter_frames (SIZE=844x390 for a phone's shape).
 ## FIXTURE: a QA run, money and places are given. What begins with `z` is NOT what a player sees.

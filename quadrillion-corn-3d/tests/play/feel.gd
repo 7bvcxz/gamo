@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 03: what a blow looks like tick by tick, the pause screen, and (with SIZE of a phone) the thumbs' buttons while three fingers are down.
 ##   tests/play.sh feel          SIZE=1266x585 tests/play.sh feel          SIZE=585x1266 tests/play.sh feel
 const Hands := preload("res://tests/play/hands.gd")

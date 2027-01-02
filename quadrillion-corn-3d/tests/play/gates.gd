@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 26 (#259): the gate and the fence by real key and mouse events, in the rendered game, in the world of regions (DEVELOPMENT: not what is
 ## published). The hands walk from the door to the first gate, press before it without a key and with one, walk through, and jump the fence both
 ## ways. FIXTURE, and the only one: the two fields that make the first key are cut by the script (cutting 3,100 plants by hand takes 27 minutes

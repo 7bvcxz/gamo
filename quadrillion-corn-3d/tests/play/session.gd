@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 12: one sitting from a new game, with nothing but a hand. Real inputs through the engine, nothing given: every tool and upgrade is paid for with
 ## corn this run has cut. It writes down when things happened, what the time went into and how much pressing it took. It is a scripted pair of hands: it
 ## knows where the corn is and does not get tired, so it says what the numbers allow and nothing about whether a person has fun.

@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 46 (#279): corn that falls to the ground, lies there and is picked up, seen. Rendered: tests/play.sh drop_frames     (SIZE=844x390 for a phone's shape)
 ## FIXTURE: a QA run; the places, the bag and most of what is cut are set. The strikes are the mouse's button, the walk is the W key.
 const Hands := preload("res://tests/play/hands.gd")

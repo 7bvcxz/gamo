@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 45 (#278): the page of upgrades: a node looked at with the mouse, bought by a click, too dear, bought out, at the edges of the tree. Rendered:
 ##   [SIZE=1600x720] tests/play.sh card_frames
 ## FIXTURE: the money and what is owned are set here; tests/play/pen.gd and session.gd buy with what they earned.

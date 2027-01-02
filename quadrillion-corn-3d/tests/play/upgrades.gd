@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 05: the first $10 earned by hand, the first two upgrades bought with it, and the same ten corn again. Rendered, with real inputs:
 ##   tests/play.sh upgrades
 const Hands := preload("res://tests/play/hands.gd")

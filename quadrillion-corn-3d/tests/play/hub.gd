@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 04: twenty corn by hand, into the machine, off for more while it works, back, over the counter. Rendered, with real inputs:
 ##   tests/play.sh hub
 const Hands := preload("res://tests/play/hands.gd")

@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 06: the first $10 are earned by hand; then the rake is picked up in the house (the demo gives the tools away: Step 17). Then, marked as QA and with no money, every tool in the hand. Rendered:
 ##   tests/play.sh shop          FAST=1 leaves out the earning and begins with the QA part
 const Hands := preload("res://tests/play/hands.gd")

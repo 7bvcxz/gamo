@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 63 (#296): the page of all tools and the row on the glass as they look. FIXTURE: the fourteen tools that are designed and not made are tools of
 ## this run, each a rake by another name (tests/test_arsenal.gd with_all): the game has five.
 ## Rendered: tests/play.sh picker_frames      SIZE=1280x720 | 960x432 (a phone that lies) | 720x1280      FINGERS=1: as on a phone      THEME=<id>

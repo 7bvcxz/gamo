@@ -3,7 +3,7 @@ extends SceneTree
 ## not the script, so done() also asks that every part said it had run to its end.
 const Rules := preload("res://src/rules.gd")
 const Save := preload("res://src/save.gd")
-var _scratch := _only_in_scratch()
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 var failures := 0
 var checks := 0
 var _parts: Array[String] = []
@@ -78,11 +78,3 @@ func done(name: String, parts: Array) -> void:
 	print("%s %s (%d checks)" % ["PASS" if failures == 0 else "FAILED", name, checks])
 	quit(mini(failures, 100))
 
-## A test writes saves. Godot takes no XDG_DATA_HOME that is not an absolute path and uses the player's own folder then, without a word: twelve runs
-## of a QA wrote test farms over the desktop game's first slot (#298). A test that finds itself there ends before it has written anything.
-static func _only_in_scratch() -> bool:
-	var home := OS.get_environment("HOME")
-	if home != "" and OS.get_user_data_dir().begins_with(home.path_join(".local/share")):
-		printerr("FAIL this test would write into the player's own saves (%s): give an absolute XDG_DATA_HOME" % OS.get_user_data_dir())
-		OS.kill(OS.get_process_id())
-	return true

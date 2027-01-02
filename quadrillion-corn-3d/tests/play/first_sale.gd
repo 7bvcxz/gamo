@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 01: a new game, played with keys and the mouse until the first ten corn are popped and sold. Rendered and in real time:
 ##   tests/play.sh first_sale
 const Hands := preload("res://tests/play/hands.gd")

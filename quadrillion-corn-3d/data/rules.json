@@ -15,6 +15,9 @@
   "crescent_scythe": { "damage": 50, "cooldown_ticks": 70, "reach_cm": 320, "inner_cm": 30, "arc_deg": 150 },
   "returning_disc": { "damage": 50, "speed_cmps": 1400, "range_cm": 1400, "radius_cm": 95, "height_m": 0.9, "after_ticks": 18, "most_ticks": 360 },
   "chain_spark": { "damage": 50, "cooldown_ticks": 40, "reach_m": 6.0, "jumps": 7, "jump_cm": 180 },
+  "harvest_roller": { "damage": 100, "cooldown_ticks": 20, "every_ticks": 3, "near_cm": 30, "far_cm": 250, "width_cm": 90 },
+  "petal_burst": { "damage": 50, "cooldown_ticks": 50, "lanes": 5, "spread_deg": 70, "reach_cm": 480, "petal_cm": 38 },
+  "quake_ring": { "damage": 34, "cooldown_ticks": 170, "radius_cm": 400, "speed_cmps": 900, "step_m": 1.2 },
   "machine": { "pots": 1, "corn": 10, "ticks": 180, "popcorn": 1, "x": -7.2, "z": -5.4, "half_x": 1.0, "half_z": 1.0, "zone_m": 2.6, "reach_cm": 0 },
   "robot": { "cents": 30000, "carry": 30, "speed_cm": 300, "ticks": 30, "damage": 100, "pour_ticks": 60, "queue": 300, "turn_dps": 260, "half_m": 0.36, "polite_m": 0.95, "polite_ticks": 90, "intake": [-9.2, -5.2], "shed": [-8.4, 6.8], "shed_half": [0.85, 0.9], "reach_m": 2.6 },
   "porter": { "cents": 75000, "carry": 5, "speed_cm": 240, "ticks": 12, "patience": 300, "turn_dps": 300, "half_m": 0.34, "polite_ticks": 90, "home": [-5.2, -2.0], "at_tray": [[-6.8, -3.6], [-7.6, -3.6], [-5.2, -5.2], [-6.8, -7.6]], "at_stall": [[4.4, -5.2], [6.0, -3.6], [6.8, -3.6], [5.2, -7.6]], "box": [-10.2, -9.2, 9.4, 1.4], "reach_m": 2.6 },
@@ -31,6 +34,9 @@
     { "id": "crescent_scythe", "icon": "crescent_scythe", "tool": "crescent_scythe" },
     { "id": "chain_spark", "icon": "chain_spark", "tool": "chain_spark" },
     { "id": "returning_disc", "icon": "returning_disc", "tool": "returning_disc" },
+    { "id": "harvest_roller", "icon": "harvest_roller", "tool": "harvest_roller" },
+    { "id": "petal_burst", "icon": "petal_burst", "tool": "petal_burst" },
+    { "id": "quake_ring", "icon": "quake_ring", "tool": "quake_ring" },
     { "id": "robot", "icon": "robot", "when": "robot" }
   ],
   "upgrades": [
@@ -70,6 +76,15 @@
     { "id": "spin", "tab": "returning_disc", "icon": "spin", "at": [0, 0], "needs": {}, "cents": [90000, 250000], "adds": { "returning_disc.speed_cmps": [200, 200] } },
     { "id": "far_throw", "tab": "returning_disc", "icon": "far_throw", "at": [-1.5, 0.8], "needs": { "spin": 1 }, "cents": [120000, 350000], "adds": { "returning_disc.range_cm": [300, 300] } },
     { "id": "rim", "tab": "returning_disc", "icon": "rim", "at": [1.5, 0.8], "needs": { "spin": 1 }, "cents": [150000, 450000], "adds": { "returning_disc.radius_cm": [20, 20] } },
+    { "id": "gearing", "tab": "harvest_roller", "icon": "gearing", "at": [0, 0], "needs": {}, "cents": [30000, 90000], "adds": { "harvest_roller.cooldown_ticks": [-4, -4] } },
+    { "id": "wide_drum", "tab": "harvest_roller", "icon": "wide_drum", "at": [-1.5, 0.8], "needs": { "gearing": 1 }, "cents": [40000, 120000], "adds": { "harvest_roller.width_cm": [30, 30] } },
+    { "id": "long_drum", "tab": "harvest_roller", "icon": "long_drum", "at": [1.5, 0.8], "needs": { "gearing": 1 }, "cents": [50000, 150000], "adds": { "harvest_roller.far_cm": [40, 40] } },
+    { "id": "quicken", "tab": "petal_burst", "icon": "quicken", "at": [0, 0], "needs": {}, "cents": [70000, 200000], "adds": { "petal_burst.cooldown_ticks": [-8, -8] } },
+    { "id": "bloom", "tab": "petal_burst", "icon": "bloom", "at": [-1.5, 0.8], "needs": { "quicken": 1 }, "cents": [90000, 260000], "adds": { "petal_burst.lanes": [2, 2], "petal_burst.spread_deg": [14, 14] } },
+    { "id": "stretch", "tab": "petal_burst", "icon": "stretch", "at": [1.5, 0.8], "needs": { "quicken": 1 }, "cents": [110000, 320000], "adds": { "petal_burst.reach_cm": [80, 80] } },
+    { "id": "settle", "tab": "quake_ring", "icon": "settle", "at": [0, 0], "needs": {}, "cents": [130000, 380000], "adds": { "quake_ring.cooldown_ticks": [-25, -25] } },
+    { "id": "tremor", "tab": "quake_ring", "icon": "tremor", "at": [-1.5, 0.8], "needs": { "settle": 1 }, "cents": [170000, 500000], "adds": { "quake_ring.radius_cm": [80, 80] } },
+    { "id": "weight", "tab": "quake_ring", "icon": "weight", "at": [1.5, 0.8], "needs": { "settle": 1 }, "cents": [220000, 640000], "adds": { "quake_ring.damage": [8, 8] } },
     { "id": "cell", "tab": "solar_lance", "icon": "cell", "at": [0, 0], "needs": {}, "cents": [1500000, 4000000], "adds": { "solar_lance.cooldown_ticks": [-90, -90] } },
     { "id": "lens", "tab": "solar_lance", "icon": "lens", "at": [-1.5, 0.8], "needs": { "cell": 1 }, "cents": [2000000, 5000000], "adds": { "solar_lance.width_cm": [30, 30] } },
     { "id": "focus", "tab": "solar_lance", "icon": "focus", "at": [1.5, 0.8], "needs": { "cell": 1 }, "cents": [2500000, 6000000], "adds": { "solar_lance.range_m": [12, 12] } },
@@ -90,7 +105,10 @@
     { "id": "solar_lance", "icon": "solar_lance", "cents": 6000000, "act": "beam", "corn": "ground", "stand": [0.0, 11.0], "role": "line", "tier": 4, "tab": "solar_lance" },
     { "id": "crescent_scythe", "icon": "crescent_scythe", "cents": 25000, "act": "arc", "corn": "ground", "stand": [-5.2, 5.8], "role": "sweep", "tier": 1, "tab": "crescent_scythe" },
     { "id": "chain_spark", "icon": "chain_spark", "cents": 120000, "act": "chain", "corn": "ground", "stand": [-5.2, 7.2], "role": "shot", "tier": 2, "tab": "chain_spark" },
-    { "id": "returning_disc", "icon": "returning_disc", "cents": 280000, "act": "disc", "corn": "ground", "stand": [-5.2, 8.6], "role": "thrown", "tier": 2, "tab": "returning_disc" }
+    { "id": "returning_disc", "icon": "returning_disc", "cents": 280000, "act": "disc", "corn": "ground", "stand": [-5.2, 8.6], "role": "thrown", "tier": 2, "tab": "returning_disc" },
+    { "id": "harvest_roller", "icon": "harvest_roller", "cents": 90000, "act": "roll", "corn": "ground", "stand": [5.2, 5.8], "role": "walk", "tier": 1, "tab": "harvest_roller" },
+    { "id": "petal_burst", "icon": "petal_burst", "cents": 200000, "act": "fan", "corn": "ground", "stand": [5.2, 7.2], "role": "area", "tier": 2, "tab": "petal_burst" },
+    { "id": "quake_ring", "icon": "quake_ring", "cents": 400000, "act": "quake", "corn": "ground", "stand": [5.2, 8.6], "role": "area", "tier": 2, "tab": "quake_ring" }
   ],
   "arsenal": {
     "_why": "The registry of every tool (#296). `tools` above are those that can be had: the game reads that list and no other. `planned` are the fourteen that are designed and not made: nothing shows them, nothing can hold them, no save knows them. A Step that makes one moves its row into `tools` (and gives it what `template` asks of a finished one). The five first tools keep their ids, their keys 1-5, their prices and their places for good.",
@@ -120,12 +138,9 @@
     "_draft": "[초안] Every price, tier and place of the fourteen below, until the Step that makes each has measured it (#297-#301), and all of them again at the balance (#302).",
     "planned": [
       { "id": "corn_magnet", "role": "utility", "tier": 1, "cents": 40000, "stand": [-1.4, 6.4], "step": 68 },
-      { "id": "harvest_roller", "role": "walk", "tier": 1, "cents": 90000, "stand": [-2.8, 6.4], "corn": "ground", "step": 66 },
-      { "id": "petal_burst", "role": "area", "tier": 2, "cents": 200000, "stand": [4.2, 6.4], "corn": "ground", "step": 66 },
-      { "id": "quake_ring", "role": "area", "tier": 2, "cents": 400000, "stand": [-2.8, 8.6], "corn": "ground", "step": 66 },
       { "id": "water_carver", "role": "line", "tier": 3, "cents": 900000, "stand": [1.4, 8.6], "corn": "ground", "step": 67 },
       { "id": "frost_bloom", "role": "area", "tier": 3, "cents": 1200000, "stand": [2.8, 8.6], "corn": "ground", "step": 67 },
-      { "id": "row_relay", "role": "line", "tier": 3, "cents": 1600000, "stand": [4.2, 8.6], "corn": "ground", "step": 68 },
+      { "id": "row_relay", "role": "line", "tier": 3, "cents": 1600000, "stand": [2.8, 6.4], "corn": "ground", "step": 68 },
       { "id": "whirlwind", "role": "thrown", "tier": 3, "cents": 2000000, "stand": [-1.4, 8.6], "corn": "ground", "step": 67 },
       { "id": "pinwheel_beacon", "role": "placed", "tier": 4, "cents": 3000000, "stand": [2.8, 11.0], "corn": "ground", "step": 68 }
     ]

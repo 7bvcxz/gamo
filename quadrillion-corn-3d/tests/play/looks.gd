@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 54 (#287): each kind of thing in the world as a player sees it standing before it, always from the same places, to be laid beside the same picture of
 ## another version, and what each view costs to draw. Rendered: tests/play.sh looks      SIZE=844x390 for a phone's shape
 ## It uses only what older versions have as well. FIXTURE throughout: nobody walks, the player is put there, and money, tools and robots are given.

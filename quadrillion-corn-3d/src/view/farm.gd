@@ -249,6 +249,28 @@ static func board(s: RefCounted, data: Dictionary, id: String, at: Vector3) -> v
 		s.lump(mid + Vector3(0, 0, -0.012), Vector3(0.045, 0.045, 0.012), 10, 4, Color("fff6e0"))
 		return
 	s.lump(foot + Vector3(0, -0.13, 0), Vector3(0.045, 0.045, 0.012), 10, 4, Color("fff6e0"))      # who holds it
+	if act in ["quake", "roll", "fan"]:                       # (#299) the cells each of the three reaches, from the data's own numbers; who holds it is in the middle of the quake's
+		var cell_m := float(data["world"]["cell_m"])
+		var lanes: Array = []
+		if act == "fan":
+			var half := deg_to_rad(float(data[id]["spread_deg"])) * 0.5
+			for k in int(data[id]["lanes"]):
+				lanes.append(Vector2.DOWN.rotated(lerpf(-half, half, k / float(int(data[id]["lanes"]) - 1))))
+		for row in 7:
+			for i in range(-4, 5):
+				var p := Vector2(i, row + 1.125) * cell_m
+				var takes := false
+				if act == "quake":
+					p = Vector2(i, row - 3) * cell_m
+					takes = p.length() <= float(data[id]["radius_cm"]) / 100.0 * 0.62 and p.length() > 0.1      # (the board is seven cells high: the ring is drawn at a little less than two thirds)
+				elif act == "roll":
+					takes = absf(p.x) <= float(data[id]["width_cm"]) / 200.0 + 0.001
+				else:
+					takes = p.length() <= float(data[id]["reach_cm"]) / 100.0 and lanes.any(func(d: Vector2) -> bool: return p.dot(d) > 0.2 and absf(p.cross(d)) <= float(data[id]["petal_cm"]) / 100.0)
+				s.box(foot + Vector3(i * CELL, row * CELL, 0), Vector3(CELL - 0.018, CELL - 0.018, 0.01), Color("ffd23f") if takes else Color("2f6446"), Basis.IDENTITY, FRONT)
+		if act == "quake":
+			s.lump(foot + Vector3(0, 3.0 * CELL, -0.012), Vector3(0.045, 0.045, 0.012), 10, 4, Color("fff6e0"))
+		return
 	if act in ["arc", "disc", "chain"]:                       # (#298) the cells each of the three reaches, drawn from the data's own numbers
 		var cell_m := float(data["world"]["cell_m"])
 		for row in 7:

@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 08, all of it marked as QA: nobody earned the gun or the rocket here. One corn cut by hand and six more given, seven popcorn at the dummies, each for a corn (#282); then three rockets into
 ## whole corn from the hub. Rendered:   tests/play.sh range
 const Hands := preload("res://tests/play/hands.gd")

@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 38 (#271): what a plant looks like that has lost a part of its health, near and farther, and a blow and a harvest tick by tick.
 ##   tests/play.sh hurt_frames          SIZE=1600x720 tests/play.sh hurt_frames
 ## It also measures what an eye goes by, from the four distances at which a plant is drawn in four ways: how high it stands, how far its top hangs to

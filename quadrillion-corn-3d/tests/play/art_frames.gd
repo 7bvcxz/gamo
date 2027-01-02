@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 29 (#262): what the trees, the rocks and the water cost to draw, and what they look like, in the world of regions (DEVELOPMENT). The same
 ## views with them drawn and not drawn, in turns (A, B, A, B …), five rounds; no vsync. A picture of each view is kept. Software GL under Xvfb
 ## unless a card is there: it compares the two with each other and says nothing about a phone.      tests/play.sh art_frames

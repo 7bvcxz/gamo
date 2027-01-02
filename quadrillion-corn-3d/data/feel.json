@@ -21,6 +21,9 @@
     "beam": {"sounds": ["beam"], "loud": 0.6, "buzz_ms": 40},
     "orbit": {"sounds": ["whir"], "loud": 0.45, "buzz_ms": 14},
     "swept": {"sounds": ["swish"], "loud": 0.5, "buzz_ms": 16},
+    "roll": {"sounds": ["trundle"], "loud": 0.45, "buzz_ms": 14},
+    "quake": {"sounds": ["rumble"], "loud": 0.8, "buzz_ms": 60},
+    "petals": {"sounds": ["flutter"], "loud": 0.5, "buzz_ms": 16},
     "disc": {"sounds": ["fling"], "loud": 0.5, "buzz_ms": 12},
     "spark": {"sounds": ["zap"], "loud": 0.55, "buzz_ms": 18},
     "blast": {"sounds": ["boom"], "loud": 1.0, "buzz_ms": 80},
@@ -60,7 +63,8 @@
   "tools": {
     "rake": {"sound": "rake", "loud": 0.5},
     "vacuum": {"sound": "suck", "loud": 0.42}, "orbit_reapers": {"sound": "slice", "loud": 0.30},
-    "crescent_scythe": {"sound": "slice", "loud": 0.30}, "returning_disc": {"sound": "slice", "loud": 0.30}
+    "crescent_scythe": {"sound": "slice", "loud": 0.30}, "returning_disc": {"sound": "slice", "loud": 0.30},
+    "harvest_roller": {"sound": "slice", "loud": 0.30}
   },
   "eye": {"_why": "what moves the picture and not the aim", "dip_m": 0.055, "dip_most_m": 0.1, "dip_ticks": 16, "bump_m": 0.018, "sprint_fov": 3.5, "sprint_ticks": 18, "bob": 1.0, "kick": 1.0, "shake": 1.0, "swap_down": 0.42, "swap_over": 0.07},
   "calm": {"_why": "the same for whom a moving picture makes ill (the button on the pause page; a browser that asks for less motion begins with it): times the numbers above", "dip_m": 0.0, "dip_most_m": 0.0, "bump_m": 0.0, "sprint_fov": 0.0, "bob": 0.25, "kick": 0.3, "shake": 0.0, "swap_over": 0.0},

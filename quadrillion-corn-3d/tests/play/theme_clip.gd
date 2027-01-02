@@ -1,4 +1,5 @@
 extends SceneTree
+var _scratch := preload("res://tests/guard.gd").only_in_scratch()
 ## Step 58 (#291): three quarters of a minute of the game in one theme, picture and sound: the title, the yard, the sale, every tool, two pages, a walk. The
 ## same hands and the same places in every theme, so that two can be watched beside each other.
 ##   THEME=neon_corn SIZE=640x360 tests/play.sh theme_clip --movie        -> $PLAY_OUT/theme_clip.avi, and when each part began in theme_clip.json
