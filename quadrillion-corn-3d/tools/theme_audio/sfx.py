@@ -105,6 +105,10 @@ class Voice:
         r = s.r(1510); t36 = np.arange(n_of(0.36)) / FULL
         o["whir"] = mix(0.40, (0, s.air(r, 0.36, 500, 2400, 1.0, 6.0, 1.0) * (0.45 + 0.55 * np.abs(np.sin(np.pi * 18.0 * t36)))), (0, 0.35 * tone(190 * L, 300 * L, 0.36, 0.7) * swell(0.36)))
         r = s.r(1520); o["slice"] = mix(0.13, (0, s.snap(r, 3000, 0.9)), (0.004, s.leaves(r, 0.10, 1800, 6000, 10, 0.5)))
+        # (#298) the scythe's long blade through the air; the disc that leaves the hand or is caught; the spark's crack and its smaller ones after
+        r = s.r(1530); o["swish"] = mix(0.30, (0, s.air(r, 0.26, 900, 5200, 0.9, 3.0, 1.6)), (0, 0.2 * tone(320 * L, 620 * L, 0.26, 0.6) * swell(0.26)))
+        r = s.r(1540); o["fling"] = mix(0.34, (0, s.bell(s.run[2] * 1.5, 0.28, 0.32)), (0, s.air(r, 0.30, 1400, 4800, 0.55, 12.0, 2.0)))
+        r = s.r(1550); o["zap"] = mix(0.40, (0, s.snap(r, 4200, 1.0)), *[(0.045 + 0.04 * k, (0.55 - 0.1 * k) * s.snap(r, 4600 + 300 * k)) for k in range(4)], (0, 0.3 * tone(1900 * L, 700 * L, 0.09, 0.4) * fall(0.09, 0.001, 0.022)))
         for k in range(3): r = s.r(1420 + k); o["snip_%d" % (k + 1)] = mix(0.23, *late([(0, 0.8 * s.snap(r, 2600 + 200 * k)), (0.034 + 0.004 * k, s.snap(r, 3200 + 200 * k)), (0.03, s.leaves(r, 0.16, 1300, 4600, 18, 0.55))]))
         for k in range(3): r = s.r(1430 + k); o["crate_%d" % (k + 1)] = mix(0.16, *late([(0, s.wood((215 + 34 * k) * L, 0.09)), (0, 0.3 * s.snap(r, 1400))]))
         r = s.r(1440); o["tip"] = mix(0.62, (0, 0.5 * tone(150 * L, 235 * L, 0.17, 0.8) * swell(0.17, 2)), (0.15, s.wood(240 * L, 0.10, 0.9)), (0.24, s.wood(205 * L, 0.10, 0.6)), (0.50, s.wood(190 * L, 0.10, 1.0)), (0.10, s.leaves(r, 0.30, 700, 2600, 40, 0.30)))

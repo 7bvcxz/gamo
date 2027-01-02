@@ -159,6 +159,14 @@ def main():
     save("whir", mix(0.40, (0, mul(band(noise(r, p), 500, 2400), [(0.45 + 0.55 * abs(math.sin(i / SR * math.pi * 18.0))) * min(1.0, i / p * 6.0) * (1.0 - i / p) for i in range(p)], 0.75)), (0, mul(tone(190, 300, p, 0.7), [min(1.0, i / p * 6.0) * (1.0 - i / p) for i in range(p)], 0.28))))
     r = random.Random(1320); p = n_of(0.11)  # and one of them goes through a stalk: short, thin and dry
     save("slice", mix(0.13, (0, mul(band(noise(r, p), 1800, 6500), [(1.0 - i / p) ** 2.4 for i in range(p)], 0.8)), (0, mul(tone(900, 500, n_of(0.05), 0.5), fall(n_of(0.05), 0.001, 0.012), 0.25))))
+    r = random.Random(1330); p = n_of(0.26)  # the crescent scythe (#298): a long blade through the air, low to high and gone
+    save("swish", mix(0.30, (0, mul(band(noise(r, p), 900, 5200), [math.sin(math.pi * i / p) ** 2.2 for i in range(p)], 0.9)), (0, mul(tone(320, 620, p, 0.6), [math.sin(math.pi * i / p) ** 3.0 for i in range(p)], 0.16))))
+    r = random.Random(1340); p = n_of(0.30)  # the returning disc leaves the hand, or is caught: a ring of metal that turns
+    save("fling", mix(0.34, (0, mul(tone(980, 1240, p, 0.4), [(0.5 + 0.5 * abs(math.sin(i / SR * math.pi * 26.0))) * min(1.0, i / p * 20.0) * (1.0 - i / p) ** 1.6 for i in range(p)], 0.34)),
+                      (0, mul(band(noise(r, p), 1400, 4800), [min(1.0, i / p * 12.0) * (1.0 - i / p) ** 2.0 for i in range(p)], 0.55))))
+    r = random.Random(1350); p = n_of(0.22)  # the chain spark: a dry crack, and a few smaller ones after it as it goes from plant to plant
+    save("zap", mix(0.40, (0, mul(band(noise(r, n_of(0.05)), 2200, 7000), fall(n_of(0.05), 0.001, 0.012), 1.0)), (0, mul(tone(1900, 700, n_of(0.09), 0.4), fall(n_of(0.09), 0.001, 0.022), 0.32)),
+                    *[(0.045 + 0.04 * k, mul(band(noise(r, n_of(0.03)), 2600, 7000), fall(n_of(0.03), 0.001, 0.008), 0.55 - 0.1 * k)) for k in range(4)]))
     r = random.Random(950); p = n_of(0.90)   # and lands: low and soft at first, then a rain of popcorn
     pops = [(r.uniform(0.05, 0.75), mul(tone(r.uniform(420, 800), 1500, n_of(0.05), 0.5), fall(n_of(0.05), 0.001, 0.010), r.uniform(0.12, 0.35))) for _ in range(34)]
     save("boom", mix(0.95, (0, mul(tone(105, 38, n_of(0.45), 0.4), fall(n_of(0.45), 0.003, 0.13), 1.2)), (0, mul(band(noise(r, p), 60, 900), fall(p, 0.002, 0.10), 1.6)), *pops))

@@ -310,10 +310,14 @@ func _leaf_part(places: Array, colours: Array, normal: Vector3, metres: Array = 
 		_add(places[i], normal, colours[i], metres[i])
 
 ## All of another shape, moved: what stands still and is of one material is one mesh.
-func join(other: RefCounted, at: Vector3) -> void:
+func join(other: RefCounted, at: Vector3, turn := Basis.IDENTITY) -> void:
 	for p: Vector3 in other._at:
-		_at.append(p + at)
-	_normal.append_array(other._normal)
+		_at.append(turn * p + at)
+	if turn == Basis.IDENTITY:
+		_normal.append_array(other._normal)
+	else:
+		for n: Vector3 in other._normal:
+			_normal.append(turn * n)
 	_colour.append_array(other._colour)
 	_metres.append_array(other._metres)
 	_which.append_array(other._which)

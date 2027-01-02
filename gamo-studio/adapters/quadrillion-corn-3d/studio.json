@@ -2156,6 +2156,41 @@
       "note": "beam"
     },
     {
+      "where": "src/rules.gd:swath",
+      "class": "rule",
+      "note": "The plants one sweep strikes, the nearest first, then from the right to the left as the blade goes"
+    },
+    {
+      "where": "src/rules.gd:_sweep",
+      "class": "rule",
+      "note": "sweep"
+    },
+    {
+      "where": "src/rules.gd:_throw_disc",
+      "class": "rule",
+      "note": "throw disc"
+    },
+    {
+      "where": "src/rules.gd:disc_at",
+      "class": "rule",
+      "note": "disc at"
+    },
+    {
+      "where": "src/rules.gd:_disc_flies",
+      "class": "rule",
+      "note": "disc flies"
+    },
+    {
+      "where": "src/rules.gd:chain",
+      "class": "rule",
+      "note": "The plants one spark strikes, in the order in which it reaches them; nothing when nothing is aimed at"
+    },
+    {
+      "where": "src/rules.gd:_spark",
+      "class": "rule",
+      "note": "spark"
+    },
+    {
       "where": "src/rules.gd:_orbit",
       "class": "rule",
       "note": "orbit"
@@ -3201,6 +3236,21 @@
       "note": "show tick"
     },
     {
+      "where": "src/view/arsenal_view.gd:_lit",
+      "class": "presentation",
+      "note": "lit"
+    },
+    {
+      "where": "src/view/arsenal_view.gd:_make_flash",
+      "class": "presentation",
+      "note": "The scythe's sweep (#298)"
+    },
+    {
+      "where": "src/view/arsenal_view.gd:_show_more",
+      "class": "presentation",
+      "note": "show more"
+    },
+    {
       "where": "src/view/arsenal_view.gd:drawn",
       "class": "presentation",
       "note": "What is drawn of it now, for a picture's check"
@@ -3611,6 +3661,11 @@
       "note": "The house as it is seen from the fields"
     },
     {
+      "where": "src/view/farm.gd:stand_faces",
+      "class": "presentation",
+      "note": "Which way a stand faces (#298)"
+    },
+    {
       "where": "src/view/farm.gd:board",
       "class": "presentation",
       "note": "What a tool takes with one blow, as cells of a field on a board behind its stand, the player at the lower edge"
@@ -3949,6 +4004,41 @@
       "where": "src/view/gear.gd:_orbit_reapers",
       "class": "presentation",
       "note": "The orbit reapers (#297) as they are carried"
+    },
+    {
+      "where": "src/view/gear.gd:_crescent_scythe",
+      "class": "presentation",
+      "note": "The crescent scythe (#298)"
+    },
+    {
+      "where": "src/view/gear.gd:_returning_disc",
+      "class": "presentation",
+      "note": "The returning disc (#298)"
+    },
+    {
+      "where": "src/view/gear.gd:_disc_grip",
+      "class": "presentation",
+      "note": "disc grip"
+    },
+    {
+      "where": "src/view/gear.gd:disc_thrown",
+      "class": "presentation",
+      "note": "What is left in the hand while the disc is out"
+    },
+    {
+      "where": "src/view/gear.gd:_wheel",
+      "class": "presentation",
+      "note": "wheel"
+    },
+    {
+      "where": "src/view/gear.gd:disc",
+      "class": "presentation",
+      "note": "The wheel as it flies, a metre across"
+    },
+    {
+      "where": "src/view/gear.gd:_chain_spark",
+      "class": "presentation",
+      "note": "The chain spark (#298)"
     },
     {
       "where": "src/view/gear.gd:_blade",
@@ -5784,6 +5874,11 @@
       "where": "src/view/upgrades.gd:begin",
       "class": "presentation",
       "note": "Another game, or a save that was read"
+    },
+    {
+      "where": "src/view/upgrades.gd:_late",
+      "class": "presentation",
+      "note": "Whether a page is that of a tool beyond the first five"
     },
     {
       "where": "src/view/upgrades.gd:_node",

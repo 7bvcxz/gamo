@@ -25,10 +25,12 @@ static var SLEEVE: Color:
 
 ## How each lies in the hand: smaller and further out than on its stand, so that its end is before the eye and never behind it.
 const IN_HAND := {"rake": [1.0, Vector3.ZERO], "vacuum": [0.62, Vector3(-0.012, 0.055, -0.098)], "gun": [0.66, Vector3(-0.01, 0.06, -0.12)], "rocket": [0.60, Vector3(-0.01, 0.085, -0.17)],
-	"solar_lance": [0.62, Vector3(-0.01, 0.06, -0.14)], "orbit_reapers": [0.66, Vector3(-0.01, 0.05, -0.10)]}
+	"solar_lance": [0.62, Vector3(-0.01, 0.06, -0.14)], "orbit_reapers": [0.66, Vector3(-0.01, 0.05, -0.10)],
+	"crescent_scythe": [1.0, Vector3.ZERO], "returning_disc": [0.70, Vector3(-0.01, 0.05, -0.10)], "chain_spark": [0.66, Vector3(-0.01, 0.06, -0.12)]}
 
 ## And on its stand: how large, and how far its nose is up.
-const ON_STAND := {"rake": [1.05, 1.25], "vacuum": [1.5, 0.35], "gun": [1.6, 0.25], "rocket": [1.45, 0.45], "solar_lance": [1.25, 0.55], "orbit_reapers": [1.5, 0.30]}
+const ON_STAND := {"rake": [1.05, 1.25], "vacuum": [1.5, 0.35], "gun": [1.6, 0.25], "rocket": [1.45, 0.45], "solar_lance": [1.25, 0.55], "orbit_reapers": [1.5, 0.30],
+	"crescent_scythe": [1.05, 1.25], "returning_disc": [1.5, 0.45], "chain_spark": [1.5, 0.30]}
 
 static func mesh(id: String, paint: Material) -> Mesh:
 	var s := Shapes.new()
@@ -45,6 +47,12 @@ static func mesh(id: String, paint: Material) -> Mesh:
 			_solar_lance(s)
 		"orbit_reapers":
 			_orbit_reapers(s)
+		"crescent_scythe":
+			_crescent_scythe(s)
+		"returning_disc":
+			_returning_disc(s)
+		"chain_spark":
+			_chain_spark(s)
 		_:
 			return null
 	return Look.shape(StringName("tool_" + id), s).mesh(paint)
@@ -77,7 +85,7 @@ static func hand(pose: String, paint: Material) -> Mesh:
 	return m
 
 ## Which pose holds a tool.
-const HOLDS := {"hand": "open", "rake": "pole", "vacuum": "grip", "gun": "grip", "rocket": "grip", "solar_lance": "grip", "orbit_reapers": "grip"}
+const HOLDS := {"hand": "open", "rake": "pole", "vacuum": "grip", "gun": "grip", "rocket": "grip", "solar_lance": "grip", "orbit_reapers": "grip", "crescent_scythe": "pole", "returning_disc": "grip", "chain_spark": "grip"}
 
 # ---- the tools -----------------------------------------------------------------------------------------------------------------
 
@@ -206,6 +214,95 @@ static func _orbit_reapers(s: RefCounted) -> void:
 	for i in 3:
 		var turn := Basis(Vector3.UP, TAU * i / 3.0 + 0.4)
 		_blade(s, Vector3(0, 0.06, -0.16), turn, 0.11, 0.30)
+
+## The crescent scythe (#298): a long handle like the rake's, and at its end one broad blade bent like a young moon, lying flat. Told from the rake by
+## the blade: one curve where the rake has a row of teeth.
+static func _crescent_scythe(s: RefCounted) -> void:
+	s.of("wood")
+	s.bar(Vector3(0, 0, 0.26), Vector3(0, 0, -0.98), 0.020, 0.018, 8, WOOD)
+	s.of("metal")
+	s.pipe(Vector3(0, 0, -0.92), Vector3(0, 0, -1.02), 0.028, 0.026, 8, DARK)
+	const R := 0.46                                   # the blade: a young moon lying flat across the handle's end, its horns to the sides and back to the holder
+	var c := Vector3(0, 0.0, -0.62)
+	var was_out := Vector3.ZERO
+	var was_in := Vector3.ZERO
+	var was_edge := Vector3.ZERO
+	for i in 15:
+		var a := deg_to_rad(lerpf(-96.0, 96.0, i / 14.0))
+		var ray := Vector3(sin(a), 0, -cos(a))
+		var w := 0.19 * pow(cos(a * 90.0 / 96.0), 0.7) + 0.004
+		var out := c + ray * R
+		var edge := c + ray * (R - 0.035)
+		var inn := c + ray * (R - w)
+		if i > 0:
+			for up: float in [1.0, -1.0]:                 # seen from above and from below
+				var lift := Vector3(0, 0.004 * up, 0)
+				if up > 0.0:
+					s.quad(was_in + lift, was_edge + lift, edge + lift, inn + lift, METAL, Vector3.UP)
+					s.quad(was_edge + lift, was_out, out, edge + lift, CREAM, Vector3.UP)      # the ground edge, bright
+				else:
+					s.quad(inn + lift, edge + lift, was_edge + lift, was_in + lift, METAL.darkened(0.3), Vector3.DOWN)
+					s.quad(edge + lift, out, was_out, was_edge + lift, METAL, Vector3.DOWN)
+		was_out = out
+		was_in = inn
+		was_edge = edge
+	s.lump(Vector3(0, 0.012, -0.98), Vector3(0.045, 0.022, 0.045), 8, 4, RED)
+	s.of("wood")
+	s.bar(Vector3(-0.05, -0.02, -0.25), Vector3(-0.05, -0.12, -0.25), 0.016, 0.016, 6, WOOD)      # the short grip a scythe has on its handle
+
+## The returning disc (#298): a flat wheel with a yellow rim and teeth round it, a red boss in its middle, on a short grip. `disc` is the wheel alone, as it flies.
+static func _returning_disc(s: RefCounted) -> void:
+	_disc_grip(s)
+	_wheel(s, Vector3(0, 0.05, -0.26), 0.20)
+
+static func _disc_grip(s: RefCounted) -> void:
+	s.of("rubber")
+	s.block(Vector3(0, -0.09, 0.08), Vector3(0.054, 0.20, 0.070), DARK, 0.014, Basis(Vector3.RIGHT, 0.18))
+	s.of("metal")
+	s.bar(Vector3(0, 0.0, 0.08), Vector3(0, 0.03, -0.10), 0.020, 0.018, 8, METAL)
+	s.pipe(Vector3(0, 0.03, -0.10), Vector3(0, 0.05, -0.14), 0.030, 0.034, 8, YELLOW)
+
+## What is left in the hand while the disc is out: the grip and its empty cup.
+static func disc_thrown(paint: Material) -> Mesh:
+	var s := Shapes.new()
+	_disc_grip(s)
+	return Look.shape(&"disc_grip", s).mesh(paint)
+
+static func _wheel(s: RefCounted, at: Vector3, r: float) -> void:
+	s.of("metal")
+	s.pipe(at + Vector3(0, -0.012, 0), at + Vector3(0, 0.012, 0), r * 0.86, r * 0.86, 24, METAL)
+	s.pipe(at + Vector3(0, 0.012, 0), at + Vector3(0, 0.013, 0), r * 0.86, 0.0, 24, METAL)
+	s.pipe(at + Vector3(0, -0.012, 0), at + Vector3(0, -0.013, 0), r * 0.86, 0.0, 24, METAL.darkened(0.25))
+	s.of("enamel")
+	s.pipe(at + Vector3(0, -0.016, 0), at + Vector3(0, 0.016, 0), r, r, 24, YELLOW)
+	s.pipe(at + Vector3(0, 0.016, 0), at + Vector3(0, 0.017, 0), r, r * 0.84, 24, YELLOW)
+	s.lump(at + Vector3(0, 0.018, 0), Vector3(r * 0.30, 0.014, r * 0.30), 10, 4, RED)
+	s.of("metal")
+	for i in 8:                                       # teeth
+		var turn := Basis(Vector3.UP, TAU * i / 8.0)
+		s.tri(at + turn * Vector3(r, 0, -0.05 * r * 4.0), at + turn * Vector3(r * 1.22, 0, 0.02), at + turn * Vector3(r, 0, 0.05 * r * 4.0), DARK, Vector3.UP)
+		s.tri(at + turn * Vector3(r, 0, 0.05 * r * 4.0), at + turn * Vector3(r * 1.22, 0, 0.02), at + turn * Vector3(r, 0, -0.05 * r * 4.0), DARK, Vector3.DOWN)
+
+## The wheel as it flies, a metre across: arsenal_view.gd lays it where the rules have it, turning.
+static func disc(paint: Material) -> Mesh:
+	var s := Shapes.new()
+	_wheel(s, Vector3.ZERO, 0.70)
+	return Look.shape(&"disc_flying", s).mesh(paint)
+
+## The chain spark (#298): a short violet box with a coil of copper round its barrel and two brass prongs at its mouth, between which the spark begins.
+static func _chain_spark(s: RefCounted) -> void:
+	var violet := Color(0.36, 0.27, 0.50, 0.55)
+	s.of("enamel")
+	s.block(Vector3(0, 0.03, 0.04), Vector3(0.10, 0.12, 0.30), violet, 0.02)
+	s.of("rubber")
+	s.block(Vector3(0, -0.11, 0.10), Vector3(0.054, 0.18, 0.076), DARK, 0.014, Basis(Vector3.RIGHT, 0.22))
+	s.of("metal")
+	s.bar(Vector3(0, 0.03, -0.10), Vector3(0, 0.03, -0.40), 0.030, 0.028, 12, METAL)
+	for i in 6:                                       # the coil
+		s.pipe(Vector3(0, 0.03, -0.14 - i * 0.04), Vector3(0, 0.03, -0.16 - i * 0.04), 0.046, 0.046, 12, WOOD)
+	for side: float in [-1.0, 1.0]:                   # the prongs, and a bright bead on each
+		s.bar(Vector3(side * 0.03, 0.03, -0.40), Vector3(side * 0.07, 0.03, -0.54), 0.010, 0.008, 6, YELLOW)
+		s.lump(Vector3(side * 0.07, 0.03, -0.55), Vector3(0.018, 0.018, 0.018), 8, 4, CREAM)
 
 ## One curved blade, from a place `near` metres out of `middle` to `far` metres, lying flat: a quarter of a moon in one piece, broad at its root and thin
 ## at its point, with a dark edge where it cuts so that it is seen on pale ground too.

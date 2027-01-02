@@ -214,6 +214,16 @@ static func house_from_afar(data: Dictionary) -> RefCounted:
 		s.leaf(Vector3(0, 4.60, 2.10) + leans * Vector3(side * 0.07, -0.52, -0.10), (leans * Vector3(side, 0, -0.25)).normalized(), 0.44, 0.13, 0.82, 0.25, 3, Color("4f8a34"), Color("9ccb57"))
 	return s
 
+## Which way a stand faces (#298): 0 for one of the rows, which look to the door; a quarter turn for one that stands along a side wall, which looks
+## into the room. Its price tag hangs on that side, and its board is on the wall behind it.
+static func stand_faces(data: Dictionary, stand: Vector2) -> float:
+	var h: Dictionary = data["house"]
+	if stand.x < float(h["x0"]) + 1.2:
+		return -PI * 0.5
+	if stand.x > float(h["x1"]) - 1.2:
+		return PI * 0.5
+	return 0.0
+
 ## What a tool takes with one blow, as cells of a field on a board behind its stand, the player at the lower edge. No word says what a tool is for, so
 ## this does: nine cells, a fan, a great square; and for the one that takes no corn, what it is for instead. The cells are the ones of the data.
 static func board(s: RefCounted, data: Dictionary, id: String, at: Vector3) -> void:
@@ -239,6 +249,24 @@ static func board(s: RefCounted, data: Dictionary, id: String, at: Vector3) -> v
 		s.lump(mid + Vector3(0, 0, -0.012), Vector3(0.045, 0.045, 0.012), 10, 4, Color("fff6e0"))
 		return
 	s.lump(foot + Vector3(0, -0.13, 0), Vector3(0.045, 0.045, 0.012), 10, 4, Color("fff6e0"))      # who holds it
+	if act in ["arc", "disc", "chain"]:                       # (#298) the cells each of the three reaches, drawn from the data's own numbers
+		var cell_m := float(data["world"]["cell_m"])
+		for row in 7:
+			for i in range(-4, 5):
+				var p := Vector2(i, row + 1.125) * cell_m            # this cell's middle, in metres from who holds it: the first row 0.9 m before the feet, as one stands before corn
+				var takes := false
+				if act == "arc":
+					takes = p.length() >= float(data[id]["inner_cm"]) / 100.0 and p.length() <= float(data[id]["reach_cm"]) / 100.0 and absf(Vector2.DOWN.angle_to(p)) <= deg_to_rad(float(data[id]["arc_deg"])) * 0.5
+				elif act == "disc":
+					takes = absf(p.x) <= float(data[id]["radius_cm"]) / 100.0
+				else:                                                # the spark's way from plant to plant: the first straight ahead, then a crooked line
+					takes = [Vector2i(0, 1), Vector2i(1, 2), Vector2i(1, 3), Vector2i(0, 4), Vector2i(-1, 5), Vector2i(-2, 5), Vector2i(-3, 4), Vector2i(-3, 3), Vector2i(-2, 2), Vector2i(-3, 1), Vector2i(2, 4), Vector2i(3, 5), Vector2i(3, 6), Vector2i(2, 6)].slice(0, int(data[id]["jumps"]) + 1).has(Vector2i(i, row))
+				s.box(foot + Vector3(i * CELL, row * CELL, 0), Vector3(CELL - 0.018, CELL - 0.018, 0.01), Color("ffd23f") if takes else Color("2f6446"), Basis.IDENTITY, FRONT)
+		if act == "disc":                                      # and that it comes back: a small wheel at the far end, and an arrow home
+			s.lump(foot + Vector3(0, 7.2 * CELL, -0.012), Vector3(0.05, 0.05, 0.012), 10, 4, Color("e2603a"))
+			for k in range(1, 6):
+				s.lump(foot + Vector3(0.34, (7.2 - k * 1.2) * CELL, -0.012), Vector3(0.016, 0.016, 0.010), 8, 4, Color("fff6e0"))
+		return
 	if act == "beam":                                         # (#297) a lane three cells wide, as the light mostly cuts, from who holds it to the board's upper edge and beyond it
 		for row in 7:
 			for i in range(-4, 5):

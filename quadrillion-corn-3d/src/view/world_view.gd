@@ -106,6 +106,12 @@ var _maker: MeshInstance3D = null         # the popcorn maker: it shakes while i
 var _tray: MeshInstance3D = null
 var _goods: Node3D = null                 # goods.gd
 var _flights: Node3D = null                 # flights.gd: what flies and what it is shot at
+const TAGS := 6                             # price tags there are: for the six cheapest things that are still to be had. What is next is what a price is for; a tag for each stand was four nodes a stand, and a room of them hid each other
+var _ticked: Array = []                     # the stands whose marks are set, and what the tags were set for: both are set anew only when they change
+var _tagged: Array = []
+var _ticks: MultiMeshInstance3D = null     # the marks on the stands whose tools are the player's
+var _thrown: Mesh = null                    # the disc's grip without its wheel
+var _tags: Array = []                       # {price, free, board}
 var arsenal: Node3D = null                  # arsenal_view.gd: the lance's light and the reapers' blades (#297)
 var _arrow: MeshInstance3D = null
 var _day: Array[Node] = []                # the sky and the sun
@@ -691,9 +697,15 @@ func _house(paint: Material) -> void:
 			shop.box(at + Vector3(0, 0.28, 0), Vector3(0.80, 0.56, 0.80), Color("6a4324"))
 			for side in 4:                                      # boards on each side, and a plate with no sharp edge
 				for i in 4:
-					shop.box(at + Basis(Vector3.UP, PI * 0.5 * side) * Vector3(-0.3225 + i * 0.215, 0.28, 0.415), Vector3(0.205, 0.54, 0.03), Farm._aged(Color("8a5a32"), 520 + side * 4 + i, 0.18), Basis(Vector3.UP, PI * 0.5 * side))
+					shop.box(at + Basis(Vector3.UP, PI * 0.5 * side) * Vector3(-0.3225 + i * 0.215, 0.28, 0.415), Vector3(0.205, 0.54, 0.03), Farm._aged(Color("8a5a32"), 520 + side * 4 + i, 0.18), Basis(Vector3.UP, PI * 0.5 * side), 63 - 32)      # the side that is seen, and no other: ten stands have 160 of these boards (#298)
 			shop.block(at + Vector3(0, 0.60, 0), Vector3(0.98, 0.08, 0.98), Color("e8c287"), 0.02)
-			Farm.board(shop, _rules.data, t["id"], Vector3(at.x, 2.42, float(_rules.data["house"]["z1"]) - back - 0.06))
+			var wall := Shapes.new()                           # its board: on the back wall over a stand of the back row, on the side wall over one that stands along it (#298)
+			Farm.board(wall, _rules.data, t["id"], Vector3.ZERO)
+			var faces := Farm.stand_faces(_rules.data, _rules.stand(t))
+			if faces == 0.0:
+				shop.join(wall, Vector3(at.x, 2.42, float(_rules.data["house"]["z1"]) - back - 0.06))
+			else:
+				shop.join(wall, Vector3(float(_rules.data["house"]["x0" if faces < 0.0 else "x1"]) + (0.06 if faces < 0.0 else -0.06), 2.42, at.z), Basis(Vector3.UP, faces))
 	shop = Look.shape(&"stands", shop, [_rules.data])
 	for whole: RefCounted in [house, shop, Look.model(&"house_far", Farm.house_from_afar.bind(_rules.data), [_rules.data])]:
 		var node := _piece(whole.mesh(paint))
@@ -750,6 +762,10 @@ func _machine(paint: Material) -> void:
 ## A stand for each tool, before the back wall of the house: seen from the middle of the hub through the open front.
 func _shop(paint: Material) -> void:
 	_stands = {}
+	_tags = []
+	_ticked = []
+	_tagged = []
+	_thrown = null
 	var lamp := OmniLight3D.new()                     # the one lamp of the world: under the roof, on what is for sale
 	lamp.position = Vector3(0, 3.3, 6.2 + Farm.set_back(_rules.data))
 	lamp.omni_range = 10.0
@@ -768,18 +784,25 @@ func _shop(paint: Material) -> void:
 	tick.box(Vector3(-0.13, 0.0, 0), Vector3(0.10, 0.28, 0.06), Color("8ed66b"), Basis(Vector3.BACK, 0.75))
 	tick.box(Vector3(0.10, 0.08, 0), Vector3(0.10, 0.50, 0.06), Color("8ed66b"), Basis(Vector3.BACK, -0.65))
 	_done = tick.mesh(Shapes.bright())
-	for t: Dictionary in _rules.data["tools"]:
-		if not t.has("stand"):
-			continue
-		var at := Vector3(_rules.stand(t).x, 0.06, _rules.stand(t).y)
+	var marks := MultiMesh.new()                      # the ticks of all stands that are the player's, drawn at once (#298): one for each was a draw call for each
+	marks.transform_format = MultiMesh.TRANSFORM_3D
+	marks.mesh = _done
+	marks.instance_count = _rules.data["tools"].filter(func(t: Dictionary) -> bool: return t.has("stand")).size()
+	marks.visible_instance_count = 0
+	_ticks = MultiMeshInstance3D.new()
+	_ticks.multimesh = marks
+	_ticks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ticks.layers |= INDOORS
+	_ticks.visibility_range_end = SMALL_TO
+	_ticks.custom_aabb = AABB(Vector3(float(_rules.data["house"]["x0"]), 0.0, float(_rules.data["house"]["z0"])), Vector3(float(_rules.data["house"]["x1"]) - float(_rules.data["house"]["x0"]), 3.0, float(_rules.data["house"]["z1"]) - float(_rules.data["house"]["z0"])))
+	add_child(_ticks)
+	_tags = []
+	for n in TAGS:                                   # the price tags: a few (#298), see TAGS
 		var price := Label3D.new()
-		price.text = preload("res://src/view/hud.gd").money(int(t["cents"]))
 		price.font_size = 84
 		price.outline_size = 26
 		price.pixel_size = 0.0042
 		price.outline_modulate = Look.c(&"sign.edge")
-		price.rotation.y = PI
-		price.position = at + Vector3(0, 0.92, -0.50)          # over the stand's edge: lower down the player's own hand covers it
 		add_child(price)
 		var free := Label3D.new()                         # under the price, while the demo gives it away
 		free.text = Words.say("demo_free")
@@ -788,8 +811,6 @@ func _shop(paint: Material) -> void:
 		free.pixel_size = 0.0042
 		free.modulate = Look.c(&"sign.free")
 		free.outline_modulate = Look.c(&"sign.free_edge")
-		free.rotation.y = PI
-		free.position = price.position + Vector3(0, -0.30, 0)
 		add_child(free)
 		var tag := Shapes.new()                           # a wooden tag behind the two: over the stand's edge they were written into each other
 		tag.of("wood")
@@ -798,12 +819,16 @@ func _shop(paint: Material) -> void:
 		for side: float in [-1.0, 1.0]:
 			tag.bar(Vector3(side * 0.42, -0.50, 0.045), Vector3(side * 0.42, -0.86, 0.045), 0.022, 0.022, 6, Color("8a5a32"))
 		var board := _piece(Look.shape(&"price_board", tag).mesh(paint))
-		board.position = price.position
 		board.layers |= INDOORS
+		board.visibility_range_end = SMALL_TO
+		_tags.append({"price": price, "free": free, "board": board})
+	for t: Dictionary in _rules.data["tools"]:
+		if not t.has("stand"):
+			continue
+		var at := Vector3(_rules.stand(t).x, 0.06, _rules.stand(t).y)
 		var shape: Mesh = Gear.mesh(_as(t["id"]), paint)
-		_stands[t["id"]] = {"tool": _piece(shape), "shape": shape, "price": price, "free": free, "board": board, "at": at}
-		for small: GeometryInstance3D in [_stands[t["id"]]["tool"], board]:      # inside the house, a finger wide from the first field: from there it is not drawn
-			small.visibility_range_end = SMALL_TO
+		_stands[t["id"]] = {"tool": _piece(shape), "shape": shape, "at": at, "faces": Farm.stand_faces(_rules.data, _rules.stand(t)), "cents": int(t["cents"])}
+		_stands[t["id"]]["tool"].visibility_range_end = SMALL_TO      # inside the house, a finger wide from the first field: from there it is not drawn
 		_stands[t["id"]]["tool"].layers |= INDOORS
 
 ## What can be paid is bright, what is looked at turns to the player and grows, what is owned is gone from its stand.
@@ -819,21 +844,51 @@ func _show_shop(eye: Vector2) -> void:
 	_stand_ring.visible = before != "" and not _rules.owns(before)
 	if before != "":
 		_stand_ring.position = _stands[before]["at"] + Vector3(0, 0.02, 0)
+	var tagged: Array = []
+	var mines: Array = []
 	for id: String in _stands:
 		var p: Dictionary = _stands[id]
 		var mine: bool = _rules.owns(id)
 		var can: bool = not mine and (_rules.free_tools() or _rules.cents >= int(_rules.tool(id)["cents"]))
 		var it: MeshInstance3D = p["tool"]
-		it.position = p["at"] + Vector3(0, 0.98 if mine else 1.30, 0)
-		it.mesh = _done if mine else p["shape"]
-		it.visible = not behind
-		(p["price"] as Label3D).visible = not mine and near and before != id      # from close by it is under the aim (hud.gd)
-		(p["free"] as Label3D).visible = (p["price"] as Label3D).visible and _rules.free_tools()
-		(p["board"] as MeshInstance3D).visible = (p["price"] as Label3D).visible
-		(p["free"] as Label3D).text = Words.say("demo_free")
-		(p["price"] as Label3D).modulate = Look.c(&"sign.can") if can else Look.c(&"sign.cannot")
+		it.position = p["at"] + Vector3(0, 1.30, 0)
+		it.visible = not behind and not mine
+		if mine:
+			mines.append(id)
+		if not mine and near and before != id:         # a tag, if it is among the cheapest: from close by the price is under the aim (hud.gd)
+			tagged.append([int(p["cents"]), id, can])
 		var big := 1.0 + (0.18 if before == id else 0.0) + (0.04 * sin(_rules.tick * 0.09) if can else 0.0)
 		it.basis = Basis(Vector3.UP, PI) if mine else (Basis(Vector3.UP, _rules.tick / 60.0 * (1.1 if can else 0.35) + 0.9) * Basis(Vector3.RIGHT, float(Gear.ON_STAND[_as(id)][1]))).scaled(Vector3.ONE * big * float(Gear.ON_STAND[_as(id)][0]))
+
+	_ticks.visible = not behind and not mines.is_empty()
+	if mines != _ticked:                               # only when something was bought: this runs in every tick
+		_ticked = mines
+		for n in mines.size():
+			var q: Dictionary = _stands[mines[n]]
+			_ticks.multimesh.set_instance_transform(n, Transform3D(Basis(Vector3.UP, PI + float(q["faces"])), q["at"] + Vector3(0, 0.98, 0)))
+		_ticks.multimesh.visible_instance_count = mines.size()
+	tagged.sort()
+	var now := [tagged.slice(0, TAGS), _rules.free_tools(), Words.lang]
+	if now == _tagged:
+		return
+	_tagged = now
+	for n in TAGS:
+		var g: Dictionary = _tags[n]
+		var on: bool = n < tagged.size()
+		(g["price"] as Label3D).visible = on
+		(g["free"] as Label3D).visible = on and _rules.free_tools()
+		(g["board"] as MeshInstance3D).visible = on
+		if not on:
+			continue
+		var p: Dictionary = _stands[tagged[n][1]]
+		var turn := Basis(Vector3.UP, float(p["faces"]))
+		var at: Vector3 = (p["at"] as Vector3) + turn * Vector3(0, 0.92, -0.50)      # over the stand's edge: lower down the player's own hand covers it
+		(g["price"] as Label3D).text = preload("res://src/view/hud.gd").money(int(p["cents"]))
+		(g["price"] as Label3D).modulate = Look.c(&"sign.can") if tagged[n][2] else Look.c(&"sign.cannot")
+		(g["price"] as Label3D).transform = Transform3D(Basis(Vector3.UP, PI + float(p["faces"])), at)
+		(g["free"] as Label3D).text = Words.say("demo_free")
+		(g["free"] as Label3D).transform = Transform3D(Basis(Vector3.UP, PI + float(p["faces"])), at + Vector3(0, -0.30, 0))
+		(g["board"] as MeshInstance3D).transform = Transform3D(turn, at)
 
 ## The tool whose shape this one has, in the hand and on its stand: its own, but for one that says `shape` in the data (a test's tool, which borrows one).
 func _as(id: String) -> String:
@@ -1613,6 +1668,10 @@ func _show_hand() -> void:
 	_gear.visible = _gears.has(in_hand)
 	if _gear.visible:
 		_gear.mesh = _gears[in_hand]
+		if in_hand == "returning_disc" and not _rules.flung.is_empty():      # (#298) while the disc is out the hand holds its grip alone
+			if _thrown == null:
+				_thrown = Gear.disc_thrown(arsenal._paint)
+			_gear.mesh = _thrown
 		_gear.scale = Vector3.ONE * float(Gear.IN_HAND[in_hand][0])
 		_gear.position = Gear.IN_HAND[in_hand][1]
 	_fuse.visible = in_hand == "gun"                       # it glows as long as it is in the hand, and is nothing on its stand or in another hand (#282)
@@ -1645,6 +1704,16 @@ func _show_hand() -> void:
 		var side := lerpf(0.52, -0.42, go)
 		_hand.position = Vector3(side, -0.20 - 0.05 * sin(PI * go), -0.72).lerp(rest, home) * NEAR
 		_hand.rotation = Vector3(-0.10, lerpf(-0.75, 0.85, go), lerpf(-0.35, 0.30, go)).lerp(Vector3(0.10, 0.18, -0.15), home)
+	elif in_hand == "crescent_scythe" and since >= 0 and since < 30:      # (#298) one long swing from the right to the left, flat and low, and back over it
+		var t := since / 30.0
+		var go := smoothstep(0.0, 0.5, t)
+		var home := smoothstep(0.62, 1.0, t)
+		_hand.position = Vector3(lerpf(0.60, -0.50, go), -0.22 - 0.04 * sin(PI * go), -0.66).lerp(rest, home) * NEAR
+		_hand.rotation = Vector3(-0.05, lerpf(-0.95, 1.05, go), lerpf(-0.45, 0.35, go)).lerp(Vector3(0.10, 0.18, -0.15), home)
+	elif in_hand in ["returning_disc", "chain_spark"]:       # a throw, or the spark leaving: a short push forward and back
+		var kick := 0.0 if since < 0 else exp(-since / 6.0)
+		_hand.position = (rest + Vector3(-0.03 * kick, 0.03 * kick, -0.10 * kick) + Vector3(0.04, -1.0, 0.05) * low) * NEAR
+		_hand.rotation = Vector3(0.08 - 0.10 * kick, 0.12, -0.08)
 	elif in_hand == "solar_lance":                         # it is not swung (#297): it points where the light goes, and is pushed back a little by it
 		var kick := 0.0 if since < 0 else exp(-since / 7.0)
 		_hand.position = (rest + Vector3(-0.02, 0.02 + 0.015 * kick, 0.07 * kick) + Vector3(0.04, -1.0, 0.05) * low) * NEAR

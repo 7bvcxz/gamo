@@ -136,12 +136,19 @@ func begin(rules: RefCounted) -> void:
 	_mid = Vector2.ZERO
 	var there: Array = rules.tabs().map(func(t: Dictionary) -> String: return t["id"])
 	for u: Dictionary in rules.data["upgrades"]:
-		if u["tab"] in there:                      # the upgrades of a page that is not there yet (a tool beyond the five that is not the player's, #297) have no node until it is
+		if u["tab"] in there and not _late(u["tab"]):      # the upgrades of a page of a tool beyond the five have no node until that page is the one shown, and none after it (#297, #298)
 			_node(String(u["id"]))
 		if rules.shown(u["id"]):
 			_born[u["id"]] = -1000
 	_set_tabs()
 	move_child(card, -1)                       # over the nodes
+
+## Whether a page is that of a tool beyond the first five: its buttons are there only while it is the page shown.
+func _late(tab: String) -> bool:
+	for t: Dictionary in _rules.data["tabs"]:
+		if t["id"] == tab:
+			return t.has("tool") and not _rules.tool(t["tool"]).has("key")
+	return false
 
 ## The button of an upgrade, made when it is first asked for.
 func _node(id: String) -> Button:
@@ -508,6 +515,9 @@ func show_tick() -> void:
 	_fit()
 	_money.text = preload("res://src/view/hud.gd").money(_rules.cents)
 	for u: Dictionary in _rules.data["upgrades"]:
+		if u["tab"] != _tab and _nodes.has(u["id"]) and _late(u["tab"]) and u["id"] != _pressed and u["id"] != _pinned:
+			(_nodes[u["id"]] as Button).queue_free()       # ten tools have thirty upgrades: only the page that is open has its buttons
+			_nodes.erase(u["id"])
 		if u["tab"] != _tab and not _nodes.has(u["id"]):
 			continue
 		var b: Button = _node(u["id"])

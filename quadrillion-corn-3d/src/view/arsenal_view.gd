@@ -22,7 +22,14 @@ var _lit_seq := -1                         # which pulse it was made for
 var _long := 0.0
 var _ring: MeshInstance3D = null           # the blades, round the player
 var _out := 0.0                            # how far they are out: 0 folded, 1 turning at their width
+var _flash: MeshInstance3D = null          # (#298) the scythe's sweep or the spark's branches: one piece, as the pulse is, gone when it is over
+var _flash_glow: StandardMaterial3D = null
+var _flash_seq := -1
+var _flash_of := ""
+var _branches := 0
+var _wheel: MeshInstance3D = null          # the returning disc while the rules have it out
 var calm := false
+const FLASH_TICKS := {"swept": 16, "spark": 14}
 
 func build(rules: RefCounted, paint: Material) -> void:
 	_rules = rules
@@ -95,6 +102,7 @@ func show_tick() -> void:
 			_make_light(n)
 			_lit_seq = int(n["seq"])
 		_glow.albedo_color = Color(1, 1, 1, much)
+	_show_more()
 	# the blades
 	var on: bool = _rules.spinning and _rules.held == "orbit_reapers"
 	_out = move_toward(_out, 1.0 if on else 0.0, 1.0 / SPIN_UP)
@@ -110,7 +118,119 @@ func show_tick() -> void:
 		var r: float = _rules.value("orbit_reapers.radius_cm") / 100.0
 		_ring.transform = Transform3D(Basis(Vector3.UP, -_rules.tick * TURN).scaled(Vector3.ONE * r * maxf(_out, 0.05)), _rules.pos + Vector3(0.0, float(_rules.data["orbit_reapers"]["height_m"]), 0.0))
 
+func _lit() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.disable_fog = true
+	return m
+
+## The scythe's sweep (#298): the band the rules swept, lying a hand over the ground before the player, brightest along its outer edge: a young moon.
+## The spark's branches: a crooked bright line from the tool to the first plant and from each plant to the next, in the rules' own order; the same
+## spark is crooked in the same way each time (no chance in it), and it does not flicker.
+func _make_flash(kind: String, n: Dictionary) -> void:
+	var gold := Look.c(&"gold.main")
+	var pale := gold.lerp(Look.c(&"text.main"), 0.7)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, colour: Color, colour_far: Color) -> void:
+		var all := [[a, colour], [b, colour], [c, colour_far], [a, colour], [c, colour_far], [d, colour_far]]
+		for v: Array in all:
+			st.set_color(v[1])
+			st.add_vertex(v[0])
+	_branches = 0
+	if kind == "swept":
+		var near: float = _rules.value("crescent_scythe.inner_cm") / 100.0
+		var far: float = _rules.value("crescent_scythe.reach_cm") / 100.0
+		var half: float = deg_to_rad(_rules.value("crescent_scythe.arc_deg")) * 0.5
+		var yaw := float(n["yaw"])
+		var mid: Vector2 = _rules.place()
+		var parts := 14
+		var at := func(r: float, a: float) -> Vector3:
+			var p := mid + Vector2(-sin(yaw + a), -cos(yaw + a)) * r
+			return Vector3(p.x, _rules.ground(p) + 0.95, p.y)
+		for i in parts:
+			var a0 := lerpf(-half, half, float(i) / parts)
+			var a1 := lerpf(-half, half, float(i + 1) / parts)
+			var thin0 := sin(PI * float(i) / parts)                 # a crescent: thin at its two horns
+			var thin1 := sin(PI * float(i + 1) / parts)
+			var in0 := lerpf(far, maxf(near, far * 0.45), thin0)
+			var in1 := lerpf(far, maxf(near, far * 0.45), thin1)
+			quad.call(at.call(far, a0), at.call(far, a1), at.call(in1, a1), at.call(in0, a0), Color(pale, 0.85), Color(gold, 0.0))
+	else:
+		var plants: Array = n["plants"]
+		var was: Vector3 = _rules.pos + Vector3(0, float(_rules.data["player"]["eye_m"]) - 0.25, 0) + Vector3(-sin(_rules.yaw), 0, -cos(_rules.yaw)) * 0.7
+		for k in plants.size():
+			var id := int(plants[k])
+			var c: Vector2 = _rules.field.centre(id)
+			var now := Vector3(c.x, _rules.base_of(id) + 1.1, c.y)
+			var along := now - was
+			var side := along.cross(Vector3.UP).normalized()
+			var bits := 4
+			var before := was
+			for b in range(1, bits + 1):
+				var t := float(b) / bits
+				var off := 0.0 if b == bits else (float((id * 7 + b * 13 + k * 5) % 9) / 4.0 - 1.0) * 0.16
+				var p := was + along * t + side * off + Vector3(0, off * 0.5, 0)
+				for w: Vector3 in [Vector3(0, 0.045, 0), side * 0.045]:
+					quad.call(before - w, before + w, p + w, p - w, Color(pale, 0.95), Color(pale, 0.95))
+				quad.call(before - Vector3(0, 0.12, 0), before + Vector3(0, 0.12, 0), p + Vector3(0, 0.12, 0), p - Vector3(0, 0.12, 0), Color(gold, 0.35), Color(gold, 0.35))
+				before = p
+			was = now
+			_branches += 1
+	_flash_glow = _lit()
+	_flash_glow.no_depth_test = true                   # seen through the corn it goes through, as the lance's light is
+	_flash = MeshInstance3D.new()
+	_flash.mesh = st.commit()
+	_flash.material_override = _flash_glow
+	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_flash)
+	_flash_of = kind
+
+func _show_more() -> void:
+	var newest: Dictionary = {}
+	var kind := ""
+	for k: String in FLASH_TICKS:
+		var n: Dictionary = Told.last(_rules, k)
+		if not n.is_empty() and (newest.is_empty() or int(n["seq"]) > int(newest["seq"])):
+			newest = n
+			kind = k
+	var age: int = _rules.tick - int(newest["tick"]) if not newest.is_empty() else 999
+	var much: float = 0.0 if kind == "" or age < 0 or age >= int(FLASH_TICKS[kind]) else pow(1.0 - float(age) / int(FLASH_TICKS[kind]), 1.4)
+	if kind == "swept" and int(newest["of"]) < 0:
+		much = 0.0
+	if _flash != null and (much <= 0.0 or int(newest["seq"]) != _flash_seq):
+		_flash.queue_free()
+		_flash = null
+	if much > 0.0:
+		if _flash == null:
+			_make_flash(kind, newest)
+			_flash_seq = int(newest["seq"])
+		_flash_glow.albedo_color = Color(1, 1, 1, much)
+	var out: bool = not _rules.flung.is_empty()
+	if out and _wheel == null:
+		_wheel = MeshInstance3D.new()
+		_wheel.mesh = Gear.disc(_paint)
+		_wheel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var shine := _lit()                            # and it is seen through the corn it flies in, faintly: where it is, is what the player has to know
+		shine.no_depth_test = true
+		shine.vertex_color_use_as_albedo = false
+		shine.albedo_color = Color(Look.c(&"gold.main"), 0.45)
+		_wheel.material_overlay = shine
+		add_child(_wheel)
+	elif not out and _wheel != null:
+		_wheel.queue_free()
+		_wheel = null
+	if _wheel != null:
+		var p: Vector2 = _rules.disc_at()
+		_wheel.transform = Transform3D(Basis(Vector3.UP, -_rules.tick * 0.55) * Basis(Vector3.RIGHT, 0.10), Vector3(p.x, _rules.ground(p) + float(_rules.data["returning_disc"]["height_m"]), p.y))
+
 ## What is drawn of it now, for a picture's check: the pulse's length and how bright it is, the blades' width; 0 for what is not there.
 func drawn() -> Dictionary:
 	return {"beam_m": _long if _light != null else 0.0, "beam_alpha": _glow.albedo_color.a if _light != null else 0.0,
-		"ring_m": (_rules.value("orbit_reapers.radius_cm") / 100.0) * _out if _ring != null else 0.0, "blades": 3 if _ring != null else 0}
+		"ring_m": (_rules.value("orbit_reapers.radius_cm") / 100.0) * _out if _ring != null else 0.0, "blades": 3 if _ring != null else 0,
+		"flash": _flash_of if _flash != null else "", "flash_alpha": _flash_glow.albedo_color.a if _flash != null else 0.0, "branches": _branches if _flash != null and _flash_of == "spark" else 0,
+		"disc": _wheel != null, "disc_at": _wheel.position if _wheel != null else Vector3.ZERO}

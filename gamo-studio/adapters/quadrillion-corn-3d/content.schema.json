@@ -809,7 +809,10 @@
          "shoot",
          "blast",
          "beam",
-         "orbit"
+         "orbit",
+         "arc",
+         "disc",
+         "chain"
         ]
        },
        "corn": {
@@ -1927,6 +1930,169 @@
        "maximum": 3,
        "x-role": "balance",
        "x-unit": "metres"
+      }
+     }
+    },
+    "crescent_scythe": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "damage",
+      "cooldown_ticks",
+      "reach_cm",
+      "inner_cm",
+      "arc_deg"
+     ],
+     "description": "the crescent scythe (#298): one broad sweep before the player",
+     "properties": {
+      "damage": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000,
+       "x-role": "balance",
+       "x-unit": "hit points"
+      },
+      "cooldown_ticks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 3600,
+       "x-role": "balance",
+       "x-unit": "ticks"
+      },
+      "reach_cm": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 2000,
+       "x-role": "balance",
+       "x-unit": "centimetres"
+      },
+      "inner_cm": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000,
+       "x-role": "balance",
+       "x-unit": "centimetres"
+      },
+      "arc_deg": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 360,
+       "x-role": "balance",
+       "x-unit": "degrees"
+      }
+     }
+    },
+    "returning_disc": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "damage",
+      "speed_cmps",
+      "range_cm",
+      "radius_cm",
+      "height_m",
+      "after_ticks",
+      "most_ticks"
+     ],
+     "description": "the returning disc (#298): thrown straight, and it comes back",
+     "properties": {
+      "damage": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000,
+       "x-role": "balance",
+       "x-unit": "hit points"
+      },
+      "speed_cmps": {
+       "type": "integer",
+       "minimum": 100,
+       "maximum": 6000,
+       "x-role": "balance",
+       "x-unit": "centimetres a second"
+      },
+      "range_cm": {
+       "type": "integer",
+       "minimum": 100,
+       "maximum": 6400,
+       "x-role": "balance",
+       "x-unit": "centimetres"
+      },
+      "radius_cm": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 1000,
+       "x-role": "balance",
+       "x-unit": "centimetres"
+      },
+      "height_m": {
+       "type": "number",
+       "minimum": 0.1,
+       "maximum": 3.0,
+       "x-role": "balance",
+       "x-unit": "metres"
+      },
+      "after_ticks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 3600,
+       "x-role": "balance",
+       "x-unit": "ticks"
+      },
+      "most_ticks": {
+       "type": "integer",
+       "minimum": 30,
+       "maximum": 3600,
+       "x-role": "balance",
+       "x-unit": "ticks"
+      }
+     }
+    },
+    "chain_spark": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "damage",
+      "cooldown_ticks",
+      "reach_m",
+      "jumps",
+      "jump_cm"
+     ],
+     "description": "the chain spark (#298): from the plant aimed at to its neighbours",
+     "properties": {
+      "damage": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000,
+       "x-role": "balance",
+       "x-unit": "hit points"
+      },
+      "cooldown_ticks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 3600,
+       "x-role": "balance",
+       "x-unit": "ticks"
+      },
+      "reach_m": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 64.0,
+       "x-role": "balance",
+       "x-unit": "metres"
+      },
+      "jumps": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 64,
+       "x-role": "balance",
+       "x-unit": "jumps"
+      },
+      "jump_cm": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 2000,
+       "x-role": "balance",
+       "x-unit": "centimetres"
       }
      }
     }

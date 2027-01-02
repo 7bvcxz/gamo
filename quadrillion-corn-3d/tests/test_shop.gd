@@ -55,6 +55,7 @@ func demo() -> void:
 	r = fresh(0, "demo")
 	r.pos = Vector3(-4.2, 0.0, 5.0)
 	r.yaw = PI
+	r.holding = true                                 # the button is down already as they come in: since #298 a stand is within reach at the door, and a new press there would be a press before it
 	step(r, {"harvest": true, "move": Vector2(0, 1)}, 240)
 	ok(r.offered() == "rake" and r.tools.is_empty(), "walking up with the button held takes nothing")
 	step(r, {"harvest": true}, 120)
@@ -120,7 +121,11 @@ func demo_seen() -> void:
 	before(r, "rake", 2.6)
 	r.yaw = 0.0
 	await ticks(3)
-	ok(["rake", "vacuum", "gun", "rocket"].all(func(id: String) -> bool: return (tags[id]["price"] as Label3D).visible and (tags[id]["price"] as Label3D).text == main.hud.money(PRICES[id]) and (tags[id]["free"] as Label3D).visible and (tags[id]["free"] as Label3D).text == "DEMO  FREE"), "every stand has its price and DEMO FREE under it")
+	var shown: Array = main.view._tags.filter(func(g: Dictionary) -> bool: return (g["price"] as Label3D).visible and (g["free"] as Label3D).visible and (g["free"] as Label3D).text == "DEMO  FREE" and (g["board"] as MeshInstance3D).visible).map(func(g: Dictionary) -> String: return (g["price"] as Label3D).text)
+	var cheapest: Array = r.data["tools"].filter(func(t: Dictionary) -> bool: return t.has("stand")).map(func(t: Dictionary) -> int: return int(t["cents"]))
+	cheapest.sort()
+	var at_rake: bool = main.view._tags.any(func(g: Dictionary) -> bool: return (g["price"] as Label3D).text == "$100" and (g["price"] as Label3D).global_position.distance_to(Vector3(r.stand(r.tool("rake")).x, 0.98, r.stand(r.tool("rake")).y - 0.5)) < 0.01)
+	ok(tags.size() >= 9 and shown.size() == main.view.TAGS and shown == cheapest.slice(0, main.view.TAGS).map(func(c: int) -> String: return main.hud.money(c)) and at_rake and ["rake", "vacuum", "gun"].all(func(id: String) -> bool: return shown.has(main.hud.money(PRICES[id]))), "every stand has its price and DEMO FREE under it")
 	main.Words.lang = "ko"
 	before(r, "vacuum")
 	await ticks(3)
@@ -195,6 +200,7 @@ func buying() -> void:
 	r = fresh(1000000)
 	r.pos = Vector3(-4.2, 0.0, 5.0)
 	r.yaw = PI
+	r.holding = true                                 # the button is down already as they come in: since #298 a stand is within reach at the door, and a new press there would be a press before it
 	step(r, {"harvest": true, "move": Vector2(0, 1)}, 240)
 	ok(r.offered() == "rake" and not r.owns("rake") and r.cents == 1000000, "whoever walks up with the button held buys nothing")
 	step(r)

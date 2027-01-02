@@ -70,6 +70,7 @@ func _save_and_back() -> void:
 	r.shots = [[9.5, 1.25, -2.0, 0.5, 2.0, -20.0, r.tick + 60]]
 	r.flying = [{"from": [0.5, 1.5, 0.25], "way": [0.25, 18.0, -3.5], "drop": 14.0, "fired": r.tick}]
 	steps(r, 9, {"move": Vector2(0.4, -0.9)})
+	r.flung = {"x": r.pos.x, "z": r.pos.z - 3.0, "dx": 0.0, "dz": -1.0, "gone_m": 3.0, "pass": 0, "fired": r.tick, "struck": []}      # (#298) and a disc in the air
 	r.tray = 3
 	for id: int in r.field.cells_of(1).slice(50, 60):                   # and corn on the ground, some of it still falling (#279)
 		r.field.lay(id)

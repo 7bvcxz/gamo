@@ -322,6 +322,19 @@ func arsenal(long: float) -> void:
 	await measure("a pulse of the lance, and looking along its lane", long, func() -> void:
 		if r.tick - began == 6:
 			main._taps = true)
+	for id: String in ["crescent_scythe", "chain_spark", "returning_disc"]:      # (#298) each of the three used again and again where it stands, and its page of upgrades opened once
+		r.tools[id] = true
+		r.hold(id)
+		await h.ticks(20)
+		main._press("upgrades")
+		await h.ticks(6)
+		main.tree.turn_to(id)
+		await h.ticks(6)
+		main._go_on()
+		var from: int = r.tick
+		await measure("%s used every second" % id, long, func() -> void:
+			if (r.tick - from) % 60 == 6:
+				main._taps = true)
 
 
 func rockets(long: float) -> Dictionary:
@@ -334,6 +347,8 @@ func rockets(long: float) -> Dictionary:
 	return all
 
 func limits() -> void:
+	if EVERY and not OS.get_environment("PLAY_ARGS").contains("--fixed-fps"):      # (#298) without it the ticks that are drawn depend on how busy the machine is, and the most differs by 3,000 triangles from run to run
+		ok(false, "EVERY=1 is measured with PLAY_ARGS=\"--fixed-fps 60\": without it this run's numbers cannot be compared with any other")
 	var most := 0.0
 	for row: Dictionary in rows:
 		if row.has("nodes"):

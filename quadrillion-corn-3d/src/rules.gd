@@ -64,6 +64,7 @@ var tools: Dictionary = {}           # tool -> true, for each that was paid. The
 var held := "hand"                   # the tool in the hand
 var spare := ""                      # the last tool held that has no key of its own (#296): the one place beside the five on the glass. "" until there is one
 var lance_at := 0                    # the tick from which the solar lance has its light again (#297). Its own, and not ready_at: ten seconds are the lance's to wait, and not the hand's that is taken up meanwhile
+var flung: Dictionary = {}           # the returning disc while it is out (#298): {x, z, dx, dz, gone_m, pass, fired, struck}. Empty: in the hand. Saved: a farm put away while it flies finds it flying
 var queued := false                  # a press that came while the hand was busy, and waits for it. Saved: a farm put away in that fifth of a second goes on as if it had not been (tests/test_save.gd found it)
 var spinning := false                # the orbit reapers turn (#297): a press sets them going and another stops them. Never saved: a farm that is opened finds them still
 var reaped: Dictionary = {}          # plant -> the tick a reaper last went through it: each has its own rest, however many blades pass. Not saved either
@@ -170,6 +171,7 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	tools = {}
 	gifts = {}
 	spinning = false
+	flung = {}
 	queued = false
 	reaped = {}
 	lance_at = 0
@@ -244,6 +246,7 @@ func step(want: Dictionary = NOTHING) -> void:
 		strike(pressed)
 	_pen_falls()
 	_fly()
+	_disc_flies()
 	_reap()
 	_gather()
 	if bot != null:
@@ -590,7 +593,7 @@ func hold(id: String) -> bool:
 ## (_blow): nothing of a region that is not open loses anything; a plant that dies counts for its field, its gift and its key there and then; its corn
 ## goes into the bag while there is room if the tool gathers, and else falls where it stood and lies there until somebody comes by (#279). A full bag
 ## stops no tool. A new way is added here, in targets() or strike(), and to tests/test_arsenal.gd, which holds every tool of the data to this.
-const ACTS: Array[String] = ["blow", "rows", "shoot", "blast", "beam", "orbit"]
+const ACTS: Array[String] = ["blow", "rows", "shoot", "blast", "beam", "orbit", "arc", "disc", "chain"]
 
 ## The tool that has this key of the five (1-5), or "".
 func keyed_tool(key: int) -> String:
@@ -1072,6 +1075,12 @@ func strike(pressed := true) -> bool:
 			return _launch()
 		"beam":
 			return _beam(pressed)
+		"arc":
+			return _sweep()
+		"disc":
+			return _throw_disc(pressed)
+		"chain":
+			return _spark()
 		"orbit":
 			return _orbit(pressed)
 	var all := targets()
@@ -1189,6 +1198,171 @@ func _beam(pressed: bool) -> bool:
 	_tell("beam", {"from": [from.x, from.y, from.z], "to": [end.x, end.y, end.z], "of": all.size(), "wide": value("solar_lance.width_cm")})
 	for id: int in all:
 		_blow(id, {"plant": id, "first": all[0], "of": all.size(), "by": "solar_lance", "yaw": yaw})
+	return true
+
+# ---- the crescent scythe (#298): one broad sweep before the player ------------------------------------------------------------------------
+# A band of a ring: from a little before the feet to as far as the blade reaches, as wide as its arc. Not the rake's square and not the vacuum's
+# fan of rows: round, shallow and wide. Every plant whose middle is in it is struck once, nothing behind something solid.
+
+## The plants one sweep strikes, the nearest first, then from the right to the left as the blade goes.
+func swath() -> Array:
+	var near := value("crescent_scythe.inner_cm") / 100.0
+	var far := value("crescent_scythe.reach_cm") / 100.0
+	var half := deg_to_rad(value("crescent_scythe.arc_deg")) * 0.5
+	var from := place()
+	var dir := ahead()
+	var level := pos.y + 0.9
+	var tall := float(data["plant"]["height_m"])
+	var walls := _solids_about(Rect2(from, Vector2.ZERO).grow(far + field.cell))
+	var found: Array = []
+	for cz in range(field.column(from.y - far), field.column(from.y + far) + 1):
+		for cx in range(field.column(from.x - far), field.column(from.x + far) + 1):
+			if cx < 0 or cz < 0 or cx >= field.grid or cz >= field.grid:
+				continue
+			var id := cz * field.grid + cx
+			if not strikeable(id):
+				continue
+			var to := field.centre(id) - from
+			var away := to.length()
+			if away < near or away > far or absf(dir.angle_to(to)) > half:
+				continue
+			var over := level - base_of(id)
+			if over < 0.0 or over > tall or (not walls.is_empty() and _between(walls, from, field.centre(id), level)):
+				continue
+			found.append([roundi(away * 64.0), roundi(dir.angle_to(to) * 4096.0), id])
+	found.sort()
+	return found.map(func(f: Array) -> int: return f[2])
+
+func _sweep() -> bool:
+	_wait(value("crescent_scythe.cooldown_ticks"))      # it is swung whether it meets anything or not: the swing is what is seen
+	struck_at = tick
+	var all := swath()
+	_tell("swept", {"of": all.size(), "yaw": yaw})
+	for id: int in all:
+		_blow(id, {"plant": id, "first": all[0], "of": all.size(), "by": "crescent_scythe", "yaw": yaw})
+	return true
+
+# ---- the returning disc (#298): thrown the way the player looks, along the ground, and it comes back ------------------------------------------
+# One at a time. It flies straight out as far as it reaches, or to the first thing that stops it (something solid, ground it cannot be over, the
+# border of what is open), and then back to wherever the player is by then, straight, at the same speed, and is caught. It seeks nothing on its
+# way. Each plant it passes is struck once on the way out and once on the way back, and no more: the two ways have their own lists. It cannot be
+# out for longer than the data says: then it is in the hand again, wherever it was.
+
+func _throw_disc(pressed: bool) -> bool:
+	if not pressed or not flung.is_empty():
+		return false
+	var dir := ahead()
+	flung = {"x": place().x + dir.x * 0.6, "z": place().y + dir.y * 0.6, "dx": dir.x, "dz": dir.y, "gone_m": 0.6, "pass": 0, "fired": tick, "struck": []}
+	_wait(int(data["returning_disc"]["after_ticks"]))
+	struck_at = tick
+	_tell("disc", {"what": "thrown"})
+	return true
+
+func disc_at() -> Vector2:
+	return Vector2(float(flung["x"]), float(flung["z"]))
+
+func _disc_flies() -> void:
+	if flung.is_empty():
+		return
+	var step := value("returning_disc.speed_cmps") / 100.0 * DT
+	var at := disc_at()
+	var level := ground(at) + float(data["returning_disc"]["height_m"])
+	if tick - int(flung["fired"]) > int(data["returning_disc"]["most_ticks"]):
+		flung = {}                                      # lost its way home behind something: it is in the hand again
+		_tell("disc", {"what": "back"})
+		return
+	var next := at
+	if int(flung["pass"]) == 0:
+		next = at + Vector2(float(flung["dx"]), float(flung["dz"])) * step
+		var id := field.at(next)
+		var shut: bool = id < 0 or (plan != null and not unlocked(plan.region_at(id))) or (penned() and not in_pen(next))
+		var met := _meets(Vector3(at.x, level, at.y), Vector3(next.x, ground(next) + float(data["returning_disc"]["height_m"]), next.y))
+		if shut or not met.is_empty() or float(flung["gone_m"]) + step > value("returning_disc.range_cm") / 100.0:
+			flung["pass"] = 1                           # it turns where it is, and what it struck on the way out it may strike again on the way back
+			flung["struck"] = []
+			_tell("disc", {"what": "turns"})
+			return
+		flung["gone_m"] = float(flung["gone_m"]) + step
+	else:
+		var home := place() - at
+		if home.length() <= step + 0.5:
+			flung = {}
+			_tell("disc", {"what": "back"})
+			return
+		next = at + home.normalized() * step
+		if not _meets(Vector3(at.x, level, at.y), Vector3(next.x, ground(next) + float(data["returning_disc"]["height_m"]), next.y)).is_empty():
+			return                                     # something solid between it and the player: it waits there until the way is free, or until its time is up
+	flung["x"] = next.x
+	flung["z"] = next.y
+	var wide := value("returning_disc.radius_cm") / 100.0
+	var tall := float(data["plant"]["height_m"])
+	var hit: Array = flung["struck"]
+	var found: Array = []
+	var walls := _solids_about(Rect2(next, Vector2.ZERO).grow(wide + field.cell))      # its rim reaches over nothing solid: what stands behind a wall it flies along is not struck
+	for cz in range(field.column(next.y - wide), field.column(next.y + wide) + 1):
+		for cx in range(field.column(next.x - wide), field.column(next.x + wide) + 1):
+			if cx < 0 or cz < 0 or cx >= field.grid or cz >= field.grid:
+				continue
+			var id := cz * field.grid + cx
+			if not strikeable(id) or hit.has(id) or field.centre(id).distance_to(next) > wide:
+				continue
+			var over := ground(next) + float(data["returning_disc"]["height_m"]) - base_of(id)
+			if over >= 0.0 and over <= tall and (walls.is_empty() or not _between(walls, next, field.centre(id), ground(next) + float(data["returning_disc"]["height_m"]))):
+				found.append(id)
+	found.sort()
+	for id: int in found:
+		hit.append(id)
+		_blow(id, {"plant": id, "first": found[0], "of": found.size(), "by": "returning_disc", "yaw": yaw, "pass": flung["pass"]})
+
+# ---- the chain spark (#298): one plant that is aimed at, and from it to its neighbours ----------------------------------------------------------
+# The first is the plant the player aims at, within the tool's reach. From each plant that is struck the spark goes on to the nearest plant that
+# was not struck yet, no farther than a jump, and so on for as many jumps as the data says: the nearest by distance, and of two equally near the one
+# with the lower number. No plant twice, none behind something solid, none of land that is not open.
+
+## The plants one spark strikes, in the order in which it reaches them; nothing when nothing is aimed at.
+func chain() -> Array:
+	var first := sighted(float(data["chain_spark"]["reach_m"]))
+	if first < 0 or not strikeable(first) or _behind(first):
+		return []
+	var out: Array = [first]
+	var jump := value("chain_spark.jump_cm") / 100.0
+	var span := ceili(jump / field.cell)
+	var walls := _solids_about(Rect2(field.centre(first), Vector2.ZERO).grow(jump * (value("chain_spark.jumps") + 1)))
+	for n in value("chain_spark.jumps"):
+		var last: int = out[-1]
+		var c := field.centre(last)
+		var level := base_of(last) + 1.0
+		var best := -1
+		var least := INF
+		for dz in range(-span, span + 1):
+			for dx in range(-span, span + 1):
+				var x := last % field.grid + dx
+				var z := last / field.grid + dz
+				if x < 0 or z < 0 or x >= field.grid or z >= field.grid:
+					continue
+				var id := z * field.grid + x
+				if out.has(id) or not strikeable(id):
+					continue
+				var away := field.centre(id).distance_to(c)
+				if away > jump or (not walls.is_empty() and _between(walls, c, field.centre(id), level)):
+					continue
+				if away < least - 0.0001 or (absf(away - least) <= 0.0001 and id < best):
+					least = away
+					best = id
+		if best < 0:
+			break
+		out.append(best)
+	return out
+
+func _spark() -> bool:
+	var all := chain()
+	if all.is_empty():
+		return false
+	_wait(value("chain_spark.cooldown_ticks"))
+	struck_at = tick
+	_tell("spark", {"plants": all, "of": all.size()})
+	for id: int in all:
+		_blow(id, {"plant": id, "first": all[0], "of": all.size(), "by": "chain_spark", "yaw": yaw})
 	return true
 
 # ---- the orbit reapers (#297): blades that go round the player while they are in the hand and set going ------------------------------------
@@ -2203,7 +2377,7 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## The variables of a run, by name. A new variable of the rules is added here and is saved: tests/test_rules.gd names the one that is not.
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "landed_at", "holding", "corn", "popcorn", "cents",
-	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "spare", "lance_at", "queued", "looked", "ammo", "clip", "shots", "flying", "falling",
+	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "spare", "lance_at", "queued", "flung", "looked", "ammo", "clip", "shots", "flying", "falling",
 	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at", "ledger", "found", "gives", "pen_at", "robot", "porter"]
 
 func to_save() -> Dictionary:

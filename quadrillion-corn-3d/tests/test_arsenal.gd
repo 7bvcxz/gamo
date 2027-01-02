@@ -3,7 +3,7 @@ extends "res://tests/kit.gd"
 ## FIXTURE: the fourteen that are designed and not made (data `arsenal.planned`) are made tools of this test only, each a rake by another name, so that
 ## the house, the keys, the hand, the save and the rule of what a struck plant does are tried with nineteen before one of them exists. The game never
 ## does this: the part "registry" holds it to that.
-const MADE: Array[String] = ["orbit_reapers", "solar_lance"]      # the tools beyond the five that are made, in the order of the data: a Step that makes one adds it here (#297)
+const MADE: Array[String] = ["orbit_reapers", "solar_lance", "crescent_scythe", "chain_spark", "returning_disc"]      # the tools beyond the five that are made, in the order of the data: a Step that makes one adds it here (#297)
 const FIRST := {"hand": [0, 1, "blow"], "rake": [10000, 2, "rows"], "vacuum": [50000, 3, "rows"], "gun": [150000, 4, "shoot"], "rocket": [500000, 5, "blast"]}
 
 ## Nineteen tools: the five, and the fourteen as rakes of their own name and price.
@@ -77,7 +77,7 @@ func registry() -> void:
 	var tools: Array = d["tools"]
 	var planned: Array = d["arsenal"]["planned"]
 	var first: Array = tools.slice(0, 5).map(func(t: Dictionary) -> Array: return [t["id"], int(t["cents"]), int(t.get("key", 0)), t["act"]])
-	ok(tools.slice(5).map(func(t: Dictionary) -> int: return int(t["cents"])) == [650000, 6000000], "they cost $6,500 and $60,000: a price is changed here, on purpose, or not at all")
+	ok(tools.slice(5).map(func(t: Dictionary) -> int: return int(t["cents"])) == [650000, 6000000, 25000, 120000, 280000], "they cost $6,500, $60,000, $250, $1,200 and $2,800: a price is changed here, on purpose, or not at all")
 	ok(tools.slice(5).map(func(t: Dictionary) -> String: return t["id"]) == MADE and tools.slice(5).all(func(t: Dictionary) -> bool: return not t.has("key") and t.has("stand") and t.has("tab") and d.has(t["id"]) and t.get("corn") == "ground"),
 		"after them come the tools that are made since, each without one of the five keys, with a stand, a page of upgrades, numbers of its own, and what it cuts falls: %s" % [MADE])
 	ok(first == FIRST.keys().map(func(id: String) -> Array: return [id, FIRST[id][0], FIRST[id][1], FIRST[id][2]]),
@@ -263,7 +263,7 @@ func contract() -> void:
 func saves() -> void:
 	var r := let_out(fresh(1, with_all))
 	var ids: Array = r.data["tools"].map(func(t: Dictionary) -> String: return t["id"])
-	for id: String in ["rake", "crescent_scythe", "whirlwind", "corn_magnet"]:
+	for id: String in ["rake", "quake_ring", "whirlwind", "corn_magnet"]:
 		r.tools[id] = true
 	r.gifts["whirlwind"] = true
 	r.hold("corn_magnet")
