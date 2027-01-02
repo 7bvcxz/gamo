@@ -7,77 +7,86 @@
  "role": "developer",
  "result": "passed",
  "budget_s": 900.0,
- "began": "2027-01-01T20:19:48Z",
- "ended": "2027-01-01T20:24:57Z",
+ "began": "2027-01-02T01:31:41Z",
+ "ended": "2027-01-02T01:36:53Z",
  "seconds": {
-  "wall": 308.3,
+  "wall": 311.7,
   "waited_for_another_lane": 0.0,
   "import": 3.3,
-  "until_the_checks_began": 7.7,
-  "checks_wall": 300.7,
-  "checks_added_up": 1627.6,
-  "of_them_drawn_or_in_a_browser": 735.9,
-  "longest_check": 230.9
+  "until_the_checks_began": 8.0,
+  "checks_wall": 303.7,
+  "checks_added_up": 1590.9,
+  "of_them_drawn_or_in_a_browser": 549.9,
+  "longest_check": 172.8
  },
  "import_kept_from_before": false,
  "import_tries": 1,
  "commit": null,
- "base": "29c74d86041e02672d51c7eba55ccc0517f04f1b",
+ "base": "95edd2e6e21d50c0a43a1c6dde7e9e43a961690c",
  "of": [],
- "tree": "3a6615725de8c6d9be2f9188bd3af578311807f2",
- "studio_tree": "03f32347745e2d8b59498e105c7fa84a5c0d2e7f",
+ "tree": "80e84fc76a44a1b365da865c1843bbeb8517f390",
+ "studio_tree": "634516a3e5416b2cd30191016304aa5d576e62c4",
  "engine": "4.7.stable.official.5b4e0cb0f",
  "host": {
-  "idle_cores": 12.7,
-  "load": 4.2,
+  "idle_cores": 15.8,
+  "load": 9.3,
   "at_once": 8
  },
  "exception": null,
  "changed": [
   "PROGRESS.md",
+  "TESTS.md",
+  "evidence/step62/phone/nine_themes_five_minutes.json",
   "export_presets.cfg",
-  "gamo-studio/adapters/quadrillion-corn-3d/adapter.gd",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/lane.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/studio.json",
   "project.godot",
+  "src/main.gd",
+  "src/save.gd",
   "src/theme/wardrobe.gd",
-  "tests/e2e/lib.mjs",
   "tests/e2e/live.mjs",
-  "tests/e2e/tree.mjs"
+  "tests/saves/README.md",
+  "tests/saves/v0112_300.json",
+  "tests/saves/v0112_30000.json",
+  "tests/saves/v0112_9000.json",
+  "tests/test_old12.gd",
+  "tests/test_old12.gd.uid"
  ],
  "checks": {
   "boot": {
    "status": "passed",
-   "seconds": 5.1,
+   "seconds": 4.8,
    "checked": null,
    "chosen_because": "always"
   },
   "compile": {
    "status": "passed",
-   "seconds": 3.6,
-   "checked": null,
-   "chosen_because": "always"
-  },
-  "studio": {
-   "status": "passed",
-   "seconds": 2.1,
+   "seconds": 3.1,
    "checked": null,
    "chosen_because": "always"
   },
   "test_economy": {
    "status": "passed",
-   "seconds": 2.1,
+   "seconds": 1.8,
    "checked": 66,
    "chosen_because": "always"
   },
-  "test_tools": {
+  "studio": {
    "status": "passed",
-   "seconds": 1.4,
-   "checked": 42,
+   "seconds": 1.7,
+   "checked": null,
    "chosen_because": "always"
   },
   "test_loop": {
    "status": "passed",
-   "seconds": 1.3,
+   "seconds": 1.1,
    "checked": 40,
+   "chosen_because": "always"
+  },
+  "test_tools": {
+   "status": "passed",
+   "seconds": 1.3,
+   "checked": 42,
    "chosen_because": "always"
   },
   "test_rules": {
@@ -88,184 +97,214 @@
   },
   "web:themes": {
    "status": "passed",
-   "seconds": 230.9,
+   "seconds": 172.8,
    "checked": 19,
    "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
   },
   "web:lab": {
    "status": "passed",
-   "seconds": 225.0,
+   "seconds": 169.1,
    "checked": 18,
    "chosen_because": "the page on which a theme is chosen, in each state one can be in, with a mouse, keys and fingers"
   },
   "test_dresses": {
    "status": "passed",
-   "seconds": 190.1,
+   "seconds": 167.9,
    "checked": 168,
    "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
   },
   "test_feel": {
    "status": "passed",
-   "seconds": 127.1,
+   "seconds": 120.2,
    "checked": 48,
-   "chosen_because": "it speaks of body"
+   "chosen_because": "it speaks of forget, \"layout\", \"world_plan\", \"regions\""
   },
   "test_lab": {
    "status": "passed",
-   "seconds": 129.7,
+   "seconds": 113.4,
    "checked": 78,
    "chosen_because": "the page on which a theme is chosen, in each state one can be in, with a mouse, keys and fingers"
   },
-  "web:tree": {
-   "status": "passed",
-   "seconds": 122.3,
-   "checked": 9,
-   "chosen_because": "tests/e2e/tree.mjs changed"
-  },
-  "play:theme_frames": {
-   "status": "passed",
-   "seconds": 88.5,
-   "checked": 44,
-   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
-  },
   "test_theme": {
    "status": "passed",
-   "seconds": 109.1,
+   "seconds": 92.9,
    "checked": 113,
    "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
   },
   "test_nine": {
    "status": "passed",
-   "seconds": 87.6,
+   "seconds": 77.1,
    "checked": 14,
    "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
   },
+  "play:theme_frames": {
+   "status": "passed",
+   "seconds": 77.9,
+   "checked": 44,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "test_keys": {
+   "status": "passed",
+   "seconds": 76.3,
+   "checked": 61,
+   "chosen_because": "it speaks of \"layout\", \"world_plan\", \"regions\", \"world\""
+  },
+  "web:mouse": {
+   "status": "passed",
+   "seconds": 63.0,
+   "checked": 11,
+   "chosen_because": "who holds the pointer and when the farm stands still is decided there, and only a browser with a window shows it (#291's review: five headless tests missed a fault in it)"
+  },
+  "test_guide": {
+   "status": "passed",
+   "seconds": 57.3,
+   "checked": 74,
+   "chosen_because": "it speaks of \"layout\", \"world_plan\", \"regions\", \"world\""
+  },
   "web:smoke": {
    "status": "passed",
-   "seconds": 52.3,
+   "seconds": 50.0,
    "checked": 9,
    "chosen_because": "a real browser, a mouse and a keyboard as far as the first corn, and a reload"
   },
-  "test_migration": {
+  "test_robot": {
    "status": "passed",
-   "seconds": 23.2,
-   "checked": 49,
-   "chosen_because": "it speaks of body"
-  },
-  "play:lab_frames": {
-   "status": "passed",
-   "seconds": 16.9,
-   "checked": 5,
-   "chosen_because": "the page on which a theme is chosen, in each state one can be in, with a mouse, keys and fingers"
-  },
-  "test_porter": {
-   "status": "passed",
-   "seconds": 38.7,
-   "checked": 75,
-   "chosen_because": "it speaks of patience"
-  },
-  "test_gates": {
-   "status": "passed",
-   "seconds": 25.3,
-   "checked": 88,
-   "chosen_because": "it speaks of body"
-  },
-  "test_terrain": {
-   "status": "passed",
-   "seconds": 23.1,
-   "checked": 55,
-   "chosen_because": "it speaks of body"
-  },
-  "test_reach": {
-   "status": "passed",
-   "seconds": 24.7,
-   "checked": 10,
-   "chosen_because": "it speaks of body"
+   "seconds": 48.8,
+   "checked": 77,
+   "chosen_because": "it speaks of \"robot_ways\", _open, path, exact"
   },
   "test_pen": {
    "status": "passed",
-   "seconds": 25.9,
+   "seconds": 24.2,
    "checked": 83,
-   "chosen_because": "it speaks of body"
+   "chosen_because": "it speaks of before_pen, READS, SCHEMA, PEN_GONE"
+  },
+  "test_gates": {
+   "status": "passed",
+   "seconds": 22.7,
+   "checked": 88,
+   "chosen_because": "it speaks of \"layout\", \"world_plan\", \"regions\", \"world\""
+  },
+  "test_drops": {
+   "status": "passed",
+   "seconds": 16.6,
+   "checked": 74,
+   "chosen_because": "it speaks of \"broken\", path, build, older"
+  },
+  "test_controls": {
+   "status": "passed",
+   "seconds": 21.9,
+   "checked": 88,
+   "chosen_because": "it speaks of _turned, length, new_game, world_open"
+  },
+  "test_world": {
+   "status": "passed",
+   "seconds": 14.7,
+   "checked": 40,
+   "chosen_because": "it speaks of \"layout\", \"world_plan\", \"regions\", \"world\""
+  },
+  "test_map": {
+   "status": "passed",
+   "seconds": 18.8,
+   "checked": 46,
+   "chosen_because": "it speaks of \"terrain\", PATH, _keep, _text"
+  },
+  "test_robot_seen": {
+   "status": "passed",
+   "seconds": 20.4,
+   "checked": 54,
+   "chosen_because": "it speaks of _whole, luck_seed, length, new_game"
+  },
+  "test_shop": {
+   "status": "passed",
+   "seconds": 16.0,
+   "checked": 94,
+   "chosen_because": "it speaks of _deaf_until, slot, _text, exact"
   },
   "test_gifts": {
    "status": "passed",
-   "seconds": 23.1,
+   "seconds": 23.4,
    "checked": 51,
-   "chosen_because": "it speaks of body"
+   "chosen_because": "it speaks of \"layout\", \"world_plan\", \"regions\", \"world\""
   },
-  "test_edges": {
+  "test_terrain": {
    "status": "passed",
-   "seconds": 13.2,
-   "checked": 18,
-   "chosen_because": "it speaks of MOST"
+   "seconds": 19.8,
+   "checked": 55,
+   "chosen_because": "it speaks of \"terrain\", \"layout\", \"world_plan\", \"regions\""
   },
-  "test_landmarks": {
+  "test_migration": {
    "status": "passed",
-   "seconds": 8.6,
+   "seconds": 22.4,
+   "checked": 49,
+   "chosen_because": "what is kept for the player changed"
+  },
+  "play:lab_frames": {
+   "status": "passed",
+   "seconds": 17.1,
+   "checked": 5,
+   "chosen_because": "the page on which a theme is chosen, in each state one can be in, with a mouse, keys and fingers"
+  },
+  "test_old12": {
+   "status": "passed",
+   "seconds": 20.1,
    "checked": 32,
-   "chosen_because": "it speaks of body"
+   "chosen_because": "tests/test_old12.gd changed"
   },
-  "test_workers": {
+  "test_save": {
    "status": "passed",
-   "seconds": 7.8,
-   "checked": 38,
-   "chosen_because": "it speaks of \"file\""
+   "seconds": 12.4,
+   "checked": 48,
+   "chosen_because": "what is kept for the player changed"
   },
-  "test_walk": {
+  "test_field": {
    "status": "passed",
-   "seconds": 10.1,
-   "checked": 26,
-   "chosen_because": "it speaks of body"
+   "seconds": 11.4,
+   "checked": 67,
+   "chosen_because": "it speaks of old_land, SCHEMA, \"world\", exact"
   },
   "packs": {
    "status": "passed",
-   "seconds": 5.0,
+   "seconds": 5.5,
    "checked": null,
    "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
   },
-  "test_looks": {
+  "test_tabs": {
    "status": "passed",
-   "seconds": 3.0,
-   "checked": 32,
-   "chosen_because": "it speaks of body"
+   "seconds": 2.2,
+   "checked": 37,
+   "chosen_because": "it speaks of ECON, came_from, pen_at, older"
   }
  },
  "deferred": {
-  "web:live": "tests/e2e/live.mjs changed, and no run of the checkpoint has it: add it to batch.runs, or to \"helpers\" if it is no check",
-  "test_again": "nothing in it speaks of what changed",
-  "test_art": "nothing in it speaks of what changed",
-  "test_buffs": "nothing in it speaks of what changed",
-  "test_carry": "nothing in it speaks of what changed",
-  "test_controls": "nothing in it speaks of what changed",
-  "test_drawn": "nothing in it speaks of what changed",
-  "test_drops": "nothing in it speaks of what changed",
-  "test_far": "nothing in it speaks of what changed",
-  "test_field": "nothing in it speaks of what changed",
-  "test_flow": "nothing in it speaks of what changed",
-  "test_glass": "nothing in it speaks of what changed",
-  "test_guide": "nothing in it speaks of what changed",
-  "test_hub": "nothing in it speaks of what changed",
-  "test_hurt": "nothing in it speaks of what changed",
-  "test_keys": "nothing in it speaks of what changed",
-  "test_map": "nothing in it speaks of what changed",
-  "test_music": "nothing in it speaks of what changed",
-  "test_pacing": "nothing in it speaks of what changed",
-  "test_popcorn": "nothing in it speaks of what changed",
-  "test_range": "nothing in it speaks of what changed",
-  "test_robot": "nothing in it speaks of what changed",
-  "test_robot_seen": "nothing in it speaks of what changed",
-  "test_rocket": "nothing in it speaks of what changed",
-  "test_save": "nothing in it speaks of what changed",
-  "test_shop": "nothing in it speaks of what changed",
-  "test_sideways": "nothing in it speaks of what changed",
-  "test_still": "nothing in it speaks of what changed",
-  "test_tabs": "nothing in it speaks of what changed",
-  "test_title": "too long for the fast lane",
-  "test_upgrades": "nothing in it speaks of what changed",
-  "test_ways": "nothing in it speaks of what changed",
+  "test_title": "it speaks of _stuck, BEFORE, PATH, SCHEMA; too long for the fast lane",
+  "test_workers": "it speaks of forget, sound, build, begin, but others are nearer to the change",
+  "test_flow": "it speaks of put_away, sound, text, world_open, but others are nearer to the change",
+  "test_art": "it speaks of show_now, path, sound, length, but others are nearer to the change",
+  "test_landmarks": "it speaks of \"layout\", \"world_plan\", \"regions\", \"world\", but others are nearer to the change",
+  "test_upgrades": "it speaks of show_now, PEN_GONE, pen_at, begin, but others are nearer to the change",
+  "test_still": "it speaks of show_now, PEN_GONE, pen_at, but others are nearer to the change",
   "test_whole": "a long check: it belongs to the batch checkpoint",
-  "test_world": "nothing in it speaks of what changed",
+  "test_edges": "it speaks of PEN_GONE, pen_at, build, older, but others are nearer to the change",
+  "test_ways": "it speaks of \"terrain\", \"world\", length, regions, but others are nearer to the change",
+  "test_rocket": "it speaks of PEN_GONE, pen_at, sound, length, but others are nearer to the change",
+  "test_music": "it speaks of PATH, _keep, sound, begin, but others are nearer to the change",
+  "test_popcorn": "it speaks of carried, exact, luck_seed, text, but others are nearer to the change",
+  "test_hub": "it speaks of carried, sound, older, text, but others are nearer to the change",
+  "test_range": "it speaks of sound, build, older, world_open, but others are nearer to the change",
+  "test_carry": "it speaks of pen_at, carried, luck_seed, text, but others are nearer to the change",
+  "test_sideways": "it speaks of slot, luck_seed, new_game, but others are nearer to the change",
+  "test_reach": "it speaks of PEN_GONE, pen_at, but others are nearer to the change",
+  "test_porter": "it speaks of path, carried, length, but others are nearer to the change",
+  "test_glass": "it speaks of luck_seed, new_game, text, world_open, but others are nearer to the change",
+  "test_again": "it speaks of _text, begin, but others are nearer to the change",
+  "test_walk": "it speaks of length, regions, but others are nearer to the change",
+  "test_pacing": "it speaks of path, but others are nearer to the change",
+  "test_buffs": "it speaks of exact, but others are nearer to the change",
+  "test_drawn": "it speaks of length, but others are nearer to the change",
+  "test_hurt": "it speaks of world_open, but others are nearer to the change",
+  "test_far": "nothing in it speaks of what changed",
+  "test_looks": "nothing in it speaks of what changed",
   "web:sound": "a long check: it belongs to the batch checkpoint",
   "web:thumbs": "a long check: it belongs to the batch checkpoint",
   "gate:all": "a long check: it belongs to the batch checkpoint",
@@ -304,6 +343,22 @@
    "wall": 12.1,
    "tree": "368efc5716c66c7eda2a170de453df8f822ed585",
    "not_passed": {}
+  },
+  {
+   "result": "passed",
+   "ended": "2027-01-01T20:24:57Z",
+   "wall": 308.3,
+   "tree": "3a6615725de8c6d9be2f9188bd3af578311807f2",
+   "not_passed": {}
+  },
+  {
+   "result": "failed",
+   "ended": "2027-01-02T01:31:26Z",
+   "wall": 311.2,
+   "tree": "80e84fc76a44a1b365da865c1843bbeb8517f390",
+   "not_passed": {
+    "studio": "exit 1; FAIL T-ADP-OUTSIDE every autoload, static variable and variable of a Resource script is answered for (persistence.outside): a checkpoint of the scene does not see them {\"found\": 99, \"unanswered\": [\"sr"
+   }
   }
  ]
 }
