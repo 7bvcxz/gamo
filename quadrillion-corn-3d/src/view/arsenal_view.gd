@@ -57,7 +57,8 @@ func _make_light(n: Dictionary) -> void:
 			var p := Vector2(from.x, from.z) + flat * t
 			var high: float = minf(_rules.ground(p) + 0.07, lerpf(from.y, to.y, t))      # on the ground, and never over the light itself (a pulse at the sky leaves the ground behind)
 			var now := Vector3(p.x, high, p.y)
-			if i > 0 and t > 0.03:
+			var over: float = lerpf(from.y, to.y, t) - _rules.ground(p)      # the ground is lit where the light passes through the corn, and not under a pulse that has risen over it
+			if i > 0 and t > 0.03 and over <= float(_rules.data["plant"]["height_m"]) + 0.4:
 				var near := 0.50 * (1.0 - 0.55 * t)      # fainter where it is far
 				quad.call(was - side, was + side, now + side, now - side, Color(gold, near))
 				quad.call(was - side * 0.28, was + side * 0.28, now + side * 0.28, now - side * 0.28, Color(pale, near))

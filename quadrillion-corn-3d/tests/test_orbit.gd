@@ -44,6 +44,14 @@ func turning() -> void:
 	r.hold(ID)
 	steps(r, 30)
 	ok(not r.spinning, "taken up again they are still until they are set going")
+	r.hold("hand")
+	steps(r, 30)
+	stand_before(r, front(r), 0.9)
+	steps(r, 2, {"harvest": true})                       # a blow of the hand, a press while it rests, the button kept down, and the reapers taken up
+	steps(r, 3)
+	steps(r, 2, {"harvest": true})
+	steps(r, 200, {"harvest": true, "tool": ID})
+	ok(r.held == ID and not r.spinning, "a press made for the hand does not set going the reapers that are taken up after it")
 	part("turning")
 
 func ring() -> void:

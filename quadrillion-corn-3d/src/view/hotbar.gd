@@ -149,15 +149,12 @@ func _draw() -> void:
 		draw_style_box(Look.plate(&"slot_held" if active else &"slot", Look.c(&"glass.slot", 0.78), 12, 4 if active else 2, Look.c(&"gold.main") if active else Look.c(&"good.slot", 0.9)), r)
 		var up := 1.0 + 0.18 * maxf(0.0, 1.0 - _since("held", _rules.spare) / 14.0)
 		draw_texture_rect(_icon(_rules.spare), Rect2(r.get_center() - Vector2.ONE * _side * 0.35 * up, Vector2.ONE * _side * 0.70 * up), false)
-		if not _fingers and spare_key != "":
-			draw_string_outline(_font, r.position + Vector2(6, 18), spare_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Look.c(&"edge.slot", 0.9))
+		if not _fingers and spare_key != "":           # (no edge round these two letters: each thing drawn here is one more for the card, and the row is at its budget)
 			draw_string(_font, r.position + Vector2(6, 18), spare_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Look.c(&"text.main"))
 	if has_more():                                    # and the way to all the others
 		var r := Rect2(more.position, Vector2(_side, _side))
-		draw_style_box(Look.plate(&"slot", Look.c(&"glass.slot", 0.6), 12, 2, Look.c(&"line.white", 0.3)), r)
-		draw_texture_rect(_grid, Rect2(r.get_center() - Vector2.ONE * _side * 0.29, Vector2.ONE * _side * 0.58), false)
+		draw_texture_rect(_grid, Rect2(r.get_center() - Vector2.ONE * _side * 0.33, Vector2.ONE * _side * 0.66), false)      # the grid alone, without a plate: it is no tool, and a plate less is drawn
 		if not _fingers and more_key != "":
-			draw_string_outline(_font, r.position + Vector2(6, 18), more_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Look.c(&"edge.slot", 0.9))
 			draw_string(_font, r.position + Vector2(6, 18), more_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Look.c(&"text.main"))
 	if _rules.held == "gun":                          # the shots until the next pause, over the slots: those there is a corn for are bright
 		var full: int = _rules.value("gun.shots")

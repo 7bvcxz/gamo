@@ -576,6 +576,7 @@ func hold(id: String) -> bool:
 	if id == held or not usable(id):
 		return false
 	held = id
+	queued = false                                 # a press that waited was for the tool that is put away: the one taken up has not been pressed
 	if spinning:                                   # what is put away stands still
 		spinning = false
 		_tell("orbit", {"on": false})
@@ -1114,6 +1115,7 @@ func lane(from: Vector3, to: Vector3, wide: float) -> Array:
 	var span := ceili(half / field.cell) + 1
 	var seen := {}
 	var found: Array = []
+	var walls := _solids_about(Rect2(a, Vector2.ZERO).expand(b).grow(half + field.cell))      # what could stand beside the lane: asked once, and not of every plant (in an open field there is nothing)
 	var parts := maxi(1, ceili(a.distance_to(b) / (field.cell * 0.5)))
 	for i in parts + 1:
 		var p := a.lerp(b, float(i) / parts)
@@ -1140,11 +1142,40 @@ func lane(from: Vector3, to: Vector3, wide: float) -> Array:
 				var high := level - base_of(id)            # where the light is over this plant's own ground
 				if high < 0.0 or high > tall:
 					continue
-				if not _meets(Vector3(on.x, level, on.y), Vector3(c.x, level, c.y)).is_empty():      # a wall beside the lane: the light does not go round it
+				if not walls.is_empty() and _between(walls, on, c, level):      # a wall beside the lane: the light does not go round it
 					continue
 				found.append([roundi(along * 1048576.0), id])
 	found.sort()
 	return found.map(func(f: Array) -> int: return f[1])
+
+## What is solid and stands in a piece of the ground: [where, from how high, to how high], for every wall, stand, tree, rock, fence that stands and
+## piece of the enclosure there. The roof is not asked: nothing grows under it.
+func _solids_about(about: Rect2) -> Array:
+	var out: Array = []
+	var under := 0.0 if plan == null or plan.flat else 12.0
+	for i in solids.size():
+		if about.intersects(solids[i]):
+			out.append([solids[i], -under, heights[i]])
+	for i in fences.size():
+		var r: Rect2 = fences[i]["rect"]
+		if fence_high[i] > 0.0 and about.intersects(r):
+			var foot := ground(r.get_center())
+			out.append([r, foot - 1.0, foot + fence_high[i]])
+	if pen_at != PEN_GONE:
+		for piece: Dictionary in pen.get("pieces", []):
+			if _pen_stops(piece) and about.intersects(piece["rect"]):
+				out.append([piece["rect"], 0.0, float(pen["tall"])])
+	return out
+
+## Whether one of these stands between two places of the ground, at this height.
+static func _between(walls: Array, from: Vector2, to: Vector2, level: float) -> bool:
+	for w: Array in walls:
+		if level < float(w[1]) or level > float(w[2]):
+			continue
+		var r: Rect2 = w[0]
+		if r.has_point(from) or r.has_point(to) or AABB(Vector3(r.position.x, -1.0, r.position.y), Vector3(r.size.x, 2.0, r.size.y)).intersects_segment(Vector3(from.x, 0.0, from.y), Vector3(to.x, 0.0, to.y)) != null:
+			return true
+	return false
 
 func _beam(pressed: bool) -> bool:
 	if not pressed or tick < lance_at:                # a press is a pulse: a button that is held, or was down when the lance was taken up, gives no second one

@@ -82,6 +82,14 @@ func rest() -> void:
 	stand_before(held, front(held), 1.5)
 	steps(held, long * 3 + 50, {"harvest": true})       # the button held for half a minute
 	ok(beams(held).size() == 1, "the button held for half a minute is one pulse: a press is a pulse, and holding is none (found by the QA of this Step: it was four)")
+	var swapped := let_out(fresh())                     # pressed while the hand rests from a blow, the button kept down, and the lance taken up: that press was the hand's
+	swapped.tools[ID] = true
+	stand_before(swapped, front(swapped), 0.9)
+	steps(swapped, 2, {"harvest": true})
+	steps(swapped, 3)
+	steps(swapped, 2, {"harvest": true})
+	steps(swapped, 300, {"harvest": true, "tool": ID})
+	ok(swapped.held == ID and beams(swapped).is_empty(), "a press made for the hand while it rested does not fire the lance that is taken up after it (found by the QA of this Step)")
 	var taken := let_out(fresh())
 	taken.tools[ID] = true
 	stand_before(taken, front(taken), 1.5)
@@ -174,6 +182,12 @@ func stopped() -> void:
 	var reach: Array = r.lane(v(b["from"]), end, float(r.value(ID + ".width_cm")) / 100.0)
 	ok(v(b["from"]).distance_to(end) < float(r.value(ID + ".range_m")) - 1.0 and there >= 0 and r.unlocked(r.plan.region_at(there)) and r.field.hp[best] == was[best] and reach.all(r.open_land),
 		"FIXTURE: with all fences down the pulse still ends at the border of what is open (after %.1f m), and its lane names no plant beyond it" % v(b["from"]).distance_to(end))
+	# and the lane itself, asked straight through the border, names no plant of what is not open (whatever ends the light)
+	var near_it: Vector2 = target - to * 14.0           # from open land fourteen metres before the locked corn to fourteen metres into it, a metre over each end's own ground
+	var deep: Vector2 = target + to * 14.0
+	var through: Array = r.lane(Vector3(near_it.x, r.ground(near_it) + 1.0, near_it.y), Vector3(deep.x, r.ground(deep) + 1.0, deep.y), 1.7)
+	var all_there: Array = range(r.field.hp.size()).filter(func(id: int) -> bool: return r.field.hp[id] > 0 and not r.open_land(id) and r.field.centre(id).distance_to(target) < 1.0)
+	ok(not all_there.is_empty() and through.all(r.open_land), "FIXTURE: a lane laid straight through the border, over locked corn that stands there (%d plants within a metre of its middle), names none of it (%d of open land)" % [all_there.size(), through.size()])
 	# FIXTURE: a wall beside the lane, and one just before the corn: the light goes round neither
 	r = with_lance()
 	var first: int = front(r)

@@ -2141,6 +2141,16 @@
       "note": "The standing plants a pulse from `from` to `to` goes through, so wide, the nearest first"
     },
     {
+      "where": "src/rules.gd:_solids_about",
+      "class": "rule",
+      "note": "What is solid and stands in a piece of the ground"
+    },
+    {
+      "where": "src/rules.gd:_between",
+      "class": "rule",
+      "note": "Whether one of these stands between two places of the ground, at this height"
+    },
+    {
       "where": "src/rules.gd:_beam",
       "class": "rule",
       "note": "beam"

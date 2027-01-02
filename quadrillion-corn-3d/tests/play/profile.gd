@@ -203,13 +203,14 @@ func run() -> void:
 		return
 	if OS.get_environment("SOME") == "1":       # for the fast lane: the two places where most is in the picture
 		var first: Dictionary = f.clusters.filter(func(c: Dictionary) -> bool: return int(c["size"]) == 5000)[0]
+		await had_in_hand()                      # first: what having used them leaves on the glass (two places in the row, the page of tools) is there for all that follows
 		await place(Vector2(first["x"], first["z"]), 0.0)
 		await rockets(8.0)
 		first = f.clusters.filter(func(c: Dictionary) -> bool: return int(c["size"]) == 10000)[0]
 		await place(Vector2(first["x"], first["z"]), 0.0)
 		await measure("in the middle of 10,000, turning", 4.0, func() -> void: r.yaw = wrapf(r.yaw + 0.03, -PI, PI))
 		await behind_the_house(4.0)
-		await arsenal(4.0)
+		await arsenal(4.0)                       # last: what they cut lies on the ground, and the rows before are measured on the farm they were always measured on
 		await limits()
 		return
 	saves("a new game's save")
@@ -280,6 +281,19 @@ func run() -> void:
 	await behind_the_house(6.0)                 # the last: from here on there are two robots
 	await arsenal(4.0)
 	await limits()
+
+## The tools beyond the five have been in the hand and the page of all tools was open (#297): FIXTURE, they are given. Nothing is cut.
+func had_in_hand() -> void:
+	var r: RefCounted = main.rules
+	for id: String in ["orbit_reapers", "solar_lance"]:
+		r.tools[id] = true
+	r.hold("orbit_reapers")
+	await h.ticks(20)
+	main._press("tools")
+	await h.ticks(10)
+	main._go_on()
+	r.hold("hand")
+	await h.ticks(20)
 
 ## The tools beyond the five, used (#297): the budget is for a farm in which they are used, and not only for one that has them. FIXTURE: they are given.
 func arsenal(long: float) -> void:
