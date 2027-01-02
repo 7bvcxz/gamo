@@ -21,6 +21,7 @@ const BEFORE := ".before"
 const RULES := "\"rules\":"                # what comes after it, but for the last bracket, is what the sum is of
 
 static var _stuck: Dictionary = {}         # path -> true: what is there could not be read and not be put aside
+static var _read_as: Dictionary = {}       # path -> the schema of what read() last took from there: main.gd keeps a copy of a save that an older build wrote
 
 static func slot_path(n: int, qa := false) -> String:
 	return "user://quadrillion-corn-3d_%s%d.json" % ["qa" if qa else "slot", n]
@@ -93,6 +94,7 @@ static func read(path := PATH) -> Dictionary:
 			continue
 		var got := _open(text)
 		if got["is"] == "good":
+			_read_as[path] = int(got["schema"])
 			return got["rules"]
 		if not _put_aside(path, text):
 			_stuck[path] = true
@@ -127,7 +129,13 @@ static func _open(text: String) -> Dictionary:
 	if got.get("sum") is String and text.substr(text.find(RULES) + RULES.length()).trim_suffix("}").md5_text() != got["sum"]:
 		return {"is": "broken"}
 	var at: Variant = got.get("at")
-	return {"is": "good", "rules": exact(got["rules"]), "at": int(at) if at is int or at is float else 0} if int(schema) in READS else {"is": "other"}
+	return {"is": "good", "rules": exact(got["rules"]), "at": int(at) if at is int or at is float else 0, "schema": int(schema)} if int(schema) in READS else {"is": "other"}
+
+## Whether what read() last took from this place was written by a build before this one's schema. Such a save is written anew in this build's shape at the
+## first leaving, and the save before the last (.before) is written over at the second: without a copy under a name of its own, the farm as the older
+## build left it was gone for good after two leavings, and the older build cannot read the new one (found by the QA of 0.1.13, #295).
+static func older(path := PATH) -> bool:
+	return int(_read_as.get(path, SCHEMA)) < SCHEMA
 
 ## A copy of the save as it is, beside it: before a newer build changes what is in it.
 static func copy_aside(path := PATH) -> void:

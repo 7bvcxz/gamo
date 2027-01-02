@@ -327,6 +327,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/test_old12.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/test_popcorn.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -2654,6 +2659,11 @@
       "where": "src/save.gd:_open",
       "class": "io",
       "note": "\"good\" with what is in it, \"broken\", or \"other\""
+    },
+    {
+      "where": "src/save.gd:older",
+      "class": "io",
+      "note": "Whether what read() last took from this place was written by a build before this one's schema"
     },
     {
       "where": "src/save.gd:copy_aside",
@@ -8215,10 +8225,11 @@
       {
         "in": "src/save.gd",
         "names": [
-          "_stuck"
+          "_stuck",
+          "_read_as"
         ],
         "how": "cache",
-        "why": "which of the player's own save files could be neither read nor put aside, so that they are not written over: it is about the disk and not about the run, and a checkpoint of the run neither reads nor writes those files"
+        "why": "which of the player's own save files could be neither read nor put aside, so that they are not written over, and of which schema the one was that was last read, so that a copy of an older build's is kept: both are about the disk and not about the run, and a checkpoint of the run neither reads nor writes those files"
       },
       {
         "in": "src/words.gd",

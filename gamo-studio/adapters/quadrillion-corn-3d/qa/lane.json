@@ -48,7 +48,8 @@
     {"paths": ["tests/play/*.gd"], "checks": ["play:{stem}"]},
     {"paths": ["tests/e2e/*.mjs"], "checks": ["web:{stem}"]}
   ],
-  "helpers": ["web:lib", "web:page", "web:five_play", "web:handset", "web:drops_save", "web:flow_save", "web:gate_save", "web:robot_save", "play:hands", "play:draw_map", "play:plan_keys", "play:frames", "play:art_frames", "play:fence_frames", "play:ground_frames", "play:theme_clip"],
+  "_live": "tests/e2e/live.mjs looks at the build that was deployed (docs/ and the public address): tools/lane/preview.py runs it at every preview, no checkpoint does",
+  "helpers": ["web:lib", "web:page", "web:live", "web:five_play", "web:handset", "web:drops_save", "web:flow_save", "web:gate_save", "web:robot_save", "play:hands", "play:draw_map", "play:plan_keys", "play:frames", "play:art_frames", "play:fence_frames", "play:ground_frames", "play:theme_clip"],
   "checks": {
     "compile": {"run": ["godot", "--headless", "--path", ".", "--script", "res://tests/compile.gd"], "pass": "^compile OK", "s": 3},
     "boot": {"run": ["godot", "--headless", "--path", ".", "--quit-after", "300"], "pass": "Godot Engine", "s": 6},

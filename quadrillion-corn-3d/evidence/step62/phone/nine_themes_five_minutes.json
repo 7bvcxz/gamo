@@ -1,4 +1,5 @@
 {
+ "_read_this_first": "Not like for like: golden_harvest and midnight_harvest ran on a canvas of 2115x840, the other seven on 2259x1080 (37% more pixels). The display is 120 Hz: a median frame of 16.6 ms with a mean of 14.1-14.4 ms means the picture went between 60 and 120 a second. Build: the release export of commit dfa5a310, served from this computer over USB by a server that sends packs plain (so not the public address). Each run is five minutes of play inside about eight minutes of log, all in the first enclosure.",
  "golden_harvest": {
   "kind": "REAL PHONE: Galaxy S23, Chrome, the release export served from the same computer over USB; scripted thumbs; five minutes from the title, in the first enclosure",
   "phone": "SM-S911N, Android 15, {\"w\":705,\"h\":280,\"dpr\":3,\"canvas\":[2115,840],\"card\":\"ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)\"}, playing after 17403 ms",

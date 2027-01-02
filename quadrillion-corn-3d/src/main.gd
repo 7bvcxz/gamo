@@ -586,7 +586,7 @@ func new_game(fresh: bool) -> void:
 	read_a_save = not saved.is_empty()
 	if not saved.is_empty():
 		rules.from_save(saved)
-		if slot != 0 and (rules.came_from < rules.ECON or rules.old_land or rules.carried != "" or rules.before_pen):
+		if slot != 0 and (Save.older(_path()) or rules.came_from < rules.ECON or rules.old_land or rules.carried != "" or rules.before_pen):
 			Save.copy_aside(_path())          # the game as the older build left it
 	if world_open or (may_qa() and ("--pen=open" in OS.get_cmdline_user_args() or (OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(location.search).get('pen') === 'open'"))))):
 		rules.pen_at = rules.PEN_GONE     # `-- --pen=open` or ?pen=open: a build under test only, as with the world above

@@ -89,7 +89,7 @@
 
 이 기계의 시험은 그래픽카드 없이 CPU가 3D를 그린다(llvmpipe). 그래서 `cpu_cores`는 게임이 아니라 그리는 일의 비용이고, 템플릿의 2D 기준 2.5는 맞지 않는다. 프레임 시간(p50 42fps 이상, p95 50ms 이하)을 기준으로 삼고, 코어는 폭주만 잡도록 8로 두었다. `[초안]`
 
-42는 게임이 스스로 느린 기기로 보는 선이다(`data/corn.json`의 `slow.frame_ms` 24 ms). Step 62(#295)까지는 45였다: 먼 옥수수의 모양(#286)과 재질(#287)이 이 기계에서 프레임을 19.1 ms에서 22.4 ms로 늘려 44.7 fps가 됐고, 실제 폰(S23)에서는 아홉 테마 모두 p95 16.9 ms 아래였다. 잰 것과 정한 까닭은 `PROGRESS.md`의 Step 62.
+42는 게임이 스스로 느린 기기로 보는 선이다(`data/corn.json`의 `slow.frame_ms` 24 ms). Step 62(#295)까지는 45였다: 먼 옥수수의 모양(#286)과 재질(#287)이 이 기계에서 프레임을 19.1 ms에서 22.4 ms로 늘려 43.4–45.2 fps를 오가게 됐고, 실제 폰(S23)에서는 아홉 테마 모두 p95 16.9 ms 아래였다. 잰 것과 정한 까닭은 `PROGRESS.md`의 Step 62.
 
 ## 브라우저 시험의 메모리 한도
 
@@ -116,6 +116,7 @@
 - 한 판(열쇠가 언제 오는가): `ONLY=hand MINUTES=30 PLAY_ARGS="--fixed-fps 60" tests/play.sh session`. 손은 문이 열린 구역의 밭만 베고, 열쇠가 생기면 문까지 걸어가 문을 보고 단추를 누르고 걸어서 지난다(Step 26부터 실제 입력). 결과의 `keys`에 점·열쇠·문의 시각이 적힌다.
 - 문과 울타리를 실제 입력으로: `tests/play.sh gates`(렌더, 키와 마우스. 열쇠가 되는 밭 둘만 스크립트가 벤다), `tests/web.sh gates`와 `tests/web.sh gates nokey`(폰 모양의 페이지에서 터치. 문 앞의 농장은 `tests/e2e/gate_save.gd`가 만든 고정 상황).
 - 실제 폰에서 문·울타리·지도(#264): `WORLD=1 RELEASE=1 tests/web.sh handset`. 열쇠를 든 채 문 앞에 선 농장은 표시된 고정 상황이고(`gate_save.gd`), 그다음은 두 엄지다: 오른손으로 문을 열고, 왼손 스틱으로 지나고, 뒷걸음으로 낮은 울타리에 막혔다가 뛰기 단추로 넘고, 지도 단추로 지도를 열어 **연 채로 6초의 프레임을 잰다**(50 fps 아래면 실패. 지도를 매 틱 다시 그리던 때에는 12.4였다).
+- 0.1.12의 세이브(판 7) 셋을 세 자리에서 이어 하기, 그리고 두 번 나간 뒤에도 원본이 곁에 남는가(#295, 독립 QA가 쓴 검사): `tests/run.sh test_old12`(32).
 - 옛 판의 세이브를 옮기기(#264): `tests/run.sh test_migration`. 0.1.10의 모양으로 쓴 세이브 셋(판 4, 칸마다의 옥수수, 장부 없음)을 제목 화면으로 세 슬롯에서 하나씩 연다. 밭마다의 옥수수, 돈·도구·업그레이드, 열쇠, 선 자리, 글자 그대로 남은 `.kept`, 다른 슬롯이 그대로인 것, 두 번 옮기지 않는 것, `.kept`를 옛 세계가 읽는 것.
 - 두 세계의 값을 나란히: `WORLD=rings tests/play.sh profile`과 `tests/play.sh profile`, `WORLD=rings tests/play.sh frames`와 `tests/play.sh frames`. 한도는 `design/DESIGN.md` 11절.
 - 울타리를 그리는 값: `tests/play.sh fence_frames`(같은 화면을 울타리가 있을 때와 없을 때 번갈아 다섯 번).

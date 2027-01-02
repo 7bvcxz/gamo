@@ -161,6 +161,7 @@ func _run(id: StringName, turn: int, dress: Dress = null) -> void:
 func _came(dress: Dress) -> void:
 	_whole = null
 	_keep(dress)
+	print("theme: %s is worn" % dress.id)      # as _fail says that one is not: a look at the build that is played reads it from the page's console (tests/e2e/live.mjs)
 	_say(dress.id, "")
 
 ## Whether what is on its way is fetched or opened just now: it is all here in a moment, most of the time.

@@ -78,6 +78,9 @@ if (before) {
 if (theme) {
   const came = asked.filter(([, u]) => u.includes(`/packs/${theme}-`));
   ok(came.length >= 1 && came.every(([s]) => s === 200 || s === 206), `the pack of ${theme} came from the same place: ${came.map(([s, u]) => `${u.split('/').pop()} (${s})`).join(', ')}`);
+  // that it came is not that it is worn: 0.1.13's came, could not be read, and the usual theme stayed. The game says which in the page's console
+  const said = log.filter((l) => l.startsWith('theme: '));
+  ok(said.includes(`theme: ${theme} is worn`) && !said.some((l) => l.includes('is not worn')), `and the game says that it is worn: ${JSON.stringify(said)}`);
 }
 const other = asked.filter(([, u]) => !u.startsWith(new URL(base).origin)).map(([s, u]) => `${s} ${new URL(u).host}`);
 console.log(`asked of other places: ${JSON.stringify([...new Set(other)])}`);
