@@ -1,0 +1,880 @@
+{
+ "format": "gamo-lane",
+ "kind": "step",
+ "game": "quadrillion-corn-3d",
+ "step": 66,
+ "issue": 299,
+ "role": "developer",
+ "result": "passed",
+ "budget_s": 3000.0,
+ "began": "2027-01-02T19:15:29Z",
+ "ended": "2027-01-02T19:55:26Z",
+ "seconds": {
+  "wall": 2397.2,
+  "waited_for_another_lane": 0.0,
+  "import": 4.3,
+  "until_the_checks_began": 21.1,
+  "checks_wall": 2376.1,
+  "checks_added_up": 8475.7,
+  "of_them_drawn_or_in_a_browser": 7311.9,
+  "longest_check": 420.3
+ },
+ "import_kept_from_before": false,
+ "import_tries": 1,
+ "commit": null,
+ "base": "66b820b5632582d516bce8ef3466346758585f47",
+ "of": [],
+ "tree": "cd3f1b50c8d1aa69baaf492f49b33daa11841f38",
+ "studio_tree": "a319b5296fb2d0d785a3e4a39768b2ae761d9302",
+ "engine": "4.7.stable.official.5b4e0cb0f",
+ "host": {
+  "idle_cores": 9.3,
+  "load": 24.9,
+  "at_once": 6
+ },
+ "exception": null,
+ "changed": [
+  "PROGRESS.md",
+  "TESTS.md",
+  "assets/fonts/NotoSansKR-subset.ttf",
+  "assets/icons/bloom.svg",
+  "assets/icons/bloom.svg.import",
+  "assets/icons/gearing.svg",
+  "assets/icons/gearing.svg.import",
+  "assets/icons/harvest_roller.svg",
+  "assets/icons/harvest_roller.svg.import",
+  "assets/icons/long_drum.svg",
+  "assets/icons/long_drum.svg.import",
+  "assets/icons/petal_burst.svg",
+  "assets/icons/petal_burst.svg.import",
+  "assets/icons/quake_ring.svg",
+  "assets/icons/quake_ring.svg.import",
+  "assets/icons/quicken.svg",
+  "assets/icons/quicken.svg.import",
+  "assets/icons/settle.svg",
+  "assets/icons/settle.svg.import",
+  "assets/icons/stretch.svg",
+  "assets/icons/stretch.svg.import",
+  "assets/icons/tremor.svg",
+  "assets/icons/tremor.svg.import",
+  "assets/icons/weight.svg",
+  "assets/icons/weight.svg.import",
+  "assets/icons/wide_drum.svg",
+  "assets/icons/wide_drum.svg.import",
+  "assets/sounds/flutter.wav",
+  "assets/sounds/flutter.wav.import",
+  "assets/sounds/rumble.wav",
+  "assets/sounds/rumble.wav.import",
+  "assets/sounds/trundle.wav",
+  "assets/sounds/trundle.wav.import",
+  "data/feel.json",
+  "data/icon_lines.json",
+  "data/robot_ways.json",
+  "data/rules.json",
+  "data/theme_slots.json",
+  "data/themes.json",
+  "design/DESIGN.md",
+  "evidence/step66/monochrome_on_a_phone_sized_glass.jpg",
+  "evidence/step66/usual.jpg",
+  "export_presets.cfg",
+  "gamo-studio/adapters/quadrillion-corn-3d/adapter.gd",
+  "gamo-studio/adapters/quadrillion-corn-3d/content.schema.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/lane.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/studio.json",
+  "packs/corn_laboratory-26d3f3c3.pack",
+  "packs/corn_laboratory-bd1209ae.pack",
+  "packs/corn_odyssey-391f256b.pack",
+  "packs/corn_odyssey-4ec2ae7d.pack",
+  "packs/corn_sketchbook-9ab0f244.pack",
+  "packs/corn_sketchbook-a7e06bed.pack",
+  "packs/midnight_harvest-6a3c589d.pack",
+  "packs/midnight_harvest-b27759b9.pack",
+  "packs/monochrome-72055c44.pack",
+  "packs/monochrome-ef5a70ba.pack",
+  "packs/neon_corn-01c8c806.pack",
+  "packs/neon_corn-48af5363.pack",
+  "packs/pure_corn-ba95cfd1.pack",
+  "packs/pure_corn-d306794d.pack",
+  "packs/tiny_clay_farm-0a4c9262.pack",
+  "packs/tiny_clay_farm-e1802219.pack",
+  "project.godot",
+  "src/rules.gd",
+  "src/view/arsenal_view.gd",
+  "src/view/farm.gd",
+  "src/view/gear.gd",
+  "src/view/world_view.gd",
+  "src/words.gd",
+  "tests/compile.gd",
+  "tests/e2e/ground.mjs",
+  "tests/e2e/live.mjs",
+  "tests/guard.gd",
+  "tests/guard.gd.uid",
+  "tests/kit.gd",
+  "tests/play/arsenal_frames.gd",
+  "tests/play/art_frames.gd",
+  "tests/play/bag_frames.gd",
+  "tests/play/behind_wall.gd",
+  "tests/play/card_frames.gd",
+  "tests/play/draw_map.gd",
+  "tests/play/drop_frames.gd",
+  "tests/play/edge_frames.gd",
+  "tests/play/far_corn.gd",
+  "tests/play/feast.gd",
+  "tests/play/feel.gd",
+  "tests/play/feel_tour.gd",
+  "tests/play/fence_frames.gd",
+  "tests/play/fence_top.gd",
+  "tests/play/fields.gd",
+  "tests/play/first_sale.gd",
+  "tests/play/force_frames.gd",
+  "tests/play/frames.gd",
+  "tests/play/fuse_frames.gd",
+  "tests/play/gates.gd",
+  "tests/play/glass_frames.gd",
+  "tests/play/goods_frames.gd",
+  "tests/play/ground_frames.gd",
+  "tests/play/hub.gd",
+  "tests/play/hurt_frames.gd",
+  "tests/play/lab_frames.gd",
+  "tests/play/looks.gd",
+  "tests/play/mission_frames.gd",
+  "tests/play/mow.gd",
+  "tests/play/paints.gd",
+  "tests/play/pen.gd",
+  "tests/play/pen_frames.gd",
+  "tests/play/picker_frames.gd",
+  "tests/play/plan_keys.gd",
+  "tests/play/popcorn_frames.gd",
+  "tests/play/porter_frames.gd",
+  "tests/play/profile.gd",
+  "tests/play/range.gd",
+  "tests/play/robot_frames.gd",
+  "tests/play/robot_sounds.gd",
+  "tests/play/rocket_frames.gd",
+  "tests/play/session.gd",
+  "tests/play/shop.gd",
+  "tests/play/terrain.gd",
+  "tests/play/theme_clip.gd",
+  "tests/play/theme_frames.gd",
+  "tests/play/theme_preview.gd",
+  "tests/play/trio_frames.gd",
+  "tests/play/upgrades.gd",
+  "tests/play/views.gd",
+  "tests/play/ways_frames.gd",
+  "tests/saves/README.md",
+  "tests/saves/with_three_tools.json",
+  "tests/test_arsenal.gd",
+  "tests/test_art.gd",
+  "tests/test_controls.gd",
+  "tests/test_ground.gd",
+  "tests/test_ground.gd.uid",
+  "tests/test_rules.gd",
+  "tests/test_shop.gd",
+  "tests/test_trio.gd",
+  "themes/corn_laboratory/pack/sounds/flutter.wav",
+  "themes/corn_laboratory/pack/sounds/rumble.wav",
+  "themes/corn_laboratory/pack/sounds/trundle.wav",
+  "themes/corn_laboratory/profile.tres",
+  "themes/corn_odyssey/pack/sounds/flutter.wav",
+  "themes/corn_odyssey/pack/sounds/rumble.wav",
+  "themes/corn_odyssey/pack/sounds/trundle.wav",
+  "themes/corn_odyssey/profile.tres",
+  "themes/corn_sketchbook/pack/sounds/flutter.wav",
+  "themes/corn_sketchbook/pack/sounds/rumble.wav",
+  "themes/corn_sketchbook/pack/sounds/trundle.wav",
+  "themes/corn_sketchbook/profile.tres",
+  "themes/midnight_harvest/pack/sounds/flutter.wav",
+  "themes/midnight_harvest/pack/sounds/rumble.wav",
+  "themes/midnight_harvest/pack/sounds/trundle.wav",
+  "themes/midnight_harvest/profile.tres",
+  "themes/monochrome/pack/sounds/flutter.wav",
+  "themes/monochrome/pack/sounds/rumble.wav",
+  "themes/monochrome/pack/sounds/trundle.wav",
+  "themes/monochrome/profile.tres",
+  "themes/neon_corn/pack/sounds/flutter.wav",
+  "themes/neon_corn/pack/sounds/rumble.wav",
+  "themes/neon_corn/pack/sounds/trundle.wav",
+  "themes/neon_corn/profile.tres",
+  "themes/pure_corn/pack/sounds/flutter.wav",
+  "themes/pure_corn/pack/sounds/rumble.wav",
+  "themes/pure_corn/pack/sounds/trundle.wav",
+  "themes/pure_corn/profile.tres",
+  "themes/tiny_clay_farm/pack/sounds/flutter.wav",
+  "themes/tiny_clay_farm/pack/sounds/rumble.wav",
+  "themes/tiny_clay_farm/pack/sounds/trundle.wav",
+  "themes/tiny_clay_farm/profile.tres",
+  "tools/build_sfx.py",
+  "tools/theme_audio/sfx.py"
+ ],
+ "checks": {
+  "boot": {
+   "status": "passed",
+   "seconds": 5.8,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "compile": {
+   "status": "passed",
+   "seconds": 4.9,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "studio": {
+   "status": "passed",
+   "seconds": 2.6,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "test_economy": {
+   "status": "passed",
+   "seconds": 2.5,
+   "checked": 90,
+   "chosen_because": "always"
+  },
+  "test_tools": {
+   "status": "passed",
+   "seconds": 1.7,
+   "checked": 42,
+   "chosen_because": "always"
+  },
+  "test_loop": {
+   "status": "passed",
+   "seconds": 1.5,
+   "checked": 40,
+   "chosen_because": "always"
+  },
+  "test_rules": {
+   "status": "passed",
+   "seconds": 1.1,
+   "checked": 14,
+   "chosen_because": "always"
+  },
+  "play:profile": {
+   "status": "passed",
+   "seconds": 402.0,
+   "checked": 20,
+   "chosen_because": "a thing in the world has another shape, and may cost more to draw (Step 53 went over the limits and its lane had put this off)"
+  },
+  "cost:corn_sketchbook": {
+   "status": "passed",
+   "seconds": 415.9,
+   "checked": 21,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "cost:monochrome": {
+   "status": "passed",
+   "seconds": 407.9,
+   "checked": 21,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "cost:tiny_clay_farm": {
+   "status": "passed",
+   "seconds": 409.7,
+   "checked": 21,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "cost:pure_corn": {
+   "status": "passed",
+   "seconds": 416.8,
+   "checked": 21,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "cost:corn_laboratory": {
+   "status": "passed",
+   "seconds": 420.3,
+   "checked": 21,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "cost:midnight_harvest": {
+   "status": "passed",
+   "seconds": 416.2,
+   "checked": 21,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "cost:corn_odyssey": {
+   "status": "passed",
+   "seconds": 412.6,
+   "checked": 21,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "cost:neon_corn": {
+   "status": "passed",
+   "seconds": 334.3,
+   "checked": 21,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "web:themes": {
+   "status": "passed",
+   "seconds": 229.6,
+   "checked": 19,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "web:lab": {
+   "status": "passed",
+   "seconds": 220.0,
+   "checked": 18,
+   "chosen_because": "the page on which a theme is chosen, in each state one can be in, with a mouse, keys and fingers"
+  },
+  "test_dresses": {
+   "status": "passed",
+   "seconds": 188.2,
+   "checked": 168,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "web:ground": {
+   "status": "passed",
+   "seconds": 179.2,
+   "checked": 9,
+   "chosen_because": "the lance's light and the reapers' blades, the scythe's sweep, the spark and the disc (#298), and the tools' shapes (#297)"
+  },
+  "play:mow": {
+   "status": "passed",
+   "seconds": 160.3,
+   "checked": 24,
+   "chosen_because": "tests/play/mow.gd changed"
+  },
+  "look:corn_sketchbook": {
+   "status": "passed",
+   "seconds": 90.1,
+   "checked": 53,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "test_lab": {
+   "status": "passed",
+   "seconds": 103.4,
+   "checked": 78,
+   "chosen_because": "the page on which a theme is chosen, in each state one can be in, with a mouse, keys and fingers"
+  },
+  "test_feel": {
+   "status": "passed",
+   "seconds": 117.3,
+   "checked": 48,
+   "chosen_because": "what answers a player: the table of what is heard, felt and seen of each thing, and the body's own"
+  },
+  "web:trio": {
+   "status": "passed",
+   "seconds": 129.1,
+   "checked": 10,
+   "chosen_because": "the lance's light and the reapers' blades, the scythe's sweep, the spark and the disc (#298), and the tools' shapes (#297)"
+  },
+  "look:pure_corn": {
+   "status": "passed",
+   "seconds": 113.7,
+   "checked": 53,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "look:neon_corn": {
+   "status": "passed",
+   "seconds": 115.5,
+   "checked": 53,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "look:midnight_harvest": {
+   "status": "passed",
+   "seconds": 113.6,
+   "checked": 53,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "look:corn_odyssey": {
+   "status": "passed",
+   "seconds": 115.6,
+   "checked": 53,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "look:tiny_clay_farm": {
+   "status": "passed",
+   "seconds": 108.8,
+   "checked": 53,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "look:monochrome": {
+   "status": "passed",
+   "seconds": 106.9,
+   "checked": 53,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "play:far_corn": {
+   "status": "passed",
+   "seconds": 102.8,
+   "checked": 61,
+   "chosen_because": "tests/play/far_corn.gd changed"
+  },
+  "test_theme": {
+   "status": "passed",
+   "seconds": 100.2,
+   "checked": 113,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "play:gates": {
+   "status": "passed",
+   "seconds": 104.9,
+   "checked": 18,
+   "chosen_because": "tests/play/gates.gd changed"
+  },
+  "web:workers": {
+   "status": "passed",
+   "seconds": 93.6,
+   "checked": 19,
+   "chosen_because": "what the page sends to the speakers is measured"
+  },
+  "look:corn_laboratory": {
+   "status": "passed",
+   "seconds": 119.8,
+   "checked": 53,
+   "chosen_because": "what this theme draws, and what it costs: every theme has the limits of the usual one"
+  },
+  "play:fields": {
+   "status": "passed",
+   "seconds": 93.4,
+   "checked": 5,
+   "chosen_because": "tests/play/fields.gd changed"
+  },
+  "play:theme_frames": {
+   "status": "passed",
+   "seconds": 113.6,
+   "checked": 52,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "play:upgrades": {
+   "status": "passed",
+   "seconds": 79.5,
+   "checked": 11,
+   "chosen_because": "tests/play/upgrades.gd changed"
+  },
+  "play:shop": {
+   "status": "passed",
+   "seconds": 77.5,
+   "checked": 19,
+   "chosen_because": "tests/play/shop.gd changed"
+  },
+  "test_upgrades": {
+   "status": "passed",
+   "seconds": 73.0,
+   "checked": 164,
+   "chosen_because": "it speaks of WORDS, \"adds\", \"needs\", \"yield\""
+  },
+  "play:views": {
+   "status": "passed",
+   "seconds": 73.3,
+   "checked": 1,
+   "chosen_because": "tests/play/views.gd changed"
+  },
+  "play:terrain": {
+   "status": "passed",
+   "seconds": 69.5,
+   "checked": 12,
+   "chosen_because": "tests/play/terrain.gd changed"
+  },
+  "test_nine": {
+   "status": "passed",
+   "seconds": 76.4,
+   "checked": 14,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "test_robot": {
+   "status": "passed",
+   "seconds": 47.8,
+   "checked": 77,
+   "chosen_because": "it speaks of \"blades\", \"half_m\", \"bot\", \"flying\""
+  },
+  "web:smoke": {
+   "status": "passed",
+   "seconds": 67.3,
+   "checked": 9,
+   "chosen_because": "a real browser, a mouse and a keyboard as far as the first corn, and a reload"
+  },
+  "play:mission_frames": {
+   "status": "passed",
+   "seconds": 56.6,
+   "checked": 1,
+   "chosen_because": "tests/play/mission_frames.gd changed"
+  },
+  "test_guide": {
+   "status": "passed",
+   "seconds": 58.8,
+   "checked": 74,
+   "chosen_because": "it speaks of \"guide_at\", GUIDE, guide_at, guide_done"
+  },
+  "play:first_sale": {
+   "status": "passed",
+   "seconds": 56.4,
+   "checked": 14,
+   "chosen_because": "tests/play/first_sale.gd changed"
+  },
+  "play:looks": {
+   "status": "passed",
+   "seconds": 46.6,
+   "checked": 16,
+   "chosen_because": "a thing in the world has another shape, and may cost more to draw (Step 53 went over the limits and its lane had put this off)"
+  },
+  "play:hurt_frames": {
+   "status": "passed",
+   "seconds": 40.5,
+   "checked": 13,
+   "chosen_because": "tests/play/hurt_frames.gd changed"
+  },
+  "play:feel_tour": {
+   "status": "passed",
+   "seconds": 45.3,
+   "checked": 2,
+   "chosen_because": "what answers a player: the table of what is heard, felt and seen of each thing, and the body's own"
+  },
+  "play:glass_frames": {
+   "status": "passed",
+   "seconds": 43.6,
+   "checked": 4,
+   "chosen_because": "tests/play/glass_frames.gd changed"
+  },
+  "play:rocket_frames": {
+   "status": "passed",
+   "seconds": 41.5,
+   "checked": 8,
+   "chosen_because": "tests/play/rocket_frames.gd changed"
+  },
+  "test_porter": {
+   "status": "passed",
+   "seconds": 35.7,
+   "checked": 75,
+   "chosen_because": "it speaks of porter_here, \"porter_bot\", \"porter\", \"tray\""
+  },
+  "test_rocket": {
+   "status": "passed",
+   "seconds": 43.9,
+   "checked": 75,
+   "chosen_because": "it speaks of \"cooldown_ticks\", \"most\", PEN_STANDS, fill"
+  },
+  "play:range": {
+   "status": "passed",
+   "seconds": 113.8,
+   "checked": 15,
+   "chosen_because": "tests/play/range.gd changed"
+  },
+  "play:arsenal_frames": {
+   "status": "passed",
+   "seconds": 37.4,
+   "checked": 7,
+   "chosen_because": "tests/play/arsenal_frames.gd changed"
+  },
+  "play:card_frames": {
+   "status": "passed",
+   "seconds": 35.5,
+   "checked": 24,
+   "chosen_because": "tests/play/card_frames.gd changed"
+  },
+  "play:edge_frames": {
+   "status": "passed",
+   "seconds": 36.0,
+   "checked": 3,
+   "chosen_because": "tests/play/edge_frames.gd changed"
+  },
+  "play:feel": {
+   "status": "passed",
+   "seconds": 32.1,
+   "checked": 2,
+   "chosen_because": "the field and the farm are drawn; who reviews the step looks at the pictures"
+  },
+  "play:pen_frames": {
+   "status": "passed",
+   "seconds": 31.6,
+   "checked": 6,
+   "chosen_because": "tests/play/pen_frames.gd changed"
+  },
+  "play:bag_frames": {
+   "status": "passed",
+   "seconds": 33.4,
+   "checked": 7,
+   "chosen_because": "tests/play/bag_frames.gd changed"
+  },
+  "test_music": {
+   "status": "passed",
+   "seconds": 31.9,
+   "checked": 36,
+   "chosen_because": "what the page sends to the speakers is measured"
+  },
+  "play:ground_frames": {
+   "status": "passed",
+   "seconds": 33.1,
+   "checked": 11,
+   "chosen_because": "the lance's light and the reapers' blades, the scythe's sweep, the spark and the disc (#298), and the tools' shapes (#297)"
+  },
+  "play:lab_frames": {
+   "status": "passed",
+   "seconds": 31.2,
+   "checked": 5,
+   "chosen_because": "the page on which a theme is chosen, in each state one can be in, with a mouse, keys and fingers"
+  },
+  "play:force_frames": {
+   "status": "passed",
+   "seconds": 27.4,
+   "checked": 5,
+   "chosen_because": "tests/play/force_frames.gd changed"
+  },
+  "play:trio_frames": {
+   "status": "passed",
+   "seconds": 27.3,
+   "checked": 12,
+   "chosen_because": "the lance's light and the reapers' blades, the scythe's sweep, the spark and the disc (#298), and the tools' shapes (#297)"
+  },
+  "test_gifts": {
+   "status": "passed",
+   "seconds": 24.7,
+   "checked": 51,
+   "chosen_because": "it speaks of _rules, \"found\", \"gifts\", \"gives\""
+  },
+  "test_pen": {
+   "status": "passed",
+   "seconds": 25.8,
+   "checked": 83,
+   "chosen_because": "it speaks of _walk, GUIDE, PEN_STANDS, before_pen"
+  },
+  "play:fuse_frames": {
+   "status": "passed",
+   "seconds": 25.1,
+   "checked": 4,
+   "chosen_because": "the tools in the hands are drawn; who reviews the step looks at the pictures"
+  },
+  "test_gates": {
+   "status": "passed",
+   "seconds": 22.6,
+   "checked": 88,
+   "chosen_because": "it speaks of \"jump_mps\", \"armed\", NEAR, \"key\""
+  },
+  "play:ways_frames": {
+   "status": "passed",
+   "seconds": 20.7,
+   "checked": 1,
+   "chosen_because": "tests/play/ways_frames.gd changed"
+  },
+  "test_drops": {
+   "status": "passed",
+   "seconds": 20.5,
+   "checked": 74,
+   "chosen_because": "it speaks of \"broken\", \"falling\", \"plants\", \"walls\""
+  },
+  "test_map": {
+   "status": "passed",
+   "seconds": 21.4,
+   "checked": 46,
+   "chosen_because": "it speaks of \"luck_state\", \"mark\", \"zone_since\", zone_since"
+  },
+  "play:goods_frames": {
+   "status": "passed",
+   "seconds": 22.8,
+   "checked": 4,
+   "chosen_because": "tests/play/goods_frames.gd changed"
+  },
+  "play:drop_frames": {
+   "status": "passed",
+   "seconds": 22.8,
+   "checked": 7,
+   "chosen_because": "tests/play/drop_frames.gd changed"
+  },
+  "test_controls": {
+   "status": "passed",
+   "seconds": 22.9,
+   "checked": 88,
+   "chosen_because": "tests/test_controls.gd changed"
+  },
+  "play:behind_wall": {
+   "status": "passed",
+   "seconds": 22.9,
+   "checked": 3,
+   "chosen_because": "tests/play/behind_wall.gd changed"
+  },
+  "test_terrain": {
+   "status": "passed",
+   "seconds": 20.0,
+   "checked": 55,
+   "chosen_because": "it speaks of base_of, \"step_m\", _meets, \"height_m\""
+  },
+  "play:porter_frames": {
+   "status": "passed",
+   "seconds": 20.4,
+   "checked": 9,
+   "chosen_because": "tests/play/porter_frames.gd changed"
+  },
+  "test_shop": {
+   "status": "passed",
+   "seconds": 17.8,
+   "checked": 97,
+   "chosen_because": "the numbers of the game changed: prices and the pace"
+  },
+  "play:popcorn_frames": {
+   "status": "passed",
+   "seconds": 18.3,
+   "checked": 4,
+   "chosen_because": "tests/play/popcorn_frames.gd changed"
+  },
+  "play:theme_preview": {
+   "status": "passed",
+   "seconds": 16.5,
+   "checked": 1,
+   "chosen_because": "tests/play/theme_preview.gd changed"
+  },
+  "play:robot_frames": {
+   "status": "passed",
+   "seconds": 16.4,
+   "checked": 10,
+   "chosen_because": "tests/play/robot_frames.gd changed"
+  },
+  "play:paints": {
+   "status": "passed",
+   "seconds": 14.5,
+   "checked": 1,
+   "chosen_because": "tests/play/paints.gd changed"
+  },
+  "play:picker_frames": {
+   "status": "passed",
+   "seconds": 14.4,
+   "checked": 5,
+   "chosen_because": "tests/play/picker_frames.gd changed"
+  },
+  "test_glass": {
+   "status": "passed",
+   "seconds": 13.3,
+   "checked": 25,
+   "chosen_because": "it speaks of \"for_good\", \"up_bag\", \"up_feet\", \"up_magnet\""
+  },
+  "play:fence_top": {
+   "status": "passed",
+   "seconds": 14.5,
+   "checked": 1,
+   "chosen_because": "tests/play/fence_top.gd changed"
+  },
+  "test_save": {
+   "status": "passed",
+   "seconds": 10.7,
+   "checked": 48,
+   "chosen_because": "it speaks of \"jumps\", \"zone\", \"broken\", \"cleared_at\""
+  },
+  "test_range": {
+   "status": "passed",
+   "seconds": 10.2,
+   "checked": 57,
+   "chosen_because": "it speaks of \"drum\", PUTS_AWAY, \"armed\", \"clip\""
+  },
+  "test_landmarks": {
+   "status": "passed",
+   "seconds": 9.0,
+   "checked": 32,
+   "chosen_because": "a thing in the world has another shape, and may cost more to draw (Step 53 went over the limits and its lane had put this off)"
+  },
+  "test_arsenal": {
+   "status": "passed",
+   "seconds": 7.6,
+   "checked": 69,
+   "chosen_because": "tests/test_arsenal.gd changed"
+  },
+  "test_art": {
+   "status": "passed",
+   "seconds": 7.2,
+   "checked": 32,
+   "chosen_because": "the lance's light and the reapers' blades, the scythe's sweep, the spark and the disc (#298), and the tools' shapes (#297)"
+  },
+  "test_buffs": {
+   "status": "passed",
+   "seconds": 5.6,
+   "checked": 65,
+   "chosen_because": "it speaks of _wait, \"cleared_at\", \"early\", _sell"
+  },
+  "packs": {
+   "status": "passed",
+   "seconds": 5.2,
+   "checked": null,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "test_pacing": {
+   "status": "passed",
+   "seconds": 5.1,
+   "checked": 74,
+   "chosen_because": "the numbers of the game changed: prices and the pace"
+  },
+  "test_trio": {
+   "status": "passed",
+   "seconds": 3.9,
+   "checked": 62,
+   "chosen_because": "the lance's light and the reapers' blades, the scythe's sweep, the spark and the disc (#298), and the tools' shapes (#297)"
+  },
+  "test_ground": {
+   "status": "passed",
+   "seconds": 3.3,
+   "checked": 54,
+   "chosen_because": "the lance's light and the reapers' blades, the scythe's sweep, the spark and the disc (#298), and the tools' shapes (#297)"
+  },
+  "test_drawn": {
+   "status": "passed",
+   "seconds": 3.3,
+   "checked": 22,
+   "chosen_because": "a thing in the world has another shape, and may cost more to draw (Step 53 went over the limits and its lane had put this off)"
+  },
+  "test_looks": {
+   "status": "passed",
+   "seconds": 2.0,
+   "checked": 32,
+   "chosen_because": "a thing in the world has another shape, and may cost more to draw (Step 53 went over the limits and its lane had put this off)"
+  },
+  "test_lance": {
+   "status": "passed",
+   "seconds": 2.0,
+   "checked": 32,
+   "chosen_because": "the lance's light and the reapers' blades, the scythe's sweep, the spark and the disc (#298), and the tools' shapes (#297)"
+  },
+  "test_orbit": {
+   "status": "passed",
+   "seconds": 1.5,
+   "checked": 24,
+   "chosen_because": "the lance's light and the reapers' blades, the scythe's sweep, the spark and the disc (#298), and the tools' shapes (#297)"
+  },
+  "test_tabs": {
+   "status": "passed",
+   "seconds": 1.5,
+   "checked": 37,
+   "chosen_because": "it speaks of \"across\", \"tabs\", ECON, came_from"
+  }
+ },
+ "deferred": {
+  "play:feast": "tests/play/feast.gd changed; too long for the fast lane",
+  "play:hub": "tests/play/hub.gd changed; too long for the fast lane",
+  "play:pen": "tests/play/pen.gd changed; too long for the fast lane",
+  "play:robot_sounds": "a long check: it belongs to the batch checkpoint",
+  "play:session": "tests/play/session.gd changed; too long for the fast lane",
+  "test_title": "it speaks of \"exit\", \"continue\", \"gifts\", \"new_game\"; too long for the fast lane",
+  "test_whole": "a long check: it belongs to the batch checkpoint",
+  "test_keys": "it speaks of \"chain\", \"held\", \"key\", _tell, but others are nearer to the change",
+  "test_carry": "it speaks of in_order, strikeable, \"pen_at\", cell_of, but others are nearer to the change",
+  "test_migration": "it speaks of \"found\", \"gives\", \"yield\", \"pen_at\", but others are nearer to the change",
+  "test_field": "it speaks of mark_before_starter, old_land, \"corn_now\", \"econ\", but others are nearer to the change",
+  "test_world": "it speaks of mark_before_starter, \"chain\", \"corn_now\", luck, but others are nearer to the change",
+  "test_sideways": "it speaks of _upright, \"new_game\", \"settings\", _out, but others are nearer to the change",
+  "test_popcorn": "it speaks of in_order, \"tray\", \"made\", \"popcorn\", but others are nearer to the change",
+  "test_robot_seen": "it speaks of \"tray\", lamp, shed_at, porter_bot, but others are nearer to the change",
+  "test_workers": "it speaks of stroke, \"high\", Robot, \"file\", but others are nearer to the change",
+  "test_ways": "it speaks of \"walked\", \"solid\", landmarks, mark, but others are nearer to the change",
+  "test_edges": "it speaks of inner, \"half_x\", \"porter\", moved_at, but others are nearer to the change",
+  "test_old12": "it speaks of \"ammo\", \"made\", \"owned\", \"sold\", but others are nearer to the change",
+  "test_flow": "it speaks of \"most\", \"chain\", \"hopper\", \"tray\", but others are nearer to the change",
+  "test_walk": "it speaks of WHOLE, slips, \"walk\", \"sprint\", but others are nearer to the change",
+  "test_far": "it speaks of \"plain\", \"reach\", \"small\", heights, but others are nearer to the change",
+  "test_hub": "it speaks of Feel, \"sounds\", shake, clip, but others are nearer to the change",
+  "test_hurt": "it speaks of block, \"damage\", big, show_tick, but others are nearer to the change",
+  "test_still": "it speaks of \"needs\", \"tab\", pen_at, upgrade, but others are nearer to the change",
+  "test_reach": "it speaks of \"reach\", pen_at, body, cleared, but others are nearer to the change",
+  "test_again": "it speaks of holding, grow, later, but others are nearer to the change",
+  "web:sound": "a long check: it belongs to the batch checkpoint",
+  "web:thumbs": "a long check: it belongs to the batch checkpoint",
+  "gate:all": "a long check: it belongs to the batch checkpoint",
+  "web (the others)": "26 of 34 are not of what changed",
+  "wear (the others)": "8 of 8 are not of what changed"
+ },
+ "earlier": [
+  {
+   "result": "failed",
+   "ended": "2027-01-02T19:13:09Z",
+   "wall": 2236.5,
+   "tree": "cd3f1b50c8d1aa69baaf492f49b33daa11841f38",
+   "not_passed": {
+    "play:range": "exit 1; FAIL nearer"
+   }
+  }
+ ]
+}
