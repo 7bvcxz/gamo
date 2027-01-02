@@ -10,7 +10,7 @@
 |---|---|---|---|
 | `motorio` | 개발 중. 공개 빌드는 1.0.45, 소스는 1.0.47(결함 수정, 배포 전) | 소유자의 결정 `gamo-33`(공개 페이지의 디버그 키)·`gamo-32`(옛 세이브의 옆·앞 먹이기). 정해졌는지는 HeyDive에서 본다 | `RELEASES.md`, `TODO.md`, `design/PROGRESS.md` |
 | `quadrillion-corn` | 0.1.14 공개. 시작부터 끝까지 플레이할 수 있다 | 최종 이름, 실제 폰, 사람의 플레이 | `PROGRESS.md`, `ABOUT.md` |
-| `quadrillion-corn-3d` | 0.1.12 공개(체험판: 도구는 그냥 집는다. 제목의 메뉴와 세이브 셋. 폰은 늘 가로). 1인칭 3D. 큰 구역의 세계(네 구역, 문 셋, 열쇠, 지도)에 첫 울타리, 가방, 던지는 로켓, 로봇 한 대, 음악 둘. Step 44(#277)까지 공개했다. **Step 45–62(#278–#295)를 차례로 하는 중**이고 Step 62에서 함께 공개한다. 남은 것: 사람이 해 보기, 표지 올리기 | 결정 `gamo-44`–`gamo-49` | `PROGRESS.md`, `RELEASE.md` |
+| `quadrillion-corn-3d` | 0.1.15 공개(2027-01-02, 묶음 관문이 초록인 커밋 `106ac32f`; 체험판: 도구는 그냥 집는다. 제목의 메뉴와 세이브 셋. 폰은 늘 가로). 1인칭 3D. Step 62(#295)까지: 떨어지고 줍는 옥수수, 손의 팝콘 셋, 로봇 둘, 먼 옥수수의 모양, 재질, 아홉 테마. **Step 63–73(#296–#306)이 남았고** 이제 Step마다 프리뷰를 올린다(#308, `tools/lane/preview.py`). 남은 것: 사람이 해 보고 들어 보기, 표지 올리기 | 결정 `gamo-44`–`gamo-49` | `PROGRESS.md`, `RELEASE.md` |
 | `popcorn-glory` | 0.48.1 공개. 출시 후보 | 소유자의 Go/No-Go(`OWNER_REVIEW.md`) | `PROGRESS.md` |
 | `windup` | 0.12.1 공개. 후보 C | 사람 플레이테스트, 확장 여부(`design/RELEASE_CANDIDATE.md`) | `PROGRESS.md` |
 | `momonium` | 본 게임은 0.85.0에서 멈춤. Fun Lab(`experiments/`)의 C+·E+가 마지막 작업 | 소유자의 트랙 점수(`experiments/TRACKS.md`) | `PROGRESS.md` |
@@ -20,9 +20,9 @@
 
 ## 저장소
 
-- **GAMO Studio**(`gamo-studio/`): 로드맵 Step 00–36을 2026-12-26에 모두 닫았다. Step 37(#307, 빠른 레인과 묶음 관문: `AGENTS.md`의 "검증의 박자", `tools/lane/`)은 QA가 찾은 거짓 통과를 고쳐 쓰고 있다. 첫 묶음 관문은 Corn 3D Step 62다. 기록은 `gamo-studio/Progress.md`, 게임별 적용은 `gamo-studio/architecture/ADOPTION.md`. 게임 폴더의 파일을 바꾸면(`game.toml`과 `ABOUT.md` 말고) 그 게임의 어댑터를 다시 확인해야 한다: 커밋한 뒤 `gstudio adapter.conformance`, `adapter.conform`.
+- **GAMO Studio**(`gamo-studio/`): 로드맵 Step 00–36을 2026-12-26에 모두 닫았다. Step 37(#307, 빠른 레인과 묶음 관문: `AGENTS.md`의 "검증의 박자", `tools/lane/`)을 닫았고 첫 묶음 관문은 Corn 3D Step 62였다. Step 38(#308): 소유자가 승인한 게임은 Step마다 프리뷰를 올린다. 기록은 `gamo-studio/Progress.md`, 게임별 적용은 `gamo-studio/architecture/ADOPTION.md`. 게임 폴더의 파일을 바꾸면(`game.toml`과 `ABOUT.md` 말고) 그 게임의 어댑터를 다시 확인해야 한다: 커밋한 뒤 `gstudio adapter.conformance`, `adapter.conform`.
 - **글·결정·게임 정보**는 HeyDive에서 읽고 정한다(아래 두 절).
-- **열린 GitHub 이슈**: Studio Step 37(#307), `quadrillion-corn-3d`의 Step 45–73(#278–#306). 번호 차례로 하나씩 하고 닫는다.
+- **열린 GitHub 이슈**: `quadrillion-corn-3d`의 Step 63–73(#296–#306). 번호 차례로 하나씩 하고 닫는다.
 - **남은 일**: 소유자가 정하면 `docs/`의 옛 사이트 쪽과 `web/vercel.json`을 지운다.
 
 ## 정리 (2026-12-28)
