@@ -1,0 +1,379 @@
+{
+ "format": "gamo-lane",
+ "kind": "step",
+ "game": "quadrillion-corn-3d",
+ "step": 63,
+ "issue": 296,
+ "role": "developer",
+ "result": "passed",
+ "budget_s": 900.0,
+ "began": "2027-01-02T06:12:03Z",
+ "ended": "2027-01-02T06:18:20Z",
+ "seconds": {
+  "wall": 377.0,
+  "waited_for_another_lane": 0.0,
+  "import": 4.7,
+  "until_the_checks_began": 21.2,
+  "checks_wall": 355.8,
+  "checks_added_up": 1571.7,
+  "of_them_drawn_or_in_a_browser": 551.8,
+  "longest_check": 146.6
+ },
+ "import_kept_from_before": false,
+ "import_tries": 1,
+ "commit": null,
+ "base": "7894c1cf3059d5acae329c2079b096487f8c8252",
+ "of": [],
+ "tree": "28775b227fd7346bcec3acb86c04b7bef1d64f22",
+ "studio_tree": "cb751b3fad01dc5ea9f3072b59622150da8f3868",
+ "engine": "4.7.stable.official.5b4e0cb0f",
+ "host": {
+  "idle_cores": 9.0,
+  "load": 3.3,
+  "at_once": 6
+ },
+ "exception": null,
+ "changed": [
+  "PROGRESS.md",
+  "TESTS.md",
+  "assets/icons/tools.svg",
+  "assets/icons/tools.svg.import",
+  "data/icon_lines.json",
+  "data/rules.json",
+  "design/DESIGN.md",
+  "evidence/step63/house_eighteen_stands_fixture.jpg",
+  "evidence/step63/picker_desk.jpg",
+  "evidence/step63/picker_phone_neon.jpg",
+  "evidence/step63/picker_upright_monochrome_before_the_row_was_raised.jpg",
+  "export_presets.cfg",
+  "gamo-studio/adapters/quadrillion-corn-3d/adapter.gd",
+  "gamo-studio/adapters/quadrillion-corn-3d/content.schema.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/qa/lane.json",
+  "gamo-studio/adapters/quadrillion-corn-3d/studio.json",
+  "project.godot",
+  "src/main.gd",
+  "src/rules.gd",
+  "src/settings.gd",
+  "src/view/hotbar.gd",
+  "src/view/hud.gd",
+  "src/view/pause.gd",
+  "src/view/picker.gd",
+  "src/view/picker.gd.uid",
+  "src/view/upgrades.gd",
+  "src/view/world_view.gd",
+  "tests/play/picker_frames.gd",
+  "tests/play/picker_frames.gd.uid",
+  "tests/test_arsenal.gd",
+  "tests/test_arsenal.gd.uid",
+  "tests/test_rules.gd"
+ ],
+ "checks": {
+  "boot": {
+   "status": "passed",
+   "seconds": 5.7,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "compile": {
+   "status": "passed",
+   "seconds": 4.2,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "studio": {
+   "status": "passed",
+   "seconds": 2.5,
+   "checked": null,
+   "chosen_because": "always"
+  },
+  "test_economy": {
+   "status": "passed",
+   "seconds": 2.3,
+   "checked": 66,
+   "chosen_because": "always"
+  },
+  "test_tools": {
+   "status": "passed",
+   "seconds": 1.6,
+   "checked": 42,
+   "chosen_because": "always"
+  },
+  "test_loop": {
+   "status": "passed",
+   "seconds": 1.5,
+   "checked": 40,
+   "chosen_because": "always"
+  },
+  "test_rules": {
+   "status": "passed",
+   "seconds": 1.0,
+   "checked": 14,
+   "chosen_because": "always"
+  },
+  "web:themes": {
+   "status": "passed",
+   "seconds": 135.8,
+   "checked": 19,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "test_dresses": {
+   "status": "passed",
+   "seconds": 146.6,
+   "checked": 168,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "test_feel": {
+   "status": "passed",
+   "seconds": 117.9,
+   "checked": 48,
+   "chosen_because": "what a player sets, and what it changes"
+  },
+  "test_lab": {
+   "status": "passed",
+   "seconds": 98.5,
+   "checked": 78,
+   "chosen_because": "it speaks of _open_farm, _show_title, show_themes, step_back"
+  },
+  "test_nine": {
+   "status": "passed",
+   "seconds": 62.0,
+   "checked": 14,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "test_theme": {
+   "status": "passed",
+   "seconds": 78.8,
+   "checked": 113,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "play:theme_frames": {
+   "status": "passed",
+   "seconds": 66.2,
+   "checked": 44,
+   "chosen_because": "the field's block, the map and what is given for good"
+  },
+  "test_keys": {
+   "status": "passed",
+   "seconds": 68.5,
+   "checked": 61,
+   "chosen_because": "it speaks of keyed, \"held\", \"key\", _tell"
+  },
+  "test_upgrades": {
+   "status": "passed",
+   "seconds": 71.9,
+   "checked": 140,
+   "chosen_because": "it speaks of _font, taken_back, \"yield\", font"
+  },
+  "web:map": {
+   "status": "passed",
+   "seconds": 61.5,
+   "checked": 6,
+   "chosen_because": "the field's block, the map and what is given for good"
+  },
+  "web:smoke": {
+   "status": "passed",
+   "seconds": 51.2,
+   "checked": 9,
+   "chosen_because": "a real browser, a mouse and a keyboard as far as the first corn, and a reload"
+  },
+  "web:mouse": {
+   "status": "passed",
+   "seconds": 59.2,
+   "checked": 11,
+   "chosen_because": "who holds the pointer and when the farm stands still is decided there, and only a browser with a window shows it (#291's review: five headless tests missed a fault in it)"
+  },
+  "test_guide": {
+   "status": "passed",
+   "seconds": 57.8,
+   "checked": 74,
+   "chosen_because": "it speaks of \"guide_at\", GUIDE, guide_at, guide_done"
+  },
+  "test_porter": {
+   "status": "passed",
+   "seconds": 25.9,
+   "checked": 75,
+   "chosen_because": "it speaks of porter_here, \"porter_bot\", \"got\", \"porter\""
+  },
+  "play:glass_frames": {
+   "status": "passed",
+   "seconds": 41.6,
+   "checked": 4,
+   "chosen_because": "the field's block, the map and what is given for good"
+  },
+  "play:card_frames": {
+   "status": "passed",
+   "seconds": 29.7,
+   "checked": 24,
+   "chosen_because": "the page of upgrades is drawn; who reviews the step looks at the pictures"
+  },
+  "play:bag_frames": {
+   "status": "passed",
+   "seconds": 33.6,
+   "checked": 7,
+   "chosen_because": "the glass is drawn; who reviews the step looks at the pictures"
+  },
+  "test_rocket": {
+   "status": "passed",
+   "seconds": 28.5,
+   "checked": 75,
+   "chosen_because": "it speaks of \"most\", fill, \"flying\", early"
+  },
+  "play:feel": {
+   "status": "passed",
+   "seconds": 27.6,
+   "checked": 2,
+   "chosen_because": "the field and the farm are drawn; who reviews the step looks at the pictures"
+  },
+  "test_drops": {
+   "status": "passed",
+   "seconds": 16.2,
+   "checked": 74,
+   "chosen_because": "it speaks of _shown, \"falling\", \"lying\", stroke"
+  },
+  "test_map": {
+   "status": "passed",
+   "seconds": 22.1,
+   "checked": 46,
+   "chosen_because": "the field's block, the map and what is given for good"
+  },
+  "test_controls": {
+   "status": "passed",
+   "seconds": 23.0,
+   "checked": 88,
+   "chosen_because": "what a player sets, and what it changes"
+  },
+  "test_gifts": {
+   "status": "passed",
+   "seconds": 19.6,
+   "checked": 51,
+   "chosen_because": "it speaks of _rules, \"found\", \"gifts\", \"gives\""
+  },
+  "test_robot_seen": {
+   "status": "passed",
+   "seconds": 20.7,
+   "checked": 54,
+   "chosen_because": "it speaks of robot_button, \"pause\", PICTURE, Pause"
+  },
+  "test_arsenal": {
+   "status": "passed",
+   "seconds": 6.8,
+   "checked": 58,
+   "chosen_because": "the page of all tools and the row on the glass (#296): nineteen of them, the keys, the thumbs"
+  },
+  "play:picker_frames": {
+   "status": "passed",
+   "seconds": 14.8,
+   "checked": 5,
+   "chosen_because": "tests/play/picker_frames.gd changed"
+  },
+  "test_shop": {
+   "status": "passed",
+   "seconds": 17.0,
+   "checked": 94,
+   "chosen_because": "the numbers of the game changed: prices and the pace"
+  },
+  "test_gates": {
+   "status": "passed",
+   "seconds": 22.4,
+   "checked": 88,
+   "chosen_because": "it speaks of \"jump_mps\", _lock, \"armed\", NEAR"
+  },
+  "play:lab_frames": {
+   "status": "passed",
+   "seconds": 30.6,
+   "checked": 5,
+   "chosen_because": "the settings on a phone, a tablet and a desk: everything on the glass, apart, and large enough"
+  },
+  "test_migration": {
+   "status": "passed",
+   "seconds": 21.3,
+   "checked": 49,
+   "chosen_because": "it speaks of \"found\", \"gives\", \"good\", \"yield\""
+  },
+  "test_glass": {
+   "status": "passed",
+   "seconds": 14.2,
+   "checked": 25,
+   "chosen_because": "the field's block, the map and what is given for good"
+  },
+  "test_save": {
+   "status": "passed",
+   "seconds": 11.7,
+   "checked": 48,
+   "chosen_because": "it speaks of \"zone\", Hud, copy_aside, \"cleared_at\""
+  },
+  "test_field": {
+   "status": "passed",
+   "seconds": 11.4,
+   "checked": 67,
+   "chosen_because": "it speaks of \"fields\", \"reach_m\", mark_before_starter, old_land"
+  },
+  "test_range": {
+   "status": "passed",
+   "seconds": 11.3,
+   "checked": 57,
+   "chosen_because": "it speaks of PUTS_AWAY, \"armed\", \"clip\", \"shots\""
+  },
+  "test_workers": {
+   "status": "passed",
+   "seconds": 8.1,
+   "checked": 38,
+   "chosen_because": "it speaks of listens, Sound, forget, hush"
+  },
+  "test_art": {
+   "status": "passed",
+   "seconds": 7.3,
+   "checked": 31,
+   "chosen_because": "it speaks of \"ffd23f\", HOLDS, board, \"stand\""
+  },
+  "packs": {
+   "status": "passed",
+   "seconds": 6.2,
+   "checked": null,
+   "chosen_because": "what the farm looks and sounds like in one theme or another, and how one is fetched and put on"
+  },
+  "test_pacing": {
+   "status": "passed",
+   "seconds": 5.4,
+   "checked": 50,
+   "chosen_because": "the numbers of the game changed: prices and the pace"
+  }
+ },
+ "deferred": {
+  "test_title": "it speaks of \"gifts\", \"pitch\", _grid, _settings_changed; too long for the fast lane",
+  "test_whole": "a long check: it belongs to the batch checkpoint",
+  "test_pen": "it speaks of GUIDE, before_pen, guide_done, \"key\", but others are nearer to the change",
+  "test_robot": "it speaks of \"robot_ways\", \"bot\", \"flying\", Robot, but others are nearer to the change",
+  "test_sideways": "it speaks of _upright, sideways, \"pos\", Words, but others are nearer to the change",
+  "test_tabs": "it speaks of ECON, came_from, \"pen_at\", \"tab\", but others are nearer to the change",
+  "test_carry": "it speaks of put_on, \"pen_at\", PARTS, \"blast\", but others are nearer to the change",
+  "test_drawn": "it speaks of _shelves, _stands, Farm, Shapes, but others are nearer to the change",
+  "test_world": "it speaks of \"fields\", mark_before_starter, \"corn_now\", luck, but others are nearer to the change",
+  "test_flow": "it speaks of \"most\", put_away, \"hopper\", \"tray\", but others are nearer to the change",
+  "test_landmarks": "it speaks of entry, NEAR, mark, rising, but others are nearer to the change",
+  "test_buffs": "it speaks of \"cleared_at\", \"early\", \"small\", early, but others are nearer to the change",
+  "test_terrain": "it speaks of \"terrain\", flat, \"move_forward\", \"pos\", but others are nearer to the change",
+  "test_old12": "it speaks of \"ammo\", \"good\", \"owned\", \"made\", but others are nearer to the change",
+  "test_hub": "it speaks of Feel, WHITE, plate, shake, but others are nearer to the change",
+  "test_popcorn": "it speaks of \"tray\", bind, \"made\", \"popcorn\", but others are nearer to the change",
+  "test_music": "it speaks of music_gain, yes, music, \"keys\", but others are nearer to the change",
+  "test_ways": "it speaks of \"terrain\", \"walked\", \"sprint\", mark, but others are nearer to the change",
+  "test_still": "it speaks of _show_page, show_now, \"tab\", turn_to, but others are nearer to the change",
+  "test_edges": "it speaks of \"porter\", moved_at, set_qa, PEN_GONE, but others are nearer to the change",
+  "test_walk": "it speaks of WHOLE, \"sprint\", \"walk\", ahead, but others are nearer to the change",
+  "test_looks": "it speaks of Gear, Shapes, WHITE, shape, but others are nearer to the change",
+  "test_far": "it speaks of \"small\", ROWS, shape, big, but others are nearer to the change",
+  "test_hurt": "it speaks of block, resync, leave, big, but others are nearer to the change",
+  "test_again": "it speaks of set_qa, sheet, paused, holding, but others are nearer to the change",
+  "test_reach": "it speaks of PEN_GONE, pen_at, body, cleared, but others are nearer to the change",
+  "web:sound": "a long check: it belongs to the batch checkpoint",
+  "web:thumbs": "a long check: it belongs to the batch checkpoint",
+  "gate:all": "a long check: it belongs to the batch checkpoint",
+  "play:robot_sounds": "a long check: it belongs to the batch checkpoint",
+  "web (the others)": "24 of 30 are not of what changed",
+  "wear (the others)": "8 of 8 are not of what changed",
+  "play (the others)": "33 of 41 are not of what changed",
+  "cost (the others)": "8 of 8 are not of what changed",
+  "look (the others)": "8 of 8 are not of what changed"
+ }
+}
