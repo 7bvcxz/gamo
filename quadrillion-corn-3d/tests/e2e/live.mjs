@@ -2,7 +2,8 @@
 //   node tests/e2e/live.mjs <docs folder | https://…/gamo/quadrillion-corn-3d/> <out folder>
 // A folder is served as GitHub Pages serves it (docs/ at /gamo/). EXPECT=<name of the pack> fails when another build answers (a CDN that still has the
 // one before). OLD=<a save of an older build> is put into the first slot of this browser before the page is opened, and gone on with.
-// THEME=<id> is asked for as a player's own choice, and its pack has to come. Nothing here touches anybody's real save: the browser is a new one.
+// THEME=<id> is asked for as a player's own choice, and its pack has to come. USE=reapers, with OLD=tests/saves/with_two_tools.json: what is new is used
+// where it is played, and not only seen to start (#297): the reapers are set going and walked with, then the lance gives its pulse. Nothing here touches anybody's real save: the browser is a new one.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -69,7 +70,31 @@ await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
 const two = await read();
 await page.screenshot({ path: `${out}/live_game.png` });
 ok(one && two && two.rules.tick > one.rules.tick + 60, `two Enters lead into the game and its clock goes on: the save in this browser's first slot is at tick ${one?.rules.tick}, then ${two?.rules.tick} (schema ${two?.schema})`);
-if (before) {
+if (process.env.USE === 'reapers') {
+  const flushed = async () => { await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(400); return (await read()).rules; };
+  let s = await flushed();
+  ok(s.held === 'orbit_reapers' && s.tools.orbit_reapers === true && s.tools.solar_lance === true, `the farm of the save holds the reapers and has the lance (${s.held})`);
+  const cut = s.harvested;
+  await page.keyboard.press('KeyF'); await page.waitForTimeout(500);
+  await page.keyboard.down('KeyW'); await page.waitForTimeout(4000); await page.keyboard.up('KeyW');
+  s = await flushed();
+  await page.screenshot({ path: `${out}/live_reapers.png` });
+  ok(s.harvested > cut + 5, `set going with the striking key and walked with for four seconds, the reapers cut ${s.harvested - cut} plants here`);
+  const then = s.harvested;
+  await page.keyboard.press('KeyQ'); await page.waitForTimeout(700);
+  await page.screenshot({ path: `${out}/live_page_of_tools.png` });
+  for (let i = 0; i < 2; i++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(200); }      // hand, rake, reapers, lance are the player's, in that order: from the reapers one step
+  await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(200);
+  await page.keyboard.press('KeyF'); await page.waitForTimeout(700);
+  s = await flushed();
+  ok(s.held === 'solar_lance', `from the page of all tools the lance is taken into the hand (${s.held})`);
+  await page.keyboard.press('KeyF'); await page.waitForTimeout(300);
+  await page.screenshot({ path: `${out}/live_pulse.png` });
+  await page.waitForTimeout(1500);
+  s = await flushed();
+  ok(num(s.lance_at) > num(s.tick) && s.harvested >= then, `the striking key sends its pulse: the lance rests for ${num(s.lance_at) - num(s.tick)} more ticks, ${s.harvested - then} plants cut by it`);
+}
+if (before && process.env.USE !== 'reapers') {
   ok(two && two.schema > before.schema && two.rules.harvested >= before.rules.harvested && num(two.rules.cents) >= num(before.rules.cents),
      `the save of an older build (schema ${before.schema}, ${before.rules.harvested} plants, ${num(before.rules.cents)} cents) is gone on with: schema ${two?.schema}, ${two?.rules.harvested} plants, ${two ? num(two.rules.cents) : '-'} cents`);
   // and as the older build left it, it lies beside the new one under a name nothing writes over (0.1.15, #295): after two leavings it was gone before
