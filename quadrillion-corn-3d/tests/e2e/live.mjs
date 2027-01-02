@@ -94,7 +94,42 @@ if (process.env.USE === 'reapers') {
   s = await flushed();
   ok(num(s.lance_at) > num(s.tick) && s.harvested >= then, `the striking key sends its pulse: the lance rests for ${num(s.lance_at) - num(s.tick)} more ticks, ${s.harvested - then} plants cut by it`);
 }
-if (before && process.env.USE !== 'reapers') {
+if (process.env.USE === 'trio') {                           // (#298) OLD=tests/saves/with_three_tools.json: the scythe, the spark and the disc used where they are played
+  const flushed = async () => { await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(400); return (await read()).rules; };
+  const until = async (done, most = 40) => { let q = null; for (let n = 0; n < most; n++) { await page.waitForTimeout(700); q = await flushed(); if (done(q)) return [true, q]; } return [false, q]; };
+  let s = await flushed();
+  ok(s.held === 'crescent_scythe' && ['crescent_scythe', 'chain_spark', 'returning_disc'].every((id) => s.tools[id] === true), `the farm of the save holds the scythe and has the spark and the disc (${s.held})`);
+  let cut = s.harvested;
+  await page.keyboard.down('KeyF');
+  let [did, q] = await until((x) => x.harvested > cut + 5);
+  await page.screenshot({ path: `${out}/live_scythe.png` });
+  await page.keyboard.up('KeyF'); await page.waitForTimeout(300);
+  ok(did, `the striking key held: the scythe's sweeps cut ${q.harvested - cut} plants here`);
+  await page.keyboard.press('KeyQ'); await page.waitForTimeout(800);
+  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(250);
+  await page.keyboard.press('KeyF'); await page.waitForTimeout(800);
+  s = await flushed(); cut = s.harvested;
+  ok(s.held === 'chain_spark', `from the page of all tools the spark is taken (${s.held})`);
+  await page.keyboard.down('KeyW'); await page.waitForTimeout(1500); await page.keyboard.up('KeyW');      // up to corn that stands
+  await page.keyboard.down('KeyF');
+  [did, q] = await until((x) => x.harvested > cut + 3);
+  await page.screenshot({ path: `${out}/live_spark.png` });
+  await page.keyboard.up('KeyF'); await page.waitForTimeout(300);
+  ok(did, `the key held: the sparks cut ${q.harvested - cut} plants`);
+  await page.keyboard.press('KeyQ'); await page.waitForTimeout(800);
+  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(250);
+  await page.keyboard.press('KeyF'); await page.waitForTimeout(1200);
+  s = await flushed(); cut = s.harvested;
+  ok(s.held === 'returning_disc', `and the disc (${s.held})`);
+  await page.keyboard.down('KeyF');
+  [did, q] = await until((x) => Object.keys(x.flung ?? {}).length > 0, 20);
+  await page.screenshot({ path: `${out}/live_disc.png` });
+  await page.keyboard.up('KeyF');
+  ok(did, 'the striking key throws the disc: the farm has it in the air');
+  [did, q] = await until((x) => Object.keys(x.flung ?? {}).length === 0 && x.harvested > cut);
+  ok(did, `it is caught again, and ${q.harvested - cut} plants are cut along its way`);
+}
+if (before && process.env.USE !== 'reapers' && process.env.USE !== 'trio') {
   ok(two && two.schema > before.schema && two.rules.harvested >= before.rules.harvested && num(two.rules.cents) >= num(before.rules.cents),
      `the save of an older build (schema ${before.schema}, ${before.rules.harvested} plants, ${num(before.rules.cents)} cents) is gone on with: schema ${two?.schema}, ${two?.rules.harvested} plants, ${two ? num(two.rules.cents) : '-'} cents`);
   // and as the older build left it, it lies beside the new one under a name nothing writes over (0.1.15, #295): after two leavings it was gone before
