@@ -5,7 +5,9 @@
  "seconds": {
   "export": 14.1,
   "pages_check": 0.2,
-  "local_look": 34.8
+  "local_look": 34.8,
+  "waited_for_pages": 100.6,
+  "public_look": 38.0
  },
  "lane": {
   "result": "passed",
@@ -74,10 +76,27 @@
  "step": 64,
  "issue": 297,
  "version": "0.1.18",
- "status": "propagation pending",
- "written": "2027-01-02T12:04:59Z",
+ "status": "playable",
+ "written": "2027-01-02T12:07:30Z",
  "address": "https://www.heydive.in/game/gamo/quadrillion-corn-3d",
  "pages": "https://7bvcxz.github.io/gamo/quadrillion-corn-3d/",
  "kind": "a preview of one Step: what the lane put off is still owed",
- "heydive_entry": "not opened by this tool: it needs the owner's sign-in. It shows the Pages address that was looked at"
+ "heydive_entry": "not opened by this tool: it needs the owner's sign-in. It shows the Pages address that was looked at",
+ "build_commit": "e592ea2329b51ac522c883683739e50d34fb4083",
+ "pushed": "2027-01-02T12:04:59Z",
+ "public_look": [
+  "ok the engine runs 3613 ms after the page was asked for (https://7bvcxz.github.io/gamo/quadrillion-corn-3d/)",
+  "ok the pack that came is game-a96dbcc34717.pck (200), game-a96dbcc34717.pck (200), game-a96dbcc34717.pck (200), and game-a96dbcc34717.pck was looked for",
+  "ok nothing was asked of api.github.com",
+  "ok the address a player sees is the game's own folder (/gamo/quadrillion-corn-3d/)",
+  "ok there is a canvas, and it has a size",
+  "ok two Enters lead into the game and its clock goes on: the save in this browser's first slot is at tick 35307, then 35451 (schema 8)",
+  "ok the save of an older build (schema 7, 369 plants, 13600 cents) is gone on with: schema 8, 369 plants, 13600 cents",
+  "ok the save as the older build left it is kept beside the new one, to the letter (3635 letters, 3635 were put in)",
+  "ok the pack of neon_corn came from the same place: neon_corn-805cf933.pack (200)",
+  "ok and the game says that it is worn: [\"theme: neon_corn is worn\"]",
+  "ok no error in the console []",
+  "web OK"
+ ],
+ "looked_at": "2027-01-02T12:07:30Z"
 }
