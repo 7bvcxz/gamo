@@ -6,7 +6,9 @@
 
 It is a PREVIEW of one Step, not a batch-verified release: what the lane put off is still owed (lane.py status).
 In this order, and it stops at the first that does not hold:
-  1. nothing uncommitted in the game or its adapter, and the fast lane of this Step passed on exactly this tree
+  1. nothing uncommitted in the game or its adapter, and the fast lane of this Step passed on exactly this tree, for its
+     developer AND for an independent QA (step<N>-qa.json, lane.py --role qa). --without-qa "why" puts it out without
+     the second, and the record and the report then say "QA 없음" and why: for a mend that cannot wait, not for a habit
   2. the version is one that was not put out before (project.godot; patch only)
   3. the game's own deploy (<game>/tools/deploy.sh, else ./deploy-web.sh <game>): this game and no other
   4. node tools/pages/check.mjs <game>: every published game whole, only this one changed
@@ -47,11 +49,66 @@ def served(game):
         return None
 
 
+def ready(row, qa_row, tree, rec, version, without_qa=None):
+    """Why this tree is not to be put out as this version, or None. Pure: the files and git are read by main()."""
+    if not row or row.get("result") != "passed":
+        return "the fast lane of this Step has not passed"
+    if row.get("tree") != tree:
+        return f"the fast lane of this Step passed on another tree ({str(row.get('tree', ''))[:8]}) than the one here ({tree[:8]}): run it again"
+    if not without_qa:
+        if not qa_row:
+            return "there is no record of an independent QA's lane (lane.py check … --role qa --rev <commit>); or say --without-qa \"why\""
+        if qa_row.get("result") != "passed":
+            return f"the independent QA's lane did not pass ({qa_row.get('result')})"
+        if qa_row.get("tree") != tree:
+            return f"the independent QA's lane passed on another tree ({str(qa_row.get('tree', ''))[:8]}) than the one here ({tree[:8]})"
+    elif len(without_qa.strip()) < 12:
+        return "--without-qa needs the reason in a sentence"
+    if rec.get("status") in ("playable", "propagation pending") and rec.get("tree") != tree:
+        return f"{version} was put out before from another source ({str(rec.get('source', ''))[:8]}): raise the patch version"
+    if rec.get("status") == "playable":
+        return f"{version} of this very source is playable already ({rec.get('looked_at')})"
+    return None
+
+
+def check():
+    """The tool's own test: the refusals, without git, an engine or a browser."""
+    t, u = "a" * 40, "b" * 40
+    ok_row = {"result": "passed", "tree": t}
+    cases = [
+        ("the lane did not pass", ready({"result": "failed", "tree": t}, ok_row, t, {}, "0.1.1"), "has not passed"),
+        ("no lane at all", ready(None, ok_row, t, {}, "0.1.1"), "has not passed"),
+        ("the lane passed on another tree", ready({"result": "passed", "tree": u}, ok_row, t, {}, "0.1.1"), "another tree"),
+        ("no QA", ready(ok_row, None, t, {}, "0.1.1"), "no record of an independent QA"),
+        ("QA failed", ready(ok_row, {"result": "failed", "tree": t}, t, {}, "0.1.1"), "did not pass"),
+        ("QA on another tree", ready(ok_row, {"result": "passed", "tree": u}, t, {}, "0.1.1"), "QA's lane passed on another tree"),
+        ("without QA and without a reason", ready(ok_row, None, t, {}, "0.1.1", "later"), "needs the reason"),
+        ("the version was out from another source", ready(ok_row, ok_row, t, {"status": "playable", "tree": u}, "0.1.1"), "raise the patch version"),
+        ("pending from another source", ready(ok_row, ok_row, t, {"status": "propagation pending", "tree": u}, "0.1.1"), "raise the patch version"),
+        ("the same is out already", ready(ok_row, ok_row, t, {"status": "playable", "tree": t}, "0.1.1"), "playable already"),
+    ]
+    bad = 0
+    for name, got, want in cases:
+        fine = got is not None and want in got
+        bad += 0 if fine else 1
+        print(f"{'ok' if fine else 'FAIL'} refused: {name}" + ("" if fine else f" -- {got}"))
+    for name, got in [("developer and QA passed on this tree", ready(ok_row, ok_row, t, {}, "0.1.1")),
+                      ("without QA, with its reason", ready(ok_row, None, t, {}, "0.1.1", "a mend of a broken public build that cannot wait")),
+                      ("a build that failed its public look is put out again from the same tree", ready(ok_row, ok_row, t, {"status": "the public build did not pass its look", "tree": t}, "0.1.1"))]:
+        bad += 0 if got is None else 1
+        print(f"{'ok' if got is None else 'FAIL'} let through: {name}" + ("" if got is None else f" -- {got}"))
+    print("preview OK" if not bad else f"preview FAILED {bad}")
+    sys.exit(1 if bad else 0)
+
+
 def main():
+    if "--check" in sys.argv[1:]:
+        check()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("game"); ap.add_argument("--step", type=int, required=True); ap.add_argument("--issue", type=int, required=True)
     ap.add_argument("--tail", help="a file whose text ends the commit messages (attribution)")
     ap.add_argument("--old", help="a save of an older build for the live look"); ap.add_argument("--theme", help="a theme to ask for in the live look")
+    ap.add_argument("--without-qa", metavar="WHY", help="put it out though no independent QA's lane passed on this tree, and say why: the record says so")
     ap.add_argument("--dry", action="store_true", help="say what would be done, and do the checks of 1 and 2 only")
     ap.add_argument("--look", action="store_true", help="only the public look of a build that was pushed before (after `propagation pending`)")
     a = ap.parse_args()
@@ -99,16 +156,12 @@ def main():
     lane = os.path.join(records, f"step{a.step}.json")
     row = json.load(open(lane, encoding="utf-8")) if os.path.exists(lane) else None
     tree = git(repo, "rev-parse", f"HEAD:{a.game}")
-    if not row or row.get("result") != "passed": stop(f"the fast lane of Step {a.step} has not passed ({lane})")
-    if row.get("tree") != tree: stop(f"the fast lane of Step {a.step} passed on another tree ({row.get('tree', '')[:8]}) than the one here ({tree[:8]}): run it again")
     qa = os.path.join(records, f"step{a.step}-qa.json"); qa_row = json.load(open(qa, encoding="utf-8")) if os.path.exists(qa) else None
-    # 2
-    if rec.get("status") in ("playable", "propagation pending") and rec.get("tree") != tree:
-        stop(f"{version} was put out before from another source ({rec.get('source', '')[:8]}): raise the patch version")
-    if rec.get("status") == "playable": stop(f"{version} of this very source is playable already ({rec.get('looked_at')})")
+    why = ready(row, qa_row, tree, rec, version, a.without_qa)      # 1 and 2
+    if why: stop(f"Step {a.step}: {why}")
     source = git(repo, "rev-parse", "HEAD")
     rec.update({"source": source, "tree": tree, "began": now(), "seconds": {}, "lane": {"result": row["result"], "ended": row["ended"], "checks": len(row.get("checks", {})), "put_off": sorted(row.get("deferred", {}))},
-                "qa": ({"result": qa_row["result"], "ended": qa_row["ended"], "same_tree": qa_row.get("tree") == tree} if qa_row else "none: no record of an independent lane")})
+                "qa": ({"result": qa_row["result"], "ended": qa_row["ended"], "same_tree": qa_row.get("tree") == tree} if qa_row and not a.without_qa else f"QA 없음: {a.without_qa}")})
     if a.dry:
         print(f"would put out {a.game} {version} from {source[:8]} (lane passed {row['ended']}, {len(row.get('deferred', {}))} checks put off; QA: {rec['qa']})"); return
     if not os.path.exists(live): stop(f"the game has no look at its deployed build ({live})")

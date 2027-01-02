@@ -75,11 +75,12 @@ Step은 돌린 역할(개발, QA)의 마지막 결과가 모두 `passed`일 때 
 python3 -I tools/lane/preview.py <게임> --step 63 --issue 296 --tail <커밋 끝에 붙일 줄이 든 파일> [--old <옛 세이브>] [--theme <id>]
 python3 -I tools/lane/preview.py <게임> --step 63 --issue 296 --dry       # 올리지 않고 조건만 본다
 python3 -I tools/lane/preview.py <게임> --step 63 --issue 296 --look      # `propagation pending` 뒤: 공개 주소만 다시 본다
+python3 -I tools/lane/preview.py --check                                  # 도구 자신의 시험: 거절하는 열 가지와 보내는 세 가지
 ```
 
 순서대로 하고 처음 어긋나는 데서 멈춘다.
 
-1. 게임·어댑터·공개 빌드에 커밋하지 않은 것이 없고, 그 Step의 빠른 레인이 **바로 이 나무**에서 통과했다(`step<N>.json`의 `tree`). 독립 QA의 기록이 없으면 기록에 "없음"이라고 남는다.
+1. 게임·어댑터·공개 빌드에 커밋하지 않은 것이 없고, 그 Step의 빠른 레인이 **바로 이 나무**에서 통과했다: 개발(`step<N>.json`)도, 독립 QA(`step<N>-qa.json`, `lane.py check … --role qa --rev <커밋>`)도. 게임 폴더의 글(`PROGRESS.md` 같은)만 고쳐도 나무는 달라지므로 **기록을 먼저 쓰고 레인을 돌린다.** QA를 돌릴 수 없었으면 `--without-qa "까닭"`으로 올릴 수 있고, 기록과 보고에 "QA 없음"과 그 까닭이 남는다: 기다릴 수 없는 고침에만 쓴다(0.1.14와 0.1.15가 그랬다).
 2. `project.godot`의 버전이 아직 올린 적 없는 것이다(patch만 올린다). 같은 버전을 다른 소스로 다시 올리지 않는다.
 3. 게임 자신의 배포(`<게임>/tools/deploy.sh`, 없으면 `./deploy-web.sh <게임>`). 이 게임만.
 4. `node tools/pages/check.mjs <게임>`.
