@@ -64,6 +64,7 @@ var tools: Dictionary = {}           # tool -> true, for each that was paid. The
 var held := "hand"                   # the tool in the hand
 var spare := ""                      # the last tool held that has no key of its own (#296): the one place beside the five on the glass. "" until there is one
 var later: Dictionary = {}           # tool -> whether it was a gift, for what a save owns and this build does not have: kept, written back, never held. Not a variable of the run
+var later_owned: Dictionary = {}     # and upgrade -> its level, the same way: what was bought for a tool of a later build is not lost on the way through this one
 var guide := 0                       # how many of the first run's things are done (asks)
 var asks: Array[String] = []         # what the first run asks for, in this order: GUIDE, and where the farm begins in an enclosure GUIDE_PEN after it. Not saved: it follows from the plan
 var guide_last := ""                 # what was done last, for the screen; "" after a save was read. Not saved
@@ -164,7 +165,10 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	popping = 0
 	tools = {}
 	gifts = {}
+	later = {}                                     # (a farm that begins owns nothing of the one before it: the three slots share these rules, #296's review)
+	later_owned = {}
 	held = "hand"
+	spare = ""
 	looked = 0
 	ammo = 0
 	clip = 0
@@ -2040,6 +2044,10 @@ func to_save() -> Dictionary:
 			out["lying"] = lie
 	for k in SAVED:
 		out[k] = get(k)
+	if not later_owned.is_empty():
+		out["owned"] = (owned as Dictionary).duplicate()
+		for id: String in later_owned:
+			out["owned"][id] = later_owned[id]
 	if not later.is_empty():                       # what a later build's save owned is in this build's save too: nothing of the player's is dropped on the way through an older build
 		out["tools"] = (tools as Dictionary).duplicate()
 		out["gifts"] = (gifts as Dictionary).duplicate()
@@ -2063,6 +2071,10 @@ func from_save(s: Dictionary) -> void:
 	for u in data["upgrades"]:
 		if had.get(u["id"]) is int or had.get(u["id"]) is float:
 			owned[u["id"]] = clampi(int(had[u["id"]]), 0, u["cents"].size())
+	later_owned = {}
+	for id: Variant in had:                        # one this build does not know: kept as it came (a whole number, and a name and not a path)
+		if id is String and upgrade(id).is_empty() and (had[id] is int or had[id] is float) and int(had[id]) > 0 and id.is_valid_ascii_identifier():
+			later_owned[id] = int(had[id])
 	_add_up()
 	var paid: Dictionary = tools
 	tools = {}
@@ -2072,7 +2084,7 @@ func from_save(s: Dictionary) -> void:
 	var given: Dictionary = gifts
 	later = {}                                     # a tool this build does not have (a save of a build after it, #296): it stays the player's, and is written back as it came
 	for id: Variant in paid:
-		if id is String and id != "hand" and tool(id).is_empty() and paid[id] is bool and paid[id]:
+		if id is String and id != "hand" and tool(id).is_empty() and paid[id] is bool and paid[id] and id.is_valid_ascii_identifier():
 			later[id] = given.get(id) is bool and given[id]
 	gifts = {}
 	for id: String in tools:

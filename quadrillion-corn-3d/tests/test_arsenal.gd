@@ -99,6 +99,15 @@ func registry() -> void:
 	var wants: Array = (d["arsenal"]["template"] as Dictionary).keys()
 	ok(tools.all(func(t: Dictionary) -> bool: return t.keys().all(func(k: String) -> bool: return k in wants)) and planned.all(func(t: Dictionary) -> bool: return t.keys().all(func(k: String) -> bool: return k in wants or k == "step")),
 		"no tool says a thing the template does not explain: %s" % [wants])
+	var moved := fresh(1, func(x: Dictionary) -> void: x["tools"].insert(1, {"id": "first_of_all", "icon": "rake", "cents": 100, "act": "rows", "role": "sweep", "tier": 1}))
+	ok(range(1, 6).map(moved.keyed_tool) == FIRST.keys(), "FIXTURE: with another tool put before the rake in the list, 2 is still the rake: a key is the data's word and not a place in a list")
+	var page_of: Control = load("res://src/view/picker.gd").new()
+	var plain := fresh()
+	page_of.build()
+	page_of.begin(plain)
+	page_of._sort()
+	ok(page_of.order == FIRST.keys(), "the page of all tools has the game's five on it and no other: %s" % [page_of.order])
+	page_of.free()
 	# and the game has five, whatever is designed
 	var r := fresh()
 	r.qa = true
@@ -270,6 +279,21 @@ func saves() -> void:
 	var home := let_out(fresh(1, with_all))
 	home.from_save(Save.exact(JSON.parse_string(again)))
 	ok(home.tools == r.tools and home.gifts == r.gifts and home.later.is_empty(), "written by that build and read by one that has them, all four are the player's again, and the gift is a gift: %s" % [home.tools.keys()])
+	# the three saves share one set of rules (main.gd): a farm that begins after that one owns nothing of it (found by the QA of this Step)
+	old.spare = "rake"
+	old.begin(rows(), 1)
+	ok(old.later.is_empty() and old.later_owned.is_empty() and old.spare == "" and not (old.to_save()["tools"] as Dictionary).has("solar_lance"),
+		"the same rules begin another farm: nothing of the farm before is in it, and nothing of it is written into its save")
+	# and what was bought for a tool this build does not have
+	var rich: Dictionary = JSON.parse_string(text)
+	rich["owned"]["lance_focus"] = 2
+	rich["owned"]["../../etc"] = 3
+	rich["tools"]["a b"] = true
+	var thin := let_out(fresh())
+	thin.from_save(Save.exact(rich))
+	var out: Dictionary = thin.to_save()
+	ok(thin.later_owned == {"lance_focus": 2} and not thin.owned.has("lance_focus") and int(out["owned"]["lance_focus"]) == 2 and not (out["owned"] as Dictionary).has("../../etc") and not (out["tools"] as Dictionary).has("a b"),
+		"an upgrade this build does not know is kept with its level and written back; a name that is no name is not: %s" % [thin.later_owned])
 	var fresh_one := fresh()
 	ok(fresh_one.later.is_empty() and fresh_one.spare == "" and not (fresh_one.to_save()["tools"] as Dictionary).has("solar_lance"), "a new farm has nothing of another's")
 	ok(ids.size() == 19, "FIXTURE: nineteen tools were there")
@@ -286,7 +310,7 @@ func press(key: int) -> void:
 		e.physical_keycode = key
 		e.pressed = down
 		Input.parse_input_event(e)
-		await ticks(2)
+		await ticks(4)
 
 ## The page of all tools in the real scene, with the keys.
 func page() -> void:
@@ -357,8 +381,27 @@ func page() -> void:
 	ok(main.page == "tools" and r.held == "rake" and pick.at == pick.order[4], "on one that is not the player's it takes nothing")
 	await press(KEY_Q)
 	await press(KEY_Q)
+	await press(KEY_5)
+	ok(main.page == "tools" and r.held == "rake", "a key of the five whose tool is not the player's is refused as a press on it is: the page stays")
 	await press(KEY_1)
-	ok(main.page == "" and r.held == "hand", "and a key of the five takes its tool from the page as from the farm")
+	ok(main.page == "" and r.held == "hand", "and one whose tool is theirs takes it from the page as from the farm")
+	ok(main.sheet._keys.has("tools") and main.settings.keys.has("tools") and main.settings.keys.has("tool_spare"), "the settings have the page's key among those that can be changed")
+	var all_keys: Array = main.settings.keys.values()
+	ok(all_keys.all(func(k: int) -> bool: return all_keys.count(k) == 1), "and no two things share a key")
+	# a player who had given Q and 6 away before there was a page of tools
+	var Settings: GDScript = load("res://src/settings.gd")
+	var theirs: Dictionary = Settings.KEYS.duplicate()
+	theirs.erase("tools")
+	theirs.erase("tool_spare")
+	theirs["jump"] = KEY_Q
+	theirs["robot"] = KEY_6
+	Save._keep(Settings.PATH, JSON.stringify({"look": 1.0, "keys": theirs}))
+	var read: RefCounted = Settings.new()
+	read.read()
+	var now: Array = read.keys.values()
+	ok(read.keys["jump"] == KEY_Q and read.keys["robot"] == KEY_6 and read.keys["tools"] != KEY_Q and read.keys["tool_spare"] != KEY_6 and now.all(func(k: int) -> bool: return now.count(k) == 1),
+		"their Q and their 6 stay theirs, and the two new things take keys that were free: %s, %s" % [OS.get_keycode_string(read.keys["tools"]), OS.get_keycode_string(read.keys["tool_spare"])])
+	Save._drop(Settings.PATH)
 	main.queue_free()
 	await create_timer(0.3).timeout
 	part("page")

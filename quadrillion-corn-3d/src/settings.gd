@@ -53,7 +53,7 @@ func read() -> void:
 				mine[a] = int(got["keys"][a])
 		for a in KEYS:                         # an action that is newer than the file (the map, #263): where its key was already given to something else, it takes the next one that is free
 			if not got["keys"].has(a) and mine.values().count(mine[a]) > 1:
-				for spare: int in [KEY_M, KEY_N, KEY_B, KEY_G, KEY_V, KEY_COMMA, KEY_PERIOD]:
+				for spare: int in [KEY_M, KEY_N, KEY_B, KEY_G, KEY_V, KEY_COMMA, KEY_PERIOD, KEY_Q, KEY_6, KEY_Z, KEY_X, KEY_C, KEY_T, KEY_Y, KEY_U, KEY_O, KEY_P, KEY_H, KEY_7, KEY_8, KEY_9, KEY_0]:
 					if not spare in mine.values():
 						mine[a] = spare
 						break

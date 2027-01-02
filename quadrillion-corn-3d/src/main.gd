@@ -814,9 +814,8 @@ func _input(event: InputEvent) -> void:
 		if event.is_action_pressed("upgrade") or (page == "map" and event.is_action_pressed("map")) or (page == "tools" and event.is_action_pressed("tools")):      # Tab would walk through the buttons before it got to _unhandled_input; the map's own key shuts the map, and the tools' theirs
 			_go_on()
 			get_viewport().set_input_as_handled()
-		elif page == "tools" and event is InputEventKey and _tool_of(event) != "":      # the five keys take their tools from the page as from the farm
-			_picks = _tool_of(event)
-			_go_on()
+		elif page == "tools" and event is InputEventKey and _tool_of(event) != "":      # the five keys take their tools from the page as from the farm; one that is not the player's is refused as a press on it is
+			picker.take(_tool_of(event))
 			get_viewport().set_input_as_handled()
 		elif page == "tools" and picker.walk(event):
 			get_viewport().set_input_as_handled()
