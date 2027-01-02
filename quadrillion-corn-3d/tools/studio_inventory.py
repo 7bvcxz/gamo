@@ -36,6 +36,7 @@ MAIN = {
     'set_qa': ('rule', "into the QA run, or back to the player's own: each with its own save"),
     '_tool_of': ('environment', 'the tool whose key this is'),
     '_show_title': ('environment', 'the title is put up: time stands, the glass of the game is put away, the eye leaves the player'),
+    '_make_picker': ('presentation', 'the page of all tools is made when it is first asked for (#296): a farm in which nobody asks has no node of it'),
     'enter': ('hold', "into the game without choosing a save: on with the one played last, or a new farm in the first empty one (Studio's adapter, tests)"),
     'choose': ('hold', "a save was chosen on the title, to go on with or to begin in: into the game, by the hand that pressed"),
     '_into_the_game': ('hold', "the title is put away and the game's glass is put up; the pointer is taken where a mouse pressed"),

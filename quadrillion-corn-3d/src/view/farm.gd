@@ -225,10 +225,25 @@ static func board(s: RefCounted, data: Dictionary, id: String, at: Vector3) -> v
 	s.box(at + Vector3(0, 0, -0.032), Vector3(1.12, 1.00, 0.01), Color("1f4a34"), Basis.IDENTITY, FRONT)
 	var rows: Array = Rules.disc(int(data[id]["across"])) if data[id].has("across") else data[id].get("rows", [])
 	var foot := at + Vector3(0, -0.29, -0.042)
-	if String(data["tools"].filter(func(t: Dictionary) -> bool: return t["id"] == id)[0]["act"]) == "blast":
+	var act := String(data["tools"].filter(func(t: Dictionary) -> bool: return t["id"] == id)[0]["act"])
+	if act == "blast":
 		_board_thrown(s, rows, at + Vector3(0, 0, -0.042))
 		return
+	if act == "orbit":                                        # (#297) a ring of cells round who holds it: as many cells out as the data's ring is wide
+		var out := roundi(float(data[id]["radius_cm"]) / 100.0 / float(data["world"]["cell_m"]))
+		var mid := at + Vector3(0, 0.02, -0.042)
+		for dz in range(-out, out + 1):
+			for dx in range(-out, out + 1):
+				if dx * dx + dz * dz <= out * out + out / 2 and (dx != 0 or dz != 0):
+					s.box(mid + Vector3(dx * CELL, dz * CELL, 0), Vector3(CELL - 0.018, CELL - 0.018, 0.01), Color("ffd23f"), Basis.IDENTITY, FRONT)
+		s.lump(mid + Vector3(0, 0, -0.012), Vector3(0.045, 0.045, 0.012), 10, 4, Color("fff6e0"))
+		return
 	s.lump(foot + Vector3(0, -0.13, 0), Vector3(0.045, 0.045, 0.012), 10, 4, Color("fff6e0"))      # who holds it
+	if act == "beam":                                         # (#297) a lane two cells wide, from who holds it to the board's upper edge and beyond it
+		for row in 7:
+			for i in range(-4, 5):
+				s.box(foot + Vector3((i + 0.5) * CELL, row * CELL, 0), Vector3(CELL - 0.018, CELL - 0.018, 0.01), Color("ffd23f") if i in [-1, 0] else Color("2f6446"), Basis.IDENTITY, FRONT)
+		return
 	if rows.is_empty():
 		var straw := Color("e0b45a")
 		s.box(foot + Vector3(0, 0.26, 0), Vector3(0.07, 0.56, 0.01), straw, Basis.IDENTITY, FRONT)

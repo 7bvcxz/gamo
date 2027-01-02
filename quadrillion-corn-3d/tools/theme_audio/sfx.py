@@ -98,6 +98,13 @@ class Voice:
         for k in range(3): o["bird_%d" % (k + 1)] = s.call(k)
         r = s.r(1300); o["brim"] = mix(0.44, (0, s.body(196 * L, 0.12, 1.1)), (0.13, s.body(262 * L, 0.12, 1.1)), (0.03, s.leaves(r, 0.30, 700, 3000, 60, 0.55)))
         o["tap"] = mix(0.05, (0, tone(880, 700, 0.045) * fall(0.045, 0.001, 0.010)))
+        # the tools beyond the first five (#297). The solar lance: a glass that is struck, a hum that rises through it, air that closes behind the light
+        r = s.r(1500); t46 = np.arange(n_of(0.46)) / n_of(0.46)
+        o["beam"] = mix(0.62, (0, s.bell(s.run[3] * 1.68, 0.30, 0.45)), (0, 0.8 * tone(220 * L, 660 * L, 0.46, 0.6) * np.minimum(1, t46 * 14) * (1 - t46) ** 1.3), (0.02, s.air(r, 0.46, 1200, 5200, 0.55, 10.0, 2.2)))
+        # the orbit reapers set going or stopped: blades that take the air, three to a turn; and one of them through a stalk
+        r = s.r(1510); t36 = np.arange(n_of(0.36)) / FULL
+        o["whir"] = mix(0.40, (0, s.air(r, 0.36, 500, 2400, 1.0, 6.0, 1.0) * (0.45 + 0.55 * np.abs(np.sin(np.pi * 18.0 * t36)))), (0, 0.35 * tone(190 * L, 300 * L, 0.36, 0.7) * swell(0.36)))
+        r = s.r(1520); o["slice"] = mix(0.13, (0, s.snap(r, 3000, 0.9)), (0.004, s.leaves(r, 0.10, 1800, 6000, 10, 0.5)))
         for k in range(3): r = s.r(1420 + k); o["snip_%d" % (k + 1)] = mix(0.23, *late([(0, 0.8 * s.snap(r, 2600 + 200 * k)), (0.034 + 0.004 * k, s.snap(r, 3200 + 200 * k)), (0.03, s.leaves(r, 0.16, 1300, 4600, 18, 0.55))]))
         for k in range(3): r = s.r(1430 + k); o["crate_%d" % (k + 1)] = mix(0.16, *late([(0, s.wood((215 + 34 * k) * L, 0.09)), (0, 0.3 * s.snap(r, 1400))]))
         r = s.r(1440); o["tip"] = mix(0.62, (0, 0.5 * tone(150 * L, 235 * L, 0.17, 0.8) * swell(0.17, 2)), (0.15, s.wood(240 * L, 0.10, 0.9)), (0.24, s.wood(205 * L, 0.10, 0.6)), (0.50, s.wood(190 * L, 0.10, 1.0)), (0.10, s.leaves(r, 0.30, 700, 2600, 40, 0.30)))

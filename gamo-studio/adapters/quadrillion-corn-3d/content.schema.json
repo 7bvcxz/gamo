@@ -807,7 +807,9 @@
          "blow",
          "rows",
          "shoot",
-         "blast"
+         "blast",
+         "beam",
+         "orbit"
         ]
        },
        "corn": {
@@ -1819,6 +1821,112 @@
          }
         }
        }
+      }
+     }
+    },
+    "solar_lance": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "damage",
+      "cooldown_ticks",
+      "after_ticks",
+      "range_m",
+      "width_cm"
+     ],
+     "description": "the solar lance (#297): one pulse of light, long and narrow",
+     "properties": {
+      "damage": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000,
+       "x-role": "balance",
+       "x-unit": "hit points"
+      },
+      "cooldown_ticks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 36000,
+       "x-role": "balance",
+       "x-unit": "ticks"
+      },
+      "after_ticks": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 600,
+       "x-role": "balance",
+       "x-unit": "ticks"
+      },
+      "range_m": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 400,
+       "x-role": "balance",
+       "x-unit": "metres"
+      },
+      "width_cm": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 2000,
+       "x-role": "balance",
+       "x-unit": "centimetres"
+      }
+     }
+    },
+    "orbit_reapers": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "damage",
+      "cooldown_ticks",
+      "every_ticks",
+      "radius_cm",
+      "most",
+      "height_m"
+     ],
+     "description": "the orbit reapers (#297): blades round the player",
+     "properties": {
+      "damage": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000,
+       "x-role": "balance",
+       "x-unit": "hit points"
+      },
+      "cooldown_ticks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 3600,
+       "x-role": "balance",
+       "x-unit": "ticks"
+      },
+      "every_ticks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 600,
+       "x-role": "balance",
+       "x-unit": "ticks"
+      },
+      "radius_cm": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 2000,
+       "x-role": "balance",
+       "x-unit": "centimetres"
+      },
+      "most": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 64,
+       "x-role": "balance",
+       "x-unit": "plants in a tick"
+      },
+      "height_m": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 3,
+       "x-role": "balance",
+       "x-unit": "metres"
       }
      }
     }

@@ -152,6 +152,13 @@ def main():
     save("bonk", mix(0.30, (0, mul(tone(330, 250, n_of(0.10), 0.5), fall(n_of(0.10), 0.001, 0.025))), (0, mul(tone(905, 890, n_of(0.26)), fall(n_of(0.26), 0.001, 0.06), 0.35))))      # a bucket
     r = random.Random(900); p = n_of(0.50)   # the rocket leaves: a cork, and air that goes away
     save("launch", mix(0.55, (0, mul(tone(150, 60, n_of(0.12), 0.5), fall(n_of(0.12), 0.002, 0.04))), (0.01, mul(band(noise(r, p), 400, 3000), [min(1.0, i / p * 8.0) * (1.0 - i / p) ** 1.5 for i in range(p)], 0.9))))
+    r = random.Random(1300); p = n_of(0.46)  # the solar lance (#297): a glass that is struck, a hum that rises through it, and air that closes behind the light
+    save("beam", mix(0.62, (0, mul(tone(1760, 1710, n_of(0.30)), fall(n_of(0.30), 0.001, 0.07), 0.30)), (0, mul(tone(220, 660, p, 0.6), [min(1.0, i / p * 14.0) * (1.0 - i / p) ** 1.3 for i in range(p)], 0.55)),
+                     (0, mul(tone(440, 1320, p, 0.6), [min(1.0, i / p * 14.0) * (1.0 - i / p) ** 2.0 for i in range(p)], 0.22)), (0.02, mul(band(noise(r, p), 1200, 5200), [min(1.0, i / p * 10.0) * (1.0 - i / p) ** 2.2 for i in range(p)], 0.40))))
+    r = random.Random(1310); p = n_of(0.36)  # the orbit reapers are set going, or stop: blades that take the air, three to a turn
+    save("whir", mix(0.40, (0, mul(band(noise(r, p), 500, 2400), [(0.45 + 0.55 * abs(math.sin(i / SR * math.pi * 18.0))) * min(1.0, i / p * 6.0) * (1.0 - i / p) for i in range(p)], 0.75)), (0, mul(tone(190, 300, p, 0.7), [min(1.0, i / p * 6.0) * (1.0 - i / p) for i in range(p)], 0.28))))
+    r = random.Random(1320); p = n_of(0.11)  # and one of them goes through a stalk: short, thin and dry
+    save("slice", mix(0.13, (0, mul(band(noise(r, p), 1800, 6500), [(1.0 - i / p) ** 2.4 for i in range(p)], 0.8)), (0, mul(tone(900, 500, n_of(0.05), 0.5), fall(n_of(0.05), 0.001, 0.012), 0.25))))
     r = random.Random(950); p = n_of(0.90)   # and lands: low and soft at first, then a rain of popcorn
     pops = [(r.uniform(0.05, 0.75), mul(tone(r.uniform(420, 800), 1500, n_of(0.05), 0.5), fall(n_of(0.05), 0.001, 0.010), r.uniform(0.12, 0.35))) for _ in range(34)]
     save("boom", mix(0.95, (0, mul(tone(105, 38, n_of(0.45), 0.4), fall(n_of(0.45), 0.003, 0.13), 1.2)), (0, mul(band(noise(r, p), 60, 900), fall(p, 0.002, 0.10), 1.6)), *pops))

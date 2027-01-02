@@ -51,7 +51,7 @@ func run() -> void:
 	await h.ticks(10)
 	await h.shot("01_row_of_five")
 	var bar: Control = main.hud.bar
-	ok(not bar.more.visible and not bar.spare.visible, "with the five first tools the row is the five and nothing more")
+	ok(not bar.has_more() and not bar.has_spare(), "with the five first tools the row is the five and nothing more")
 	main._press("tools")
 	await h.ticks(12)
 	await h.shot("02_page_nothing_owned")
@@ -67,12 +67,12 @@ func run() -> void:
 	await h.ticks(30)
 	await h.shot("03_row_with_spare_and_grid")
 	var counts: Rect2 = (main.hud.bags as Control).get_global_rect()
-	ok(bar.more.visible and bar.spare.visible and Rect2(Vector2.ZERO, main.glass.size).encloses(bar.get_global_rect()) and not bar.get_global_rect().intersects(counts),
+	ok(bar.has_more() and bar.has_spare() and Rect2(Vector2.ZERO, main.glass.size).encloses(bar.get_global_rect()) and not bar.get_global_rect().intersects(counts),
 		"with one more in the hand the row has its place to spare and the grid, lies on the glass and not on the two numbers that are carried: %s, %s" % [bar.get_global_rect(), counts])
 	main._press("tools")
 	await h.ticks(12)
 	await h.shot("04_page_six_owned")
-	ok(pick.order.slice(0, 7) == ["hand", "rake", "vacuum", "crescent_scythe", "chain_spark", "orbit_reapers", "solar_lance"], "the player's seven first: %s" % [pick.order.slice(0, 7)])
+	ok(pick.order.slice(0, 7) == ["hand", "rake", "vacuum", "orbit_reapers", "solar_lance", "crescent_scythe", "chain_spark"], "the player's seven first: %s" % [pick.order.slice(0, 7)])
 	pick.take("frost_bloom")
 	await h.ticks(6)
 	await h.shot("05_not_the_players")

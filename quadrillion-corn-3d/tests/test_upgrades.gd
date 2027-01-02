@@ -77,7 +77,10 @@ func money_rules() -> void:
 ## Everything there is can be reached and paid, and every single step changes a number of the game.
 func whole_tree() -> void:
 	var r := fresh()
-	r.tools = {"rake": true, "vacuum": true, "gun": true, "rocket": true}
+	r.tools = {}
+	for t: Dictionary in r.data["tools"]:          # every tool there is (#297: there are more than four to pay for)
+		if t["id"] != "hand":
+			r.tools[t["id"]] = true
 	r.robot = true
 	r.porter = true
 	var ids := {}

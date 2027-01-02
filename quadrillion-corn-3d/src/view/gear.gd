@@ -24,10 +24,11 @@ static var SLEEVE: Color:
 	get: return Look.paint(&"gear.sleeve", Color("4478b5"))
 
 ## How each lies in the hand: smaller and further out than on its stand, so that its end is before the eye and never behind it.
-const IN_HAND := {"rake": [1.0, Vector3.ZERO], "vacuum": [0.62, Vector3(-0.012, 0.055, -0.098)], "gun": [0.66, Vector3(-0.01, 0.06, -0.12)], "rocket": [0.60, Vector3(-0.01, 0.085, -0.17)]}
+const IN_HAND := {"rake": [1.0, Vector3.ZERO], "vacuum": [0.62, Vector3(-0.012, 0.055, -0.098)], "gun": [0.66, Vector3(-0.01, 0.06, -0.12)], "rocket": [0.60, Vector3(-0.01, 0.085, -0.17)],
+	"solar_lance": [0.62, Vector3(-0.01, 0.06, -0.14)], "orbit_reapers": [0.66, Vector3(-0.01, 0.05, -0.10)]}
 
 ## And on its stand: how large, and how far its nose is up.
-const ON_STAND := {"rake": [1.05, 1.25], "vacuum": [1.5, 0.35], "gun": [1.6, 0.25], "rocket": [1.45, 0.45]}
+const ON_STAND := {"rake": [1.05, 1.25], "vacuum": [1.5, 0.35], "gun": [1.6, 0.25], "rocket": [1.45, 0.45], "solar_lance": [1.25, 0.55], "orbit_reapers": [1.5, 0.30]}
 
 static func mesh(id: String, paint: Material) -> Mesh:
 	var s := Shapes.new()
@@ -40,6 +41,10 @@ static func mesh(id: String, paint: Material) -> Mesh:
 			_gun(s)
 		"rocket":
 			_rocket(s)
+		"solar_lance":
+			_solar_lance(s)
+		"orbit_reapers":
+			_orbit_reapers(s)
 		_:
 			return null
 	return Look.shape(StringName("tool_" + id), s).mesh(paint)
@@ -72,7 +77,7 @@ static func hand(pose: String, paint: Material) -> Mesh:
 	return m
 
 ## Which pose holds a tool.
-const HOLDS := {"hand": "open", "rake": "pole", "vacuum": "grip", "gun": "grip", "rocket": "grip"}
+const HOLDS := {"hand": "open", "rake": "pole", "vacuum": "grip", "gun": "grip", "rocket": "grip", "solar_lance": "grip", "orbit_reapers": "grip"}
 
 # ---- the tools -----------------------------------------------------------------------------------------------------------------
 
@@ -161,6 +166,69 @@ static func _gun(s: RefCounted) -> void:
 ## Where the fuse runs: out of the side and up, to the end that burns (fuse.gd END).
 static func _fuse(t: float) -> Vector3:
 	return Vector3(0.080, 0.020, 0.120).bezier_interpolate(Vector3(0.140, 0.018, 0.125), Vector3(0.172, 0.030, 0.118), preload("res://src/view/fuse.gd").END, t)
+
+## The solar lance (#297): a long dark tube with brass rings, a pane that drinks the sun on its back, and a yellow glass at its point. Told from the
+## rocket's fat tube by how long and thin it is, and from the gun by its pane.
+static func _solar_lance(s: RefCounted) -> void:
+	var violet := Color(0.36, 0.27, 0.50, 0.55)
+	s.of("enamel")
+	s.pipe(Vector3(0, 0.04, 0.34), Vector3(0, 0.04, -0.62), 0.046, 0.038, 18, violet)
+	s.of("rubber")
+	s.block(Vector3(0, -0.10, 0.10), Vector3(0.054, 0.18, 0.076), DARK, 0.014, Basis(Vector3.RIGHT, 0.22))
+	s.of("metal")
+	for z: float in [0.30, 0.02, -0.26, -0.54]:       # brass rings
+		s.pipe(Vector3(0, 0.04, z), Vector3(0, 0.04, z - 0.04), 0.056, 0.054, 18, YELLOW)
+	s.pipe(Vector3(0, 0.04, 0.34), Vector3(0, 0.04, 0.40), 0.050, 0.030, 14, METAL)
+	s.of("enamel")
+	s.block(Vector3(0, 0.125, -0.12), Vector3(0.20, 0.012, 0.34), DARK.darkened(0.25), 0.004, Basis(Vector3.RIGHT, 0.10))      # the pane, and its cells
+	for i in 3:
+		for side: float in [-1.0, 1.0]:
+			s.block(Vector3(side * 0.048, 0.134 + 0.010 * (1 - i), -0.12 + (i - 1) * 0.105), Vector3(0.082, 0.006, 0.090), Color(0.20, 0.32, 0.55, 0.7), 0.003, Basis(Vector3.RIGHT, 0.10))
+	for side: float in [-1.0, 1.0]:
+		s.bar(Vector3(side * 0.06, 0.075, -0.12), Vector3(side * 0.07, 0.118, -0.12), 0.008, 0.008, 6, METAL)
+	s.of("enamel")
+	s.pipe(Vector3(0, 0.04, -0.62), Vector3(0, 0.04, -0.70), 0.040, 0.070, 18, YELLOW)                  # the glass at its point: a cup, and a bright stone in it
+	s.pipe(Vector3(0, 0.04, -0.70), Vector3(0, 0.04, -0.62), 0.066, 0.020, 18, CREAM, true)
+	s.lump(Vector3(0, 0.04, -0.665), Vector3(0.026, 0.026, 0.030), 10, 6, YELLOW.lightened(0.5))
+
+## The orbit reapers (#297) as they are carried: a short grip with a red hub, and three curved blades folded to it. When they are set going the blades
+## are round the player and not here (world_view.gd): `reaper` is one of them.
+static func _orbit_reapers(s: RefCounted) -> void:
+	s.of("rubber")
+	s.block(Vector3(0, -0.09, 0.06), Vector3(0.056, 0.20, 0.070), DARK, 0.014, Basis(Vector3.RIGHT, 0.18))
+	s.of("metal")
+	s.bar(Vector3(0, 0.0, 0.06), Vector3(0, 0.05, -0.16), 0.022, 0.020, 10, METAL)
+	s.of("enamel")
+	s.pipe(Vector3(0, 0.03, -0.16), Vector3(0, 0.09, -0.16), 0.105, 0.105, 22, RED)
+	s.pipe(Vector3(0, 0.09, -0.16), Vector3(0, 0.105, -0.16), 0.105, 0.060, 22, RED.darkened(0.25))
+	s.lump(Vector3(0, 0.108, -0.16), Vector3(0.040, 0.014, 0.040), 10, 5, YELLOW)
+	s.of("metal")
+	for i in 3:
+		var turn := Basis(Vector3.UP, TAU * i / 3.0 + 0.4)
+		_blade(s, Vector3(0, 0.06, -0.16), turn, 0.11, 0.30)
+
+## One curved blade, from a place `near` metres out of `middle` to `far` metres, lying flat: five pieces along a quarter of a moon, thin at its point.
+static func _blade(s: RefCounted, middle: Vector3, turn: Basis, near: float, far: float) -> void:
+	var was := middle + turn * Vector3(near, 0, 0)
+	for i in 5:
+		var t := (i + 1) / 5.0
+		var out := lerpf(near, far, t)
+		var now := middle + turn * (Basis(Vector3.UP, -0.75 * t) * Vector3(out, 0, 0))
+		var wide := lerpf(0.30, 0.06, t) * (far - near)
+		var along := (now - was).normalized()
+		var side := along.cross(Vector3.UP) * wide
+		s.quad(was - side, was + side * 0.25, now + side * 0.25, now - side * lerpf(1.0, 0.2, t), METAL, Vector3.UP)
+		s.quad(was + side * 0.25, was - side, now - side * lerpf(1.0, 0.2, t), now + side * 0.25, METAL.darkened(0.25), Vector3.DOWN)
+		was = now
+
+## One blade of the ring that goes round the player, a metre long: it is laid at its place and turned by world_view.gd.
+static func reaper(paint: Material) -> Mesh:
+	var s := Shapes.new()
+	s.of("metal")
+	_blade(s, Vector3.ZERO, Basis.IDENTITY, 0.0, 1.0)
+	s.of("enamel")
+	s.quad(Vector3(0.0, 0.004, -0.05), Vector3(0.0, 0.004, 0.02), Vector3(0.16, 0.004, 0.012), Vector3(0.16, 0.004, -0.045), RED, Vector3.UP)      # a red band at its root: which way it goes is seen by it
+	return Look.shape(&"reaper_blade", s).mesh(paint)
 
 static func _rocket(s: RefCounted) -> void:
 	var green := Color(0.40, 0.53, 0.27, 0.65)

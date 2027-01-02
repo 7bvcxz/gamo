@@ -239,6 +239,9 @@ func land() -> void:
 
 func solid() -> void:
 	var r := with_rocket(true)
+	for t: Dictionary in r.data["tools"]:                   # all of them the player's: a press before a stand would take what is on it, and throw nothing (the lance stands in the middle of the back row since #297)
+		if t["id"] != "hand":
+			r.tools[t["id"]] = true
 	r.pos = Vector3(0.0, 0, 9.0)                            # in the house
 	for row: Array in [["the roof from within", 0.0, 0.9, 3.0, 6.5], ["the back wall", PI, 0.0, 1.0, 2.0], ["the roof over the back wall", PI, 1.2, 3.2, 6.5]]:
 		r.yaw = row[1]
@@ -363,6 +366,9 @@ func locked() -> void:
 ## However fast, nothing is jumped over: the way of a tick is asked and not its end.
 func fast() -> void:
 	var r := with_rocket(true, func(d: Dictionary) -> void: d["rocket"]["speed_mps"] = 900.0)      # FIXTURE: fifteen metres in a tick
+	for t: Dictionary in r.data["tools"]:                   # (as in solid(): a press before a stand would take what is on it)
+		if t["id"] != "hand":
+			r.tools[t["id"]] = true
 	r.pos = Vector3(0.0, 0, 9.0)
 	var out := 0
 	for turn in range(-15, 16):                            # to the back and to the sides: the front is open

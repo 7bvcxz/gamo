@@ -3,6 +3,7 @@ extends "res://tests/kit.gd"
 ## FIXTURE: the fourteen that are designed and not made (data `arsenal.planned`) are made tools of this test only, each a rake by another name, so that
 ## the house, the keys, the hand, the save and the rule of what a struck plant does are tried with nineteen before one of them exists. The game never
 ## does this: the part "registry" holds it to that.
+const MADE: Array[String] = ["orbit_reapers", "solar_lance"]      # the tools beyond the five that are made, in the order of the data: a Step that makes one adds it here (#297)
 const FIRST := {"hand": [0, 1, "blow"], "rake": [10000, 2, "rows"], "vacuum": [50000, 3, "rows"], "gun": [150000, 4, "shoot"], "rocket": [500000, 5, "blast"]}
 
 ## Nineteen tools: the five, and the fourteen as rakes of their own name and price.
@@ -75,15 +76,17 @@ func registry() -> void:
 	var d := rows()
 	var tools: Array = d["tools"]
 	var planned: Array = d["arsenal"]["planned"]
-	var first: Array = tools.map(func(t: Dictionary) -> Array: return [t["id"], int(t["cents"]), int(t.get("key", 0)), t["act"]])
+	var first: Array = tools.slice(0, 5).map(func(t: Dictionary) -> Array: return [t["id"], int(t["cents"]), int(t.get("key", 0)), t["act"]])
+	ok(tools.slice(5).map(func(t: Dictionary) -> String: return t["id"]) == MADE and tools.slice(5).all(func(t: Dictionary) -> bool: return not t.has("key") and t.has("stand") and t.has("tab") and d.has(t["id"]) and t.get("corn") == "ground"),
+		"after them come the tools that are made since, each without one of the five keys, with a stand, a page of upgrades, numbers of its own, and what it cuts falls: %s" % [MADE])
 	ok(first == FIRST.keys().map(func(id: String) -> Array: return [id, FIRST[id][0], FIRST[id][1], FIRST[id][2]]),
 		"the five first tools are the game's tools, with the names, the prices, the keys 1-5 and the ways they had: %s" % [first])
 	ok(tools.all(func(t: Dictionary) -> bool: return t["act"] in Rules.ACTS and t.has("icon") and t.has("role") and t.has("tier")),
 		"every tool of the game has a way the rules know (%s), a picture, a role and a tier" % [Rules.ACTS])
 	var ids: Array = (tools + planned).map(func(t: Dictionary) -> String: return t["id"])
 	var other: Array = d["upgrades"].map(func(u: Dictionary) -> String: return u["id"]) + d["tabs"].map(func(t: Dictionary) -> String: return t["id"]).filter(func(id: String) -> bool: return not FIRST.has(id))
-	ok(planned.size() == 14 and ids.size() == 19 and ids.all(func(id: String) -> bool: return ids.count(id) == 1 and id.is_valid_ascii_identifier() and id == id.to_lower() and (FIRST.has(id) or not id in other)),
-		"fourteen more are designed: nineteen names, each its own, none an upgrade's or a page's: %s" % [planned.map(func(t: Dictionary) -> String: return t["id"])])
+	ok(planned.size() == 14 - MADE.size() and ids.size() == 19 and ids.all(func(id: String) -> bool: return ids.count(id) == 1 and id.is_valid_ascii_identifier() and id == id.to_lower() and (FIRST.has(id) or id in MADE or not id in other)),
+		"the rest of the fourteen are designed: nineteen names in all, each its own, none an upgrade's or a page's: %s" % [planned.map(func(t: Dictionary) -> String: return t["id"])])
 	var roles: Array = d["arsenal"]["roles"]
 	var tiers: Array = d["arsenal"]["tiers"].map(func(t: Dictionary) -> int: return int(t["id"]))
 	ok((tools + planned).all(func(t: Dictionary) -> bool: return t["role"] in roles and int(t["tier"]) in tiers),
@@ -106,12 +109,12 @@ func registry() -> void:
 	page_of.build()
 	page_of.begin(plain)
 	page_of._sort()
-	ok(page_of.order == FIRST.keys(), "the page of all tools has the game's five on it and no other: %s" % [page_of.order])
+	ok(page_of.order == FIRST.keys() + MADE, "the page of all tools has the game's own tools on it and no other: %s" % [page_of.order])
 	page_of.free()
 	# and the game has five, whatever is designed
 	var r := fresh()
 	r.qa = true
-	ok(r.data["tools"].size() == 5 and planned.all(func(t: Dictionary) -> bool: return r.tool(t["id"]).is_empty() and not r.usable(t["id"]) and not r.hold(t["id"])) and r.held == "hand",
+	ok(r.data["tools"].size() == 5 + MADE.size() and planned.all(func(t: Dictionary) -> bool: return r.tool(t["id"]).is_empty() and not r.usable(t["id"]) and not r.hold(t["id"])) and r.held == "hand",
 		"what is only designed is no tool of the game: it is not in its list, and not even a QA run can hold it")
 	part("registry")
 
@@ -128,7 +131,7 @@ func house() -> void:
 		for j in i:
 			apart = apart and (absf(stands[i].x - stands[j].x) >= 2.0 * half + 0.45 or absf(stands[i].y - stands[j].y) >= 2.0 * half + 0.45)
 	ok(apart, "no two of them nearer than a hand's width: each is looked at alone")
-	var rake_at: Array = d["tools"].filter(func(t: Dictionary) -> bool: return t.has("stand")).map(func(t: Dictionary) -> Array: return t["stand"])
+	var rake_at: Array = d["tools"].filter(func(t: Dictionary) -> bool: return t.has("stand") and t.has("key")).map(func(t: Dictionary) -> Array: return t["stand"])
 	ok(rake_at == [[-4.2, 11.0], [-1.4, 11.0], [1.4, 11.0], [4.2, 11.0]], "the four that stood there stand where they stood: %s" % [rake_at])
 	var floor := floor_of(d, stands)
 	var reach := float(h["reach_m"])
@@ -217,7 +220,7 @@ func contract() -> void:
 	for id: String in ids:
 		r.tools[id] = true
 	var by_hand: Array = ids.filter(func(id: String) -> bool: return r.tool(id)["act"] in ["blow", "rows"])
-	ok(by_hand.size() == 17, "seventeen tools find their plants as a hand or a rake does (the gun's and the rocket's own flight is tests/test_range.gd's)")
+	ok(by_hand.size() == 19 - 2 - MADE.size(), "%d tools find their plants as a hand or a rake does (the gun's and the rocket's own flight is tests/test_range.gd's, the lance's light tests/test_lance.gd's, the reapers' ring tests/test_orbit.gd's)" % by_hand.size())
 	var lost: Array = []
 	for id: String in by_hand:
 		var first: int = front(r)
@@ -259,20 +262,20 @@ func contract() -> void:
 func saves() -> void:
 	var r := let_out(fresh(1, with_all))
 	var ids: Array = r.data["tools"].map(func(t: Dictionary) -> String: return t["id"])
-	for id: String in ["rake", "crescent_scythe", "solar_lance", "corn_magnet"]:
+	for id: String in ["rake", "crescent_scythe", "whirlwind", "corn_magnet"]:
 		r.tools[id] = true
-	r.gifts["solar_lance"] = true
+	r.gifts["whirlwind"] = true
 	r.hold("corn_magnet")
-	r.hold("solar_lance")
+	r.hold("whirlwind")
 	steps(r, 20)
 	var text := JSON.stringify(Save.plain(r.to_save()))
 	var back := let_out(fresh(1, with_all))
 	back.from_save(Save.exact(JSON.parse_string(text)))
-	ok(back.tools == r.tools and back.gifts == r.gifts and back.held == "solar_lance" and back.spare == "solar_lance", "what is owned, what was a gift, what is in the hand and what is to spare are saved and read: %s, %s" % [back.tools.keys(), back.spare])
+	ok(back.tools == r.tools and back.gifts == r.gifts and back.held == "whirlwind" and back.spare == "whirlwind", "what is owned, what was a gift, what is in the hand and what is to spare are saved and read: %s, %s" % [back.tools.keys(), back.spare])
 	# the same save in a build that has five tools: nothing of it is the game's, and nothing of it is lost
 	var old := let_out(fresh())
 	old.from_save(Save.exact(JSON.parse_string(text)))
-	ok(old.tools.keys() == ["rake"] and old.held == "hand" and old.spare == "" and old.later.keys().size() == 3 and old.later["solar_lance"] == true and old.later["corn_magnet"] == false,
+	ok(old.tools.keys() == ["rake"] and old.held == "hand" and old.spare == "" and old.later.keys().size() == 3 and old.later["whirlwind"] == true and old.later["corn_magnet"] == false,
 		"a build that does not have three of them holds the hand, shows none of the three, and keeps them: %s" % [old.later])
 	steps(old, 30)
 	var again := JSON.stringify(Save.plain(old.to_save()))
@@ -282,7 +285,7 @@ func saves() -> void:
 	# the three saves share one set of rules (main.gd): a farm that begins after that one owns nothing of it (found by the QA of this Step)
 	old.spare = "rake"
 	old.begin(rows(), 1)
-	ok(old.later.is_empty() and old.later_owned.is_empty() and old.spare == "" and not (old.to_save()["tools"] as Dictionary).has("solar_lance"),
+	ok(old.later.is_empty() and old.later_owned.is_empty() and old.spare == "" and not (old.to_save()["tools"] as Dictionary).has("whirlwind"),
 		"the same rules begin another farm: nothing of the farm before is in it, and nothing of it is written into its save")
 	# and what was bought for a tool this build does not have
 	var rich: Dictionary = JSON.parse_string(text)
@@ -295,7 +298,7 @@ func saves() -> void:
 	ok(thin.later_owned == {"lance_focus": 2} and not thin.owned.has("lance_focus") and int(out["owned"]["lance_focus"]) == 2 and not (out["owned"] as Dictionary).has("../../etc") and not (out["tools"] as Dictionary).has("a b"),
 		"an upgrade this build does not know is kept with its level and written back; a name that is no name is not: %s" % [thin.later_owned])
 	var fresh_one := fresh()
-	ok(fresh_one.later.is_empty() and fresh_one.spare == "" and not (fresh_one.to_save()["tools"] as Dictionary).has("solar_lance"), "a new farm has nothing of another's")
+	ok(fresh_one.later.is_empty() and fresh_one.spare == "" and not (fresh_one.to_save()["tools"] as Dictionary).has("whirlwind"), "a new farm has nothing of another's")
 	ok(ids.size() == 19, "FIXTURE: nineteen tools were there")
 	part("saves")
 
@@ -322,7 +325,7 @@ func page() -> void:
 	var r: RefCounted = main.rules
 	let_out(r)
 	var bar: Control = main.hud.bar
-	ok(bar.slots.keys() == FIRST.keys() and not bar.spare.visible and not bar.more.visible and bar.extras == 0, "with the hand alone the row has its five places and nothing more")
+	ok(bar.slots.keys() == FIRST.keys() and not bar.has_spare() and not bar.has_more() and bar.extras == 0, "with the hand alone the row has its five places and nothing more")
 	var wide0: float = bar.size.x
 	await press(KEY_Q)
 	var pick: Control = main.picker
@@ -343,14 +346,14 @@ func page() -> void:
 	for id: String in ["rake", "crescent_scythe", "solar_lance"]:
 		r.tools[id] = true
 	await ticks(3)
-	ok(bar.more.visible and not bar.spare.visible and bar.extras == 1 and bar.size.x > wide0, "once a tool without a key is the player's, the grid is at the end of the row")
+	ok(bar.has_more() and not bar.has_spare() and bar.extras == 1 and bar.size.x > wide0, "once a tool without a key is the player's, the grid is at the end of the row")
 	await press(KEY_Q)
-	ok(pick.order.slice(0, 4) == ["hand", "rake", "crescent_scythe", "solar_lance"], "the player's own come first on the page: %s" % [pick.order.slice(0, 5)])
+	ok(pick.order.slice(0, 4) == ["hand", "rake", "solar_lance", "crescent_scythe"], "the player's own come first on the page, in the order of the data: %s" % [pick.order.slice(0, 5)])
 	pick.take("solar_lance")
 	await ticks(4)
 	ok(main.page == "" and r.held == "solar_lance" and r.spare == "solar_lance", "a press on one of the player's takes it into the hand at once and shuts the page")
 	await ticks(3)
-	ok(bar.spare.visible and bar.extras == 2, "and it has the place to spare in the row")
+	ok(bar.has_spare() and bar.extras == 2, "and it has the place to spare in the row")
 	ok(main.touch.buttons.get("tool:spare") == bar.spare and main.touch.buttons.get("tools") == bar.more, "a thumb has both places")
 	main._press("tool:hand")
 	await ticks(3)
@@ -368,7 +371,6 @@ func page() -> void:
 	ok(r.held == "solar_lance", "6 is the one to spare")
 	await press(KEY_Q)
 	ok(pick.at == "solar_lance", "opened again, the keys are on the one in the hand")
-	await press(KEY_A)
 	await press(KEY_A)
 	ok(pick.at == "rake" and main.page == "tools", "the keys of walking go from one to the next")
 	await press(KEY_F)

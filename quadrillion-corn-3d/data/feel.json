@@ -18,6 +18,8 @@
     "full": {"sounds": ["brim"], "loud": 0.6, "buzz_ms": 30},
     "bonk": {"sounds": ["bonk"], "loud": 0.6, "buzz_ms": 14, "varies": 0.06},
     "fired": {"sounds": ["launch"], "loud": 0.6, "buzz_ms": 36},
+    "beam": {"sounds": ["beam"], "loud": 0.6, "buzz_ms": 40},
+    "orbit": {"sounds": ["whir"], "loud": 0.45, "buzz_ms": 14},
     "blast": {"sounds": ["boom"], "loud": 1.0, "buzz_ms": 80},
     "cleared": {"sounds": ["feast"], "loud": 0.9, "buzz_ms": 140},
     "gate": {"sounds": ["buy"], "loud": 0.8, "buzz_ms": 60},
@@ -54,7 +56,7 @@
   },
   "tools": {
     "rake": {"sound": "rake", "loud": 0.5},
-    "vacuum": {"sound": "suck", "loud": 0.42}
+    "vacuum": {"sound": "suck", "loud": 0.42}, "orbit_reapers": {"sound": "slice", "loud": 0.30}
   },
   "eye": {"_why": "what moves the picture and not the aim", "dip_m": 0.055, "dip_most_m": 0.1, "dip_ticks": 16, "bump_m": 0.018, "sprint_fov": 3.5, "sprint_ticks": 18, "bob": 1.0, "kick": 1.0, "shake": 1.0, "swap_down": 0.42, "swap_over": 0.07},
   "calm": {"_why": "the same for whom a moving picture makes ill (the button on the pause page; a browser that asks for less motion begins with it): times the numbers above", "dip_m": 0.0, "dip_most_m": 0.0, "bump_m": 0.0, "sprint_fov": 0.0, "bob": 0.25, "kick": 0.3, "shake": 0.0, "swap_over": 0.0},

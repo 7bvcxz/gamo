@@ -33,10 +33,15 @@ func build(tools: Array) -> void:
 	for t: Dictionary in quick:
 		slots[t["id"]] = _place_for()
 		_icons[t["id"]] = Look.icon(t["icon"])
-	spare = _place_for()
-	more = _place_for()
-	spare.visible = false
-	more.visible = false
+
+signal grew                                # the two places at its end are there now: whoever keeps the thumbs' buttons hears it
+
+## Whether one of the two places at the end is on the glass now.
+func has_spare() -> bool:
+	return spare != null and spare.visible
+
+func has_more() -> bool:
+	return more != null and more.visible
 
 func _place_for() -> Control:
 	var c := Control.new()
@@ -65,7 +70,7 @@ func place(glass: Vector2, fingers: bool) -> void:
 		(slots[id] as Control).position = Vector2(x, 0)
 		(slots[id] as Control).size = Vector2(_side, _side)
 		x += _side + gap
-	for c: Control in [spare, more]:
+	for c: Control in ([spare, more] if spare != null else []):
 		c.position = Vector2(x, 0)
 		c.size = Vector2(_side, _side)
 		if c.visible:
@@ -75,7 +80,7 @@ func place(glass: Vector2, fingers: bool) -> void:
 func show_tick(rules: RefCounted) -> void:
 	_rules = rules
 	var held: String = rules.held
-	var moves: bool = _since("held", held) <= 15 or _since("got", held) <= 41 or (held in ["gun", "rocket"] and rules.tick <= rules.ready_at + 1) \
+	var moves: bool = _since("held", held) <= 15 or _since("got", held) <= 41 or (held in ["gun", "rocket"] and rules.tick <= rules.ready_at + 1) or (held == "solar_lance" and rules.tick <= rules.lance_at + 1) \
 			or (rules.tick <= _got_until)
 	if rules.tools.size() != _had:
 		_had = rules.tools.size()
@@ -83,7 +88,13 @@ func show_tick(rules: RefCounted) -> void:
 		moves = true
 	var others: bool = rules.data["tools"].any(func(t: Dictionary) -> bool: return not t.has("key") and rules.usable(t["id"]))
 	var shown: bool = rules.spare != "" and rules.usable(rules.spare)
-	if others != more.visible or shown != spare.visible:       # the row is longer or shorter by a place: laid anew, in the middle as before
+	if (others or shown) and spare == null:             # made when there is first something for them: a farm of five tools has no node of theirs
+		spare = _place_for()
+		more = _place_for()
+		spare.visible = false
+		more.visible = false
+		grew.emit()
+	if spare != null and (others != more.visible or shown != spare.visible):       # the row is longer or shorter by a place: laid anew, in the middle as before
 		more.visible = others
 		spare.visible = shown
 		extras = int(others) + int(shown)
@@ -132,7 +143,7 @@ func _draw() -> void:
 			draw_string_outline(_font, (at.values()[i] as Rect2).position + Vector2(6, 18), keys[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Look.c(&"edge.slot", 0.9))
 		for i in mini(slots.size(), keys.size()):
 			draw_string(_font, (at.values()[i] as Rect2).position + Vector2(6, 18), keys[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Look.c(&"text.main"))
-	if spare.visible:                                 # the one tool without a key of its own that was last in the hand
+	if has_spare():                                   # the one tool without a key of its own that was last in the hand
 		var r := Rect2(spare.position, Vector2(_side, _side))
 		var active: bool = _rules.held == _rules.spare
 		draw_style_box(Look.plate(&"slot_held" if active else &"slot", Look.c(&"glass.slot", 0.78), 12, 4 if active else 2, Look.c(&"gold.main") if active else Look.c(&"good.slot", 0.9)), r)
@@ -141,7 +152,7 @@ func _draw() -> void:
 		if not _fingers and spare_key != "":
 			draw_string_outline(_font, r.position + Vector2(6, 18), spare_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Look.c(&"edge.slot", 0.9))
 			draw_string(_font, r.position + Vector2(6, 18), spare_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Look.c(&"text.main"))
-	if more.visible:                                  # and the way to all the others
+	if has_more():                                    # and the way to all the others
 		var r := Rect2(more.position, Vector2(_side, _side))
 		draw_style_box(Look.plate(&"slot", Look.c(&"glass.slot", 0.6), 12, 2, Look.c(&"line.white", 0.3)), r)
 		draw_texture_rect(_grid, Rect2(r.get_center() - Vector2.ONE * _side * 0.29, Vector2.ONE * _side * 0.58), false)
@@ -155,6 +166,10 @@ func _draw() -> void:
 		for i in full:
 			var shot := Vector2(size.x * 0.5 + (i - (full - 1) * 0.5) * 30.0 - 13.0, -40.0)
 			draw_texture_rect(_pop, Rect2(shot, Vector2(26, 26)), false, Color.WHITE if i < there else Look.c(&"glass.shade", 0.35))
+	elif _rules.held == "solar_lance" and _rules.tick < _rules.lance_at:      # how far the lance's light is: the same bar as the rocket's, over ten seconds (#297)
+		var part: float = 1.0 - float(_rules.lance_at - _rules.tick) / _rules.value("solar_lance.cooldown_ticks")
+		draw_rect(Rect2(size.x * 0.5 - 90, -26, 180, 10), Look.c(&"glass.shade", 0.4))
+		draw_rect(Rect2(size.x * 0.5 - 90, -26, 180 * clampf(part, 0.0, 1.0), 10), Look.c(&"gold.main"))
 	elif _rules.held == "rocket" and _rules.tick < _rules.ready_at:      # and how far the next rocket is
 		var part: float = 1.0 - float(_rules.ready_at - _rules.tick) / _rules.value("rocket.cooldown_ticks")
 		draw_rect(Rect2(size.x * 0.5 - 90, -26, 180, 10), Look.c(&"glass.shade", 0.4))

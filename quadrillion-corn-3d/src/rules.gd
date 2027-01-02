@@ -63,6 +63,9 @@ var made := 0                        # popcorn made in this run
 var tools: Dictionary = {}           # tool -> true, for each that was paid. The hand is not in it: everyone has one
 var held := "hand"                   # the tool in the hand
 var spare := ""                      # the last tool held that has no key of its own (#296): the one place beside the five on the glass. "" until there is one
+var lance_at := 0                    # the tick from which the solar lance has its light again (#297). Its own, and not ready_at: ten seconds are the lance's to wait, and not the hand's that is taken up meanwhile
+var spinning := false                # the orbit reapers turn (#297): a press sets them going and another stops them. Never saved: a farm that is opened finds them still
+var reaped: Dictionary = {}          # plant -> the tick a reaper last went through it: each has its own rest, however many blades pass. Not saved either
 var later: Dictionary = {}           # tool -> whether it was a gift, for what a save owns and this build does not have: kept, written back, never held. Not a variable of the run
 var later_owned: Dictionary = {}     # and upgrade -> its level, the same way: what was bought for a tool of a later build is not lost on the way through this one
 var guide := 0                       # how many of the first run's things are done (asks)
@@ -165,6 +168,9 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	popping = 0
 	tools = {}
 	gifts = {}
+	spinning = false
+	reaped = {}
+	lance_at = 0
 	later = {}                                     # (a farm that begins owns nothing of the one before it: the three slots share these rules, #296's review)
 	later_owned = {}
 	held = "hand"
@@ -235,6 +241,7 @@ func step(want: Dictionary = NOTHING) -> void:
 		strike(pressed)
 	_pen_falls()
 	_fly()
+	_reap()
 	_gather()
 	if bot != null:
 		_tell_robot(want)
@@ -566,6 +573,9 @@ func hold(id: String) -> bool:
 	if id == held or not usable(id):
 		return false
 	held = id
+	if spinning:                                   # what is put away stands still
+		spinning = false
+		_tell("orbit", {"on": false})
 	if not tool(id).has("key"):
 		spare = id
 	ready_at = maxi(ready_at, tick + int(data["house"]["draw_ticks"]))      # nothing is gained by changing in the middle of a blow
@@ -576,7 +586,7 @@ func hold(id: String) -> bool:
 ## (_blow): nothing of a region that is not open loses anything; a plant that dies counts for its field, its gift and its key there and then; its corn
 ## goes into the bag while there is room if the tool gathers, and else falls where it stood and lies there until somebody comes by (#279). A full bag
 ## stops no tool. A new way is added here, in targets() or strike(), and to tests/test_arsenal.gd, which holds every tool of the data to this.
-const ACTS: Array[String] = ["blow", "rows", "shoot", "blast"]
+const ACTS: Array[String] = ["blow", "rows", "shoot", "blast", "beam", "orbit"]
 
 ## The tool that has this key of the five (1-5), or "".
 func keyed_tool(key: int) -> String:
@@ -1053,6 +1063,10 @@ func strike(pressed := true) -> bool:
 			return _shoot(pressed)
 		"blast":
 			return _launch()
+		"beam":
+			return _beam()
+		"orbit":
+			return _orbit(pressed)
 	var all := targets()
 	if all.is_empty():
 		return false
@@ -1062,6 +1076,132 @@ func strike(pressed := true) -> bool:
 	for id: int in all:
 		_blow(id, {"plant": id, "first": all[0], "of": all.size(), "by": held, "yaw": yaw})
 	return true
+
+# ---- the solar lance (#297): one pulse of light, long and narrow, the way the player looks at that moment ------------------------------
+# It is there for one tick and is over: nothing sweeps, nothing follows anything. Every plant whose middle lies within half its width of the line, at
+# a height where the light passes through the plant, is struck once. Corn does not stop it. What does: the ground, water, a wall, a fence that stands,
+# the enclosure, and the line where a region begins that is not open.
+
+## Where a pulse from the eye ends: how far the tool reaches, or where it is stopped before that.
+func beam_end() -> Vector3:
+	var look := Basis.from_euler(Vector3(pitch, yaw, 0.0))
+	var to := eye() + look * Vector3(0.0, 0.0, -float(value("solar_lance.range_m")))
+	var end: Vector3 = _stopped(eye(), to).get("at", to)
+	if plan == null:
+		return end
+	var parts := maxi(1, ceili(eye().distance_to(end) / (field.cell * 0.5)))      # to the border of what is open, and not a step into what is not
+	var last := eye()
+	for i in parts:
+		var now := eye().lerp(end, float(i + 1) / parts)
+		var id := field.at(Vector2(now.x, now.z))
+		if id < 0 or not unlocked(plan.region_at(id)):
+			return last
+		last = now
+	return end
+
+## The standing plants a pulse from `from` to `to` goes through, so wide, the nearest first. A plant is in it once.
+func lane(from: Vector3, to: Vector3, wide: float) -> Array:
+	var a := Vector2(from.x, from.z)
+	var b := Vector2(to.x, to.z)
+	var tall := float(data["plant"]["height_m"])
+	var half := wide * 0.5
+	var span := ceili(half / field.cell) + 1
+	var seen := {}
+	var found: Array = []
+	var parts := maxi(1, ceili(a.distance_to(b) / (field.cell * 0.5)))
+	for i in parts + 1:
+		var p := a.lerp(b, float(i) / parts)
+		var cx := field.column(p.x)
+		var cz := field.column(p.y)
+		for dz in range(-span, span + 1):
+			for dx in range(-span, span + 1):
+				var x := cx + dx
+				var z := cz + dz
+				if x < 0 or z < 0 or x >= field.grid or z >= field.grid or seen.has(z * field.grid + x):
+					continue
+				var id := z * field.grid + x
+				seen[id] = true
+				if not strikeable(id):
+					continue
+				var c := field.centre(id)
+				var along := 0.0 if a == b else clampf((c - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
+				if c.distance_to(a.lerp(b, along)) > half:
+					continue
+				var high := lerpf(from.y, to.y, along) - base_of(id)      # where the light is over this plant's own ground
+				if high >= 0.0 and high <= tall:
+					found.append([roundi(along * 1048576.0), id])
+	found.sort()
+	return found.map(func(f: Array) -> int: return f[1])
+
+func _beam() -> bool:
+	if tick < lance_at:
+		return false
+	var end := beam_end()
+	var from := eye()
+	lance_at = tick + value("solar_lance.cooldown_ticks")
+	_wait(int(data["solar_lance"]["after_ticks"]))       # a moment in which the hand does nothing else
+	struck_at = tick
+	var all := lane(from, end, value("solar_lance.width_cm") / 100.0)
+	_tell("beam", {"from": [from.x, from.y, from.z], "to": [end.x, end.y, end.z], "of": all.size(), "wide": value("solar_lance.width_cm")})
+	for id: int in all:
+		_blow(id, {"plant": id, "first": all[0], "of": all.size(), "by": "solar_lance", "yaw": yaw})
+	return true
+
+# ---- the orbit reapers (#297): blades that go round the player while they are in the hand and set going ------------------------------------
+# A press sets them going and another stops them; putting them away stops them, and a farm that is opened finds them still. While they turn, whoever
+# walks cuts: every few ticks the nearest plants within their ring are struck, each with a rest of its own between two blows, and never more of them in
+# a tick than the data says. They reach what the body could reach: nothing beyond something solid, nothing of a region that is not open, nothing the
+# blades are not level with. The player walks where they walk, and no faster.
+
+func _orbit(pressed: bool) -> bool:
+	if not pressed:
+		return false
+	spinning = not spinning
+	_wait(int(data["house"]["draw_ticks"]))
+	_tell("orbit", {"on": spinning})
+	return true
+
+func _reap() -> void:
+	if not spinning:
+		return
+	if held != "orbit_reapers":                       # (held by another way than hold(): a save that was read)
+		spinning = false
+		return
+	if tick % maxi(1, value("orbit_reapers.every_ticks")) != 0:
+		return
+	var rest := value("orbit_reapers.cooldown_ticks")
+	for id: Variant in reaped.keys():
+		if tick - int(reaped[id]) >= rest:
+			reaped.erase(id)
+	var ring := value("orbit_reapers.radius_cm") / 100.0
+	var from := place()
+	var level := pos.y + float(data["orbit_reapers"]["height_m"])      # where the blades are
+	var tall := float(data["plant"]["height_m"])
+	var near: Array = []
+	for cz in range(field.column(from.y - ring), field.column(from.y + ring) + 1):
+		for cx in range(field.column(from.x - ring), field.column(from.x + ring) + 1):
+			if cx < 0 or cz < 0 or cx >= field.grid or cz >= field.grid:
+				continue
+			var id := cz * field.grid + cx
+			if reaped.has(id) or not strikeable(id):
+				continue
+			var c := field.centre(id)
+			var over := level - base_of(id)
+			if c.distance_to(from) > ring or over < 0.0 or over > tall:
+				continue
+			near.append([roundi(c.distance_squared_to(from) * 4096.0), id])
+	near.sort()
+	var done := 0
+	for n: Array in near:
+		if done >= value("orbit_reapers.most"):
+			break
+		var id: int = n[1]
+		var c := field.centre(id)
+		if not _meets(Vector3(from.x, level, from.y), Vector3(c.x, level, c.y)).is_empty():      # a wall, a fence or a stand between: the blades do not go through it
+			continue
+		reaped[id] = tick
+		done += 1
+		_blow(id, {"plant": id, "first": int(near[0][1]), "of": 1, "by": "orbit_reapers", "yaw": yaw})
 
 # ---- the bag (#266): corn only, and never more of it than carry() ---------------------------------------------------------------
 # It says how much is carried, and never what may be cut: with a full bag every tool strikes, wears down and cuts as it always does, and what has no place
@@ -2019,7 +2159,7 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## The variables of a run, by name. A new variable of the rules is added here and is saved: tests/test_rules.gd names the one that is not.
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "landed_at", "holding", "corn", "popcorn", "cents",
-	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "spare", "looked", "ammo", "clip", "shots", "flying", "falling",
+	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "spare", "lance_at", "looked", "ammo", "clip", "shots", "flying", "falling",
 	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at", "ledger", "found", "gives", "pen_at", "robot", "porter"]
 
 func to_save() -> Dictionary:

@@ -134,24 +134,36 @@ func begin(rules: RefCounted) -> void:
 	let_go()
 	_tab = "hand" if rules.level("hand") == 0 else "common"      # the first thing there is to buy is the hand's
 	_mid = Vector2.ZERO
+	var there: Array = rules.tabs().map(func(t: Dictionary) -> String: return t["id"])
 	for u: Dictionary in rules.data["upgrades"]:
-		var b := Button.new()
-		b.flat = true
-		b.icon = Look.icon(u["icon"])
-		b.expand_icon = true
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())      # the ring is drawn round the circle (_draw_node)
-		b.add_theme_color_override("icon_disabled_color", Color.WHITE)    # bought out is finished, not switched off
-		b.button_down.connect(_press.bind(String(u["id"])))      # what is under the finger when it lands is meant: the tree moves while it grows
-		b.button_up.connect(_release.bind(String(u["id"])))
-		b.set_meta("id", String(u["id"]))
-		add_child(b)
-		_nodes[u["id"]] = b
+		if u["tab"] in there:                      # the upgrades of a page that is not there yet (a tool beyond the five that is not the player's, #297) have no node until it is
+			_node(String(u["id"]))
 		if rules.shown(u["id"]):
 			_born[u["id"]] = -1000
-		b.visible = false
 	_set_tabs()
 	move_child(card, -1)                       # over the nodes
+
+## The button of an upgrade, made when it is first asked for.
+func _node(id: String) -> Button:
+	if _nodes.has(id):
+		return _nodes[id]
+	var u: Dictionary = _rules.upgrade(id)
+	var b := Button.new()
+	b.flat = true
+	b.icon = Look.icon(u["icon"])
+	b.expand_icon = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())      # the ring is drawn round the circle (_draw_node)
+	b.add_theme_color_override("icon_disabled_color", Color.WHITE)    # bought out is finished, not switched off
+	b.button_down.connect(_press.bind(id))      # what is under the finger when it lands is meant: the tree moves while it grows
+	b.button_up.connect(_release.bind(id))
+	b.set_meta("id", id)
+	add_child(b)
+	if card != null and card.get_parent() == self:
+		move_child(card, -1)
+	_nodes[id] = b
+	b.visible = false
+	return b
 
 ## A tab for each page there is now. A page may come later than the others (rules.gd, tabs()).
 func _set_tabs() -> void:
@@ -209,10 +221,10 @@ func _first_focus() -> void:
 	var all := _on_page()
 	for u: Dictionary in all:
 		if _rules.can_buy(u["id"]):
-			_nodes[u["id"]].grab_focus()
+			_node(u["id"]).grab_focus()
 			return
 	if not all.is_empty():
-		(_nodes[all[0]["id"]] as Button).grab_focus()
+		_node(all[0]["id"]).grab_focus()
 
 ## A node is pressed: by a mouse, by a finger (a mouse the engine makes of it) or by a key.
 func _press(id: String) -> void:
@@ -496,7 +508,9 @@ func show_tick() -> void:
 	_fit()
 	_money.text = preload("res://src/view/hud.gd").money(_rules.cents)
 	for u: Dictionary in _rules.data["upgrades"]:
-		var b: Button = _nodes[u["id"]]
+		if u["tab"] != _tab and not _nodes.has(u["id"]):
+			continue
+		var b: Button = _node(u["id"])
 		b.visible = u["tab"] == _tab and _born.has(u["id"])
 		if not b.visible:
 			continue
@@ -600,7 +614,7 @@ func _draw_node(u: Dictionary) -> void:
 		_on.draw_arc(at, r + 70.0 * _big * (1.0 - _struck(id)), 0.0, TAU, 40, Color(WARM, _struck(id)), 6.0 * _big, true)
 	_on.draw_circle(at, r, Look.c(&"glass.node") if can or has > 0 else Look.c(&"glass.node_off"))
 	_on.draw_arc(at, r, 0.0, TAU, 48, rim, 5.0 * _big, true)
-	if id == _pinned or ((_nodes[id] as Button).has_focus() and _keys()):
+	if id == _pinned or (_node(id).has_focus() and _keys()):
 		_on.draw_arc(at, r + 9.0 * _big, 0.0, TAU, 48, Look.c(&"line.white"), 3.0 * _big, true)
 	if _out(id) < 1.0:
 		return

@@ -140,6 +140,6 @@ func faster() -> void:
 func prices() -> void:
 	var data := rows()
 	ok(data["upgrades"][0]["id"] == "hand" and data["upgrades"][0]["cents"] == [500.0] and data["upgrades"][0]["needs"].is_empty(), "the root is the hand, and costs exactly $5")
-	ok(data["tools"].map(func(t: Dictionary) -> int: return int(t["cents"])) == [0, 10000, 50000, 150000, 500000], "the tools cost $100, $500, $1,500 and $5,000")
+	ok(data["tools"].slice(0, 5).map(func(t: Dictionary) -> int: return int(t["cents"])) == [0, 10000, 50000, 150000, 500000], "the five first tools cost $100, $500, $1,500 and $5,000")
 	ok(data["upgrades"].all(func(u: Dictionary) -> bool: return range(1, u["cents"].size()).all(func(i: int) -> bool: return u["cents"][i] > u["cents"][i - 1])), "every step costs more than the one before it")
 	part("prices")

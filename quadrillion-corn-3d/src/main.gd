@@ -126,8 +126,9 @@ func _ready() -> void:
 	touch.buttons = {"upgrades": hud.upgrade, "map": hud.map_button, "robot": hud.robot_button}
 	for id: String in hud.bar.slots:
 		touch.buttons["tool:" + id] = hud.bar.slots[id]
-	touch.buttons["tool:spare"] = hud.bar.spare
-	touch.buttons["tools"] = hud.bar.more
+	hud.bar.grew.connect(func() -> void:
+		touch.buttons["tool:spare"] = hud.bar.spare
+		touch.buttons["tools"] = hud.bar.more)
 	touch.button_wanted.connect(_press)
 	hud.upgrade.pressed.connect(_press.bind("upgrades"))
 	hud.map_button.pressed.connect(_press.bind("map"))
@@ -148,14 +149,6 @@ func _ready() -> void:
 	glass.add_child(map)
 	map.build()
 	map.closed.connect(_go_on)
-	picker = Picker.new()                     # every tool there is, on one page (#296)
-	glass.add_child(picker)
-	picker.build()
-	picker.closed.connect(_go_on)
-	picker.picked.connect(func(id: String) -> void:
-		_picks = id
-		_go_on())
-	picker.refused.connect(func(_id: String) -> void: sound.says("refused"))
 	tree.turned.connect(sound.says)
 	tree.wanted.connect(func(id: String) -> void: _buys = id)
 	tree.robot_told.connect(func(which: String) -> void: _rests.append(which))
@@ -619,7 +612,8 @@ func show_now() -> void:
 	hud.show_tick(rules, paused, touch.visible)
 	tree.begin(rules)
 	map.begin(rules)
-	picker.begin(rules)
+	if picker != null:
+		picker.begin(rules)
 	_show_page()
 
 ## What lies over the world: the pause screen, the tree, or nothing.
@@ -642,6 +636,8 @@ func _show_page() -> void:
 	else:
 		map.visible = false
 	if page == "tools" and not paused:
+		if picker == null:
+			_make_picker()
 		if not picker.visible:
 			picker.keys = {}
 			for id: String in rules.quick():
@@ -649,11 +645,12 @@ func _show_page() -> void:
 			picker.for_fingers(touch.visible)
 			picker.open()
 			_opens(picker)
-	else:
+	elif picker != null:
 		picker.visible = false
-	hud.visible = not tree.visible and not map.visible and not picker.visible and not titled and not lab.visible      # (its money lay under the themes' way back)
+	var picking: bool = picker != null and picker.visible
+	hud.visible = not tree.visible and not map.visible and not picking and not titled and not lab.visible      # (its money lay under the themes' way back)
 	title.modulate.a = 0.0 if paused else 1.0            # its words shone through the settings that lie over it. (Not `visible`, either: it is still what one comes back to)
-	touch.modulate.a = 0.0 if tree.visible or picker.visible else 1.0      # not `visible`: that says whether there are fingers at all
+	touch.modulate.a = 0.0 if tree.visible or picking else 1.0      # not `visible`: that says whether there are fingers at all
 	_tell_lab.call_deferred()
 
 ## A browser gives the pointer some time after it was asked for it: the frame that asks still reads that there is none. Whoever has it is known from the frame in
@@ -864,6 +861,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		_press("tools")
 	elif event.is_action_pressed("robot") and not paused:
 		_press("robot")
+
+## The page of all tools (#296), made when it is first asked for: a farm in which nobody asks has no node of it.
+func _make_picker() -> void:
+	picker = Picker.new()
+	glass.add_child(picker)
+	glass.move_child(picker, map.get_index() + 1)
+	picker.build()
+	picker.begin(rules)
+	picker.closed.connect(_go_on)
+	picker.picked.connect(func(id: String) -> void:
+		_picks = id
+		_go_on())
+	picker.refused.connect(func(_id: String) -> void: sound.says("refused"))
 
 ## The tool whose key this is, or "".
 func _tool_of(event: InputEvent) -> String:

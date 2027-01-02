@@ -14,6 +14,7 @@ const Fuse := preload("res://src/view/fuse.gd")
 const Bonuses := preload("res://src/view/bonuses.gd")
 const Words := preload("res://src/words.gd")
 const Flights := preload("res://src/view/flights.gd")
+const ArsenalView := preload("res://src/view/arsenal_view.gd")
 const Drops := preload("res://src/view/drops.gd")
 const Fences := preload("res://src/view/fences.gd")
 const Pen := preload("res://src/view/pen.gd")
@@ -105,6 +106,7 @@ var _maker: MeshInstance3D = null         # the popcorn maker: it shakes while i
 var _tray: MeshInstance3D = null
 var _goods: Node3D = null                 # goods.gd
 var _flights: Node3D = null                 # flights.gd: what flies and what it is shot at
+var arsenal: Node3D = null                  # arsenal_view.gd: the lance's light and the reapers' blades (#297)
 var _arrow: MeshInstance3D = null
 var _day: Array[Node] = []                # the sky and the sun
 var _upright := false                     # the glass is higher than wide
@@ -229,6 +231,9 @@ func _hub_goods(paint: Material) -> void:
 	_flights = Flights.new()
 	add_child(_flights)
 	_flights.build(_rules, paint, _many)
+	arsenal = ArsenalView.new()
+	add_child(arsenal)
+	arsenal.build(_rules, paint)
 	_make_signs(paint)
 
 ## A new picture of the same moment, in the place of the one that was seen until now: what only the picture knew goes over to it, and an animation that had
@@ -1125,6 +1130,8 @@ func show_tick() -> void:
 	_show_stubble()
 	_show_hub()
 	_flights.show_tick()
+	arsenal.calm = calm
+	arsenal.show_tick()
 	_show_mist()
 	_show_hand()
 	_only_what_is()

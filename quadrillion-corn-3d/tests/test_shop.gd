@@ -71,7 +71,7 @@ func demo() -> void:
 	r.pos = Vector3(0.4, 0, 2.0)
 	r.yaw = 0.0
 	press(r)
-	ok(r.tools.is_empty() and r.gifts.is_empty(), "with the back to it, from the other end of the room, or out of the house: nothing")
+	ok(not r.tools.has("vacuum") and not r.tools.has("gun") and not r.gifts.has("vacuum") and not r.gifts.has("gun"), "with the back to it, from the other end of the room, or out of the house: nothing of that stand (another stand may be what is looked at then: the house has more of them since #297)")
 	r = fresh(0, "demo")
 	before(r, "gun")
 	press(r)
@@ -174,7 +174,8 @@ func said(r: RefCounted, kind: String) -> int:
 func buying() -> void:
 	var r := fresh()
 	var ids: Array = r.data["tools"].map(func(t: Dictionary) -> String: return t["id"])
-	ok(ids == ["hand", "rake", "vacuum", "gun", "rocket"], "five tools in the order of the slots: %s" % [ids])
+	ok(ids.slice(0, 5) == ["hand", "rake", "vacuum", "gun", "rocket"], "the five first tools in the order of the slots: %s" % [ids])
+	ids = ids.slice(0, 5)                            # (the tools after them are tests/test_arsenal.gd's)
 	ok(ids.all(func(id: String) -> bool: return int(r.tool(id)["cents"]) == PRICES[id]), "for $100, $500, $1,500 and $5,000, and the hand for nothing")
 	ok(r.held == "hand" and ids.filter(r.usable) == ["hand"], "a new game has the hand alone")
 	for id: String in ["rake", "vacuum", "gun", "rocket"]:

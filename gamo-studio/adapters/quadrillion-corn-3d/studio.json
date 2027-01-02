@@ -1460,6 +1460,11 @@
       "note": "the mouse and the keys: turning, the button, a jump and the pause"
     },
     {
+      "where": "src/main.gd:_make_picker",
+      "class": "presentation",
+      "note": "the page of all tools is made when it is first asked for (#296): a farm in which nobody asks has no node of it"
+    },
+    {
       "where": "src/main.gd:_tool_of",
       "class": "environment",
       "note": "the tool whose key this is"
@@ -2124,6 +2129,31 @@
       "where": "src/rules.gd:strike",
       "class": "rule",
       "note": "One use of the held tool, if it is ready and something is in reach"
+    },
+    {
+      "where": "src/rules.gd:beam_end",
+      "class": "rule",
+      "note": "Where a pulse from the eye ends"
+    },
+    {
+      "where": "src/rules.gd:lane",
+      "class": "rule",
+      "note": "The standing plants a pulse from `from` to `to` goes through, so wide, the nearest first"
+    },
+    {
+      "where": "src/rules.gd:_beam",
+      "class": "rule",
+      "note": "beam"
+    },
+    {
+      "where": "src/rules.gd:_orbit",
+      "class": "rule",
+      "note": "orbit"
+    },
+    {
+      "where": "src/rules.gd:_reap",
+      "class": "rule",
+      "note": "reap"
     },
     {
       "where": "src/rules.gd:carry",
@@ -3141,6 +3171,46 @@
       "note": "A file of a theme, {file, bytes}"
     },
     {
+      "where": "src/view/arsenal_view.gd:build",
+      "class": "presentation",
+      "note": "Nothing of it is made until it is first needed"
+    },
+    {
+      "where": "src/view/arsenal_view.gd:_make_light",
+      "class": "presentation",
+      "note": "make light"
+    },
+    {
+      "where": "src/view/arsenal_view.gd:_make_ring",
+      "class": "presentation",
+      "note": "make ring"
+    },
+    {
+      "where": "src/view/arsenal_view.gd:_shine",
+      "class": "presentation",
+      "note": "shine"
+    },
+    {
+      "where": "src/view/arsenal_view.gd:_piece",
+      "class": "presentation",
+      "note": "piece"
+    },
+    {
+      "where": "src/view/arsenal_view.gd:bright",
+      "class": "presentation",
+      "note": "How bright the pulse is so many ticks after it went"
+    },
+    {
+      "where": "src/view/arsenal_view.gd:show_tick",
+      "class": "presentation",
+      "note": "show tick"
+    },
+    {
+      "where": "src/view/arsenal_view.gd:drawn",
+      "class": "presentation",
+      "note": "What is drawn of it now, for a picture's check"
+    },
+    {
       "where": "src/view/body.gd:forget",
       "class": "presentation",
       "note": "Nothing that has been is told again"
@@ -3876,6 +3946,26 @@
       "note": "Where the fuse runs"
     },
     {
+      "where": "src/view/gear.gd:_solar_lance",
+      "class": "presentation",
+      "note": "The solar lance (#297)"
+    },
+    {
+      "where": "src/view/gear.gd:_orbit_reapers",
+      "class": "presentation",
+      "note": "The orbit reapers (#297) as they are carried"
+    },
+    {
+      "where": "src/view/gear.gd:_blade",
+      "class": "presentation",
+      "note": "One curved blade, from a place `near` metres out of `middle` to `far` metres, lying flat"
+    },
+    {
+      "where": "src/view/gear.gd:reaper",
+      "class": "presentation",
+      "note": "One blade of the ring that goes round the player, a metre long"
+    },
+    {
       "where": "src/view/gear.gd:_rocket",
       "class": "presentation",
       "note": "rocket"
@@ -3984,6 +4074,16 @@
       "where": "src/view/hotbar.gd:build",
       "class": "presentation",
       "note": "build"
+    },
+    {
+      "where": "src/view/hotbar.gd:has_spare",
+      "class": "presentation",
+      "note": "Whether one of the two places at the end is on the glass now"
+    },
+    {
+      "where": "src/view/hotbar.gd:has_more",
+      "class": "presentation",
+      "note": "has more"
     },
     {
       "where": "src/view/hotbar.gd:_place_for",
@@ -5689,6 +5789,11 @@
       "where": "src/view/upgrades.gd:begin",
       "class": "presentation",
       "note": "Another game, or a save that was read"
+    },
+    {
+      "where": "src/view/upgrades.gd:_node",
+      "class": "presentation",
+      "note": "The button of an upgrade, made when it is first asked for"
     },
     {
       "where": "src/view/upgrades.gd:_set_tabs",

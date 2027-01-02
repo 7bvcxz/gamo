@@ -113,5 +113,5 @@ func reserved() -> void:
 	ok(r.tabs().map(func(t: Dictionary) -> String: return t["id"]) == ["common", "hand", "rake", "vacuum", "gun", "rocket"], "the six there are, in the order of the slots")
 	r.robot = true
 	ok(r.tabs().map(func(t: Dictionary) -> String: return t["id"]) == ["common", "hand", "rake", "vacuum", "gun", "rocket", "robot"] and r.tab_open("robot"), "with a robot there is a seventh, the last")
-	ok(r.data["upgrades"].all(func(u: Dictionary) -> bool: return r.tabs().any(func(t: Dictionary) -> bool: return t["id"] == u["tab"])), "and every upgrade is on one of them")
+	ok(r.data["upgrades"].all(func(u: Dictionary) -> bool: return r.data["tabs"].any(func(t: Dictionary) -> bool: return t["id"] == u["tab"])), "and every upgrade is on one of the pages of the data (the page of a tool beyond the five is there once the tool is the player's: tests/test_arsenal.gd)")
 	part("reserved")
