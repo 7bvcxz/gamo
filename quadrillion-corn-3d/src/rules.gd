@@ -64,6 +64,7 @@ var tools: Dictionary = {}           # tool -> true, for each that was paid. The
 var held := "hand"                   # the tool in the hand
 var spare := ""                      # the last tool held that has no key of its own (#296): the one place beside the five on the glass. "" until there is one
 var lance_at := 0                    # the tick from which the solar lance has its light again (#297). Its own, and not ready_at: ten seconds are the lance's to wait, and not the hand's that is taken up meanwhile
+var queued := false                  # a press that came while the hand was busy, and waits for it. Saved: a farm put away in that fifth of a second goes on as if it had not been (tests/test_save.gd found it)
 var spinning := false                # the orbit reapers turn (#297): a press sets them going and another stops them. Never saved: a farm that is opened finds them still
 var reaped: Dictionary = {}          # plant -> the tick a reaper last went through it: each has its own rest, however many blades pass. Not saved either
 var later: Dictionary = {}           # tool -> whether it was a gift, for what a save owns and this build does not have: kept, written back, never held. Not a variable of the run
@@ -169,6 +170,7 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	tools = {}
 	gifts = {}
 	spinning = false
+	queued = false
 	reaped = {}
 	lance_at = 0
 	later = {}                                     # (a farm that begins owns nothing of the one before it: the three slots share these rules, #296's review)
@@ -234,6 +236,7 @@ func step(want: Dictionary = NOTHING) -> void:
 	_enter()
 	var pressed: bool = want["harvest"] and not holding
 	holding = want["harvest"]
+	queued = queued and holding                    # a button that was let go waits for nothing
 	used = used and holding and not pressed
 	_shop(pressed)
 	_shed(pressed)
@@ -1057,14 +1060,17 @@ func footprint(first: int, rows: Array, f: Vector2) -> Array:
 ## held strikes at the moment it can be reached.
 func strike(pressed := true) -> bool:
 	if tick < ready_at:
+		queued = queued or pressed                     # a press while the hand is still busy with taking the tool up is not lost: it counts when the hand is free, if the button is still down
 		return false
+	pressed = pressed or queued
+	queued = false
 	match String(tool(held).get("act", "")):
 		"shoot":
 			return _shoot(pressed)
 		"blast":
 			return _launch()
 		"beam":
-			return _beam()
+			return _beam(pressed)
 		"orbit":
 			return _orbit(pressed)
 	var all := targets()
@@ -1124,17 +1130,24 @@ func lane(from: Vector3, to: Vector3, wide: float) -> Array:
 				if not strikeable(id):
 					continue
 				var c := field.centre(id)
-				var along := 0.0 if a == b else clampf((c - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
-				if c.distance_to(a.lerp(b, along)) > half:
+				var along := 0.0 if a == b else (c - a).dot(b - a) / (b - a).length_squared()
+				if along < 0.0 or along > 1.0:              # beside the light and not behind its beginning or beyond its end: what stopped it stops its sides too
 					continue
-				var high := lerpf(from.y, to.y, along) - base_of(id)      # where the light is over this plant's own ground
-				if high >= 0.0 and high <= tall:
-					found.append([roundi(along * 1048576.0), id])
+				var on := a.lerp(b, along)
+				if c.distance_to(on) > half:
+					continue
+				var level := lerpf(from.y, to.y, along)
+				var high := level - base_of(id)            # where the light is over this plant's own ground
+				if high < 0.0 or high > tall:
+					continue
+				if not _meets(Vector3(on.x, level, on.y), Vector3(c.x, level, c.y)).is_empty():      # a wall beside the lane: the light does not go round it
+					continue
+				found.append([roundi(along * 1048576.0), id])
 	found.sort()
 	return found.map(func(f: Array) -> int: return f[1])
 
-func _beam() -> bool:
-	if tick < lance_at:
+func _beam(pressed: bool) -> bool:
+	if not pressed or tick < lance_at:                # a press is a pulse: a button that is held, or was down when the lance was taken up, gives no second one
 		return false
 	var end := beam_end()
 	var from := eye()
@@ -2159,7 +2172,7 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## The variables of a run, by name. A new variable of the rules is added here and is saved: tests/test_rules.gd names the one that is not.
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "landed_at", "holding", "corn", "popcorn", "cents",
-	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "spare", "lance_at", "looked", "ammo", "clip", "shots", "flying", "falling",
+	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "spare", "lance_at", "queued", "looked", "ammo", "clip", "shots", "flying", "falling",
 	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at", "ledger", "found", "gives", "pen_at", "robot", "porter"]
 
 func to_save() -> Dictionary:

@@ -47,6 +47,13 @@ func pulse() -> void:
 				outside.append(id)
 	ok(harmed.size() == int(b[0]["of"]) and harmed.size() > 150 and outside.is_empty() and harmed.all(func(id: int) -> bool: return r.field.hp[id] == 0),
 		"every plant whose middle lies in the lane, %d of them through rank after rank, is cut by it, and no plant beside or beyond it lost anything (%d outside)" % [harmed.size(), outside.size()])
+	var by_plant := {}
+	for n: Dictionary in r.news:
+		if n["kind"] in ["hit", "harvested"] and n.get("by") == ID:
+			by_plant[n["plant"]] = int(by_plant.get(n["plant"], 0)) + 1
+	ok(by_plant.size() == harmed.size() and by_plant.values().all(func(k: int) -> bool: return k == 1), "each of them is struck once, and the farm is told of each once")
+	var behind: Array = harmed.filter(func(id: int) -> bool: return r.field.centre(id).y > from.z + 0.001)
+	ok(behind.is_empty(), "none of them stands behind the player")
 	var columns := {}
 	for id: int in harmed:
 		columns[id % r.field.grid] = true
@@ -71,6 +78,16 @@ func rest() -> void:
 		steps(r, 2, {"harvest": true})
 		steps(r, 2)
 	ok(beams(r).size() == 1, "held or pressed a hundred times while it rests, it gives no second pulse")
+	var held := with_lance()
+	stand_before(held, front(held), 1.5)
+	steps(held, long * 3 + 50, {"harvest": true})       # the button held for half a minute
+	ok(beams(held).size() == 1, "the button held for half a minute is one pulse: a press is a pulse, and holding is none (found by the QA of this Step: it was four)")
+	var taken := let_out(fresh())
+	taken.tools[ID] = true
+	stand_before(taken, front(taken), 1.5)
+	steps(taken, 5, {"harvest": true})                  # the button is down (the hand strikes), and the lance is taken up with it down
+	steps(taken, 200, {"harvest": true, "tool": ID})
+	ok(taken.held == ID and beams(taken).is_empty(), "taken up with the button already down, it gives none until the button is pressed anew")
 	r.hold("hand")
 	steps(r, int(r.data["house"]["draw_ticks"]) + 1)
 	ok(r.tick >= r.ready_at and r.tick < r.lance_at, "the hand that is taken up meanwhile does not wait for the lance")
@@ -143,6 +160,36 @@ func stopped() -> void:
 		"aimed at the nearest corn of a region that is not open (%.0f m away), the pulse ends before it, after %.1f m, and that region loses nothing" % [r.place().distance_to(target), long])
 	var there: int = r.field.at(Vector2(end.x, end.z))
 	ok(there >= 0 and r.unlocked(r.plan.region_at(there)), "where it ends is still open land")
+	# FIXTURE: the same with every fence lying down: the border itself stops the light, and not only the fence that stands on it
+	r = with_lance(regions_world)
+	for i in r.fence_high.size():
+		r.fence_high[i] = 0.0
+	r.pos = Vector3(0.4, 0.0, 2.0)
+	r.yaw = atan2(-to.x, -to.y)
+	was = r.field.hp.duplicate()
+	steps(r, 1, {"harvest": true})
+	b = beams(r)[0]
+	end = v(b["to"])
+	there = r.field.at(Vector2(end.x, end.z))
+	var reach: Array = r.lane(v(b["from"]), end, float(r.value(ID + ".width_cm")) / 100.0)
+	ok(v(b["from"]).distance_to(end) < float(r.value(ID + ".range_m")) - 1.0 and there >= 0 and r.unlocked(r.plan.region_at(there)) and r.field.hp[best] == was[best] and reach.all(r.open_land),
+		"FIXTURE: with all fences down the pulse still ends at the border of what is open (after %.1f m), and its lane names no plant beyond it" % v(b["from"]).distance_to(end))
+	# FIXTURE: a wall beside the lane, and one just before the corn: the light goes round neither
+	r = with_lance()
+	var first: int = front(r)
+	stand_before(r, first, 1.5)
+	var c: Vector2 = r.field.centre(first)
+	r._solid(Rect2(c.x + 0.45, c.y - 40.0, 0.1, 41.0), 4.0)      # a long wall along the right side of the middle column
+	was = r.field.hp.duplicate()
+	steps(r, 1, {"harvest": true})
+	var beyond: Array = range(was.size()).filter(func(id: int) -> bool: return r.field.hp[id] != was[id] and r.field.centre(id).x > c.x + 0.5 and r.field.centre(id).y > c.y - 39.5)      # (beyond the wall's end the light is wide again)
+	ok(beyond.is_empty() and int(beams(r)[0]["of"]) > 50, "FIXTURE: a wall along one side of the light keeps the corn behind it (%d cut on this side, %d beyond)" % [beams(r)[0]["of"], beyond.size()])
+	r = with_lance()
+	stand_before(r, first, 1.5)
+	r._solid(Rect2(c.x - 3.0, c.y + 0.45, 6.0, 0.1), 4.0)        # and a wall across, a hand before the first plant
+	was = r.field.hp.duplicate()
+	steps(r, 1, {"harvest": true})
+	ok(r.field.hp == was and int(beams(r)[0]["of"]) == 0, "FIXTURE: a wall across, a hand before the corn, keeps all of it: the light's end is no wider than the light")
 	part("stopped")
 
 func bag_and_save() -> void:

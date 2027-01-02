@@ -209,6 +209,7 @@ func run() -> void:
 		await place(Vector2(first["x"], first["z"]), 0.0)
 		await measure("in the middle of 10,000, turning", 4.0, func() -> void: r.yaw = wrapf(r.yaw + 0.03, -PI, PI))
 		await behind_the_house(4.0)
+		await arsenal(4.0)
 		await limits()
 		return
 	saves("a new game's save")
@@ -277,7 +278,37 @@ func run() -> void:
 	await measure("all 62,000 cut, turning", 6.0, func() -> void: r.yaw = wrapf(r.yaw + 0.03, -PI, PI))
 	await h.shot("4_all_cut")
 	await behind_the_house(6.0)                 # the last: from here on there are two robots
+	await arsenal(4.0)
 	await limits()
+
+## The tools beyond the five, used (#297): the budget is for a farm in which they are used, and not only for one that has them. FIXTURE: they are given.
+func arsenal(long: float) -> void:
+	var r: RefCounted = main.rules
+	for id: String in ["orbit_reapers", "solar_lance"]:
+		r.tools[id] = true
+	var c: Dictionary = r.field.clusters[0]
+	r.pos = Vector3(float(c["x"]), 0.0, float(c["z"]) + 8.0)
+	r.pos.y = r.ground(r.place())
+	r.yaw = 0.0
+	r.pitch = -0.05
+	main.show_now()
+	r.hold("orbit_reapers")
+	await h.ticks(20)
+	h.button(true)
+	await h.ticks(3)
+	h.button(false)
+	main._press("tools")                       # and the page of all tools was open once
+	await h.ticks(10)
+	main._go_on()
+	await measure("the reapers turning, walking into the corn, the row with its two places", long, func() -> void: main._down["move_forward"] = true; Input.action_press("move_forward"))
+	Input.action_release("move_forward")
+	r.hold("solar_lance")
+	await h.ticks(20)
+	var began: int = r.tick
+	await measure("a pulse of the lance, and looking along its lane", long, func() -> void:
+		if r.tick - began == 6:
+			main._taps = true)
+
 
 func rockets(long: float) -> Dictionary:
 	var r: RefCounted = main.rules

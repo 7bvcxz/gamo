@@ -27,21 +27,13 @@ var _side := 96.0
 var _shown := 0
 var _no := ""                              # the one that was pressed and is not the player's, and
 var _no_at := -1000                        # when: it shakes its head for a moment
-var _close: Button = null
+var _x: Texture2D = Look.icon("close")
+var _way_out := Rect2()                    # where the way out is drawn: a picture and a place, and no node of its own (the farm has a budget of them)
 
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP              # nothing under it hears a click
 	visible = false
-	_close = Button.new()
-	_close.icon = Look.icon("close")
-	_close.expand_icon = true
-	_close.flat = true
-	_close.focus_mode = Control.FOCUS_NONE
-	_close.custom_minimum_size = Vector2(64, 64)
-	_close.size = Vector2(64, 64)
-	_close.pressed.connect(func() -> void: closed.emit())
-	add_child(_close)
 	resized.connect(_lay)
 
 ## The tools of this farm's data: all that can be had. Called when a farm begins, for a test may give it more of them than the game has.
@@ -88,7 +80,7 @@ func _lay() -> void:
 	cells = {}
 	for i in order.size():
 		cells[order[i]] = Rect2(from + Vector2(i % n, i / n) * (_side + gap), Vector2(_side, _side))
-	_close.position = Vector2(size.x - 84.0, 20.0)
+	_way_out = Rect2(size.x - 84.0, 20.0, 64.0, 64.0)
 	_shown = 0
 	queue_redraw()
 
@@ -106,6 +98,7 @@ func _draw() -> void:
 	if _rules == null:
 		return
 	draw_rect(Rect2(Vector2.ZERO, size), Look.c(&"glass.shade", 0.62))
+	draw_texture_rect(_x, _way_out, false)
 	for id: String in order:
 		var r: Rect2 = cells[id]
 		var mine: bool = _rules.usable(id)

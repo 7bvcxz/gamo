@@ -340,7 +340,7 @@ func _room() -> Rect2:
 func _place_tabs() -> void:
 	var n := _tabs.size()
 	var free := size.x - 2.0 * 230.0
-	_low = free < n * 76.0
+	_low = free < n * 92.0                      # (76 before #297: with ten tabs the row reached under a purse of five figures)
 	_side = minf(88.0, (size.x - 32.0 if _low else free) / n - 8.0)
 	var left := (size.x - n * (_side + 8.0) + 8.0) * 0.5
 	var i := 0

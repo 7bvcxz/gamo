@@ -77,6 +77,7 @@ func registry() -> void:
 	var tools: Array = d["tools"]
 	var planned: Array = d["arsenal"]["planned"]
 	var first: Array = tools.slice(0, 5).map(func(t: Dictionary) -> Array: return [t["id"], int(t["cents"]), int(t.get("key", 0)), t["act"]])
+	ok(tools.slice(5).map(func(t: Dictionary) -> int: return int(t["cents"])) == [650000, 6000000], "they cost $6,500 and $60,000: a price is changed here, on purpose, or not at all")
 	ok(tools.slice(5).map(func(t: Dictionary) -> String: return t["id"]) == MADE and tools.slice(5).all(func(t: Dictionary) -> bool: return not t.has("key") and t.has("stand") and t.has("tab") and d.has(t["id"]) and t.get("corn") == "ground"),
 		"after them come the tools that are made since, each without one of the five keys, with a stand, a page of upgrades, numbers of its own, and what it cuts falls: %s" % [MADE])
 	ok(first == FIRST.keys().map(func(id: String) -> Array: return [id, FIRST[id][0], FIRST[id][1], FIRST[id][2]]),

@@ -1645,6 +1645,13 @@ func _show_hand() -> void:
 		var side := lerpf(0.52, -0.42, go)
 		_hand.position = Vector3(side, -0.20 - 0.05 * sin(PI * go), -0.72).lerp(rest, home) * NEAR
 		_hand.rotation = Vector3(-0.10, lerpf(-0.75, 0.85, go), lerpf(-0.35, 0.30, go)).lerp(Vector3(0.10, 0.18, -0.15), home)
+	elif in_hand == "solar_lance":                         # it is not swung (#297): it points where the light goes, and is pushed back a little by it
+		var kick := 0.0 if since < 0 else exp(-since / 7.0)
+		_hand.position = (rest + Vector3(-0.02, 0.02 + 0.015 * kick, 0.07 * kick) + Vector3(0.04, -1.0, 0.05) * low) * NEAR
+		_hand.rotation = Vector3(0.05 + 0.06 * kick, 0.08, -0.05)
+	elif in_hand == "orbit_reapers":                       # nor is the grip of the reapers: the blades are round the player, the hand holds it up
+		_hand.position = (rest + Vector3(0.0, 0.03 * out, 0.0) + Vector3(0.04, -1.0, 0.05) * low) * NEAR
+		_hand.rotation = Vector3(0.10, 0.14, -0.10)
 	elif in_hand == "vacuum":                              # it does not strike: it shakes while it pulls, and jumps a little at each gulp
 		var runs: bool = _rules.holding and not _next.is_empty()
 		var shake := Vector3(sin(_rules.tick * 2.1), cos(_rules.tick * 2.7), 0.0) * (0.006 if runs else 0.0)

@@ -234,15 +234,15 @@ static func board(s: RefCounted, data: Dictionary, id: String, at: Vector3) -> v
 		var mid := at + Vector3(0, 0.02, -0.042)
 		for dz in range(-out, out + 1):
 			for dx in range(-out, out + 1):
-				if dx * dx + dz * dz <= out * out + out / 2 and (dx != 0 or dz != 0):
+				if dx * dx + dz * dz <= out * out and (dx != 0 or dz != 0):      # the cells whose middle the ring reaches
 					s.box(mid + Vector3(dx * CELL, dz * CELL, 0), Vector3(CELL - 0.018, CELL - 0.018, 0.01), Color("ffd23f"), Basis.IDENTITY, FRONT)
 		s.lump(mid + Vector3(0, 0, -0.012), Vector3(0.045, 0.045, 0.012), 10, 4, Color("fff6e0"))
 		return
 	s.lump(foot + Vector3(0, -0.13, 0), Vector3(0.045, 0.045, 0.012), 10, 4, Color("fff6e0"))      # who holds it
-	if act == "beam":                                         # (#297) a lane two cells wide, from who holds it to the board's upper edge and beyond it
+	if act == "beam":                                         # (#297) a lane three cells wide, as the light mostly cuts, from who holds it to the board's upper edge and beyond it
 		for row in 7:
 			for i in range(-4, 5):
-				s.box(foot + Vector3((i + 0.5) * CELL, row * CELL, 0), Vector3(CELL - 0.018, CELL - 0.018, 0.01), Color("ffd23f") if i in [-1, 0] else Color("2f6446"), Basis.IDENTITY, FRONT)
+				s.box(foot + Vector3(i * CELL, row * CELL, 0), Vector3(CELL - 0.018, CELL - 0.018, 0.01), Color("ffd23f") if absi(i) <= 1 else Color("2f6446"), Basis.IDENTITY, FRONT)
 		return
 	if rows.is_empty():
 		var straw := Color("e0b45a")

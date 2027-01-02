@@ -63,6 +63,14 @@ func run() -> void:
 	ok(float(view.arsenal.drawn()["beam_m"]) > 20.0, "the pulse is drawn, %.0f m long" % view.arsenal.drawn()["beam_m"])
 	main.set_physics_process(false)                    # the moment is held for the picture: the pulse is there for less than half a second
 	await h.shot("03_pulse")
+	if OS.get_environment("THEME") == "monochrome":    # a theme without colours has none in the light either (the QA of this Step found it yellow there)
+		var seen := root.get_texture().get_image()
+		var coloured := 0
+		for y in range(0, seen.get_height(), 2):
+			for x in range(0, seen.get_width(), 2):
+				var c := seen.get_pixel(x, y)
+				coloured += int(maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b)) > 0.06)
+		ok(coloured == 0, "in Monochrome the pulse has no colour: %d coloured points of the picture" % coloured)
 	main.set_physics_process(true)
 	await h.ticks(9)
 	main.set_physics_process(false)

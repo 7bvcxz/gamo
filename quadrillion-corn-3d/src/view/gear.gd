@@ -207,27 +207,35 @@ static func _orbit_reapers(s: RefCounted) -> void:
 		var turn := Basis(Vector3.UP, TAU * i / 3.0 + 0.4)
 		_blade(s, Vector3(0, 0.06, -0.16), turn, 0.11, 0.30)
 
-## One curved blade, from a place `near` metres out of `middle` to `far` metres, lying flat: five pieces along a quarter of a moon, thin at its point.
+## One curved blade, from a place `near` metres out of `middle` to `far` metres, lying flat: a quarter of a moon in one piece, broad at its root and thin
+## at its point, with a dark edge where it cuts so that it is seen on pale ground too.
 static func _blade(s: RefCounted, middle: Vector3, turn: Basis, near: float, far: float) -> void:
-	var was := middle + turn * Vector3(near, 0, 0)
-	for i in 5:
-		var t := (i + 1) / 5.0
+	const STEPS := 7
+	var back: Array[Vector3] = []
+	var front: Array[Vector3] = []
+	var edge: Array[Vector3] = []
+	for i in STEPS + 1:
+		var t := float(i) / STEPS
 		var out := lerpf(near, far, t)
-		var now := middle + turn * (Basis(Vector3.UP, -0.75 * t) * Vector3(out, 0, 0))
-		var wide := lerpf(0.30, 0.06, t) * (far - near)
-		var along := (now - was).normalized()
-		var side := along.cross(Vector3.UP) * wide
-		s.quad(was - side, was + side * 0.25, now + side * 0.25, now - side * lerpf(1.0, 0.2, t), METAL, Vector3.UP)
-		s.quad(was + side * 0.25, was - side, now - side * lerpf(1.0, 0.2, t), now + side * 0.25, METAL.darkened(0.25), Vector3.DOWN)
-		was = now
+		var at := Basis(Vector3.UP, -0.75 * t) * Vector3(out, 0, 0)
+		var next := Basis(Vector3.UP, -0.75 * minf(1.0, t + 0.02)) * Vector3(lerpf(near, far, minf(1.0, t + 0.02)), 0, 0)
+		var along := (next - at).normalized() if t < 1.0 else (at - Basis(Vector3.UP, -0.75 * (t - 0.02)) * Vector3(lerpf(near, far, t - 0.02), 0, 0)).normalized()
+		var side := along.cross(Vector3.UP) * lerpf(0.30, 0.03, t) * (far - near)
+		back.append(middle + turn * (at - side * 0.35))
+		front.append(middle + turn * (at + side))
+		edge.append(middle + turn * (at + side * 1.28))
+	for i in STEPS:
+		s.quad(back[i], front[i], front[i + 1], back[i + 1], METAL, Vector3.UP)
+		s.quad(front[i], back[i], back[i + 1], front[i + 1], METAL.darkened(0.25), Vector3.DOWN)
+		s.quad(front[i], edge[i], edge[i + 1], front[i + 1], DARK, Vector3.UP)
+		s.quad(edge[i], front[i], front[i + 1], edge[i + 1], DARK, Vector3.DOWN)
 
-## One blade of the ring that goes round the player, a metre long: it is laid at its place and turned by world_view.gd.
-static func reaper(paint: Material) -> Mesh:
+## The ring that goes round the player, a metre to the blades' points: three blades in one piece, laid and turned by arsenal_view.gd.
+static func reaper_ring(paint: Material) -> Mesh:
 	var s := Shapes.new()
 	s.of("metal")
-	_blade(s, Vector3.ZERO, Basis.IDENTITY, 0.0, 1.0)
-	s.of("enamel")
-	s.quad(Vector3(0.0, 0.004, -0.05), Vector3(0.0, 0.004, 0.02), Vector3(0.16, 0.004, 0.012), Vector3(0.16, 0.004, -0.045), RED, Vector3.UP)      # a red band at its root: which way it goes is seen by it
+	for i in 3:
+		_blade(s, Vector3.ZERO, Basis(Vector3.UP, TAU * i / 3.0), 0.40, 1.0)
 	return Look.shape(&"reaper_blade", s).mesh(paint)
 
 static func _rocket(s: RefCounted) -> void:

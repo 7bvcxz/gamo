@@ -3173,32 +3173,17 @@
     {
       "where": "src/view/arsenal_view.gd:build",
       "class": "presentation",
-      "note": "Nothing of it is made until it is first needed"
-    },
-    {
-      "where": "src/view/arsenal_view.gd:_make_light",
-      "class": "presentation",
-      "note": "make light"
-    },
-    {
-      "where": "src/view/arsenal_view.gd:_make_ring",
-      "class": "presentation",
-      "note": "make ring"
-    },
-    {
-      "where": "src/view/arsenal_view.gd:_shine",
-      "class": "presentation",
-      "note": "shine"
-    },
-    {
-      "where": "src/view/arsenal_view.gd:_piece",
-      "class": "presentation",
-      "note": "piece"
+      "note": "build"
     },
     {
       "where": "src/view/arsenal_view.gd:bright",
       "class": "presentation",
       "note": "How bright the pulse is so many ticks after it went"
+    },
+    {
+      "where": "src/view/arsenal_view.gd:_make_light",
+      "class": "presentation",
+      "note": "The pulse as one shape in the world's own places"
     },
     {
       "where": "src/view/arsenal_view.gd:show_tick",
@@ -3961,9 +3946,9 @@
       "note": "One curved blade, from a place `near` metres out of `middle` to `far` metres, lying flat"
     },
     {
-      "where": "src/view/gear.gd:reaper",
+      "where": "src/view/gear.gd:reaper_ring",
       "class": "presentation",
-      "note": "One blade of the ring that goes round the player, a metre long"
+      "note": "The ring that goes round the player, a metre to the blades' points"
     },
     {
       "where": "src/view/gear.gd:_rocket",
