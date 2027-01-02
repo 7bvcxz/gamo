@@ -72,8 +72,9 @@ ok(one && two && two.rules.tick > one.rules.tick + 60, `two Enters lead into the
 if (before) {
   ok(two && two.schema > before.schema && two.rules.harvested >= before.rules.harvested && num(two.rules.cents) >= num(before.rules.cents),
      `the save of an older build (schema ${before.schema}, ${before.rules.harvested} plants, ${num(before.rules.cents)} cents) is gone on with: schema ${two?.schema}, ${two?.rules.harvested} plants, ${two ? num(two.rules.cents) : '-'} cents`);
-  const kept = await page.evaluate(() => Object.keys(localStorage).filter((k) => /backup|before|old/i.test(k)));
-  console.log(`what is kept of the save as it was: ${JSON.stringify(kept)}`);
+  // and as the older build left it, it lies beside the new one under a name nothing writes over (0.1.15, #295): after two leavings it was gone before
+  const kept = await page.evaluate((key) => localStorage.getItem(`${key}.kept`), slot(1));
+  ok(kept === old, `the save as the older build left it is kept beside the new one, to the letter (${kept === null ? 'nothing is there' : `${kept.length} letters, ${old.length} were put in`})`);
 }
 if (theme) {
   const came = asked.filter(([, u]) => u.includes(`/packs/${theme}-`));

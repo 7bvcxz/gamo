@@ -11,6 +11,7 @@ func run() -> void:
 	var dir := "res://tests/saves"
 	var names := ["v0112_300", "v0112_9000", "v0112_30000"]
 	var texts: Array = names.map(func(n: String) -> String: return FileAccess.get_file_as_string("%s/%s.json" % [dir, n]))
+	ok([1, 2, 3].all(func(n: int) -> bool: return Save._text(Save.slot_path(n)) == "" and Save._text(Save._kept(Save.slot_path(n), 1)) == ""), "the home this is run in is an empty one: in one that was used before, what is kept there already would pass for this run's")
 	for n in 3:
 		Save._keep(Save.slot_path(n + 1), texts[n])
 	main = load("res://scenes/main.tscn").instantiate()
