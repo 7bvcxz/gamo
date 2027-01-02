@@ -151,7 +151,7 @@ func nineteen() -> void:
 	var ids: Array = r.data["tools"].map(func(t: Dictionary) -> String: return t["id"])
 	ok(ids.size() == 19 and r.solids.size() >= 18, "FIXTURE: a farm with nineteen tools begins, and each stand is in the way as a stand is")
 	ok(range(1, 6).map(r.keyed_tool) == FIRST.keys() and r.quick() == FIRST.keys() and r.keyed_tool(6) == "", "the five keys are the five first tools', and no sixth: %s" % [r.quick()])
-	r.guide = r.asks.size()                            # (the first run is done: until then the demo gives nothing away)
+	r.guide = r.asks.size()                            # (the first run is done; the rules do not ask for it: what keeps a new player from the house is the enclosure)
 	var floor := floor_of(r.data, ids.filter(func(id: String) -> bool: return r.tool(id).has("stand")).map(func(id: String) -> Vector2: return r.stand(r.tool(id))))
 	var got: Array = []
 	var wrong: Array = []
@@ -385,6 +385,14 @@ func page() -> void:
 	ok(main.page == "tools" and r.held == "rake", "a key of the five whose tool is not the player's is refused as a press on it is: the page stays")
 	await press(KEY_1)
 	ok(main.page == "" and r.held == "hand", "and one whose tool is theirs takes it from the page as from the farm")
+	# the key is the data's word in the game's own hands too (main.gd _tool_of), and not a place in the list
+	r.data["tools"].insert(1, {"id": "first_of_all", "icon": "rake", "cents": 100, "act": "rows", "role": "sweep", "tier": 1})
+	var two := InputEventKey.new()
+	two.keycode = KEY_2
+	two.physical_keycode = KEY_2
+	two.pressed = true
+	ok(main._tool_of(two) == "rake", "FIXTURE: with another tool put before the rake in the list, the key 2 is still the rake's in the game: %s" % main._tool_of(two))
+	r.data["tools"].remove_at(1)
 	ok(main.sheet._keys.has("tools") and main.settings.keys.has("tools") and main.settings.keys.has("tool_spare"), "the settings have the page's key among those that can be changed")
 	var all_keys: Array = main.settings.keys.values()
 	ok(all_keys.all(func(k: int) -> bool: return all_keys.count(k) == 1), "and no two things share a key")
