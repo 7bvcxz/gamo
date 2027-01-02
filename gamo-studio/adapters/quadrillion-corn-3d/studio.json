@@ -3,7 +3,7 @@
   "game": "quadrillion-corn-3d",
   "adapter_version": "0.1.0",
   "sdk_range": "^0.2.3",
-  "verified_game_commit": "e4902b58deb29c0e9d436441c2cbc3f3bc999c03",
+  "verified_game_commit": "da754d31fea4bb1fdcf867528c1cd56e1826fb16",
   "quantum": {
     "unit": "tick",
     "value": {
