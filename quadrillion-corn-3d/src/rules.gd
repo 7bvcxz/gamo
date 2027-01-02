@@ -648,6 +648,7 @@ func _shop(pressed: bool) -> void:
 	var cost := 0 if free_tools() else int(tool(id)["cents"])
 	if cents < cost:
 		_tell("refused", {"id": id, "cents": cost})
+		used = true                                  # the press was the stand's: the tool in the hand does nothing with it (a disc was thrown through the shop, the QA of #298)
 		return
 	cents -= cost
 	tools[id] = true
@@ -1251,12 +1252,23 @@ func _sweep() -> bool:
 func _throw_disc(pressed: bool) -> bool:
 	if not pressed or not flung.is_empty():
 		return false
-	var dir := ahead()
-	flung = {"x": place().x + dir.x * 0.6, "z": place().y + dir.y * 0.6, "dx": dir.x, "dz": dir.y, "gone_m": 0.6, "pass": 0, "fired": tick, "struck": []}
+	var dir := ahead()                                # it leaves from where the player stands: begun a step ahead it was already beyond a wall or a fence that the player stood against (the QA of #298)
+	flung = {"x": place().x, "z": place().y, "dx": dir.x, "dz": dir.y, "gone_m": 0.0, "pass": 0, "fired": tick, "struck": []}
 	_wait(int(data["returning_disc"]["after_ticks"]))
 	struck_at = tick
 	_tell("disc", {"what": "thrown"})
 	return true
+
+## How high the disc flies at a place: its height over the ground, and over the water where the ground is under water.
+func _disc_high(at: Vector2) -> float:
+	return _surface(Vector3(at.x, 0.0, at.y)) + float(data["returning_disc"]["height_m"])
+
+## Whether a saved disc is one: a save that was damaged has none, and the tool is in the hand.
+func _is_disc(f: Dictionary) -> bool:
+	for k: String in ["x", "z", "dx", "dz", "gone_m"]:
+		if not (f.get(k) is float or f.get(k) is int):
+			return false
+	return (f.get("pass") is int or f.get("pass") is float) and int(f["pass"]) in [0, 1] and (f.get("fired") is int or f.get("fired") is float) and f.get("struck") is Array
 
 func disc_at() -> Vector2:
 	return Vector2(float(flung["x"]), float(flung["z"]))
@@ -1266,7 +1278,7 @@ func _disc_flies() -> void:
 		return
 	var step := value("returning_disc.speed_cmps") / 100.0 * DT
 	var at := disc_at()
-	var level := ground(at) + float(data["returning_disc"]["height_m"])
+	var level := _disc_high(at)
 	if tick - int(flung["fired"]) > int(data["returning_disc"]["most_ticks"]):
 		flung = {}                                      # lost its way home behind something: it is in the hand again
 		_tell("disc", {"what": "back"})
@@ -1276,7 +1288,7 @@ func _disc_flies() -> void:
 		next = at + Vector2(float(flung["dx"]), float(flung["dz"])) * step
 		var id := field.at(next)
 		var shut: bool = id < 0 or (plan != null and not unlocked(plan.region_at(id))) or (penned() and not in_pen(next))
-		var met := _meets(Vector3(at.x, level, at.y), Vector3(next.x, ground(next) + float(data["returning_disc"]["height_m"]), next.y))
+		var met := _meets(Vector3(at.x, level, at.y), Vector3(next.x, _disc_high(next), next.y))
 		if shut or not met.is_empty() or float(flung["gone_m"]) + step > value("returning_disc.range_cm") / 100.0:
 			flung["pass"] = 1                           # it turns where it is, and what it struck on the way out it may strike again on the way back
 			flung["struck"] = []
@@ -1290,7 +1302,7 @@ func _disc_flies() -> void:
 			_tell("disc", {"what": "back"})
 			return
 		next = at + home.normalized() * step
-		if not _meets(Vector3(at.x, level, at.y), Vector3(next.x, ground(next) + float(data["returning_disc"]["height_m"]), next.y)).is_empty():
+		if not _meets(Vector3(at.x, level, at.y), Vector3(next.x, _disc_high(next), next.y)).is_empty():
 			return                                     # something solid between it and the player: it waits there until the way is free, or until its time is up
 	flung["x"] = next.x
 	flung["z"] = next.y
@@ -1306,8 +1318,8 @@ func _disc_flies() -> void:
 			var id := cz * field.grid + cx
 			if not strikeable(id) or hit.has(id) or field.centre(id).distance_to(next) > wide:
 				continue
-			var over := ground(next) + float(data["returning_disc"]["height_m"]) - base_of(id)
-			if over >= 0.0 and over <= tall and (walls.is_empty() or not _between(walls, next, field.centre(id), ground(next) + float(data["returning_disc"]["height_m"]))):
+			var over := _disc_high(next) - base_of(id)
+			if over >= 0.0 and over <= tall and (walls.is_empty() or not _between(walls, next, field.centre(id), _disc_high(next))):
 				found.append(id)
 	found.sort()
 	for id: int in found:
@@ -2459,6 +2471,8 @@ func from_save(s: Dictionary) -> void:
 	ammo = clampi(ammo, 0, value("gun.shots"))
 	clip = clampi(clip if s.has("clip") else ammo, 0, value("gun.shots"))      # an older farm: what was loaded is ready to fly, each of it once (#282)
 	shots = shots.filter(func(p: Variant) -> bool: return p is Array and p.size() == 7 and p.all(func(n: Variant) -> bool: return n is float or n is int))
+	if not flung.is_empty() and not _is_disc(flung):
+		flung = {}
 	flying = flying.filter(_flies).slice(0, int(data["rocket"]["most"]))      # one that an older build left in the air (#272: it flew to a plant) is not there: `_like` has put it away
 	if popping_until != 0 and popping == 0:
 		popping = 1                                # a save from before there were pots

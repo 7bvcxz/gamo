@@ -19,24 +19,30 @@ else {
   await key('f', 600);
   s = await qa();
   ok(s.held === 'crescent_scythe', `seven steps to the right on the page and the striking key: the scythe is in the hand (${s.held})`);
-  await g.page.keyboard.down('w'); await g.page.waitForTimeout(2500); await g.page.keyboard.up('w');      // up to the corn
-  let before = (await qa()).harvested;
-  const t0 = s.tick;                                        // the key is held: a browser without a graphics card runs the farm slower than the clock, and presses by the clock fell into the scythe's rest
-  await g.page.keyboard.down('f'); await g.page.waitForTimeout(7000);
+  // A browser without a graphics card runs the farm slower than the clock, and how much slower depends on what else the machine does: nothing here
+  // waits for a number of seconds. The keys are held until the farm says what was waited for, or for a minute.
+  const until = async (done, most = 40) => { let n = 0; for (; n < most; n++) { await g.page.waitForTimeout(700); s = await qa(); if (done(s)) break; } return n < most; };
+  let before = s.harvested;
+  const t0 = num(s.tick);
+  await g.page.keyboard.down('w');                          // seventy ticks of walking: up to the corn, and not as far as the enclosure's gate
+  await until((q) => num(q.tick) - t0 >= 70);
+  await g.page.keyboard.up('w');
+  await g.page.keyboard.down('f');
+  const swept = await until((q) => q.harvested > before + 5);
   await g.page.screenshot({ path: `${out}/2_swept.png` });
   await g.page.keyboard.up('f'); await g.page.waitForTimeout(300);
   s = await qa();
-  ok(s.harvested > before + 5, `the striking key held for seven seconds (${num(s.tick) - num(t0)} ticks of the farm): the sweeps cut ${s.harvested - before} plants`);
-  await g.page.keyboard.down('w'); await g.page.waitForTimeout(1200); await g.page.keyboard.up('w');
+  ok(swept, `seventy ticks of walking and the striking key held (${num(s.tick) - t0} ticks of the farm in all): the sweeps cut ${s.harvested - before} plants`);
   await key('q', 700); await key('ArrowRight', 150); await key('f', 600);
   s = await qa();
   ok(s.held === 'chain_spark', `one more to the right: the spark (${s.held})`);
   before = s.harvested;
-  await g.page.keyboard.down('f'); await g.page.waitForTimeout(5000);
+  await g.page.keyboard.down('f');                          // standing: walked on, one comes to the enclosure's gate, and before it a press is the gate's
+  const sparked = await until((q) => q.harvested > before + 3);
   await g.page.screenshot({ path: `${out}/3_spark.png` });
   await g.page.keyboard.up('f'); await g.page.waitForTimeout(300);
   s = await qa();
-  ok(s.harvested > before + 3, `the key held for five seconds: the sparks at the corn ahead cut ${s.harvested - before} plants`);
+  ok(sparked, `with the key held the sparks at the corn ahead cut ${s.harvested - before} plants`);
   await key('q', 700); await key('ArrowRight', 150); await key('f', 600);
   s = await qa();
   ok(s.held === 'returning_disc' && Object.keys(s.flung ?? {}).length === 0, `one more: the disc, in the hand (${s.held})`);
@@ -44,7 +50,7 @@ else {
   await g.page.waitForTimeout(800);                         // the hand has taken it up
   await g.page.keyboard.down('f');                          // kept down until it is out: the disc is thrown once all the same
   let thrown = false;
-  for (let i = 0; i < 20 && !thrown; i++) { await g.page.waitForTimeout(150); s = await qa(); thrown = Object.keys(s.flung ?? {}).length > 0; }
+  for (let i = 0; i < 25 && !thrown; i++) { await g.page.waitForTimeout(250); s = await qa(); thrown = Object.keys(s.flung ?? {}).length > 0; }
   await g.page.screenshot({ path: `${out}/4_disc_out.png` });
   await g.page.keyboard.up('f');
   ok(thrown, `the striking key throws it: it is in the air (${thrown ? num(s.flung.gone_m).toFixed(1) : '-'} m out)`);

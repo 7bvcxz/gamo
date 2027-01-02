@@ -226,7 +226,7 @@ func _show_more() -> void:
 		_wheel = null
 	if _wheel != null:
 		var p: Vector2 = _rules.disc_at()
-		_wheel.transform = Transform3D(Basis(Vector3.UP, -_rules.tick * 0.55) * Basis(Vector3.RIGHT, 0.10), Vector3(p.x, _rules.ground(p) + float(_rules.data["returning_disc"]["height_m"]), p.y))
+		_wheel.transform = Transform3D(Basis(Vector3.UP, -_rules.tick * 0.55) * Basis(Vector3.RIGHT, 0.10), Vector3(p.x, _rules._disc_high(p), p.y))
 
 ## What is drawn of it now, for a picture's check: the pulse's length and how bright it is, the blades' width; 0 for what is not there.
 func drawn() -> Dictionary:

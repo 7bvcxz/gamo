@@ -30,7 +30,7 @@ const IN_HAND := {"rake": [1.0, Vector3.ZERO], "vacuum": [0.62, Vector3(-0.012, 
 
 ## And on its stand: how large, and how far its nose is up.
 const ON_STAND := {"rake": [1.05, 1.25], "vacuum": [1.5, 0.35], "gun": [1.6, 0.25], "rocket": [1.45, 0.45], "solar_lance": [1.25, 0.55], "orbit_reapers": [1.5, 0.30],
-	"crescent_scythe": [1.05, 1.25], "returning_disc": [1.5, 0.45], "chain_spark": [1.5, 0.30]}
+	"crescent_scythe": [1.05, 1.25], "returning_disc": [1.5, 0.45], "chain_spark": [2.3, 0.30]}
 
 static func mesh(id: String, paint: Material) -> Mesh:
 	var s := Shapes.new()

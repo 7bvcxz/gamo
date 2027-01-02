@@ -2171,6 +2171,16 @@
       "note": "throw disc"
     },
     {
+      "where": "src/rules.gd:_disc_high",
+      "class": "rule",
+      "note": "How high the disc flies at a place"
+    },
+    {
+      "where": "src/rules.gd:_is_disc",
+      "class": "rule",
+      "note": "Whether a saved disc is one"
+    },
+    {
       "where": "src/rules.gd:disc_at",
       "class": "rule",
       "note": "disc at"

@@ -97,9 +97,13 @@ func scythe_barriers() -> void:
 	r.pos = Vector3(to.x, r.ground(to), to.y + 1.2)   # FIXTURE: set down right before land that is not open
 	r.yaw = 0.0
 	var was: PackedByteArray = r.field.hp.duplicate()
+	var listed: Array = r.swath().filter(func(p: int) -> bool: return not r.open_land(p))
 	steps(r, 1, {"harvest": true})
 	var lost: Array = range(was.size()).filter(func(p: int) -> bool: return r.field.hp[p] != was[p] and not r.open_land(p))
-	ok(shut >= 0 and lost.is_empty() and said(r, "swept").size() == 1, "FIXTURE: swung at land that is not open, it harms nothing of it")
+	ok(shut >= 0 and lost.is_empty() and listed.is_empty() and said(r, "swept").size() == 1, "FIXTURE: swung at land that is not open, it harms nothing of it, and its list names nothing of it")
+	r = with(id)
+	r.pos.y += 3.0                                   # FIXTURE: held three metres over the ground, as no jump brings one
+	ok(r.swath().is_empty(), "FIXTURE: from over the corn the blade reaches none of it")
 	part("scythe_barriers")
 
 func disc() -> void:
@@ -127,8 +131,9 @@ func disc() -> void:
 			off_line = maxf(off_line, absf((at - from).cross(dir)))
 		elif turned_at < 0:
 			turned_at = ticks
+	steps(r, 40, {"harvest": true})                   # and the button is still down when it is caught
 	var what: Array = said(r, "disc").map(func(n: Dictionary) -> String: return n["what"])
-	ok(what == ["thrown", "turns", "back"], "it goes out, turns once and is caught: %s, in %d ticks" % [what, ticks])
+	ok(what == ["thrown", "turns", "back"], "it goes out, turns once and is caught, and the button that was held all the while throws it no second time: %s, in %d ticks" % [what, ticks])
 	ok(farthest <= far + 0.3 and farthest > far - 0.6 and off_line < 0.001, "out along the way it was thrown, straight (%.3f m off it), as far as %.1f m of its %.1f" % [off_line, farthest, far])
 	var mine: Array = blows(r, id, seen)
 	var per := {}
@@ -179,6 +184,20 @@ func disc_barriers() -> void:
 		farthest = maxf(farthest, from.y - r.disc_at().y)
 	var beyond: Array = range(was.size()).filter(func(p: int) -> bool: return r.field.hp[p] != was[p] and r.field.centre(p).y < from.y - 5.0)
 	ok(r.flung.is_empty() and farthest < 5.0 and beyond.is_empty() and r.field.hp != was, "FIXTURE: a wall in its way turns it there (%.1f m out): nothing beyond the wall is touched, and it is caught" % farthest)
+	# thrown with the nose at a wall (the QA's: it began a step ahead, beyond the wall)
+	r = with(id)
+	from = r.place()
+	r._solid(Rect2(from.x - 2.0, from.y - 0.45, 4.0, 0.12), 3.0)      # FIXTURE: a thin wall a hand before the player
+	was = r.field.hp.duplicate()
+	steps(r, 1, {"harvest": true})
+	var north := 0.0
+	for i in 200:
+		steps(r, 1)
+		if r.flung.is_empty():
+			break
+		north = maxf(north, from.y - r.disc_at().y)
+	beyond = range(was.size()).filter(func(p: int) -> bool: return r.field.hp[p] != was[p] and r.field.centre(p).y < from.y - 0.45)
+	ok(r.flung.is_empty() and north < 0.45 and beyond.is_empty(), "FIXTURE: thrown with the nose at a wall it does not begin beyond it (%.2f m out at the most), and nothing behind the wall is touched" % north)
 	# land that is not open
 	r = with(id, regions_world)
 	var shut := shut_plant(r)
@@ -196,8 +215,20 @@ func disc_barriers() -> void:
 	steps(r, 40)
 	var at: Vector2 = r.disc_at()
 	r._solid(Rect2(at.x - 30.0, at.y + 1.0, 60.0, 0.12), 6.0)      # FIXTURE: a long wall between it and the player
-	steps(r, int(r.data[id]["most_ticks"]) + 2)
-	ok(r.flung.is_empty() and said(r, "disc")[-1]["what"] == "back", "FIXTURE: walled off from the player it does not go through: after %d ticks it is in the hand again" % int(r.data[id]["most_ticks"]))
+	var south := -INF
+	for i in int(r.data[id]["most_ticks"]) + 2:
+		steps(r, 1)
+		if not r.flung.is_empty():
+			south = maxf(south, r.disc_at().y)
+	ok(r.flung.is_empty() and said(r, "disc")[-1]["what"] == "back" and south < at.y + 1.0, "FIXTURE: walled off from the player it does not go through (never nearer than %.1f m to the wall's far side): after %d ticks it is in the hand again" % [at.y + 1.0 - south, int(r.data[id]["most_ticks"])])
+	# a disc of a damaged save is no disc
+	var broken := with(id)
+	var text: Dictionary = JSON.parse_string(JSON.stringify(Save.plain(broken.to_save())))
+	text["flung"] = {"x": 1.0}
+	var opened := let_out(fresh())
+	opened.from_save(Save.exact(text))
+	steps(opened, 5, {"harvest": true})
+	ok(opened.flung.is_empty() or opened._is_disc(opened.flung), "a save whose disc is damaged is opened with the disc in the hand, and it can be thrown")
 	part("disc_barriers")
 
 func disc_saved() -> void:
@@ -275,6 +306,20 @@ func spark() -> void:
 	r.owned["links"] = 2
 	r._add_up()
 	ok(r.chain().size() == jumps + 5, "with More Jumps twice it takes %d" % (jumps + 5))
+	r.owned["coil"] = 2
+	r.owned["leap"] = 2
+	r._add_up()
+	ok(r.value(id + ".cooldown_ticks") == rest - 12 and r.value(id + ".jump_cm") == int(jump * 100.0) + 80, "Quick Spark twice rests %d ticks and Long Jumps twice reach %d cm" % [rest - 12, int(jump * 100.0) + 80])
+	steps(r, 1, {"harvest": true})
+	steps(r, rest - 12 - 2, {"harvest": true})
+	var one: int = said(r, "spark").size()
+	steps(r, 3, {"harvest": true})
+	ok(one == 1 and said(r, "spark").size() == 2, "and the next spark comes after those %d ticks" % (rest - 12))
+	r = with(id)
+	var aimed: int = r.chain()[0]
+	var c0: Vector2 = r.field.centre(aimed)
+	r._solid(Rect2(c0.x - 0.6, c0.y + 0.42, 1.2, 0.08), 3.0)      # FIXTURE: a wall between the player and the plant aimed at
+	ok(not r.chain().has(aimed), "FIXTURE: a plant that is aimed at through a wall is not where a spark begins")
 	part("spark")
 
 func spark_barriers() -> void:
